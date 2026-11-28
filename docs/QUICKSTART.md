@@ -42,11 +42,11 @@ export PATH="$(uv tool dir --bin):$PATH"
 cs-image-system --version
 ```
 
-The last line prints the release you now have, `cs-image-system
-0.1.13.dev1`. The first command installs the system with its docker
-provider; the second installs ansible-core, which the example's images
-are configured with; the third puts both on your `PATH` in this shell
-(`uv tool update-shell` makes that permanent). `--python 3.13` is the
+The last line prints the release you now have: `cs-image-system` and the
+version the first command names. The first command installs the system
+with its docker provider; the second installs ansible-core, which the
+example's images are configured with; the third puts both on your `PATH`
+in this shell (`uv tool update-shell` makes that permanent). `--python 3.13` is the
 Python the system is built and tested on: a newer one may lack a built
 package the system needs. Until the system's 1.0
 release, its releases are published to TestPyPI, the Python package
@@ -102,8 +102,9 @@ keeps it as it is, and the dry run runs again.
 Boxes 1 and 3 need the network: box 1 fetches the packages (and Python
 3.13, on a machine without it); box 3 pulls the base image and fetches
 the packer plugins and the OpenTofu provider. Box 2 works offline. The
-slow steps are box 1 on a fresh machine and box 3 the first time; a
-second run reuses what the first fetched.
+slow steps are box 1 on a fresh machine and box 3 the first time: a
+second run reuses the base image and the packer plugins, and fetches only
+the OpenTofu provider again.
 
 ## Where to go next
 
