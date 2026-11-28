@@ -759,8 +759,11 @@ def config_drift_command(typer_cntx: typer.Context) -> None:
     the emission IS drift. Exit 0 when current, 1 with the diff when the
     committed emission is BEHIND the configuration, 2 when nothing is
     committed under generated/ or the dry run itself fails. A dry run's init
-    skips the backend, so no state access is needed; the copy's run needs
-    whatever a load needs (the sessions, CSIS_CONFIG_IDENTITY)."""
+    skips the backend, so no state access is needed. The copy's run needs
+    what a dry run needs: CSIS_CONFIG_IDENTITY where the tree holds encrypted
+    values, and a cloud runtime's session where the run asks that cloud (the
+    vendor's newest image under a base not yet baked); a load alone needs no
+    session."""
     root = Path(typer_cntx.obj.get("config_root") or os.getcwd())
     code, lines = config_drift(root, progress=lambda line: typer.echo(line, err=True))
     for line in lines:

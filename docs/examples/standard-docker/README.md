@@ -83,12 +83,14 @@ and what the alternatives are.
 
 - The two users are the frozen fixture's personas (`avery_alpha`,
   `casey_charlie`) with placeholder keys. Replace them with your people.
-- The tree is encrypted to the TEST identity committed beside it
-  (`.age-identity`, public key `.age-recipient`). Export it to load the
-  tree as it stands: `CSIS_CONFIG_IDENTITY=<copy>/.age-identity`.
-  Encrypting to a committed key protects nothing; replace the recipient in
-  `cfg/_config.yml`, run `cs-image-system reencrypt`, and drop the
-  `path:.age-identity` allowance.
+- The tree names a TEST identity committed beside it (`.age-identity`,
+  public key `.age-recipient`) as the recipient of its encrypted values,
+  and holds none as it stands: it loads with no identity exported. A value
+  you encrypt to it (`ENC[age:...]`) needs
+  `CSIS_CONFIG_IDENTITY=<copy>/.age-identity` to load. Encrypting to a
+  committed key protects nothing; before the first real value replace the
+  recipient in `cfg/_config.yml`, run `cs-image-system reencrypt`, and
+  drop the `path:.age-identity` allowance.
 
 ## What travels with the tree
 
@@ -130,8 +132,9 @@ narrative, from the first command on.
   plus `packer`, `ansible-playbook` and `tofu` at the floors
   `cfg/executables.yml` names. Nothing else is needed: there is no
   account, profile or session to hold.
-- `CSIS_CONFIG_IDENTITY` pointing at an identity that opens the tree's
-  `ENC[age:...]` values (`.age-identity` as it stands; your own after
+- No identity as the tree stands: it holds no `ENC[age:...]` value. Once it
+  holds one, `CSIS_CONFIG_IDENTITY` pointing at an identity that opens it
+  (`.age-identity` until you replace the recipient; your own after
   `reencrypt`).
 - `tests/test_docs_examples.py` in the cs-image-system repository loads and
   validates this tree with every tool stubbed, and holds its `Justfile`,

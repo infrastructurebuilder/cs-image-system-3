@@ -3,9 +3,11 @@
 The `aws` runtime type. A runtime is where images are baked and instances
 run; this package makes Amazon EC2 one. It registers one runtime model
 (`AwsCloudBuilderModel`), one runtime builder (`AwsCloudBuilder`) and one
-version checker (`AwsCLIVersionChecker`, for the `aws` CLI). At load it
-discovers the account's VPCs, subnets and security groups with boto3 and
-checks the declared networking against them. During a run it resolves vendor
+version checker (`AwsCLIVersionChecker`, for the `aws` CLI). Online, in a
+real run and in `validate --online`, it discovers the account's VPCs,
+subnets and security groups with boto3, checks the declared networking
+against them and records what the declaration resolved to; a load reads
+that record and asks the account nothing. During a run it resolves vendor
 AMIs by owner and filter, emits the `amazon-ebs` packer source for every image
 baked here, bakes and reaches instances through AWS Systems Manager (SSM),
 answers the state query from `describe-images` / `describe-instances`, reads
@@ -120,7 +122,8 @@ The keys it adds:
 
 - `addl_security_groups` (`list[str]`, `[]`): existing groups every
   launched instance also wears, unmodified. Checked against the account
-  at load and the only list counted toward the limit of five below. The
+  by the online check (below) and the only list counted toward the limit
+  of five below. The
   instance module's `vpc_security_group_ids` lists them after the
   generated group; the EFS storage builder uses them as the mount
   targets' client groups. The accessor is `get_addl_security_groups()`.
@@ -133,8 +136,9 @@ The keys it adds:
   runtime model.
 
 What this runtime does with the base keys: `name` empty or `default`
-falls back to the network id; `network` (`default` resolves at load to
-the account's default VPC) is written as the packer `vpc_id`, the
+falls back to the network id; `network` (`default` resolves to the
+account's default VPC: by the online check, and at load from its record)
+is written as the packer `vpc_id`, the
 instance root's `data "aws_vpc"` id and the EFS builder's `vpc_id`; the
 first `subnets[]` entry with `is_default: true` is the default subnet,
 the packer `subnet_id` and the instance module's `subnet_id`, and without
@@ -211,7 +215,7 @@ The keys it adds:
   and makes it optional. Missing networking logs a warning at load; image
   generation then fails (the packer source reads the VPC and subnet from
   it).
-- Not init fields, discovered at load: `vpc_map`
+- Not init fields, filled by the online check (below), not by a load: `vpc_map`
   (`{vpc_id: {"subnets": [...]}}` from the account), `default_vpc_id`
   and `all_security_groups` (`{group_id: description}`).
 
@@ -334,7 +338,17 @@ classifies the lapsed-credential codes (`RequestExpired`, `ExpiredToken`,
 "When it fails". The plugin's `initialize()` quiets the `boto3`,
 `botocore` and `urllib3` loggers to INFO.
 
-### Network discovery at load
+### Network discovery, online
+
+The check in this section asks the account, so it runs only online: in
+every real run and in `validate --online`, through the builder's
+`network_facts()` hook. What the declaration resolved to is recorded in
+`meta-state/runtime-facts.yaml`, and every load adopts that record
+instead (`adopt_network_facts()`), so `validate`, a dry run,
+`config-drift` and the state query need no AWS session for networking. A
+declaration the record does not cover (nothing recorded yet, a subnet or
+security group it never checked) is a problem `validate` reports, naming
+`validate --online`.
 
 `update_networking()` in
 [aws_runtime_models.py](src/cs_image_system/aws_runtime/aws_runtime_models.py)
@@ -356,16 +370,16 @@ statement and is not overwritten by the discovered `is_public`.
 
 The subnet check compares each declared `subnet_id` with the subnets
 the account listed for the declared VPC in `vpc_map`. When a declared id
-is not among them the load is refused with
+is not among them the check refuses with
 `Subnet <id> (<name>) in networking configuration for AWS cloud builder
 <runtime> is not in VPC <vpc>.`, so a subnet from another VPC (or a typo)
-fails at load rather than at the first bake or apply. The check makes a claim only
+fails at the check rather than at the first bake or apply. The check makes a claim only
 when the account's answer lists subnets for the VPC: a VPC listed without
 any subnets (an empty VPC, or a session that cannot see them) leaves every
-declared subnet unchecked rather than refusing all of them. A load
-therefore needs a live AWS session even for a dry run, and so does every
-command that loads the configuration for another runtime (the GCE cycle
-included).
+declared subnet unchecked rather than refusing all of them. The check
+therefore needs a live AWS session, and a load does not: a command that
+loads the configuration for another runtime needs none for this one's
+networking.
 
 ### The image query
 
@@ -671,8 +685,9 @@ a `[noaa]` shim into `~/.aws/credentials` from the federated keys (the
 under `~/.aws/sso/cache` (`CSIS_AWS_DIR` overrides the directory) and
 reports the token's expiry; static keys have no readable expiry.
 
-Because `update_networking()` runs at configuration load, the session must
-be live for every load, dry runs and GCE-only work included. An
+`update_networking()` runs online, in a real run and in `validate
+--online`, so the session must be live for those; a load reads the
+recorded facts and needs none for them. An
 `sso-session` profile's token renews itself only while the browser portal
 session lives; a session that lapses mid-run costs the legs that were
 running
@@ -680,7 +695,8 @@ running
 
 **IAM permissions for the caller.** What the plugin itself calls, all with
 the session above: `ec2:DescribeVpcs`, `DescribeSubnets`,
-`DescribeRouteTables`, `DescribeSecurityGroups` (every load);
+`DescribeRouteTables`, `DescribeSecurityGroups` (the online check: every
+real run and `validate --online`);
 `ec2:DescribeImages` (resolution, the state query, disposal);
 `ec2:DescribeInstances` (every instance lookup); `ec2:CreateTags` (retag,
 and the release command through the CLI); `ec2:DeregisterImage` and
@@ -814,10 +830,10 @@ These are not this plugin's fields, but the packer source reads them:
   profile wins); `iam_instance_profile` applies to build
   instances only when the SSM profile is unset.
 - **`networking.network: default`** resolves to the account's default VPC
-  at load and is refused when the account has none. **A VPC id** must be one
+  at the online check and is refused when the account has none. **A VPC id** must be one
   the session can describe. Either way, **a declared subnet in that VPC**
-  loads and **a subnet id from another VPC** (or a mistyped one) is refused
-  at load (rather than at the first bake or apply);
+  passes and **a subnet id from another VPC** (or a mistyped one) is refused
+  by the check (rather than at the first bake or apply);
   **a VPC the account lists without subnets** leaves the declared subnets
   unchecked.
 - **Security groups in `addl_security_groups`** are checked, counted
@@ -841,8 +857,9 @@ These are not this plugin's fields, but the packer source reads them:
 - **A vendor query that resolved** gives the bake the real
   `RootDeviceName`; **a deferred source** falls back by family (`/dev/xvda`
   for debian and amazon, `/dev/sda1` otherwise).
-- **Dry run versus real run.** A dry run still loads (network discovery
-  runs), still resolves vendor AMIs, still emits the source and provider
+- **Dry run versus real run.** A dry run still loads (adopting the
+  recorded network facts; the online check does not run), still resolves
+  vendor AMIs, still emits the source and provider
   blocks, and still runs the state query's read-only hooks; it never bakes,
   never tags, never disposes, never starts or stops a machine, and the
   release and dispose commands print their plan. Only `--no-dry-run` runs
@@ -877,7 +894,8 @@ core's scan names no cloud and still knows this one's keys.
   subnet; exactly one default subnet. `AwsCloudNetworkingModel`: the name
   non-empty after stripping. `RuntimeBuilderModel`: `default_machine_type`
   present. `CloudBuilderModel`: `region` present.
-- `update_networking()` (at `finalize`, after the base): discovers the
+- `update_networking()` (not at load: the builder's online check, in a
+  real run and in `validate --online`): discovers the
   account (four describe calls) and refuses a `default` network with no
   default VPC, a VPC the account does not have, a declared
   `subnets[].subnet_id` that is not among the subnets the account lists for
@@ -885,8 +903,9 @@ core's scan names no cloud and still knows this one's keys.
   security group in `addl_security_groups` the account does not have, and
   more than five groups in `addl_security_groups`. Missing
   `networking` is a warning, not an error. Every verdict is a `ValueError`
-  with the message logged at ERROR first; the load fails and `run` exits 1
-  (`validate` exits 1).
+  with the message logged at ERROR first, reported as `runtime '<name>':
+  the network check failed: <the message>`; the run, or `validate
+  --online`, fails with it.
 - `security_group_ids` under `networking:` is refused as an unknown key by
   the shared model config, like any other undeclared key.
 - The AWS CLI version: `validate` and every run look up the checker for

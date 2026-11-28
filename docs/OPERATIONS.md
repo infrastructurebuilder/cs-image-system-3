@@ -2397,7 +2397,9 @@ order:
    takes twenty minutes to an hour and an index that went down meanwhile
    should leave a clean tree, not a bump to discard;
 4. `bump-my-version bump <part>` (or `--new-version`): every `version =`
-   line and every `== <version>` pin between the packages, in one move
+   line and every `== <version>` pin between the packages, and the
+   release named in the first install command of the quickstart page and
+   of each cloud starter's README, in one move
    (`[tool.bumpversion]` in the root `pyproject.toml`); then `uv lock`;
    then each family released elsewhere pinned exactly in the root's
    extras at its newest TestPyPI release inside the extra's range

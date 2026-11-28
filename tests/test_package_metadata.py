@@ -449,8 +449,10 @@ def test_a_bump_moves_every_version_line_and_every_pin_at_once(tree: Path):
             assert follows_its_rule(owner, name, req, new, own), (path, name)
     page = (tree / "docs" / "QUICKSTART.md").read_text()
     assert f"'cs-image-system[docker]=={new}'" in page and f"=={old}'" not in page, "the quickstart's pin did not move"
+    assert old not in page, "the quickstart page still names the old release somewhere the bump does not move"
     aws = (tree / "docs" / "examples" / "standard-aws" / "README.md").read_text()
     assert f"'cs-image-system[aws,okta]=={new}'" in aws and f"=={old}'" not in aws, "a starter's pin did not move"
+    assert old not in aws, "a starter's README still names the old release somewhere the bump does not move"
     root_after = tomllib.loads((tree / "pyproject.toml").read_text())
     assert {str(r.specifier) for r in _dev_group(root_after).values()} == {f"=={new}"}
     assert {str(r.specifier) for n, r in _extras(root_after["project"])["all"].items()

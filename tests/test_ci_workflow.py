@@ -148,3 +148,29 @@ def test_the_workload_probe_left_with_the_performing_workflow():
     # the from-scratch path and the runner image's own workflow sit beside ci.yml
     assert sorted(p.name for p in (REPO / ".github" / "workflows").iterdir()) == ["ci-from-scratch.yml", "ci.yml", "publish.yml",
                                                                                 "runner-image.yml"]
+
+
+def test_the_quickstart_job_cannot_pass_without_running_the_page_twice_on_a_clean_path():
+    """Specification 002, FR-011: the job runs on every change and fails when it could not run. So it carries
+    no condition and tolerates no failure, on the job or on any step; it is triggered by every push and pull
+    request, with no path filter; and its page step runs the page twice (a second run in the same directory
+    works) with the PATH of a clean machine, the prerequisites and the base system alone."""
+    wf = _workflow()
+    triggers: dict = wf["on"] if "on" in wf else wf[True]    # YAML reads a bare `on` as true
+    assert "push" in triggers and "pull_request" in triggers
+    assert not triggers["push"] and not triggers["pull_request"], "a filter would let a change skip the page"
+    job = wf["jobs"]["quickstart"]
+    tolerant = [s.get("name", s.get("uses")) for s in job["steps"] if "if" in s or "continue-on-error" in s]
+    assert "if" not in job and "continue-on-error" not in job and "needs" not in job and not tolerant, tolerant
+    page = next(run for _, run in _run_steps(job) if run.startswith("just test-quickstart"))
+    assert "--passes 2" in page and "--page-path /opt/quickstart/bin:/usr/bin:/bin" in page
+
+
+def test_the_full_proof_runs_the_quickstart_page_as_a_leg_that_fails():
+    """Specification 002, FR-011 and SC-008 under `--full`: a release proven in full is gated by `just
+    full-test`, where the page runs only as a leg of full-test-legs. The leg's failure fails the proof."""
+    if not shutil.which("just"):
+        pytest.skip("needs just")
+    assert "just full-test-legs" in _plan("full-test")
+    legs = _plan("full-test-legs")
+    assert "just test-quickstart || " in legs and "FAILED test-quickstart" in legs

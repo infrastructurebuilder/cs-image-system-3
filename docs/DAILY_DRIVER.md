@@ -154,7 +154,7 @@ or, for a team that pins its dependencies in the repository, a
 `cs-image-system`, run through `uv run`:
 
 ```sh
-uv init --bare && uv add cs-image-system
+uv init --bare && uv add "cs-image-system[$(just extras)]"    # with this tree's extras, as above
 export CSIS="uv run cs-image-system"     # the Justfile reads CSIS; every recipe then goes through uv
 ```
 
@@ -237,6 +237,8 @@ installers or package repositories, each of which has an rpm and a deb
 form (`just sft-install` does Okta's on an apt system; on an rpm system
 add Okta's yum repository and `dnf install scaleft-client-tools`);
 `ansible-core` with `uv tool install ansible-core` (what CI does);
+`bash` 5 with every current Linux, and on macOS, which ships 3.2, from
+Homebrew, kept ahead of `/bin/bash` on your `PATH`;
 `docker` as Docker Engine, Docker Desktop or any daemon the `docker`
 command reaches. Every one of them installs on a Fedora 43 container
 from those sources and nothing else. That list is for your

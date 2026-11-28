@@ -750,10 +750,12 @@ short, and each item says how the core finds it.
   taken at load; a variable absent from the environment leaves the tag
   unrendered rather than failing.
 - **Network assumptions.** Loading a configuration constructs every
-  runtime builder and calls its model's `finalize()`, which is where the
-  cloud plugins validate networking against the cloud, so a load needs
-  live credentials for every declared cloud runtime (the plugin READMEs
-  say which). The core's own after-apply hooks ask the group builder's
+  runtime builder and hands each its recorded network facts
+  (`meta-state/runtime-facts.yaml`), asking no cloud. A real run and
+  `validate --online` have each cloud plugin check the declared
+  networking against its cloud and write that record, so those need live
+  credentials for every declared cloud runtime (the plugin READMEs say
+  which), and a load does not. The core's own after-apply hooks ask the group builder's
   server registry and the runtime's identity, power-state and session
   hooks; an unreachable provider is a warning or a skip, never a guess,
   and a silent registry is never read as a free name.

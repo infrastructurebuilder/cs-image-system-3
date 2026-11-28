@@ -18,7 +18,10 @@ holds for the next, in a working directory of the runner's making, with a
 temporary uv tool directory: your own installed command is never touched.
 ``--page-path`` sets the ``PATH`` the page's session starts with, so a
 clean machine offers the page its prerequisites and the base system
-alone, not the tools the job ran the runner with (research R7).
+alone, not the tools the job ran the runner with (research R7). The rest
+of the session's environment is this process's, less what a reader's
+shell does not have: the runner's own venv, and the OpenTofu plugin cache
+the Justfile exports into every recipe.
 
 The packages are this checkout's: the workspace's wheels are built (or,
 with ``--wheels DIR``, taken from DIR, as the Publish workflow's job takes
@@ -35,17 +38,20 @@ A command that fails is named with its box and exit code, the commands
 after it are reported as not run, and the verdict is FAILED. A page with
 no box, with more than ten commands, or whose first pass takes longer
 than the limit (900 seconds, SC-001) fails too. ``--passes 2`` runs the
-page a second time in the same directory (story 1, scenario 5). In CI
-(``GITHUB_STEP_SUMMARY`` set) the time lines and the verdict also go to
-the job summary (FR-012). Exit 0 passed; 1 failed; 2 the run could not
-start (the wheels did not build, bash is absent).
+page a second time in the same directory (story 1, scenario 5). Run from
+the command line in CI (``GITHUB_STEP_SUMMARY`` set), the time lines and
+the verdict also go to the job summary (FR-012); ``run`` called from a
+test writes to no summary unless it is handed a file. Exit 0 passed; 1
+failed; 2 the run could not start (the wheels did not build, bash is
+absent).
 
 ``prerequisites`` prints the page's table of prerequisites, generated
 from the docker starter's ``cfg/executables.yml`` (the tools the system
 checks, less those the page installs itself) and ``UV_FLOOR``;
 ``--write`` replaces the table between the page's two markers and
 ``--check`` compares (Principle VIII: a version on the page comes from
-the code). ``prepare`` installs exactly those floors into ``DIR/bin`` on
+the code); more than five prerequisites is refused in every mode
+(FR-002). ``prepare`` installs exactly those floors into ``DIR/bin`` on
 Linux x86_64, each download checked against its vendor's published
 checksum (the docker CLI's, which its vendor does not publish, against
 the digest recorded here): the clean machine of CI's job and the Publish
@@ -83,6 +89,7 @@ PAGE = REPO / "docs" / "QUICKSTART.md"
 EXECUTABLES = REPO / "docs" / "examples" / "standard-docker" / "cfg" / "executables.yml"
 OURS = "cs-image-system"
 MAX_COMMANDS = 10                       # FR-008
+MAX_PREREQUISITES = 5                   # FR-002
 LIMIT = 900                             # SC-001, seconds, the first pass
 #: uv's floor: the oldest uv release CI's job passes on (research R11, set by spec 002's T017)
 UV_FLOOR = "0.8.0"
@@ -197,8 +204,14 @@ def installed_from_build(tool_dir: Path, built: Built) -> list[str]:
     return problems
 
 
+#: what this script's own environment carries that a reader's shell does not: the venv it runs in, and the
+#: OpenTofu plugin cache the Justfile exports into every recipe (a reader has none, so each dry run there
+#: fetches the provider again, and the page says so)
+NOT_A_READERS = frozenset({"VIRTUAL_ENV", "TF_PLUGIN_CACHE_DIR"})
+
+
 def _env() -> dict[str, str]:
-    return {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    return {k: v for k, v in os.environ.items() if k not in NOT_A_READERS}
 
 
 # ------------------------------------------------------------------------------------------ the session
@@ -254,7 +267,9 @@ def run(*, page: Path, wheels: Path | None, passes: int, limit: int, keep: Path 
         session_factory: Callable[[dict[str, str], Path], Session] = BashSession,
         build: Callable[[Path], Built] = build_wheels,
         check_install: Callable[[Path, Built], list[str]] = installed_from_build,
-        clock: Callable[[], float] | None = None) -> int:
+        clock: Callable[[], float] | None = None, summary_to: Path | None = None) -> int:
+    """``summary_to``: the file the time lines and the verdict are appended to as well (a CI job's summary,
+    which the command line takes from GITHUB_STEP_SUMMARY); None writes none."""
     now = clock or time.monotonic
     text = page.read_text()
     boxes = read_boxes(text)
@@ -264,7 +279,8 @@ def run(*, page: Path, wheels: Path | None, passes: int, limit: int, keep: Path 
     def verdict(line: str, rc: int) -> int:
         say(line)
         summary.append(line)
-        _summarise(summary)
+        if summary_to is not None:
+            _summarise(summary, summary_to)
         return rc
 
     if not boxes:
@@ -352,11 +368,9 @@ def _one_pass(boxes: list[Box], session: Session, built: Built, tools: Path,
     return None
 
 
-def _summarise(lines: list[str]) -> None:
-    target = os.environ.get("GITHUB_STEP_SUMMARY")
-    if target:
-        with open(target, "a") as out:
-            out.write("## quickstart\n\n" + "".join(f"- {ln.removeprefix('quickstart: ')}\n" for ln in lines) + "\n")
+def _summarise(lines: list[str], target: Path) -> None:
+    with open(target, "a") as out:
+        out.write("## quickstart\n\n" + "".join(f"- {ln.removeprefix('quickstart: ')}\n" for ln in lines) + "\n")
 
 
 # ------------------------------------------------------------------------------------------ prerequisites
@@ -388,7 +402,12 @@ def render_table(rows: list[Prerequisite]) -> list[str]:
 
 def table(page: Path, executables: Path, mode: str, *, uv_floor: str = UV_FLOOR,
           say: Callable[[str], None] = say_line) -> int:
-    rows = render_table(prerequisites(executables, uv_floor=uv_floor))
+    found = prerequisites(executables, uv_floor=uv_floor)
+    if len(found) > MAX_PREREQUISITES:
+        say(f"quickstart: FAILED -- the page would state {len(found)} prerequisites "
+            f"({', '.join(r.tool for r in found)}); five or fewer (FR-002)")
+        return 1
+    rows = render_table(found)
     if mode == "print":
         for line in rows:
             say(line)
@@ -532,8 +551,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "run":
         with tempfile.TemporaryDirectory(prefix="csis-quickstart-") as td:
+            summary = os.environ.get("GITHUB_STEP_SUMMARY")
             return run(page=args.page, wheels=args.wheels, passes=args.passes, limit=args.limit, keep=args.keep,
-                       work=Path(td), page_path=args.page_path)
+                       work=Path(td), page_path=args.page_path, summary_to=Path(summary) if summary else None)
     if args.command == "prerequisites":
         return table(args.page, EXECUTABLES, "write" if args.write else "check" if args.check else "print")
     return prepare(args.into)

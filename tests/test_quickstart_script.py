@@ -93,6 +93,7 @@ def _run(tmp_path: Path, page: str = PAGE, *, session: _Session | None = None, i
 
     rc = Q.run(page=path, wheels=wheels, passes=kw.get("passes", 1), limit=kw.get("limit", 900), keep=None,
                work=tmp_path / "work", page_path=kw.get("page_path"), say=said.append,
+               summary_to=kw.get("summary_to"),
                session_factory=lambda env, cwd: (seen.update(env), session)[1], build=build,
                check_install=lambda tool_dir, b: installed or [], clock=(lambda: next(ticks)) if ticks else None)
     return rc, said, session
@@ -241,3 +242,48 @@ def test_the_page_path_is_the_path_the_session_starts_with(tmp_path: Path):
     rc, _said, _ = _run(tmp_path, page_path="/opt/qs/bin:/usr/bin:/bin", seen=seen)
     assert rc == 0 and seen["PATH"] == "/opt/qs/bin:/usr/bin:/bin"
     assert seen["UV_OVERRIDE"].endswith("overrides.txt") and "VIRTUAL_ENV" not in seen
+
+
+def test_the_pages_session_has_a_readers_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """What the recipe's environment carries and a reader's shell does not is not offered to the page: the
+    runner's own venv, and the OpenTofu plugin cache the Justfile exports into every recipe, with which a
+    second dry run would find a provider a reader's fetches again."""
+    monkeypatch.setenv("TF_PLUGIN_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "venv"))
+    monkeypatch.setenv("QUICKSTART_TEST_KEPT", "kept")
+    seen: dict[str, str] = {}
+    rc, _, _ = _run(tmp_path, seen=seen)
+    assert rc == 0 and "TF_PLUGIN_CACHE_DIR" not in seen and "VIRTUAL_ENV" not in seen
+    assert seen["QUICKSTART_TEST_KEPT"] == "kept"                      # the rest of the environment is passed on
+
+
+def test_the_times_and_the_verdict_go_to_the_summary_the_run_is_handed_and_to_no_other(tmp_path: Path,
+                                                                                      monkeypatch: pytest.MonkeyPatch):
+    """FR-012: the job records how long the path took. A run handed no file writes none, whatever the
+    environment names, so these tests leave nothing in the summary of the CI job that runs them."""
+    ambient = tmp_path / "the-jobs-own-summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(ambient))
+    rc, _, _ = _run(tmp_path, clock=[0, 0, 5, 5, 9, 9])
+    assert rc == 0 and not ambient.exists()
+    handed = tmp_path / "summary.md"
+    rc, said, _ = _run(tmp_path, clock=[0, 0, 5, 5, 9, 9], summary_to=handed)
+    written = handed.read_text()
+    assert rc == 0 and not ambient.exists()
+    for line in said:
+        if " took " in line or line.startswith("quickstart: passed"):
+            assert line.removeprefix("quickstart: ") in written, line
+    assert sum(" took " in line for line in said) >= 2                 # each box's time and the page's
+
+
+def test_more_than_five_prerequisites_is_refused(tmp_path: Path):
+    """FR-002: five or fewer. uv and five tools the starter declares would be six."""
+    executables = tmp_path / "executables.yml"
+    tools = ["docker", "packer", "bash", "tofu", "jq"]
+    executables.write_text("executables:\n" + "".join(
+        f"  - name: {n}\n    binary: {n}\n    version: \">=1\"\n" for n in tools))
+    said: list[str] = []
+    assert Q.table(tmp_path / "QUICKSTART.md", executables, "print", say=said.append) == 1
+    assert "6 prerequisites" in said[-1] and "jq" in said[-1]
+    executables.write_text("executables:\n" + "".join(
+        f"  - name: {n}\n    binary: {n}\n    version: \">=1\"\n" for n in tools[:4]))
+    assert Q.table(tmp_path / "QUICKSTART.md", executables, "print", say=said.append) == 0

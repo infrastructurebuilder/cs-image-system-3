@@ -347,9 +347,12 @@ mostly the `tofu init` of every root, so it says on stderr what it is
 doing as it goes: the copy (its size and time), each lifecycle as it
 starts and each root's `init`, with the time since the dry run started,
 then the comparison and the total; the verdict alone is on stdout. This
-process loads nothing; the copy's run needs what a load needs (the sessions,
-`CSIS_CONFIG_IDENTITY`, the identity credentials) and a dry run's `init`
-skips the backend, so no state access.
+process loads nothing; the copy's run needs what a dry run needs
+(`CSIS_CONFIG_IDENTITY` where the tree holds encrypted values, the
+identity credentials, and a cloud runtime's session where the run asks
+that cloud, as for the vendor's newest image under a base not yet baked;
+a load alone needs no session) and a dry run's `init` skips the backend,
+so no state access.
 
 ### `runtime-unchanged RUNTIME [--ref REF]`
 
@@ -888,9 +891,11 @@ CLIs and the ansible tools as `cfg/executables.yml` declares them, checked
 by `validate` and by every run. The `age` implementation is a Python
 dependency of the base library, not a binary.
 
-**Network.** Every configuration load validates each cloud runtime's
-networking against its cloud, so a load needs reachability to AWS and GCP
-(a dry run and `validate` included). `identity export-gids`, the state
+**Network.** A configuration load reads each cloud runtime's networking
+from the record of the last check (`meta-state/runtime-facts.yaml`) and
+asks no cloud for it; a real run and `validate --online` check the
+declaration against each declared cloud and write that record, so those
+need to reach it. `identity export-gids`, the state
 query and `prune-attachments` need the identity provider's API;
 `verify login` needs the OPA gateway path `sft` uses.
 
