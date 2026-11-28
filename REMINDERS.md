@@ -99,37 +99,6 @@ own then.
   [specification 011](specs/011-engine-owns-its-entry-points/spec.md)
   (open until it is complete)
 
-### Specifications 013 and 002: one convergence check each
-
-**Raise once the next release of this repository is out** (its tag
-pushed and the runs it started finished). One `/speckit-converge` run on
-each of the two specifications below, and no more: whatever a run
-finds, report it, write the outcome on its line below and stop; a
-further run is the operator's to ask for.
-
-**Specification 013.** The operator, 2026-11-28, on closing
-[specification 013](specs/013-testpypi-until-1-0/spec.md): "I want you
-to remember to check 013 for convergence one time after we do the next
-release." It is closed with two conditions of the definition of done not
-holding: a `/speckit-converge` run after its last task (T093), and a
-release whose runs all pass. Run `/speckit-converge 013` once, and read
-that release's runs with it. If the run appends no task and the runs are
-green, the specification is complete: set its row in
-[specs/README.md](specs/README.md) (✅ and the date) and its status line.
-
-**Specification 002.** The operator, the same day: "add 002 to the check
-after the next release." Phase 8 of
-[specification 002](specs/002-first-dry-run/spec.md) (T036 to T041) was
-done after its convergence of 2026-11-28, so the definition of done owes
-it one run. Run `/speckit-converge 002` once, at the same time. The next
-release is also its own task T032; the reference's take (T033) and the
-walk by someone new (T034) stay the operator's, and the specification is
-complete only when those are done too. If the run appends no task, set
-its row in [specs/README.md](specs/README.md) to ✅ with the date.
-
-- 013, after the next release: (open)
-- 002, after the next release: (open)
-
 ## After specification 008
 
 ### A specification to take the Okta plugin past read-only
