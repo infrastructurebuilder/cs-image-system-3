@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-16
 
-**Status**: Complete, 2026-11-21, under the constitution's definition of done (1.2.0). Merged into `develop` 2026-11-18 (squash), the feature branch kept; released in 0.1.11; converged again 2026-11-21 (T144 to T150) and its quickstart walked. Results and departures are in [tasks.md](tasks.md), under Records.
+**Status**: Complete, 2026-11-21, under the constitution's definition of done (1.2.0). Merged into `develop` 2026-11-18 (squash), the feature branch kept; released in 0.1.11; converged again 2026-11-21 (T144 to T150) and its quickstart walked. SC-008 was amended on 2026-11-28 to what was proven, and dated notes were added where the plan delivers less than a requirement's words (Records, "Analysis (2026-11-28)"). Results and departures are in [tasks.md](tasks.md), under Records.
 
 **Input**: User description: "One provider family (docker first) builds, tests and versions with only its own declared dependencies, so it can live outside this repository. The docker family is isolated inside this repository; no repository move yet. The kit is the SDK a plugin is written against: it gets a declared public surface and its own version, and a provider pins a range of it."
 
@@ -235,6 +235,8 @@ clean environment without asking a question.
 - The lowest kit version in the family's range lacks something the family
   now uses. The check against the lowest version must fail and name it.
 - Two provider families ship a Terraform module with the same name.
+  The collision is reported, naming both; neither replaces the other
+  (FR-017).
 - A live leg needs a container daemon and none is running. That leg is
   not part of the isolated test suite; where it is required it fails
   rather than skips.
@@ -311,6 +313,11 @@ clean environment without asking a question.
   change. An end that is published MUST be installed from the index. An
   end that is not published yet MUST be taken from this repository's
   build, and the run MUST report it as a development install.
+  *Note, added 2026-11-28:* at the lowest version the run is the
+  family's unit tests and the import check, not its pipeline tests or
+  golden: the engine pins the kit exactly, so an environment holding the
+  oldest kit holds an older engine, whose emission is not this change's
+  (plan, Complexity Tracking; research R11).
 - **FR-014**: A check MUST exist that any plugin can run against itself,
   inside or outside this repository, that fails when the plugin imports
   from the kit outside the public surface, imports the engine, or
@@ -344,10 +351,19 @@ clean environment without asking a question.
 - **FR-016**: A plugin that fails to load MUST NOT prevent any command on
   a configuration that does not use it; the failure MUST be reported in
   one line that names the plugin.
+  *Note, added 2026-11-28:* as delivered, kinds a plugin registered
+  while it was imported left four order-dependent cases, recorded as a
+  limit by the operator's decision of 2026-11-18 (tasks T140 to T143;
+  plan, Complexity Tracking).
+  [Specification 004](../004-kinds-in-metadata/spec.md) removed the
+  cause: a plugin declares its kinds, and a skipped plugin's are never
+  registered.
 - **FR-017**: When two installed plugins ship something under one name
   (a Terraform module, a command, a setup section, a registered kind),
   the system MUST report the collision naming both. One MUST NOT
   silently replace the other.
+  *Note, added 2026-11-28:* for a kind two plugins claim, the same
+  limit and the same cure as FR-016's note.
 - **FR-018**: A check that a run applies across every Terraform root
   (for example that provider versions agree) MUST NOT let one provider's
   declarations fail another provider's roots that do not share them.
@@ -358,6 +374,10 @@ clean environment without asking a question.
 - **FR-020**: Installing, loading or testing the docker family MUST NOT
   change process-wide state that another plugin or another run in the
   same process can observe.
+  *Note, added 2026-11-28:* one exception stands: the kit's store of
+  opened secrets is shared by every run in the process, and docker adds
+  to it when given an encrypted host; another run's entries can only
+  make a run hide more (plan, Complexity Tracking; research R16).
 
 **Continuity**
 
@@ -367,6 +387,14 @@ clean environment without asking a question.
   and complete a dry run of it. A failed install, a failed validation
   or a failed dry run MUST fail the job, and the job MUST fail if any
   of the three did not run.
+  *Note, added 2026-11-28:* since
+  [specification 002](../002-first-dry-run/spec.md) this is done by the
+  quickstart page's run (`just test-quickstart`; the `quickstart` job of
+  CI and of the Publish workflow): it installs `cs-image-system[docker]`
+  from the commit's built packages on a clean machine, validates the
+  `standard-docker` starter and completes a dry run of it. The recipe
+  `test-docker-install` and its CI job, which the plan and the tasks
+  name, were removed there.
 - **FR-022**: The emission of the reference configuration and of the
   `standard-docker` starter MUST be byte-identical before and after this
   feature.
@@ -411,8 +439,9 @@ clean environment without asking a question.
 - **Every-provider suite**: today's shared fixture and golden, kept
   whole, and the tests that need every provider installed. It is where
   "beside every other provider" (FR-015) is checked.
-- **Isolated job**: the CI job that installs one family with only its
-  declared dependencies and runs its tests.
+- **Isolated job**: the CI job that performs a family's isolated run:
+  it installs one family with only its declared dependencies and runs
+  its tests.
 
 ## Success Criteria *(mandatory)*
 
@@ -431,17 +460,25 @@ clean environment without asking a question.
 - **SC-005**: On every change, the docker family passes against the kit
   at both ends of its declared version range: from the index where that
   version is published, from this repository's build where it is not.
+  *Note, added 2026-11-28:* at the low end, "passes" means the family's
+  unit tests and the import check (FR-013's note).
 - **SC-006**: With a deliberately broken extra plugin installed, a
   docker-only configuration validates and completes a dry run.
 - **SC-007**: The emission of the reference configuration and of the
   `standard-docker` starter is unchanged.
-- **SC-008**: A person who did not write the docker family gets its
-  isolated tests passing from a clean environment using the guide alone.
+- **SC-008** *(amended 2026-11-28, the operator's decision)*: The recipe
+  the guide tells a reader to run, `just test-docker-alone`, gets the
+  docker family's isolated tests passing from a clean environment, on
+  every change (quickstart step 1; CI's `docker-alone` job). As first
+  written this asked that a person who did not write the docker family
+  do so using the guide alone; no such walk was made or recorded.
 - **SC-009**: No repository check requires the docker family to be present for the
   core to pass.
 - **SC-010**: On every change, `cs-image-system[docker]` installed from
   built packages into a clean environment validates a docker-only
   configuration and completes a dry run of it.
+  *Note, added 2026-11-28:* by the quickstart page's run now (FR-021's
+  note).
 - **SC-011**: On every change, in a clean environment holding only the
   two shared Terraform libraries and their declared dependencies, 100%
   of their tests run and pass with zero skipped; and no module of the
