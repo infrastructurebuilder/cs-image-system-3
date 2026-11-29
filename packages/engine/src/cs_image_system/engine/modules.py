@@ -17,7 +17,8 @@ This module is the one API over that declaration:
 - :func:`materialise_modules` copies them into a tree's modules directory
   and stamps every copy (:data:`STAMP_FILE`: the plugin, the release, the
   content hash) so a later materialisation refreshes only copies nobody
-  edited, refuses an edited one by name, and leaves alone a module the
+  edited -- another release's, or a module that has since moved to another
+  plugin -- refuses an edited one by name, and leaves alone a module the
   tree sources elsewhere (``config: module_sources``);
 - :func:`module_verdict` is that judgement of one copy, writing nothing,
   so a listing (``init-config --changes-since``) can say what a
@@ -62,7 +63,7 @@ class ModuleSource:
     """One installed terraform module: where the plugin's package keeps it."""
 
     name: str            # the module's directory name, what a `module` call names
-    namespace: str       # the owning plugin's namespace (`some-runtime`, `base`, ...)
+    namespace: str       # the owning plugin's namespace (`some-runtime`, `engine`, ...)
     distribution: str    # the distribution that declares it
     version: str         # that distribution's version
     path: Path           # the module directory inside the installed plugin
@@ -195,6 +196,7 @@ class ModulesReport:
     skipped: list[str] = field(default_factory=list)    # named in `config: module_sources`: never written
     notes: list[str] = field(default_factory=list)      # anything else worth a line
     reasons: dict[str, str] = field(default_factory=dict)   # module -> why it was refused
+    moved: dict[str, tuple[str, str]] = field(default_factory=dict)   # refreshed module -> (stamp's plugin, now)
 
     @property
     def ok(self) -> bool:
@@ -207,7 +209,12 @@ class ModulesReport:
         for name in self.written:
             out.append(f"{prefix}: {name}: written from the release")
         for name in self.refreshed:
-            out.append(f"{prefix}: {name}: refreshed -- the copy was another release's, unmodified")
+            if name in self.moved:
+                was, now = self.moved[name]
+                out.append(f"{prefix}: {name}: refreshed -- the module ships with {now} now (the copy's stamp "
+                           f"named {was}); its files are the same, unmodified")
+            else:
+                out.append(f"{prefix}: {name}: refreshed -- the copy was another release's, unmodified")
         for name in self.adopted:
             out.append(f"{prefix}: {name}: adopted -- an unstamped copy identical to the release's, now stamped")
         for name in self.kept:
@@ -227,11 +234,12 @@ def _copy_module(src: Path, dst: Path) -> None:
 
 #: A copy that is absent: a materialisation writes it whole.
 ABSENT = "absent"
-#: A stamped copy nobody edited, of another release's content: replaced whole.
+#: A stamped copy nobody edited, of another release's content, or whose stamp names another plugin than the
+#: one that ships the module now: replaced whole and stamped again.
 REFRESH = "refresh"
 #: An unstamped copy identical to the release's: stamped as it is.
 ADOPT = "adopt"
-#: A stamped copy nobody edited that is already the release's content.
+#: A stamped copy nobody edited that is already the release's content, stamped by the plugin that ships it.
 CURRENT = "current"
 #: A stamped copy whose content no longer matches its stamp: refused, ``force`` or not.
 EDITED = "edited"
@@ -241,14 +249,21 @@ UNSTAMPED = "unstamped"
 NOT_A_DIRECTORY = "not-a-directory"
 
 
-def module_verdict(copy: Path, release_hash: str) -> str:
+def module_verdict(copy: Path, release_hash: str, plugin: str | None = None) -> str:
     """What a materialisation makes of ``copy``, a module's directory in a
     tree, against the release's content (``release_hash``, the
     ``content_hash`` of the installed module), judged by the copy's stamp
     and writing nothing: one of :data:`ABSENT`, :data:`REFRESH`,
     :data:`ADOPT`, :data:`CURRENT`, :data:`EDITED`, :data:`UNSTAMPED`,
     :data:`NOT_A_DIRECTORY`. ``materialise_modules`` acts on it, and
-    ``init-config --changes-since`` reports it without acting."""
+    ``init-config --changes-since`` reports it without acting.
+
+    ``plugin`` is the namespace of the plugin that ships the module now. A
+    stamped copy nobody edited whose content is the release's is
+    :data:`REFRESH` when its stamp names another plugin: the module moved
+    (the engine took the kit's, specification 011), and the copy's stamp is
+    made true. An edited copy is decided first, so a move never costs an
+    edit. Without ``plugin``, such a copy is :data:`CURRENT`."""
     if not copy.exists():
         return ABSENT
     if not copy.is_dir():
@@ -258,7 +273,9 @@ def module_verdict(copy: Path, release_hash: str) -> str:
     if existing is not None:
         if existing.hash != current:
             return EDITED
-        return CURRENT if current == release_hash else REFRESH
+        if current != release_hash:
+            return REFRESH
+        return REFRESH if plugin is not None and existing.plugin != plugin else CURRENT
     # unstamped: a copy from a release that wrote no stamps, or the tree's own
     return ADOPT if current == release_hash else UNSTAMPED
 
@@ -298,8 +315,10 @@ def materialise_modules(dest: Path, *, force: bool = False, overrides: Iterable[
     (refreshed); present with a stamp whose hash is no longer the copy's
     (edited in the tree), it is refused, ``force`` or not; present without
     a stamp, identical content is stamped (adopted) and different content
-    is refused unless ``force`` replaces it. Nothing outside ``dest`` is
-    touched.
+    is refused unless ``force`` replaces it. A copy nobody edited whose
+    stamp names another plugin than the one that ships the module now is
+    refreshed too, its files the same, and the report says which plugin
+    its stamp named (``moved``). Nothing outside ``dest`` is touched.
     """
     report = ModulesReport()
     dest = Path(dest)
@@ -314,11 +333,14 @@ def materialise_modules(dest: Path, *, force: bool = False, overrides: Iterable[
             continue
         copy = dest / name
         stamp = Stamp(plugin=module.namespace, release=module.version, hash=content_hash(module.path))
-        verdict = module_verdict(copy, stamp.hash)
+        verdict = module_verdict(copy, stamp.hash, module.namespace)
         if verdict == ABSENT:
             _replace(module, copy, stamp)
             report.written.append(name)
         elif verdict == REFRESH:
+            existing = Stamp.read(copy / STAMP_FILE)
+            if existing is not None and existing.hash == stamp.hash and existing.plugin != stamp.plugin:
+                report.moved[name] = (existing.plugin, stamp.plugin)
             _replace(module, copy, stamp)
             report.refreshed.append(name)
         elif verdict == ADOPT:

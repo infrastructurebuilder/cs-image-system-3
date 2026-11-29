@@ -192,6 +192,20 @@ def test_a_module_another_release_wrote_and_nobody_edited_is_one_refresh_entry(t
     assert content_hash(copy) == content_hash(installed_modules()[copy.name].path)
 
 
+
+def test_a_module_that_moved_to_another_plugin_is_one_refresh_entry_and_edited_when_edited(tmp_path: Path):
+    """Specification 011: the release's files, a stamp naming the plugin that shipped the module before it
+    moved. The take reads this listing, so the copy is refreshed once and its stamp made true."""
+    previous, tree = _world(tmp_path)
+    entry, copy = _a_module(tree)
+    old = Stamp.read(copy / STAMP_FILE)
+    assert old is not None
+    Stamp(plugin="somewhere-else", release=old.release, hash=old.hash).write(copy / STAMP_FILE)
+    assert _porcelain(tree, previous) == (0, [(starters.CHANGE_REFRESH, entry)])
+    tf = sorted(copy.glob("*.tf"))[0]
+    tf.write_text(tf.read_text() + "# a local edit\n")
+    assert _porcelain(tree, previous) == (1, [(starters.CHANGE_EDITED, entry)])
+
 def test_a_module_edited_since_its_stamp_is_edited_and_exits_1(tmp_path: Path):
     previous, tree = _world(tmp_path)
     entry, copy = _a_module(tree)

@@ -695,7 +695,9 @@ def installed_module_files(base: str) -> dict[str, Path]:
 def _judge_modules(destination: Path, base: str, previous_tree: Path, report: ChangesReport) -> None:
     """Each installed module, one entry ``<base>/<module>/``, judged by its
     stamp as ``materialise_modules`` judges it (``module_verdict``): absent
-    is added; a stamped copy nobody edited of another release is refresh;
+    is added; a stamped copy nobody edited of another release is refresh,
+    and so is one whose module has moved to another plugin since its stamp
+    was written (its files the release's, its stamp naming the old plugin);
     one already the release's, or an unstamped copy identical to it, is
     unchanged; a stamped copy edited since, or something that is not a
     directory, is edited. An unstamped copy that differs is the previous
@@ -708,7 +710,7 @@ def _judge_modules(destination: Path, base: str, previous_tree: Path, report: Ch
             continue
         entry = f"{base}/{name}/"
         copy = destination / base / name
-        verdict = module_verdict(copy, content_hash(module.path))
+        verdict = module_verdict(copy, content_hash(module.path), module.namespace)
         if verdict == ABSENT:
             report.added.append(entry)
         elif verdict == REFRESH:

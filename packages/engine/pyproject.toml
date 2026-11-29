@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
     "cs-image-system-contract>=0.5,<0.6",
-    "cs-image-system-base==0.2.2",
+    "cs-image-system-base==0.2.3",
     "Jinja2>=3.1",
     "PyYAML>=6.0",
     "packaging>=26.2",
@@ -25,6 +25,16 @@ dependencies = [
 Repository = "https://github.com/infrastructurebuilder/cs-image-system-3"
 Documentation = "https://github.com/infrastructurebuilder/cs-image-system-3/blob/develop/docs/OPERATIONS.md"
 "Package README" = "https://github.com/infrastructurebuilder/cs-image-system-3/blob/develop/packages/engine/README.md"
+
+# the plugin the engine's loader loads first: the generic version checker every executable falls back
+# to, and the default storage mapping; its code is the engine's, so the engine declares it (spec 011)
+[project.entry-points."cs_image_system.plugins.base"]
+base_plugin = "cs_image_system.engine.init:initialize"
+
+# the terraform modules this package ships, as package data: the bootstrap's `bootstrap_github` (the
+# group is the contract's MODULES_ENTRY_POINT_GROUP; the value is <package>:<dirname>)
+[project.entry-points."cs_image_system.modules"]
+modules = "cs_image_system.engine:tfmodules"
 
 [build-system]
 requires = ["hatchling"]

@@ -244,7 +244,8 @@ starters' `tfmodules/`): `init-config` writes them from the release and
 written that way carries a stamp, `.csis-module` (the plugin, the
 release, a hash of the copy's content). A later refresh replaces only a
 copy whose content is still what its stamp says (an older release's,
-unmodified) and refuses, by name, a copy edited in the tree, whatever
+unmodified, or one whose stamp names a plugin that no longer ships the
+module) and refuses, by name, a copy edited in the tree, whatever
 the flags; a copy without a stamp is adopted when it is the release's
 content and refused otherwise (`--force` replaces it). To keep an edit
 past a refresh, name the module in `module_sources`, and the refresh

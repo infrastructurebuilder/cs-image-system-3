@@ -204,6 +204,18 @@ the release as one commit: `.csis-version` raised, `init-config --force`
 for the release-owned files, a `posix-local` group builder declared, and
 `posix: posix-local` on its Okta group builder.
 
+A release may also move a terraform module from one plugin to another
+without changing its files. The tree's copy then still names the old
+plugin in its stamp (`tfmodules/<module>/.csis-module`), and the take
+refreshes that copy once: the files stay as they are, the stamp names
+the plugin that ships the module now, and the take says
+`take: refresh tfmodules/<module>/` and commits it in its "Take"
+commit. Nothing is asked of you. The standing example is
+`bootstrap_github`, which the engine ships since specification 011,
+and the docker family's two modules, whose stamps named
+`docker-runtime` from before the docker packages became one. A copy
+you edited stops the take by name, as any edited module does.
+
 ### 1.2 Tools and their floors
 
 The configuration pins the tools it expects in `cfg/executables.yml`

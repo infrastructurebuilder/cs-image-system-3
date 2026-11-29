@@ -599,7 +599,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-base"
-version = "0.2.2"
+version = "0.2.3"
 source = { editable = "packages/base" }
 dependencies = [
     { name = "age" },
@@ -639,7 +639,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-contract"
-version = "0.5.2"
+version = "0.5.3"
 source = { editable = "packages/contract" }
 dependencies = [
     { name = "packaging" },

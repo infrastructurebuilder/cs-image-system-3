@@ -251,7 +251,7 @@ class's canonical name, and has a qualified form, `<namespace>/<name>`
 (`tf-ebs-instance/tofu`). A plugin inherits its namespace from its
 distribution name with the `cs-image-system-` prefix and the `-plugin`
 suffix dropped (`aws-runtime`, `okta-opa`, `contract-example`; the
-core's own registrations carry `base`), or names one in its metadata; a
+plugin the engine loads first registers under `engine`), or names one in its metadata; a
 plugin with neither is refused when it is discovered. A namespace is not
 something a tree has to write: a bare `type:` word resolves while one
 class answers to it, whatever plugins carry it, and the qualified form is

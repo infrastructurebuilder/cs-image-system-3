@@ -30,8 +30,11 @@ EXPECTED = {
     # the docker package is one distribution (cs-image-system-docker-plugin), and a module's namespace is
     # its distribution's; the package's REGISTRATIONS keep the namespaces docker-runtime and tf-docker
     "docker": {"docker_container", "docker_volume"},
-    "base": {"bootstrap_github"},
+    "engine": {"bootstrap_github"},                      # the engine's bootstrap module, shipped by the engine (spec 011)
 }
+#: the content hash of `bootstrap_github` as every tree's stamp of it carries: the move to the engine
+#: (specification 011) changed where it ships, never its files
+BOOTSTRAP_GITHUB_HASH = "sha256:88a02015d96db7965f395d10dac820d172748bdddae42f073c6a8088a84e9634"
 # every module the installed plugins ship
 TOTAL = sum(len(names) for names in EXPECTED.values())
 
@@ -58,6 +61,14 @@ def test_every_entry_point_value_resolves_to_an_existing_directory():
         from importlib.resources import files
         assert Path(str(files(package) / dirname)).is_dir(), ep.value
 
+
+
+def test_the_bootstrap_module_ships_once_and_from_the_engine():
+    """Specification 011, FR-002 and FR-007: `bootstrap_github` is listed once, from the engine, under the
+    engine's namespace, with the content trees' stamps already carry."""
+    source = m.installed_modules()["bootstrap_github"]
+    assert (source.distribution, source.namespace) == ("cs-image-system-engine", "engine")
+    assert m.content_hash(source.path) == BOOTSTRAP_GITHUB_HASH
 
 def test_a_module_two_distributions_ship_is_refused_naming_both(tmp_path: Path, monkeypatch):
     (tmp_path / "pkg_a" / "mods" / "shared").mkdir(parents=True)
@@ -176,6 +187,54 @@ def test_an_unmodified_copy_of_an_older_release_is_refreshed(tmp_path: Path):
     assert (copy / "main.tf").read_bytes() == (m.installed_modules()["docker_volume"].path / "main.tf").read_bytes()
     assert _stamp(copy).hash == m.content_hash(copy)
 
+
+
+def _as_another_plugin_shipped_it(copy: Path, plugin: str = "somewhere-else") -> m.Stamp:
+    """The copy left as written, its stamp naming another plugin: a module that moved since the tree took it."""
+    old = _stamp(copy)
+    moved = m.Stamp(plugin=plugin, release="0.0.1", hash=old.hash)
+    moved.write(copy / m.STAMP_FILE)
+    return moved
+
+
+def test_an_unedited_copy_whose_stamp_names_another_plugin_is_refreshed(tmp_path: Path):
+    """Specification 011, FR-004: the module moved to another plugin, its files did not. Judged with the plugin
+    that ships it now, the copy is to be refreshed; judged without one, as before, it is current. An edit is
+    decided first, so a moved module never costs an edit."""
+    dest = tmp_path / "tfmodules"
+    m.materialise_modules(dest)
+    copy = dest / "docker_volume"
+    shipped = m.installed_modules()["docker_volume"]
+    release_hash = m.content_hash(shipped.path)
+    _as_another_plugin_shipped_it(copy)
+    assert m.module_verdict(copy, release_hash, shipped.namespace) == m.REFRESH
+    assert m.module_verdict(copy, release_hash, "somewhere-else") == m.CURRENT
+    assert m.module_verdict(copy, release_hash) == m.CURRENT
+    (copy / "main.tf").write_text("# the team's edit\n")
+    assert m.module_verdict(copy, release_hash, shipped.namespace) == m.EDITED
+
+
+def test_a_moved_modules_copy_is_restamped_its_files_untouched_and_the_report_names_both_plugins(tmp_path: Path):
+    dest = tmp_path / "tfmodules"
+    m.materialise_modules(dest)
+    copy = dest / "docker_volume"
+    shipped = m.installed_modules()["docker_volume"]
+    before = {f.name: f.read_bytes() for f in copy.iterdir() if f.name != m.STAMP_FILE}
+    _as_another_plugin_shipped_it(copy)
+    report = m.materialise_modules(dest)
+    assert report.ok and report.refreshed == ["docker_volume"]
+    assert {f.name: f.read_bytes() for f in copy.iterdir() if f.name != m.STAMP_FILE} == before
+    assert _stamp(copy) == m.Stamp(plugin=shipped.namespace, release=shipped.version, hash=m.content_hash(copy))
+    line = next(x for x in report.lines() if x.startswith("modules: docker_volume:"))
+    assert shipped.namespace in line and "somewhere-else" in line
+    # an edited copy stamped by another plugin is refused, force or not; a named one is never touched
+    _as_another_plugin_shipped_it(copy)
+    (copy / "main.tf").write_text("# the team's edit\n")
+    for force in (False, True):
+        assert m.materialise_modules(dest, force=force).refused == ["docker_volume"]
+    stamp = (copy / m.STAMP_FILE).read_text()
+    skipped = m.materialise_modules(dest, overrides=["docker_volume"])
+    assert skipped.skipped == ["docker_volume"] and (copy / m.STAMP_FILE).read_text() == stamp
 
 def test_an_edited_copy_survives_a_refresh_and_is_named_even_with_force(tmp_path: Path):
     dest = tmp_path / "tfmodules"

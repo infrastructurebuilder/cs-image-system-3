@@ -51,17 +51,15 @@ depends on no sibling), `PyYAML`, `age`, `packaging`, `pydantic` and
 version specifiers; `age` is the library behind every `ENC[age:...]`
 value.
 
-The package declares two entry points. The plugin entry point
-`cs_image_system.plugins.base` (`cs_image_system.engine.init:initialize`)
-injects the `StorageMapping` item model as the default
-`STORAGE_MAPPING_ITEM_MODEL` and registers `GenericVersionChecker`, the
-version checker every executable of the default type `executable` falls
-back to; its function is the engine's, since only the engine's loader
-calls it, and the declaration stays here so that the registrations carry
-the namespace `base`. The modules entry point `cs_image_system.modules`
-(`cs_image_system.base:tfmodules`) names the terraform modules this
-package ships as package data ([The terraform
-modules](../engine/README.md#the-terraform-modules)).
+The package declares one entry point, its public surface
+(`cs_image_system.sdk`, `cs_image_system.base.surface`), and nothing
+else: every entry point it declares names its own code, and
+`just test-kit-alone` holds that in an environment holding the kit and
+only what it declares. The plugin the engine loads first (the default
+`StorageMapping` item model and `GenericVersionChecker`, the checker an
+executable of the default type `executable` falls back to) and the
+terraform module the engine's bootstrap uses are the engine's, and the
+engine declares them ([its entry points](../engine/README.md#entry-points)).
 
 ## Contents
 
@@ -292,9 +290,9 @@ under, the namespace of the plugin that registered it and the class's
 canonical name (`csis_name`). The namespace comes from the loader, which
 derives it from the plugin's distribution name with the `cs-image-system-`
 prefix and the `-plugin` suffix dropped (`aws-runtime`, `tf-ebs-instance`,
-`okta-opa`, `contract-example`; the core's own registrations through its
-`base` entry point, the generic version checker and the storage mapping,
-carry `base`), unless the plugin's metadata names a `namespace` of its
+`okta-opa`, `contract-example`; the plugin the engine loads first,
+declared by the engine, registers the generic version checker and the
+storage mapping under `engine`), unless the plugin's metadata names a `namespace` of its
 own; a plugin with no distribution and no field is refused at discovery
 and skipped.
 The reasoning is in [the stage index](../../docs/CHANGES.md#s131).

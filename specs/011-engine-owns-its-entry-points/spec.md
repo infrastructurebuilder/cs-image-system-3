@@ -2,11 +2,11 @@
 
 **Feature Directory**: `specs/011-engine-owns-its-entry-points`
 
-**Feature Branch**: `feature/011-engine-owns-its-entry-points` (to be created from `develop` when planning starts)
+**Feature Branch**: `feature/011-engine-owns-its-entry-points` (created 2026-11-28)
 
 **Created**: 2026-11-22
 
-**Status**: Clarified, 2026-11-22; not yet planned.
+**Status**: Merged, 2026-11-29: implemented on `feature/011-engine-owns-its-entry-points` and squash-merged into `develop`, the branch kept; `just test` passed, the kit alone among the isolated runs; converged 2026-11-29 after the tasks its run appended (T037 to T040) were done. Not yet complete under the definition of done: the release that carries it (T035) and the reference configuration's take (T036) are the operator's. Records are in [tasks.md](tasks.md).
 
 **Input**: User description: "Base's two entry points move to the engine (REMINDERS.md, raised after the release that followed stage 113's; 0.1.11 and 0.1.12 have both gone out and the entry points are still in packages/base/pyproject.toml). Stage 113 split base into a kit and an engine and kept in the kit's pyproject.toml the two entry points that name engine modules: the base plugin (cs_image_system.plugins.base, cs_image_system.engine.init:initialize) and the terraform module directory (cs_image_system.modules, cs_image_system.base:tfmodules, which holds the bootstrap's bootstrap_github). That kept every .csis-module stamp's plugin: at base, so no tree's module copies changed at that release. The cleaner form moves both to the engine's distribution; the module entry's namespace then becomes engine, every stamp changes, and every tree refreshes its modules at its next take, which the take now does by itself (stage 112). Plan it as a stage of its own."
 
@@ -43,8 +43,11 @@ and the move is overdue.
 Moving the module directory changes the name the modules are stamped
 with. Every tree's copy of the bootstrap module says which plugin it
 came from (`plugin: base` today, `plugin: engine` after). Since stage
-112, a tree's take of a new release refreshes unedited module copies by
-itself, so the change reaches every tree with no hand edit.
+112, a tree's take of a new release refreshes the unedited module copies
+that release changed. This module's content does not change, so the take
+learns one more case: an unedited copy whose stamp names another plugin
+than the one that ships the module now is refreshed too. The change then
+reaches every tree with no hand edit.
 
 ## Clarifications
 
@@ -55,6 +58,20 @@ itself, so the change reaches every tree with no hand edit.
   Validation refuses it, with a message naming the new form
   (`engine/<word>`) and the bare word; no alias is kept, since no tree
   writes the old form today
+
+### Session 2026-11-28 (planning)
+
+- Q: Research found that a take re-stamps only a copy whose content the
+  release changed, and that a take adds any shipped module a tree lacks.
+  The specification said otherwise in three places. → A: its words are
+  corrected ("Why", the second edge case, the first assumption). The
+  take gains one case, a module that moved to another plugin; nothing
+  else changes (plan, decision D3)
+- Q: That case also re-stamps the docker family's two modules, whose
+  stamps name `docker-runtime` from before its two packages became one,
+  and a tree's take then rewrites three stamps, not one. → A: kept
+  general, with no table of moved modules; SC-003 says so (found while
+  implementing, 2026-11-29)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -89,7 +106,8 @@ every entry point it declares loads, and none names the engine.
 
 An operator or an adopting team takes the release that carries the move.
 Their tree's copy of the bootstrap module is refreshed by the take, its
-stamp now naming the engine, and nothing else in the tree changes.
+stamp now naming the engine; the only other change is any other module
+stamp that names a plugin no longer shipping its module (SC-003).
 
 **Why this priority**: the move must cost a tree nothing; a take that
 stopped on the module, or refused it as edited, would.
@@ -145,7 +163,8 @@ move.
 - A tree that took a release before stage 113 and never since holds a
   stamp from an older release; the take refreshes it the same way.
 - A tree whose module directory holds no copy of `bootstrap_github`
-  (one that never bootstrapped GitHub) gains none it did not have.
+  gains one at its take, as it gains any module an installed plugin
+  ships that it lacks; the move changes nothing about that.
 - A copy whose stamp names `base` but whose content no release shipped is
   an edited copy, refused by name, as today.
 - The kit's version moves by its third number for the removal of its
@@ -214,14 +233,16 @@ move.
   is green afterwards.
 - **SC-003**: The shared fixture's emission is byte-identical before and
   after the move, every file of the shared golden, and the reference's
-  likewise but for the one module stamp.
+  likewise; in the reference's tree only module stamps change, those
+  whose plugin is no longer the one that ships the module.
 - **SC-004**: Zero plugins written against the published kit need a
   change.
 
 ## Assumptions
 
-- Stage 112's take refreshes unedited module copies by itself; the move
-  relies on it and does not change it.
+- Stage 112's take refreshes the unedited module copies a release
+  changed; the move relies on it and adds one case to it, a copy whose
+  module moved to another plugin (plan, research R3).
 - No tree today writes a base plugin word in its qualified form (the
   reference configuration writes none); one that does is refused with
   the new form named (FR-006).

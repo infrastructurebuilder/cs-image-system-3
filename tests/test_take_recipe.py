@@ -200,6 +200,18 @@ def test_a_release_whose_changes_are_all_safe_is_refreshed_committed_and_recorde
     assert world.pushed("refs/heads/develop") == 1 and world.pushed("refs/heads/main") == 0
 
 
+
+def test_a_module_listed_alone_is_refreshed_committed_and_named_and_nothing_else_changes(world: World):
+    """Specification 011: a module that moved to another plugin is listed alone, and its refresh rewrites
+    only its stamp. The take keeps that path, commits it, names it, and puts back what it did not list."""
+    done = world.take("0.1.6", STUB_PORCELAIN="refresh tfmodules/m/\n",
+                      STUB_FORCE_WRITES="tfmodules/m/.csis-module README.md")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "take: refresh tfmodules/m/" in done.stdout
+    committed = set(_git(world.tree, "show", "--name-only", "--format=", "HEAD~1").splitlines())
+    assert committed == {"tfmodules/m/.csis-module", ".csis-version"}
+    assert (world.tree / "README.md").read_text() == "a tree\n"
+
 def test_a_failed_record_leaves_the_take_commit_unpushed_and_names_the_finish(world: World):
     done = world.take("0.1.7.dev1", STUB_VERSION="0.1.7.dev1", STUB_RECORD_RC="1")
     assert done.returncode == 1

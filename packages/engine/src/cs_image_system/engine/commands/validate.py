@@ -86,12 +86,35 @@ def version_checker_for(exe: ExecutableModel, reg: registry.Registry) -> type[Ab
     return None
 
 
+
+def _unregistered_checker(word: str, reg: registry.Registry) -> str:
+    """The one line for a qualified executable type no plugin registers a version checker under: the form
+    the bare word IS registered under, read from the registry (never a table of moved names), and the bare
+    word itself, which always works when one plugin answers to it."""
+    bare = registry.bare_name(word)
+    found = reg.get_model(VCT.VERSION_CHECKER, bare)
+    if found is None:
+        return (f"type {word!r} names no version checker: no installed plugin registers one under it, nor "
+                f"under the bare word {bare!r} (cfg/executables.yml)")
+    qualified = f"{reg.namespace_of_class(found)}{registry.NAMESPACE_SEPARATOR}{bare}"
+    return (f"type {word!r} names no version checker: no installed plugin registers one under it; write "
+            f"{qualified!r} or the bare word {bare!r} (cfg/executables.yml)")
+
 def check_single_version(exe: ExecutableModel, reg: registry.Registry, verbose: bool = False,
                          checked: list[str] | None = None) -> list[Exception]:
     """One declared executable: its binary must exist (an absolute path, or a
     name on PATH) and, when it declares a `version`, the version its checker
     (the one ``reg`` holds for it) reads must satisfy the requirement. Every
-    failure names the tool."""
+    failure names the tool. A qualified type no plugin registers a checker
+    under is refused first, before the name's own checker and the binary are
+    asked: the form names nothing, whatever the tool is called."""
+    if registry.NAMESPACE_SEPARATOR in exe.type_ and reg.get_model(VCT.VERSION_CHECKER, exe.type_) is None:
+        # the tree wrote a form that names nothing (the old `base/executable`, the base plugin being the
+        # engine's since specification 011). Refused, naming the form the bare word is registered under;
+        # no alias is kept.
+        msg = f"{exe.name}: {_unregistered_checker(exe.type_, reg)}"
+        log.error(f"   - {msg}")
+        return [Exception(msg)]
     binary = exe.binary or exe.name
     if shutil.which(binary) is None:
         # the remedy names the one place that says where every tool comes from, never a tool's vendor
@@ -101,7 +124,7 @@ def check_single_version(exe: ExecutableModel, reg: registry.Registry, verbose: 
         log.error(f"   - {msg}")
         return [Exception(msg)]
     cc = version_checker_for(exe, reg)
-    if cc is None:  # pragma: no cover - base registers the generic checker under the default type
+    if cc is None:  # pragma: no cover - the engine's base plugin registers the generic checker under the default type
         log.info(f"{exe.name}: no version checker under name {exe.name!r} or type {exe.type_!r}; version unchecked")
         return []
     vc: AbstractVersionChecker = cc()

@@ -7,7 +7,7 @@ name: CI
 # Every command is a `just` target, so CI and a developer's shell run the same
 # thing. `verify` is the acceptance bar and needs neither
 # configuration nor credentials; `core-alone` runs the core's own tests with
-# no provider installed, `terraform-alone` the two terraform libraries' own
+# no provider installed, then the kit alone, `terraform-alone` the two terraform libraries' own
 # tests with nothing but themselves and `docker-alone` the docker family's own
 # tests in an environment that holds only that package; `quickstart` runs the
 # quickstart page's own commands on a clean machine; `live` proves the system against real clouds
@@ -65,9 +65,10 @@ jobs:
   core-alone:
     # The core proves itself with no provider: the tests of the contract, the
     # kit, the engine, the command line and the always-installed plugins, in an
-    # empty environment that holds a plain install with no extras. Every push
-    # and PR; no condition, no credentials, no daemon. The recipe fails when no
-    # test was collected or any was skipped.
+    # empty environment that holds a plain install with no extras; then the kit
+    # alone, as a plugin author installs it, every entry point it declares its
+    # own. Every push and PR; no condition, no credentials, no daemon. Each
+    # recipe fails when no test was collected or any was skipped.
     runs-on: ubuntu-24.04
     container:
       image: ${{ vars.CSIS_RUNNER_IMAGE || 'ghcr.io/infrastructurebuilder/csis-ci:alma10-20261016.4' }}
@@ -83,6 +84,9 @@ jobs:
 
       - name: The core alone
         run: just test-core
+
+      - name: The kit alone
+        run: just test-kit-alone
 
   terraform-alone:
     # The two shared terraform libraries prove themselves alone: their own
