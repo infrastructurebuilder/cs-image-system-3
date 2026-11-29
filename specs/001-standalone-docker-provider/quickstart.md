@@ -28,14 +28,14 @@ are estimates.
 
 | Step | Proves | Spec |
 | --- | --- | --- |
-| 1 | The docker family alone, in place, from a copy, at both ends of its SDK ranges | Story 1; FR-001 to FR-003, FR-012 to FR-014; SC-001, SC-003, SC-004, SC-005 |
+| 1 | The docker family alone, in place, from a copy, at both ends of its SDK ranges | Story 1; FR-001 to FR-003, FR-012 to FR-014; SC-001, SC-003, SC-004, SC-005, SC-008 (as amended) |
 | 2 | The docker family's golden agrees with the shared golden | FR-015, FR-025; SC-003 |
 | 3 | The core alone | Story 2; FR-005, FR-006; SC-002, SC-009 |
 | 4 | The shared Terraform libraries alone | FR-026; SC-011 |
 | 5 | The local bar: every suite, the surface rule, the interference cases | Stories 3 and 4; FR-007 to FR-011, FR-016 to FR-020; SC-006 |
 | 6 | The usual install delivers docker | FR-021; SC-010 |
 | 7 | Nothing moved for the reference or the starter | FR-022; SC-007 |
-| 8 | The guide, and the statements corrected | Story 5; FR-023; SC-008 |
+| 8 | The guide, and the statements corrected | Story 5; FR-023 |
 | 9 | The release bar | all |
 
 ## Step 1: the docker family alone
@@ -231,10 +231,10 @@ grep -rn "contract alone" --include='*.md' --include='*.toml' --include='*.py' \
 
 Expect the single line `searched`.
 
-Then the reading test of Story 5: a person who did not write the
-docker family opens `docs/WRITING_A_PROVIDER.md`, follows it, and
-arrives at step 1's command passing. The guide is written by this
-feature, so the path is not a link yet.
+The reading test of Story 5 (a person who did not write the docker
+family follows [the guide](../../docs/WRITING_A_PROVIDER.md) to step 1's
+command passing) was not walked: SC-008 was amended on 2026-11-28 to the
+recipe itself, which step 1 proves.
 
 ## Step 9: the release bar
 
