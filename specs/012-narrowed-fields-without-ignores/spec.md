@@ -2,7 +2,7 @@
 
 **Feature Directory**: `specs/012-narrowed-fields-without-ignores`
 
-**Feature Branch**: `feature/012-narrowed-fields-without-ignores` (to be created from `develop` when planning starts)
+**Feature Branch**: `feature/012-narrowed-fields-without-ignores` (to be created from `develop` when implementation starts)
 
 **Created**: 2026-11-22
 
@@ -215,7 +215,7 @@ that repository is changed by this specification.
   absent, and an explicitly empty description MUST be accepted as no
   description.
 - **FR-007**: The kit's and the Terraform library's versions MUST move by
-  their version rule for the change, and their surface baselines with
+  their third number for the change, and their surface baselines with
   them; a plugin at the low end of their range MUST pass its own tests.
 - **FR-008**: This specification MUST NOT change a family released
   from its own repository; its records MUST name each family that still
@@ -245,8 +245,8 @@ that repository is changed by this specification.
   in this repository (six today), with the type check at zero errors.
 - **SC-002**: Every unknown key under a narrowed field is still refused
   at load, in every case the tests hold today.
-- **SC-003**: The shared fixture's emission is byte-identical (117 of 117
-  files).
+- **SC-003**: The shared fixture's emission is byte-identical, every file
+  of the shared golden.
 - **SC-004**: Zero plugins written against the published kit need a
   change.
 
@@ -256,8 +256,8 @@ that repository is changed by this specification.
   the generic form was probed in that mode. A stricter mode might ask an
   unparametrized subclass for its type argument; that is not this
   specification's concern.
-- The order of work is the operator's (specification 008, then 003, then
-  007, with 006, 002, 009 and others fitting between); if this lands
+- The order of work is the operator's. The AWS family is still in this
+  repository (specification 007 has not moved it), so if this lands
   before 007, the AWS family's four exceptions are removed here, before
   the family moves.
 - The release that carries it is the next one after it merges.
