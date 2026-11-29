@@ -244,6 +244,9 @@ Checked by grep for `pyright: ignore`, `variable-override` and
   merges, the change rides that number. Otherwise it takes
   `just sdk-bump kit last` and `just sdk-bump terraform last`.
   `scripts/own-versions-current` is the check at the release.
+  *Note, added 2026-11-29:* the kit is now 0.2.3 and released (in
+  0.1.14.dev1), and the Terraform line's 0.2.2 is on TestPyPI, so both
+  move by their third number.
 - `aws-runtime-plugin` and `tf-ebs-instance-plugin` pin the SDK exactly
   (`==`). `sdk-bump` moves those pins.
 - `docker-plugin` takes the SDK by range (`>=0.2,<0.3`). Its volume

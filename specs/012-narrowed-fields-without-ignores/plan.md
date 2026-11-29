@@ -19,8 +19,10 @@ argument keeps the general class and its default. The research is in
 [research.md](research.md) R2 and R3, and the form is in
 [contracts/narrowed-field-form.md](contracts/narrowed-field-form.md).
 
-Probed on `develop` (`770ef2d8`) in a scratch worktree with the
-form applied: pyright analyzed 557 files and reported 0 errors. The
+Probed on `develop` (`770ef2d8`, 2026-11-24) in a scratch worktree with the
+form applied (specifications 002, 011 and 013 have changed the tree
+since, though not the files the probe touched; the probe is re-run
+before the work relies on it): pyright analyzed 557 files and reported 0 errors. The
 loader's refusal of unknown keys is unchanged, the golden passed, and
 the affected plugins' tests passed. One more change is needed to keep
 the patch-only rule. The SDK's surface record writes a field typed by
@@ -114,7 +116,9 @@ can be rejected: covariance on a mutable field.
 
 ### Budget (Principle VII)
 
-Measured on `develop` at `770ef2d8` on 2026-11-24:
+Measured on `develop` at `770ef2d8` on 2026-11-24 (stale since: the
+"Today" column is re-measured when the work starts, by the same method;
+on 2026-11-29 `develop` had 51,120 source lines and 2,562 tests):
 
 - source lines: `*.py` under `packages/*/src` and `src`;
 - test lines: tracked `*.py` under `tests` and `packages/*/tests`,
@@ -128,7 +132,7 @@ Measured on `develop` at `770ef2d8` on 2026-11-24:
 | Test lines | 44,395 | +60 to +120 | refusal and default cases per narrowed field and for an unparametrized runtime (about 50); the record's two rules (about 30); a second-level narrowing case (about 15) |
 | Tests | 2,496 | +5 to +9 | one or more per scenario of stories 1 and 2, the record's two rules, and the edge cases with behaviour |
 | Contract protocol members | 0 changed | 0 | the contract does not change |
-| Golden files | 117 shared, core unchanged | 117, unchanged | nothing moves |
+| Golden files | the shared golden and the core's | unchanged | nothing moves |
 | Justfile targets | n/a | +1 | `typecheck-path` (D4) |
 
 ### Statements this change makes false (Principle X)
@@ -157,9 +161,9 @@ These are corrected in the same work (research R6):
   `REMINDERS.md` keeps one line. SC-001 reads "one remains".
 - **D2. The release that carries it.** The default is the next one
   after this merges (the spec's assumption). Before 1.0 that is a
-  TestPyPI release (spec 013's rule). The kit and the Terraform line
-  ride their current numbers (0.2.2) if those are still unreleased at
-  the merge. Otherwise each takes `just sdk-bump <line> last`
+  TestPyPI release (spec 013's rule). The kit (0.2.3) and the
+  Terraform line (0.2.2) are both released, so each moves by its third
+  number: `just sdk-bump kit last` and `just sdk-bump terraform last`
   (research R7). The docker plugin's lower bounds rise to that number.
   **YOUR DECISION at "do 012"**: release with the next release
   (default), or cut one for this.
