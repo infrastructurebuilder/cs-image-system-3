@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-22
 
-**Status**: Planned 2026-11-24 ([plan](plan.md))
+**Status**: Tasks ready, 2026-11-29 ([tasks.md](tasks.md)); planned 2026-11-24 ([plan](plan.md)); nothing is implemented yet
 
 **Input**: User description: "Create a spec to deal with the pyright ignores. Take a new look at the code to see if there is a simple solution, but still move it to a spec. Ask questions where relevant." (REMINDERS.md, Before 1.0, \"The nine variable-override ignores\", the operator 2026-11-12 at hygiene bundle XXV item 5: nine pydantic fields carry `# pyright: ignore[reportIncompatibleVariableOverride]` where a subclass narrows a field's type on purpose; keep them, or make the base models generic over the field's type so that no ignore is needed.)
 
