@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-22
 
-**Status**: Draft
+**Status**: Clarified, 2026-11-22; not yet planned.
 
 **Input**: User description: "Base's two entry points move to the engine (REMINDERS.md, raised after the release that followed stage 113's; 0.1.11 and 0.1.12 have both gone out and the entry points are still in packages/base/pyproject.toml). Stage 113 split base into a kit and an engine and kept in the kit's pyproject.toml the two entry points that name engine modules: the base plugin (cs_image_system.plugins.base, cs_image_system.engine.init:initialize) and the terraform module directory (cs_image_system.modules, cs_image_system.base:tfmodules, which holds the bootstrap's bootstrap_github). That kept every .csis-module stamp's plugin: at base, so no tree's module copies changed at that release. The cleaner form moves both to the engine's distribution; the module entry's namespace then becomes engine, every stamp changes, and every tree refreshes its modules at its next take, which the take now does by itself (stage 112). Plan it as a stage of its own."
 
@@ -148,9 +148,9 @@ move.
   (one that never bootstrapped GitHub) gains none it did not have.
 - A copy whose stamp names `base` but whose content no release shipped is
   an edited copy, refused by name, as today.
-- The kit's version moves for the removal of its declarations; a plugin
-  written against the kit, which never used those declarations, keeps
-  working.
+- The kit's version moves by its third number for the removal of its
+  declarations; a plugin written against the kit, which never used
+  those declarations, keeps working.
 - An install that holds an older kit beside a newer engine (or the
   reverse) never finds the base plugin or the module twice, nor zero
   times.
@@ -178,11 +178,11 @@ move.
 - **FR-006**: A base plugin word written in its old qualified form
   (`base/<word>`) MUST fail validation with a message naming the new form
   (`engine/<word>`) and the bare word; no alias is kept.
-- **FR-007**: No install MUST find the base plugin, or any module, twice
-  or not at all, whatever the kit's and the engine's versions within the
-  ranges the system allows.
-- **FR-008**: The kit's version MUST move by the kit's version rule for
-  the removal, and the engine's with it; the release that carries the
+- **FR-007**: An install that holds the engine MUST find the base plugin
+  and each module exactly once; an install of the kit alone finds none
+  (FR-001).
+- **FR-008**: The kit's version MUST move by its third number for the
+  removal, and the engine's with it; the release that carries the
   move MUST say, in its notes, that every tree's bootstrap module stamp
   changes at the take and that nothing need be done by hand.
 - **FR-009**: Every statement in this repository's documentation that the
@@ -208,12 +208,13 @@ move.
 
 - **SC-001**: The kit installed alone declares zero entry points that
   name code outside it.
-- **SC-002**: Every tree that takes the release refreshes its bootstrap
-  module copy with zero hand edits, and the reference configuration's
-  drift check is green after its take.
+- **SC-002**: A tree holding an unedited copy stamped `plugin: base`
+  takes the release with zero hand edits: shown by a test over a fixture
+  tree, and by the reference configuration's own take, whose drift check
+  is green afterwards.
 - **SC-003**: The shared fixture's emission is byte-identical before and
-  after the move (117 of 117 files), and the reference's likewise but for
-  the one module stamp.
+  after the move, every file of the shared golden, and the reference's
+  likewise but for the one module stamp.
 - **SC-004**: Zero plugins written against the published kit need a
   change.
 
@@ -224,9 +225,8 @@ move.
 - No tree today writes a base plugin word in its qualified form (the
   reference configuration writes none); one that does is refused with
   the new form named (FR-006).
-- The release that carries it is the one batched for specifications 002,
-  003 and 006 if this merges before it is cut; otherwise the next one.
+- The release that carries it is the first one cut after this merges.
 - The families released from their own repositories (the Google Cloud
-  family, and the AWS family and Okta plugin once specifications 007 and
-  008 move them) declare no module or plugin under the kit's name, and
+  family and the Okta plugin today; the AWS family once specification
+  007 moves it) declare no module or plugin under the kit's name, and
   need no change.
