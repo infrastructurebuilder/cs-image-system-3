@@ -115,6 +115,32 @@ def test_the_fixture_declares_a_checked_requirement_for_every_tool(plugins):
     assert referenced <= {e["name"] for e in entries}, referenced
 
 
+
+def test_a_qualified_type_no_plugin_registers_a_checker_under_is_refused_naming_the_registered_form(plugins, tmp_path):
+    """Specification 011, FR-006: the base plugin is the engine's, so its generic checker is `engine/executable`.
+    The old form, `base/executable`, names nothing: it fails validation for that tool, and the line carries the
+    form the bare word is registered under and the bare word. No alias is kept. A bare word keeps today's rule."""
+    from cs_image_system.base.models.executable import ExecutableModel
+    from cs_image_system.engine.commands.validate import check_single_version, version_checker_for
+    jq = _fake(tmp_path, "jq", "jq-1.8.2")
+    assert version_checker_for(ExecutableModel(name="jq", type_="engine/executable"), plugins) is not None
+    assert check_single_version(ExecutableModel(name="jq", type_="engine/executable", binary=jq, version=">=1.7"),
+                                plugins) == []
+    (error,) = check_single_version(ExecutableModel(name="jq", type_="base/executable", binary=jq, version=">=1.7"),
+                                    plugins)
+    assert "base/executable" in str(error) and "engine/executable" in str(error)
+    assert "jq" in str(error) and "'executable'" in str(error)
+    assert check_single_version(ExecutableModel(name="jq", type_="executable", binary=jq, version=">=1.7"), plugins) == []
+    (nobody,) = check_single_version(ExecutableModel(name="jq", type_="nobody/no-such-checker", binary=jq), plugins)
+    assert "nobody/no-such-checker" in str(nobody) and "no-such-checker" in str(nobody)
+    # a tool with a checker of its own is refused the same, and so is one whose binary is absent: the form is
+    # judged before the name and the binary
+    bash = _fake(tmp_path, "bash", "GNU bash, version 5.3.15(1)-release")
+    (own,) = check_single_version(ExecutableModel(name="bash", type_="base/executable", binary=bash), plugins)
+    assert "engine/executable" in str(own)
+    (absent,) = check_single_version(ExecutableModel(name="jq", type_="base/executable", binary="/nowhere/jq"), plugins)
+    assert "engine/executable" in str(absent)
+
 def test_validate_says_what_it_cannot_check_once_as_information(caplog):
     """A provider without an executable is information, not a warning apiece
     (the tools themselves are version-checked)."""

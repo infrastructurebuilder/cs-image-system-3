@@ -101,8 +101,9 @@ grep '^plugin:' tfmodules/bootstrap_github/.csis-module
 ```
 
 Expect the take to have printed
-`take: refresh tfmodules/bootstrap_github/`, and the last line to read
-`plugin: engine`.
+`take: refresh tfmodules/bootstrap_github/` (and the same for
+`docker_container` and `docker_volume`, whose stamps named
+`docker-runtime`), and the last line to read `plugin: engine`.
 
 ```sh
 # step 7 -- box 2 of 2 -- v1

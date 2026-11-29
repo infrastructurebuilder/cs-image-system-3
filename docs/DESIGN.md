@@ -1172,11 +1172,12 @@ family is, is held instead to the kit's declared surface);
 package to its set, and `tests/test_contract.py` holds the direction
 (the kit imports nothing of the engine, no plugin imports the engine).
 So a runtime installs with the contract and the kit alone, and the
-engine depends on the kit, never the reverse. The kit's own plugin entry
-point (`cs_image_system.plugins.base`) names the engine's `init`, which
-only the engine's loader calls; it stays declared in the kit so its
-registrations carry the namespace `base`, and so does the modules entry
-point, so a materialised module's stamp still names `base`. The CLI
+engine depends on the kit, never the reverse. The plugin the engine's
+loader loads first (`cs_image_system.plugins.base`, the engine's `init`)
+and the terraform module its bootstrap uses are declared by the engine,
+whose code and data they are: their registrations carry the namespace
+`engine`, and so does a materialised module's stamp. The kit declares
+only its surface. The CLI
 host (`system`) and the umbrella depend on the engine.
 The same direction holds among the plugins themselves: a terraform
 root's provider-neutral machinery (the workspace, its variables, the

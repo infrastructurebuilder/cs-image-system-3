@@ -163,8 +163,10 @@ def test_the_installed_roots_resolve_the_checker_by_the_bare_word():
     # the installed instance-builder word is one root's alone, so bare and qualified agree
     aws_root = reg.get_model(VCT.INSTANCE_BUILDER_MODEL, WORD)
     assert aws_root is not None and reg.get_model(VCT.INSTANCE_BUILDER_MODEL, f"tf-ebs-instance/{WORD}") is aws_root
-    # the core's own registrations carry the core's namespace
-    assert reg.get_model(VCT.VERSION_CHECKER, "base/executable") is reg.get_model(VCT.VERSION_CHECKER, "executable")
+    # the base plugin's registrations carry the namespace of the distribution that declares it, the
+    # engine's (specification 011); the old qualified form names nothing
+    assert reg.get_model(VCT.VERSION_CHECKER, "engine/executable") is reg.get_model(VCT.VERSION_CHECKER, "executable")
+    assert reg.get_model(VCT.VERSION_CHECKER, "base/executable") is None
 
 
 # ------------------------------------------------------------- the namespace's derivation
@@ -176,6 +178,7 @@ def test_the_installed_roots_resolve_the_checker_by_the_bare_word():
     ("cs-image-system-contract-example-plugin", "contract-example"),
     ("cs-image-system-tofu-roots", "tofu-roots"),
     ("cs-image-system-base", "base"),
+    ("cs-image-system-engine", "engine"),
     ("somebody-elses-plugin", "somebody-elses"),
     ("acme-roots", "acme-roots"),
     ("CS-Image-System-Thing-Plugin", "thing"),
@@ -187,13 +190,22 @@ def test_the_namespace_is_derived_from_the_distribution_name(dist: str, namespac
 def test_every_installed_plugin_carries_the_namespace_of_its_distribution():
     loader.discover_plugins()
     derived = {d.name: d.derived_namespace for d in loader._discovered_plugins()}
-    assert derived["base_plugin"] == "base"
+    assert derived["base_plugin"] == "engine"            # declared by the engine, whose code it is (spec 011)
     assert derived["aws_plugin"] == "aws-runtime"
     assert derived["contract_example_plugin"] == "contract-example"
     assert derived["posix_identity_plugin"] == "posix-identity"
     assert derived["tf-ebs-instance-plugin"] == "tf-ebs-instance"
     assert all(ns for ns in derived.values()), derived
 
+
+
+def test_the_base_plugin_is_declared_once_and_by_the_engine():
+    """Specification 011, FR-007: an install that holds the engine finds the base plugin exactly once, from
+    the engine's own declaration; the kit, which does not ship its code, declares none."""
+    from importlib.metadata import entry_points
+    found = [ep for ep in entry_points(group="cs_image_system.plugins.base") if ep.name == "base_plugin"]
+    assert len(found) == 1, [(ep.value, ep.dist.name if ep.dist else None) for ep in found]
+    assert found[0].dist is not None and found[0].dist.name == "cs-image-system-engine"
 
 def test_the_metadata_field_overrides_the_derivation():
     md = PluginMetadata(namespace="chosen")

@@ -24,10 +24,10 @@ requires-python = ">=3.13"
 # names exactly (tests/test_contract_version.py holds both).
 dependencies = [
     "cs-image-system-ansible-plugin==0.1.13.dev1",
-    "cs-image-system-base==0.2.2",
+    "cs-image-system-base==0.2.3",
     "cs-image-system-bash-mod-plugin==0.1.13.dev1",
     "cs-image-system-default-os-plugin==0.1.13.dev1",
-    "cs-image-system-contract==0.5.2",
+    "cs-image-system-contract==0.5.3",
     "cs-image-system-engine==0.1.13.dev1",
     "cs-image-system-hashicorp-utils==0.2.2",
     "cs-image-system-local-state-plugin==0.1.13.dev1",

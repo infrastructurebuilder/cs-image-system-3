@@ -99,13 +99,13 @@ Measured on `develop` (`f54035a2`) on 2026-11-28: lines of tracked
 `tests` and `packages/*/tests`, fixtures and goldens left out; the tests
 are those the day's `just test` collected.
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Workspace packages | 18 | 0 | none |
-| Source lines | 51,076 | +25 to +60 | The rule for a moved module in the judgement of a copy, and the refusal of a qualified checker word nobody registers |
-| Test lines | 38,116 | +70 to +140 | A test for each new behaviour (below) |
-| Tests | 2,552 | +6 to +10 | The kit declares only itself; the base plugin and the module found once, from the engine; a moved module's copy refreshed, an edited one refused, a named one left; the old qualified word refused |
-| Contract protocol members | 0 change | 0 | none |
+| Measure | Today | Expected | Actual, 2026-11-29 | Reason for any growth |
+| --- | --- | --- | --- | --- |
+| Workspace packages | 18 | 0 | 18 (0) | none |
+| Source lines | 51,076 | +25 to +60 | 51,120 (+44) | The rule for a moved module in the judgement of a copy, and the refusal of a qualified checker word nobody registers |
+| Test lines | 38,116 | +70 to +140 | 38,232 (+116) | A test for each new behaviour (below) |
+| Tests | 2,552 | +6 to +10 | 2,562 (+10) | The kit declares only itself; the base plugin and the module found once, from the engine; a moved module's copy refreshed, an edited one refused, a named one left; the old qualified word refused |
+| Contract protocol members | 0 change | 0 | 0 | none |
 
 Outside the method: the `Justfile` gains one recipe (`test-kit-alone`)
 and `.github/workflows/ci.yml` one step in an existing job (D1). The

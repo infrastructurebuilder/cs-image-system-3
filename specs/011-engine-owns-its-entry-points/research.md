@@ -101,6 +101,17 @@ module moved. The listing (`_judge_modules`) and the writing
 disagree. The note for a re-stamped copy names the plugin when it is
 the plugin that changed.
 
+**Found while implementing (2026-11-29)**: the rule is general, so it
+also re-stamps the docker family's two modules in a tree that took them
+before its two packages became one (spec 001): their stamps name
+`docker-runtime` and the modules ship under `docker`. Read-only, the
+listing over the reference with this checkout's command gives exactly
+`refresh` for `bootstrap_github`, `docker_container` and
+`docker_volume`. Nothing but the module code and the listing reads a
+stamp, the stamp is outside the content hash, and the reference's
+emission and records hold none, so the three rewrites change no
+emission.
+
 **What follows, with no other change**: the take that carries the move
 lists `refresh tfmodules/bootstrap_github/`, refreshes it, keeps that
 path and commits it, saying so in its output and in the commit's

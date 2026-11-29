@@ -115,7 +115,7 @@ among them, each from its own repository) therefore register as `aws-runtime`, `
 `docker-runtime`, `tf-docker`, `default-os`, `packer`, `ansible`,
 `bash-mod`, `okta-opa`, `posix-identity`, `tf-ebs-instance`, `tf-gcp`,
 `tf-s3-state`, `contract-example`, `local-state`, `gcs-state` and
-`dummy`, and the core's own registrations as `base`. Two plugins may
+`dummy`, and the plugin the engine loads first as `engine`. Two plugins may
 therefore answer to one `type:` word: a tree writes the bare word while
 one class answers to it, and the qualified form `<namespace>/<name>`
 (`tf-ebs-instance/tofu`) when different classes do, which `validate`

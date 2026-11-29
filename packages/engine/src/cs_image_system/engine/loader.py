@@ -28,9 +28,9 @@ def namespace_of_distribution(dist_name: str) -> str:
     """The namespace a plugin's registrations carry, from the name of the
     distribution that declares its entry point: the ``cs-image-system-``
     prefix and the ``-plugin`` suffix dropped, so the workspace's
-    ``cs-image-system-<kind>-plugin`` becomes ``<kind>`` and the core's own
-    distribution becomes ``base``; a distribution named otherwise keeps its
-    name whole."""
+    ``cs-image-system-<kind>-plugin`` becomes ``<kind>`` and the engine's,
+    which declares the plugin it loads first, becomes ``engine``; a
+    distribution named otherwise keeps its name whole."""
     name = dist_name.strip().lower()
     if name.startswith(DISTRIBUTION_PREFIX) and len(name) > len(DISTRIBUTION_PREFIX):
         name = name[len(DISTRIBUTION_PREFIX):]

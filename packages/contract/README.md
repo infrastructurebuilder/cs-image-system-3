@@ -130,7 +130,7 @@ repository runs against itself.
 ### Version
 
 The contract carries a semantic version of its own, independent of the
-workspace's: `0.5.2` now, and 0.x until the operator decides otherwise
+workspace's: `0.5.3` now, and 0.x until the operator decides otherwise
 (the decision of 2026-11-05). What a bump means: a PATCH is a change no
 plugin can observe (a docstring, a test helper); a MINOR, while the
 version is 0.x, is a change a plugin can observe, so a protocol member
@@ -173,6 +173,7 @@ The versions so far:
 | `0.5.0` | A plugin declares its kinds instead of registering them when it is imported: `PluginMetadata` and `PluginMetadataProtocol` gain `enrollment_kinds` and `field_kinds` (both empty by default), and `register_enrollment_kind` and `register_field_kind` leave the contract's public names; `field_kinds.SYSTEM_FIELD_KINDS` names the system's own four. The loader registers the declared kinds of the plugins it accepts, so a skipped plugin's kinds are never registered and a collision over a kind is found like any other. Members added and two functions removed are something a plugin can observe, so while the contract is 0.x it is a MINOR step, and every dependent's range moved from `>=0.4,<0.5` ([spec 004](../../specs/004-kinds-in-metadata/spec.md)). |
 | `0.5.1` | A recorded server registry and recorded ids ([spec 010](../../specs/010-posix-server-registry/spec.md)): `GroupBuilderProtocol` gains `keeps_recorded_registry`, `record_aliases` and `id_pool`, `UserBuilderProtocol` gains `id_pool`, `MetaStateProtocol` gains six members over `meta-state/servers.yaml` and `meta-state/ids.yaml`, `Claim` gains `identity` and `external`, and `query_instance_identity` may answer an `address`. Members added only. By the rule above this would be a MINOR; while versions move only their third number (the operator, 2026-11-23) it is a PATCH, and the dependents' range stays `>=0.5,<0.6`. |
 | `0.5.2` | The id a run resolved ([spec 010](../../specs/010-posix-server-registry/spec.md), story 2): `IdentityServiceProtocol` gains `resolved_id(kind, name)`, the id recorded, declared, read from an external identity or drawn from a pool, so a builder bakes an id it was not given. A member added only; a PATCH while versions move only their third number. |
+| `0.5.3` | One docstring of `modules` names the engine's modules where it named the core's: the plugin the engine loads first and the bootstrap's terraform module are the engine's, declared by it ([spec 011](../../specs/011-engine-owns-its-entry-points/spec.md)); nothing a plugin can observe changed, so it is a PATCH. |
 
 ## Writing a plugin
 

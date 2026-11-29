@@ -26,10 +26,10 @@ from cs_image_system.contract.constants import DEFAULT, FK_ALSO_SET_ON_UPDATE, O
 #: load refuses ``/`` in an alias, so the split is never ambiguous.
 NAMESPACE_SEPARATOR = "/"
 
-#: The namespace of the core's own registrations: what ``base`` registers
-#: through its entry point (the generic version checker, the storage
-#: mapping item model), derived from its distribution name like any
-#: plugin's.
+#: The namespace an instance is keyed by when no plugin registers its
+#: class: the kit's own models (an image, an instance, a group, an image's
+#: entries). The plugin the engine loads first registers under its own
+#: distribution's namespace, ``engine``, like any plugin.
 CORE_NAMESPACE = "base"
 
 

@@ -57,12 +57,13 @@ build:
 
 # The fast suite, every check blocking: lint (ruff), type-check (pyright), the
 # unit tests (the golden emission included), the core's own suite with no
-# provider installed (`test-core`), the two terraform libraries' own suites
-# with nothing but themselves (`test-terraform-alone`) and the docker family's
-# own suite in an environment that holds only that package
-# (`test-docker-alone`). The local acceptance bar; `verify` is its alias.
-[doc("The fast suite, all blocking: lint (ruff), type-check (pyright), the unit tests, then the core, the terraform libraries and the docker family each alone; `verify` is its alias")]
-test: lint typecheck pytest test-core test-terraform-alone test-docker-alone
+# provider installed (`test-core`), the kit with nothing but what it declares
+# (`test-kit-alone`), the two terraform libraries' own suites with nothing but
+# themselves (`test-terraform-alone`) and the docker family's own suite in an
+# environment that holds only that package (`test-docker-alone`). The local
+# acceptance bar; `verify` is its alias.
+[doc("The fast suite, all blocking: lint (ruff), type-check (pyright), the unit tests, then the core, the kit, the terraform libraries and the docker family each alone; `verify` is its alias")]
+test: lint typecheck pytest test-core test-kit-alone test-terraform-alone test-docker-alone
 
 # Everything `test` does plus the slow and external legs: the
 # modification tests under docker (`test-mods --strict`), and -- only when
@@ -336,6 +337,17 @@ surface-record:
 [doc("The core's own tests in an empty environment holding a plain install with no extras (no provider); a skipped test fails")]
 test-core:
 	@uv run --no-sync python scripts/isolated-run --subject core --require "cs-image-system" --root packages --pytest-config packages/system/pyproject.toml --tests contract/tests base/tests engine/tests system/tests ansible-plugin/tests bash-mod-plugin/tests default-os-plugin/tests packer-plugin/tests local-state-plugin/tests posix-identity-plugin/tests
+
+# The kit as a plugin author installs it: the workspace's wheels are built, an
+# empty environment outside the workspace gets `cs-image-system-base` and only
+# what it declares (the contract and the third-party libraries), and there every
+# entry point the kit declares is loaded and held to the kit's own code: the base
+# plugin and the terraform modules are the engine's, and the engine declares them
+# (specification 011). A run fails when no test was collected, any was skipped,
+# or any failed.
+[doc("The kit in an empty environment holding only it and what it declares: every entry point it declares loads and is its own")]
+test-kit-alone:
+	@uv run --no-sync python scripts/isolated-run --subject "the kit alone" --require "cs-image-system-base" --root packages/base --tests tests/test_the_kit_declares_only_itself.py
 
 # The two shared terraform libraries (the HCL and collector library, the OpenTofu roots) where nothing else of
 # this repository can help them: the workspace's wheels are built, and an empty environment outside the

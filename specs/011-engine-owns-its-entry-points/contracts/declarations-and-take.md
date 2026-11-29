@@ -49,6 +49,8 @@ For a tree whose copy of `bootstrap_github` is unedited and stamped
 ```text
 init-config . --changes-since <previous> --porcelain
     refresh tfmodules/bootstrap_github/
+    (and one line for any other module whose stamp names another plugin: in the
+    reference, docker_container and docker_volume, stamped docker-runtime)
 
 just take <version>
     take: refresh tfmodules/bootstrap_github/

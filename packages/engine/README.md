@@ -107,15 +107,20 @@ The records and the release:
 
 ## Entry points
 
-The engine declares none of its own. The `base` plugin's entry point
+The engine declares two. The `base` plugin's entry point
 (`cs_image_system.plugins.base`, value
-`cs_image_system.engine.init:initialize`) and the modules entry point
-(`cs_image_system.modules`, value `cs_image_system.base:tfmodules`) are
-declared by the kit's distribution, so the registrations the first one
-makes carry the namespace `base` and a materialised module's stamp names
-`base`. The function the first one names is here because only the
-engine's loader calls it; an install without the engine has no loader
-and calls nothing.
+`cs_image_system.engine.init:initialize`) names the plugin the loader
+loads first: the default `StorageMapping` item model and
+`GenericVersionChecker`, the version checker an executable of the
+default type `executable` falls back to. Its registrations carry the
+engine's namespace, so the checker's qualified form is
+`engine/executable`; a type written `base/executable`, its form before
+specification 011, names nothing and fails validation, naming the form
+that works. The modules entry point (`cs_image_system.modules`, value
+`cs_image_system.engine:tfmodules`) names the terraform module the
+bootstrap uses, `bootstrap_github`, which ships here as package data;
+a materialised copy's stamp names `engine`. Both moved here from the
+kit, which ships neither's code.
 
 The engine reads these groups: `cs_image_system.plugins.<type>` (the
 plugins, in the order of the contract's `PLUGIN_TYPES`),
@@ -556,8 +561,8 @@ is the step's, so a teardown that fails fails the `retention` lifecycle.
 Every terraform module a builder emits a `module` call against
 (`aws_instance`, `gcp_storage_pd`, `docker_volume`, `okta_opa_module`, ...)
 is package data inside the plugin that owns it, under that package's
-`tfmodules/` directory; the core ships the neutral one,
-[`bootstrap_github`](../base/src/cs_image_system/base/tfmodules/bootstrap_github).
+`tfmodules/` directory; the engine ships the neutral one,
+[`bootstrap_github`](src/cs_image_system/engine/tfmodules/bootstrap_github).
 A plugin declares its directory with one entry point in the contract's
 group `cs_image_system.modules`
 ([`contract/modules.py`](../contract/src/cs_image_system/contract/modules.py)),
@@ -580,13 +585,15 @@ directory and stamps every copy with `.csis-module` (`plugin`, `release`,
 report (`ModulesReport`: `written`, `refreshed`, `adopted`, `kept`,
 `skipped`, `refused`, with `lines()`) says what happened to each. The
 rules: an absent copy is written; a stamped copy whose content is still
-what its stamp says is kept when it is the release's and refreshed when it
-is an older release's; a stamped copy edited in the tree is refused by
+what its stamp says is kept when it is the release's and its stamp names
+the plugin that ships the module, and refreshed when it is an older
+release's or its stamp names another plugin (the module moved: the files
+stay, the stamp is made true); a stamped copy edited in the tree is refused by
 name, `force` or not; an unstamped copy is adopted when identical to the
 release's and refused otherwise (`force` replaces it); a module named in
 `overrides` (the keys of `config: module_sources`, which
 `declared_overrides(config_root)` reads from the raw `cfg/_config.yml`)
-is skipped. `module_verdict(copy, release_hash)` is that judgement of one
+is skipped. `module_verdict(copy, release_hash, plugin)` is that judgement of one
 copy, writing nothing (`absent`, `refresh`, `adopt`, `current`, `edited`,
 `unstamped`, `not-a-directory`): `materialise_modules` acts on it, and
 `init-config --changes-since` reports each module by it, so a copy nobody

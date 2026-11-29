@@ -25,7 +25,7 @@ The namespace a module is reported under comes from the distribution that
 declares the entry point, exactly as a plugin's registrations do: the
 ``cs-image-system-`` prefix and the ``-plugin`` suffix dropped, so the
 ``cs-image-system-some-runtime-plugin`` distribution's modules are
-``some-runtime``'s and the core's are ``base``'s.
+``some-runtime``'s and the engine's are ``engine``'s.
 """
 
 #: The entry-point group a plugin declares its modules directory in: one
