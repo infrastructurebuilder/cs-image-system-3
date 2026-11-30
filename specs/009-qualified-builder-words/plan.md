@@ -13,9 +13,10 @@ class, and then the word as written reaches what the run emits: the
 converter keeps a written namespace on the model's `type_`
 ([orchestrator.py](../../packages/engine/src/cs_image_system/engine/orchestrator.py)
 lines 982 to 999), and every reader after the load copies it out. With
-every builder kind but runtimes written qualified, 23 of the shared
-fixture's 117 files move ([research.md](research.md) R1, reproduced):
-nine roots get `backend "tf-s3-state/s3"` or `backend
+every builder kind but runtimes written qualified, 17 of the shared
+fixture's 101 files move ([research.md](research.md) R1, re-measured
+2026-11-30; 23 of 117 before specification 008 took the Okta plugin
+out): six roots get `backend "tf-s3-state/s3"` or `backend
 "local-state/local"`, which a full `tofu init` refuses; the Packer
 builds' OS update comments, `meta-state/state-locations.yaml`,
 `meta-state/storage.yaml` and `meta-state/identity.yaml` name the
@@ -23,7 +24,9 @@ qualified word. Beyond the word, two plugins that register one bare
 word cannot be used in either qualified form: the loader finds a
 model's builder by the bare name and meets the ambiguity
 ([config_loader.py](../../packages/engine/src/cs_image_system/engine/config_loader.py)
-lines 992 to 994, R3).
+lines 992 to 994, R3). *(Note, 2026-11-30: specification 006 put a
+fallback there, which asks again by the class's `namespace_of_class`
+word when the bare one is ambiguous; R8 replaces it.)*
 
 The approach, decided in [research.md](research.md):
 
@@ -47,7 +50,7 @@ the operator's (**D2**).
 
 ## Technical Context
 
-**Language/Version**: Python 3.13 (uv workspace, 19 packages)
+**Language/Version**: Python 3.13 (uv workspace, 18 packages)
 
 **Primary Dependencies**: the engine (`packages/engine`: the converter's
 dispatch, the loader's builder lookup, the bootstrap facts); the
@@ -107,8 +110,11 @@ are recorded under Complexity Tracking so they can be rejected.
 
 ### Budget (Principle VII)
 
-Measured on `develop` at `35446e3f` on 2026-11-21 by the method of spec
-004's T002: lines of `*.py` under `packages/*/src` and `src`; tracked
+Measured on `develop` at `35446e3f` on 2026-11-21 (stale since: the
+"Today" column is re-measured by the same method when the work starts;
+on 2026-11-30 `develop` had 18 packages, 51,396 source lines, 46,464
+test lines, 2,626 tests, and a shared golden of 101 files) by the
+method of spec 004's T002: lines of `*.py` under `packages/*/src` and `src`; tracked
 `*.py` under `tests` and `packages/*/tests`, fixtures left out; tests as
 `just test-one --collect-only -q` counts them.
 
@@ -179,7 +185,7 @@ packages/engine/src/cs_image_system/engine/
 └── bootstrap/facts.py              # state backends found by a qualified word
 packages/hashicorp-utils/src/cs_image_system/hashicorp_utils/
 └── collector.py                    # the backend label and remote-state backend from the kind
-packages/hashicorp-utils/pyproject.toml, packages/tofu-roots/pyproject.toml   # 0.2.1 -> 0.2.2
+packages/hashicorp-utils/pyproject.toml, packages/tofu-roots/pyproject.toml   # the Terraform line's third number (0.2.3 -> 0.2.4)
 tests/test_qualified_builder_words.py                            # new: the rule per kind; story 3; tofu init
 tests/test_a_qualified_tree_emits_what_the_bare_tree_emits.py    # the rewrite reaches every builder's type
 tests/test_terraform_collector.py                                # the label from the kind
@@ -208,6 +214,11 @@ R14), and survive specs 007 and 008.
 Each step ends with `just test` green before the next.
 
 ## Depends on spec 006
+
+*Met 2026-11-30: specification 006 merged (`0d26aee8`). Its emission
+test already rewrites `runtime_builders[].type` and every item's
+`type`, so this work extends it to the builder collections; its
+`_type_words` (the kit's `bare_name`) is the matcher R11 reuses.*
 
 Under D1's default the runtime word stays spec 006's, so:
 
@@ -243,7 +254,7 @@ can be rejected.
 | Where an installed neighbour registers the same bare word, a qualified tree's records and two comments name the qualified word (`local-state/local`) where they named `local` before (R6) | It is the one word that names the class once two classes share the bare word; every later lookup of a model's word, and any plugin's own, resolves it without ambiguity | Recording the bare `csis_name` always leaves every later lookup ambiguous in story 3, and a record could not say which plugin's class it was |
 | Under D1's default the edge rule has one exception: a runtime's word keeps its written form | Spec 006's FR-006 names a runtime's written word in a message, and its catalog resolves the word itself | Reading runtimes at the edge too is D1's other answer, open to the operator; it amends 006's FR-006 |
 
-## Definition of done (constitution 1.2.0)
+## Definition of done (constitution 1.3.0)
 
 `/speckit-tasks` ends the task list with these, in order, each with a
 record of what was done and its evidence:
@@ -255,8 +266,8 @@ record of what was done and its evidence:
 3. The squash-merge of `feature/009-qualified-builder-words` into
    `develop`, the branch kept.
 4. The release of D2, every run it starts passed (`just release-watch
-   <version>`), the reference has taken it (`UV_REFRESH=1 just take
-   <version>`) with its drift check green; the Google Cloud family's
+   <version>`), the reference has taken it (`just take <version>`)
+   with `just config-drift` green; the Google Cloud family's
    release carrying the whole qualified run, its runs passed.
 5. `spec.md`'s status line and the row for 009 in `specs/README.md`
    say **complete**, with the date.
@@ -281,8 +292,8 @@ record of what was done and its evidence:
   name the registered word.
 - R14: the tests are placed so none needs the AWS family or the Okta
   plugin; SC-002 is a real offline `tofu init` of a `local` root.
-- R15: the Terraform line takes a PATCH (0.2.1 to 0.2.2); the kit's
-  version and the contract are unchanged.
+- R15: the Terraform line takes its third number (0.2.3 to 0.2.4 as
+  of 2026-11-30); the kit's version and the contract are unchanged.
 
 **YOUR DECISION** (the operator's, each with its default):
 
@@ -294,13 +305,14 @@ record of what was done and its evidence:
   runtimes at the edge too" to make the rule exceptionless; 006's FR-006
   is then amended, and this work's whole-tree proof no longer waits on
   006.
-- **D2. The release that carries the fix** (research R15). **Default:
-  the one final release the operator decided for specs 002, 003 and
-  006, when this is merged before it is cut; else the next release
-  after the merge.** Why: the whole-tree proof waits on 006 under D1's
-  default, and one release lets the Google Cloud family's 0.2.1 carry a
-  whole run with all four of its words qualified. Say "a release of its
-  own" to cut one after 006's instead.
+- **D2. The release that carries the fix** (research R15). **Taken
+  2026-11-30: the default.** The batched release of the decision below
+  no longer exists (006 took the next release after its merge,
+  2026-11-29). **The next release of this repository after the
+  merge** (an interim release on TestPyPI, spec 013), **then
+  the Google Cloud family's next release, with its whole run of all
+  four words qualified.** Why: FR-004 and the families' own proof need
+  both.
 
 No NEEDS CLARIFICATION remains.
 
@@ -328,5 +340,5 @@ Under the defaults, by `/speckit-clarify` or a small edit before tasks:
 Asked one at a time after planning; each supersedes the default above where they differ.
 
 - D1: runtimes keep their written word; specification 006 makes them emit as the bare word does, and 006's FR-006 stands.
-- D2: this specification rides the release batched for 002, 003 and 006 if it merges before that release is cut; otherwise the next one.
+- D2: this specification rides the release batched for 002, 003 and 006 if it merges before that release is cut; otherwise the next one. *Replaced 2026-11-30*: that batched release no longer exists; the operator took D2's new default above (the next release after the merge, then the Google Cloud family's).
 - The four spec statements above are amended as written (the spec's dated notes); the implicit-qualification edge case is kept as a rule for any future resolution.

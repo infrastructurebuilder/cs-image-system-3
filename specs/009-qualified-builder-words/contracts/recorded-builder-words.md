@@ -67,6 +67,8 @@ Signatures are unchanged; the Terraform line takes a PATCH.
 ## 4. The bootstrap interview's facts
 
 [`default_state_backend(facts, kind)` and `other_state_backends(facts, kind)`](../../../packages/engine/src/cs_image_system/engine/bootstrap/facts.py):
-a declared state backend whose `type` is `kind`, or `<anything>/kind`,
-is a backend of that type. The `FactsProtocol` a plugin's section reads
+a declared state backend whose `type` is `kind`, or `<namespace>/kind`
+with the name part read by the kit's `bare_name` (split at the first
+`/`, so `one/two/s3` is not of type `s3`), is a backend of that type
+*(corrected 2026-11-30)*. The `FactsProtocol` a plugin's section reads
 is the contract's and does not change; only what it answers does.
