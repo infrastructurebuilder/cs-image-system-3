@@ -1,0 +1,172 @@
+# Tasks: A runtime written by its qualified word works as its bare word does
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md),
+[research.md](research.md), [data-model.md](data-model.md),
+[contracts/image-source-keys.md](contracts/image-source-keys.md),
+[quickstart.md](quickstart.md)
+
+**Tests**: requested. Each story ends in a test the quickstart names;
+each is written first and seen to fail (plan, Constitution II and IX).
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: can run in parallel (different files, nothing unfinished it
+  depends on)
+- **[Story]**: the user story it serves (US1 to US3)
+- Every path is relative to the repository root.
+
+## Working rules
+
+- The work is on `feature/006-qualified-runtime-type`, from `develop`.
+- **Nothing is applied** and **nothing is published** by a task here. A
+  task marked **RELEASE** is the operator's and stops. Nothing is
+  committed or pushed unless the operator asks. The Google Cloud
+  family's repository is read, never changed, by any task before the
+  release (FR-008 is that family's work after it).
+- The scope is the runtime's word. The state, storage and OS builder
+  class words are specification 009's (decision D1).
+- Every golden stays unmoved (FR-007); a moved file is read one by one,
+  never accepted whole.
+- Versions move only their third number. After a change to a package's
+  version, run `just init`.
+- No test asserts a sentence (Constitution IX): assert the query a
+  block gives, which plugin's part answered, what was emitted, and the
+  names a line must carry.
+- Run Python as `uv run --no-sync python`; iterate with `just test-one`;
+  the acceptance tests are `just test`. Do not edit the tree while they
+  run.
+
+## Records
+
+Filled in as tasks complete.
+
+| Task | Record |
+| --- | --- |
+
+---
+
+## Phase 1: Setup
+
+**Purpose**: the before-state, and the defect reproduced on today's tree.
+
+- [ ] T001 Confirm the checkout is on `feature/006-qualified-runtime-type` with no change but this specification's files; read the shared tree first (the agents' list, `git reflog -5`); record the commit the branch started at
+- [ ] T002 Run `just init`, then `just test` to a log, before any change; record lint, the type check's error count, the tests passed and skipped, and each isolated run's line. Re-take the plan's measures by its method and write them as the "Today" column of record, replacing the figures of `35446e3f`
+- [ ] T003 Reproduce research R1 on today's tree, read-only: the core fixture with its runtime written `testing/test-double` (a copy under the session scratchpad), validated with `uv run --no-sync cs-image-system --root-dir <copy> validate`: record the image-source refusal it gives today, and that the bare word validates. Also confirm by search that `ImageSourceCatalog.block` in `packages/base/src/cs_image_system/base/image_sources.py` still reads `entry.block(runtime_type)` under the written word
+
+---
+
+## Phase 2: Foundational (the catalog's rule)
+
+**Purpose**: the catalog resolves the word it is asked for to the one
+installed runtime it names, and reads that runtime's own part (research
+R3, R4). Every story needs it.
+
+### Tests first (each fails before T006)
+
+- [ ] T004 In `tests/test_image_sources.py`, beside `test_where_two_plugins_share_a_runtime_word_the_qualified_word_reads_its_own_part`: a catalog asked for a block under a runtime's qualified word gives the same query as under its bare word, for each installed runtime type (FR-001; data-model.md); a word that names no installed runtime keeps today's exact lookup (R3). Run it: record that the qualified case fails
+- [ ] T005 In `tests/test_image_sources.py`: two runtimes that share a bare word, each shipping a block for it, each asked by its qualified word, each answer from their own part and never the other's (FR-003, R4); and the merge says no collision line for that pair, while it still says one for a block a part gives for another runtime's type. Run it: record what fails
+
+### Implementation
+
+- [ ] T006 In `packages/base/src/cs_image_system/base/image_sources.py`: `ImageSourceCatalog.block` resolves `runtime_type` to the one installed runtime class it names (`_names_the_same` over the classes the registry lists, the rule `set_declared` uses), and reads that runtime's blocks from its own part under its bare word (`csis_name()`), from no other part; a word naming no installed runtime keeps the exact lookup (R3, R4). What a family is stays the merge of the declared parts. `merge_entries` drops its collision line for two runtimes of one bare word that each own their block. Update the module docstring and those of `merge_entries` and `block`
+- [ ] T007 Checkpoint: T004 and T005 pass; `just typecheck` 0 errors; `just test-one tests/test_image_sources.py tests/test_golden.py packages/system/tests/test_core_golden.py -q` passes (no golden moved, R4's argument)
+
+---
+
+## Phase 3: User Story 1 - A qualified runtime word validates, bakes and emits as the bare word does (Priority: P1) 🎯 MVP
+
+**Goal**: a tree that writes its runtimes qualified validates, finds its
+vendor images and emits what the bare tree emits.
+
+**Independent Test**: quickstart steps 3 and 4, the core fixture and the
+shared fixture with their runtimes written qualified, each emitting its
+bare golden file for file.
+
+### Tests first (each fails before Phase 2's implementation, and passes after)
+
+- [ ] T008 [P] [US1] In `packages/system/tests/test_core_golden.py`, one case: the core fixture with its runtime written `testing/test-double` validates with no image-source refusal and emits the core golden file for file (stories 1 and 2, FR-005, with no provider; R10). Record that it failed on the tree before T006
+- [ ] T009 [P] [US1] In `tests/test_a_qualified_tree_emits_what_the_bare_tree_emits.py`, extend the rewrite to `runtime_builders[].type`, so every runtime of the shared fixture is written qualified too: it validates and emits the golden file for file (SC-001, SC-002, story 1 scenario 3; R10). Record that it failed before T006
+
+### Implementation
+
+- [ ] T010 [US1] In `packages/base/src/cs_image_system/base/image_sources.py`: `stand_in_types` returns the words the registry lists the stand-in runtimes by (the keys of the runtime classes it is given), not their `csis_name()`, and `stand_in_runtime_type` reads a named stand-in (`--stand-in`) by the same rule as any word, so `docker` and `docker-runtime/docker` both name the docker family's runtime (R7; the spec's edge case on the stand-in)
+- [ ] T011 [US1] In `packages/engine/src/cs_image_system/engine/bootstrap/facts.py`: `runtimes_of_type` and `first_runtime_name` (the functions and the `Facts` methods) match a written runtime word that equals the section's word or whose name part does; `declared_classes` and the two state-backend lookups are left as they are (R8; D1). Test it in `tests/test_bootstrap.py`: a runtime written qualified is found by its section's word
+- [ ] T012 [US1] Correct the docstring of `runtime_type()` in `packages/base/src/cs_image_system/base/models/os_builder_runtime_config.py` (R13)
+- [ ] T013 [US1] Checkpoint (quickstart steps 1, 3, 4 and 5): `just test-one tests/test_image_sources.py packages/system/tests/test_core_golden.py tests/test_a_qualified_tree_emits_what_the_bare_tree_emits.py tests/test_bootstrap.py -q` passes; `just typecheck` 0 errors; the refusal for a runtime with no image source at all still comes, naming the type as written (FR-006, R9)
+
+**Checkpoint**: Story 1 holds.
+
+---
+
+## Phase 4: User Story 2 - A tree's own image sources answer either form (Priority: P2)
+
+**Goal**: a tree's own block under the bare word, or under a qualified
+key of the runtime's own namespace, applies to a runtime written either
+way; a key naming no installed runtime is named, not ignored.
+
+**Independent Test**: a tree with its own block for a runtime type, the
+runtime written qualified: the tree's block applies.
+
+- [ ] T014 [P] [US2] In `tests/test_image_sources.py`: a tree block under the bare word applies to a runtime written qualified; a tree block under a qualified key `<namespace>/<word>` of the runtime's own namespace applies to it written bare, landing on the bare key's block key by key; a qualified key of another namespace does not apply (R5; contracts/image-source-keys.md). Run it: record what fails
+- [ ] T015 [US2] In `packages/base/src/cs_image_system/base/image_sources.py`: the tree's layer answers, for the runtime a word resolves to, under its bare word and then under a qualified key whose namespace is the runtime's own (the registry's `namespace_of_class`), landing key by key (R5)
+- [ ] T016 [US2] In `packages/engine/src/cs_image_system/engine/commands/validate.py`, `check_image_sources`: one WARNING line per tree key that names no installed runtime type, carrying the family, the key and the installed runtime words; not a refusal (R6, FR-004). Test it in `tests/test_image_sources.py` or beside the validate tests: the line names the key and the family, and validation still passes
+- [ ] T017 [US2] Checkpoint: T014 and T016's tests pass; `just typecheck` 0 errors
+
+---
+
+## Phase 5: User Story 3 - Two plugins, one bare runtime word (Priority: P3)
+
+**Goal**: two runtimes of one bare word from two plugins, each written
+by its qualified word, each get their own plugin's image sources.
+
+**Independent Test**: quickstart step 2.
+
+- [ ] T018 [US3] Create `packages/system/tests/test_qualified_runtime_words.py` (SPDX header as its neighbours): two stand-in runtime plugins in the test (built on the test kit's double runtime, no provider, R10) that both register the bare word `rt` and each ship a block for it; a tree declaring `one/rt` and `two/rt` loads, and each runtime's query comes from its own plugin's block (story 3 scenario 1, SC-003); the same plugins with a tree writing the bare `rt` are refused as ambiguous, the refusal naming both qualified forms (scenario 2). Run it: record that scenario 1 fails before T006 and passes after
+- [ ] T019 [US3] Checkpoint: `just test-one packages/system/tests/test_qualified_runtime_words.py -q` passes
+
+---
+
+## Phase 6: Polish & Cross-Cutting Concerns
+
+**Purpose**: what the change makes false (research R13), the version,
+the records and the proof.
+
+- [ ] T020 [P] Correct `docs/CONFIGURATION.md` section 5a: the `sources` row, "The stack" step 1 and the merge paragraph say that a runtime written either way reads its own plugin's blocks, that a tree's key is the bare word or a qualified key of the runtime's own namespace, and that a key naming no installed runtime is a warning (R13)
+- [ ] T021 [P] Correct `packages/base/README.md`, "Image sources": the collision sentence and the stand-in's block (R13)
+- [ ] T022 [P] Add a dated note to specification 005's records (`specs/005-relocate-gcp-provider/plan.md` near line 47 and the T028 row of its `tasks.md`) that this specification mends the defect its test found
+- [ ] T023 Move the kit's version by its third number: `just sdk-bump kit last` (with `BUMPVERSION_ALLOW_DIRTY=true` if the tree holds the work), which moves every exact pin on it; `uv lock`; `just init`; `just surface-check` exits 0 (the catalog is not on the surface, R12)
+- [ ] T024 Run the documentation tests (`just test-one tests/test_docs_contract.py tests/test_docs_examples.py tests/test_docs_parity.py tests/test_package_metadata.py -q`) and `just lint`; search the tree, with line wraps undone, for statements that the catalog keys only the exact written word or that a tree key naming no runtime is silently ignored, and record that nothing outside `specs/`, `ATTIC/` and `docs/history/` still says so
+- [ ] T025 Measure the budget again by the plan's method and write an "Actual" column in `specs/006-qualified-runtime-type/plan.md`, with a reason for any figure outside its range
+- [ ] T026 Walk quickstart steps 1 to 7 and record each result; step 6 confirms no golden moved, step 7 is `just test` to a log
+- [ ] T027 Run `/speckit-converge 006`; complete any task it appends, and record what it found
+- [ ] T028 Bring the specification's own files up to date: the status line of `specs/006-qualified-runtime-type/spec.md` and the row for 006 in `specs/README.md`, with the date
+- [ ] T029 **RELEASE** (the operator's; decision D2, taken 2026-11-29: the next release of this repository after the merge, on TestPyPI): the release that carries the fix. Record the version, the kit's version it carries, and its runs
+- [ ] T030 In the reference configuration (the operator's): take T029's release and run `just config-drift`; record the take and its exit
+- [ ] T031 In the Google Cloud family's repository (the operator's, after T029; FR-008, R11, D2): its `tests/pipeline/test_qualified_words.py` gains a whole dry run with the runtime and instance words written qualified, emitting its bare emission file for file, its docstring no longer saying it proves only the load; its next release says so. Record the commit and the release
+
+---
+
+## Dependencies & Execution Order
+
+- **Phase 1** first; T003 shows the defect on today's tree.
+- **Phase 2** (the catalog's rule) blocks every story.
+- **US1** (Phase 3) then **US2** (Phase 4): both edit
+  `image_sources.py`, so they run in order. **US3** (Phase 5) needs
+  only Phase 2.
+- **Phase 6**: T020 to T022 after the stories; T023 before T026;
+  T026 after everything before it; T027 after T026; T029 needs the
+  merge, T030 and T031 need T029.
+
+## Parallel Opportunities
+
+- T008 and T009 (two files).
+- T018 beside Phase 4 once Phase 2 is done.
+- T020, T021 and T022 (different files).
+
+## Implementation Strategy
+
+- **MVP**: Phases 1 to 3: a qualified runtime word validates and emits
+  as the bare word does.
+- Then US2 (the tree's own layer) and US3 (two plugins, one word), the
+  statements, the version, the proof, convergence, and the release and
+  the Google Cloud family's follow-up, which are the operator's.

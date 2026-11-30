@@ -2,11 +2,11 @@
 
 **Feature Directory**: `specs/006-qualified-runtime-type`
 
-**Feature Branch**: `feature/006-qualified-runtime-type` (to be created from `develop` when planning starts)
+**Feature Branch**: `feature/006-qualified-runtime-type` (to be created from `develop` when implementation starts)
 
 **Created**: 2026-11-19
 
-**Status**: Draft
+**Status**: Tasks ready, 2026-11-29 ([tasks.md](tasks.md)); planned 2026-11-21 ([plan](plan.md)), the plan brought up to date 2026-11-29; nothing is implemented yet
 
 **Input**: User description: "A runtime whose type: is written in its qualified form (for example gcloud-runtime/gcloud instead of gcloud) loads, but validation then refuses every OS builder entry on that runtime with 'no image source: the image-source catalog has no `gcloud-runtime/gcloud` block', because the image query asks the image-source catalog for a block under the type word exactly as the configuration wrote it, while the catalog keys its blocks by the bare runtime type. Every other qualified word (instance, storage, state builders) already works. Found by spec 005's test of qualified words (T028) in the Google Cloud family's repository; the cause is in this repository's core, not in any provider. A configuration that writes a qualified runtime type should validate, bake and emit exactly as the bare form does. Serves operators and an adopting team."
 
@@ -18,7 +18,7 @@
 
 - Q: In what order do specs 002, 003, 006, 007 and 008 land? → A: 008 first, then 003, then 007; 006 and 002 fit between, and 002, 003 and 006 are carried by one batched release
 - Q: Does this specification also cover the qualified words of state backends, OS builders and storage builders? → A: No: a separate specification, written next; this one stays on the runtime word
-- Q: Which release carries the fix? → A: One final release batched with specs 002 and 003; then the Google Cloud family's 0.2.1 carrying its new test
+- Q: Which release carries the fix? → A: One final release batched with specs 002 and 003; then the Google Cloud family's 0.2.1 carrying its new test. *Replaced 2026-11-29* (the plan's D2, taken as its default): the next release of this repository after the merge, an interim release on TestPyPI, then the Google Cloud family's next release with its new test; 002, 003 and 006 are no longer batched
 
 A qualified name is one with a '/' with the namespace being the part before the '/' and the name the part after.  Implicit qualifications based on the loading plugin are allowed.
 
@@ -171,8 +171,9 @@ plugin's.
   (Constitution IV).
 - **FR-008**: The Google Cloud family's test of qualified words
   (`tests/pipeline/test_qualified_words.py` in its repository, spec 005's
-  T028) MUST be able to drive a whole run for the qualified form once this
-  repository releases the fix, and the family's next release MUST say so.
+  T028) MUST be able to drive a whole run for the qualified runtime word
+  once this repository releases the fix, and the family's next release
+  MUST say so. (Its storage and state words are specification 009's.)
 
 ### Key Entities
 

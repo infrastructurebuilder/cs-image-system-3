@@ -309,7 +309,12 @@ engine and system follow the release.
 **YOUR DECISION D2**: the release that carries the fix. **Default:
 0.1.13**, a final release of this repository, cut by the operator once
 the branch is merged (`just release patch pypi` on `main`), then the
-Google Cloud family's next release (0.2.1) with R11's test. FR-008
+Google Cloud family's next release (0.2.1) with R11's test.
+*Note, added 2026-11-29:* since specification 013 every release goes to
+TestPyPI as an interim one (0.1.13.dev1 and 0.1.14.dev1 are out), and
+the kit is 0.2.4, so it moves by its third number to 0.2.5; the plan's
+D2 now reads "the next release after the merge", and the operator
+took that default on 2026-11-29. FR-008
 cannot be met without both, and the definition of done (its fifth
 condition) then names them. The other way: carry the fix in the next
 release spec 007 cuts, and FR-008 waits for it.

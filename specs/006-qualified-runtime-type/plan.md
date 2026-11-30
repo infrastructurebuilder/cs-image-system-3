@@ -102,8 +102,11 @@ state words waiting on D1).
 
 ### Budget (Principle VII)
 
-Measured on `develop` at `35446e3f` on 2026-11-21 (the method of spec
-004's T002: lines of `*.py` under `packages/*/src` and `src`; tracked
+Measured on `develop` at `35446e3f` on 2026-11-21 (stale since: the
+"Today" column is re-measured when the work starts, by the same method;
+on 2026-11-29 `develop` had 51,152 source lines, 18 workspace packages
+and a shared golden of 101 files; the core golden is still 32) (the
+method of spec 004's T002: lines of `*.py` under `packages/*/src` and `src`; tracked
 `*.py` under `tests` and `packages/*/tests`, fixtures left out; tests
 as `just test-one --collect-only -q` counts them).
 
@@ -114,7 +117,7 @@ as `just test-one --collect-only -q` counts them).
 | Test lines | 46,069 | +220 to +350 | the catalog cases (about 80); the two test-only runtime plugins of story 3 and their load (about 120); the qualified core fixture (about 25); the shared fixture's rewrite reaching runtimes (about 10); the bootstrap case (about 15) |
 | Tests | 2,610 | +9 to +14 | the cases above, one or more per scenario of stories 1 to 3 and per edge case that has behaviour |
 | Contract protocol members | 0 | 0 | the contract does not change |
-| Golden files | 117 shared, 32 core | 117, 32 | nothing moves |
+| Golden files | the shared golden and the core's (32) | unchanged | nothing moves |
 
 ### Statements this change makes false (Principle X)
 
@@ -165,7 +168,7 @@ packages/base/src/cs_image_system/base/
 packages/engine/src/cs_image_system/engine/
 ├── commands/validate.py                   # one WARNING per tree key that names no runtime
 └── bootstrap/facts.py                     # a qualified runtime word found by its section's word
-packages/base/pyproject.toml               # the kit 0.2.1 -> 0.2.2
+packages/base/pyproject.toml               # the kit's third number (0.2.4 -> 0.2.5)
 tests/test_image_sources.py                # the catalog cases
 tests/test_a_qualified_tree_emits_what_the_bare_tree_emits.py   # the rewrite reaches runtime_builders.type
 tests/test_bootstrap.py                    # the bootstrap case
@@ -251,12 +254,14 @@ record of what was done and its evidence:
 - R10: the tests are placed so none needs the AWS family.
 - R11: the Google Cloud family's test gains a whole dry run once the
   fix is released.
-- R12: the kit 0.2.1 to 0.2.2 (PATCH); the contract unchanged.
+- R12: the kit by its third number (0.2.4 to 0.2.5); the contract unchanged.
 
-**YOUR DECISION** (the operator's, each with its default):
+**The operator's decisions:**
 
 - **D1. The class words of state backends, OS builders and storage
-  builders** (research R2). Written qualified, they load but move the
+  builders** (research R2). **Taken at planning, 2026-11-21: the
+  default** (the spec's amendment note); the separate specification is
+  [specification 009](../009-qualified-builder-words/spec.md). Written qualified, they load but move the
   emission (22 of the shared fixture's 117 files; a state backend's
   root gets `backend "tf-s3-state/s3"`). **Default: a specification of
   its own, written next; this one stays on the runtime word.** Why:
@@ -264,11 +269,12 @@ record of what was done and its evidence:
   recorded-word rule, both outside this spec's stated scope, and the
   runtime fix stands without it. Say "widen 006" to amend this spec
   instead.
-- **D2. The release that carries the fix** (research R12). **Default:
-  0.1.13, a final release of this repository after the merge, then the
-  Google Cloud family's next release (0.2.1) with R11's test.** Why:
-  FR-008 cannot be met without both. Say "ride spec 007's release" to
-  carry it in the next release spec 007 cuts instead.
+- **D2. The release that carries the fix** (research R12). **Taken
+  2026-11-29: the default. The next release of this repository after
+  the merge** (until 1.0 an interim release on TestPyPI, spec 013),
+  **then the Google Cloud family's next release with R11's test.** Why:
+  FR-008 cannot be met without both. This replaces the D2 of
+  2026-11-21 below.
 
 No NEEDS CLARIFICATION remains.
 
@@ -287,5 +293,5 @@ by `/speckit-clarify` and this plan is redone.
 Asked one at a time after planning; each supersedes the default above where they differ.
 
 - D1: the other builder kinds' qualified words are a separate specification, written next; this one stays on the runtime word, and the spec's input line is amended.
-- D2: one final release carries specs 002, 003 and 006 together; then the Google Cloud family's 0.2.1 carrying its new test.
+- D2: one final release carries specs 002, 003 and 006 together; then the Google Cloud family's 0.2.1 carrying its new test. *Replaced 2026-11-29* by the default above: the next release after the merge, an interim release on TestPyPI (spec 013 came after this decision), then the Google Cloud family's next release with its new test.
 - Order: 008, then 003, then 007; 006 fits between.
