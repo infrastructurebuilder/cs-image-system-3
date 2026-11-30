@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-22
 
-**Status**: Planned 2026-11-24 ([plan](plan.md))
+**Status**: Implemented, 2026-11-29, on `feature/012-narrowed-fields-without-ignores`: five of the six exceptions gone (the description's deferred), the kit 0.2.4 and the Terraform line 0.2.3; `just test` and the full proof passed; converged the same day after the tasks its run appended (T038 to T042) were done. Not yet complete under the definition of done: the merge, the release that carries it (T036) and the reference configuration's take (T037). Records are in [tasks.md](tasks.md)
 
 **Input**: User description: "Create a spec to deal with the pyright ignores. Take a new look at the code to see if there is a simple solution, but still move it to a spec. Ask questions where relevant." (REMINDERS.md, Before 1.0, \"The nine variable-override ignores\", the operator 2026-11-12 at hygiene bundle XXV item 5: nine pydantic fields carry `# pyright: ignore[reportIncompatibleVariableOverride]` where a subclass narrows a field's type on purpose; keep them, or make the base models generic over the field's type so that no ignore is needed.)
 

@@ -52,6 +52,7 @@ NAMES: dict[str, tuple[str, ...]] = {
     "cs_image_system.base.basic.builder_base_user": ("UserBuilderBase",),
     "cs_image_system.base.models.base_image": ("BaseImage",),
     "cs_image_system.base.models.cloud_builder": ("CloudBuilderModel", "CloudNetworkingConfig"),
+    "cs_image_system.base.models.runtime": ("CredentialsT",),
     "cs_image_system.base.models.container_builder": (
         "ContainerBuilderModel",
         "ContainerMachineType",

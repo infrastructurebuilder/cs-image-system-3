@@ -280,8 +280,40 @@ def follows_its_rule(owner: str, dependency: str, req: Requirement, workspace: s
     reads the pins."""
     if str(req.specifier) == expected_pin(owner, dependency, workspace, own):
         return True
+    if raised_inside_its_series(owner, dependency, req, own):
+        return True
     return dependency in RELEASED_ELSEWHERE and exactly_inside(req, RELEASED_ELSEWHERE[dependency])
 
+
+def raised_inside_its_series(owner: str, dependency: str, req: Requirement, own: dict[str, str]) -> bool:
+    """A provider that stands alone may raise its lower bound on an SDK line inside that line's series, to
+    the first version that has what it uses (specification 012: the docker plugin from the Terraform line's
+    0.2.3, whose storage base takes a type argument, and from the kit's 0.2.4, which that line needs), never above the line's version here: still one
+    middle number (spec 001, FR-012), and still a range. The Terraform library raises its bound on the kit
+    the same way, to the kit whose surface record reads its storage base's type parameter."""
+    if owner not in SDK_BY_RANGE or dependency not in own or dependency == CONTRACT:
+        return False
+    if any(owner in line and dependency in line for line in SDK_VERSION_LINES):
+        return False                       # a sibling on the same version line stays exact
+    series = SpecifierSet(contract_range(own[dependency]))
+    lower = [s for s in req.specifier if s.operator == ">="]
+    upper = [s for s in req.specifier if s.operator == "<"]
+    return (len(req.specifier) == 2 and len(lower) == 1 and len(upper) == 1
+            and str(upper[0]) in {str(s) for s in series if s.operator == "<"}
+            and Version(lower[0].version) in series and Version(lower[0].version) <= Version(own[dependency]))
+
+
+
+def test_a_raised_bound_is_accepted_inside_its_series_and_never_between_siblings_of_one_line():
+    """Specification 012: a provider standing alone may name an SDK line from a later release inside its series
+    (the docker plugin, `>=0.2.3,<0.3`); two packages of one version line still pin each other exactly."""
+    own = own_versions()
+    roots, utils, kit = "cs-image-system-tofu-roots", "cs-image-system-hashicorp-utils", "cs-image-system-base"
+    assert raised_inside_its_series(roots, kit, Requirement(f"{kit}>={own[kit]},<0.3"), own)
+    assert not raised_inside_its_series(roots, utils, Requirement(f"{utils}>=0.2,<0.3"), own)
+    assert not follows_its_rule(roots, utils, Requirement(f"{utils}>=0.2,<0.3"), "0.0.0", own)
+    above = Version(own[kit]).release[:2] + (Version(own[kit]).release[2] + 1,)
+    assert not raised_inside_its_series(roots, kit, Requirement(f"{kit}>={'.'.join(map(str, above))},<0.3"), own)
 
 def test_every_sibling_pin_is_the_version_its_rule_gives():
     """41.2: the packages that release together from one tag pin each other
@@ -555,9 +587,11 @@ def test_an_sdk_line_moves_alone_with_every_exact_pin_on_it_and_no_range(tree: P
         for label, req in now_pins.items():
             exact_on_the_line = label.split(" ")[0] in moved and str(was_pins[label].specifier).startswith("==")
             assert str(req.specifier) == (f"=={new}" if exact_on_the_line else str(was_pins[label].specifier)), (path, label)
-    docker = tomllib.loads((tree / "packages/docker-plugin/pyproject.toml").read_text())["project"]
-    assert all(str(q.specifier) == "<0.3,>=0.2" for n, q in _requirements(docker)[0].items()
-               if n in set().union(*SDK_LINES.values()))
+    docker_path = tree / "packages/docker-plugin/pyproject.toml"
+    docker, docker_was = tomllib.loads(docker_path.read_text())["project"], before[docker_path]
+    ranges = {n: str(q.specifier) for n, q in _requirements(docker)[0].items() if n in set().union(*SDK_LINES.values())}
+    assert ranges and all("<0.3" in spec and not spec.startswith("==") for spec in ranges.values()), ranges
+    assert ranges == {n: str(q.specifier) for n, q in _requirements(docker_was)[0].items() if n in ranges}
 
 
 def test_no_manifest_pins_the_okta_plugin_outside_its_series():

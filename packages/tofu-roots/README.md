@@ -414,9 +414,13 @@ whatever its provider: `executable` (default `tofu`, the
 and `state_configuration` (a foreign key to a state backend, default
 `default`, the first rung of the chain the mixin's
 [runtime rung](#the-runtime-rung) continues). `TofuStorageBuilderModelBase`
-extends `StorageBuilderModel` with the same three and `variables`, a
-`ModuleVariables` each provider narrows to its module's own tunables
-(`EbsVariables`, `GcpVariables`, `DockerVolumeVariables`). A provider's
+extends `StorageBuilderModel` with the same three and `variables`, whose
+class a provider names as the type argument, its module's own tunables:
+`TofuStorageBuilderModelBase[DockerVolumeVariables]`, or, for a shared
+intermediate that passes `VariablesT` on, `TofuStorageBuilderModel[EbsVariables]`
+(`VariablesT` is covariant, as the kit's `CredentialsT`:
+[the kit's README](../base/README.md)); a model that names none keeps
+`ModuleVariables`. A provider's
 model subclasses a base, sets `type` and answers `csis_name()`; the base
 answers neither, because the `type:` a tree writes is the subclass's,
 never one of these (`tofu`, `tofu-gce`, `tofu-docker` for the instance
@@ -442,8 +446,9 @@ under one name by several plugins is one registration; only a
 
 1. Subclass the models: a `TofuInstanceBuilderModelBase` and, per
    storage service, a `TofuStorageBuilderModelBase`, each with its
-   `type` and `csis_name()`; narrow `variables` to the module's
-   tunables.
+   `type` and `csis_name()`; name the module's variables class as the
+   storage base's type argument (`TofuStorageBuilderModelBase[YourVariables]`)
+   and declare `variables` again with that class's default.
 2. Subclass `TofuInstanceBuilderBase[YourModel]` and answer the hooks
    with no default (`_provider_name`, `_provider_source`,
    `_provider_config`, `_module_dirname`, `_module_resource`,

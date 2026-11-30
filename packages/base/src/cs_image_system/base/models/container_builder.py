@@ -16,7 +16,7 @@ from typing import Any
 from pydantic.dataclasses import dataclass  # validation at construction
 
 from cs_image_system.base.encryption import EncryptedStr
-from cs_image_system.base.models.runtime import RuntimeBuilderModel
+from cs_image_system.base.models.runtime import CredentialsT, RuntimeBuilderModel
 from cs_image_system.contract.constants import VCT
 from cs_image_system.contract.model_config import CSIS_MODEL_CONFIG
 from cs_image_system.contract.runtime import ContainerBuilderModelProtocol
@@ -60,7 +60,7 @@ class ContainerMachineType:
 
 
 @dataclass(kw_only=True, config=CSIS_MODEL_CONFIG)
-class ContainerBuilderModel(RuntimeBuilderModel, ContainerBuilderModelProtocol):
+class ContainerBuilderModel(RuntimeBuilderModel[CredentialsT], ContainerBuilderModelProtocol):
     """A container runtime's declaration. ``host`` is the daemon's URL
     (``unix://``, ``ssh://``, ``tcp://`` with TLS) and ``context`` a client
     context name; one or neither is declared (neither: the daemon the

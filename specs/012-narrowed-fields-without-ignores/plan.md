@@ -86,7 +86,9 @@ repository that use it.
 - four kit or library class lines and five plugin class lines changed;
 - one rendering rule and one entry kind in the surface record;
 - one `just` target added;
-- one range edit (docker).
+- two range edits: the docker plugin's lower bounds (the kit and the
+  Terraform line), and the Terraform roots library's on the kit
+  (found at implementation, research R7).
 
 No NEEDS CLARIFICATION remains. The one question this plan raised
 (the description against the surface rule) was put to the operator and
@@ -125,15 +127,15 @@ on 2026-11-29 `develop` had 51,120 source lines and 2,562 tests):
   fixtures left out;
 - tests: `pytest --collect-only -q` in a worktree of `develop`.
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Workspace packages | 18 under `packages/` | 18 | none |
-| Source lines | 51,039 | -5 to +25 | the parameters, imports and casts (about 10, probed at +6 net); the record's rule and the `typevar` entry kind (about 20); the two declarations (2); the nine "narrowed on purpose" comment lines and five exceptions go (about -10) |
-| Test lines | 44,395 | +60 to +120 | refusal and default cases per narrowed field and for an unparametrized runtime (about 50); the record's two rules (about 30); a second-level narrowing case (about 15) |
-| Tests | 2,496 | +5 to +9 | one or more per scenario of stories 1 and 2, the record's two rules, and the edge cases with behaviour |
-| Contract protocol members | 0 changed | 0 | the contract does not change |
-| Golden files | the shared golden and the core's | unchanged | nothing moves |
-| Justfile targets | n/a | +1 | `typecheck-path` (D4) |
+| Measure | Today | Expected | Actual, 2026-11-29 | Reason for any growth |
+| --- | --- | --- | --- | --- |
+| Workspace packages | 18 under `packages/` | 18 | 18 (0) | none |
+| Source lines | 51,039 | -5 to +25 | 51,152 (+29) | the parameters, imports and casts (about 10, probed at +6 net); the record's rule and the `typevar` entry kind (about 20); the two declarations (2); the nine "narrowed on purpose" comment lines and five exceptions go (about -10); over its range by 4: the record's rule has to find a string annotation's parameter in the module of the class that declares the field, which the estimate left out |
+| Test lines | 44,395 | +60 to +120 | 38,351 (+112) | refusal and default cases per narrowed field and for an unparametrized runtime (about 50); the record's two rules (about 30); a second-level narrowing case (about 15) |
+| Tests | 2,496 | +5 to +9 | 2,573 (+11) | one or more per scenario of stories 1 and 2, the record's two rules, and the edge cases with behaviour |
+| Contract protocol members | 0 changed | 0 | 0 | the contract does not change |
+| Golden files | the shared golden and the core's | unchanged | unchanged | nothing moves |
+| Justfile targets | n/a | +1 | +1 | `typecheck-path` (D4) |
 
 ### Statements this change makes false (Principle X)
 
@@ -159,14 +161,15 @@ These are corrected in the same work (research R6):
   2026-11-24).** Story 3 and FR-006 wait for the first middle number
   after the patch-only rule ends. The exception and its comment stay.
   `REMINDERS.md` keeps one line. SC-001 reads "one remains".
-- **D2. The release that carries it.** The default is the next one
-  after this merges (the spec's assumption). Before 1.0 that is a
+- **D2. The release that carries it. Taken (the operator, 2026-11-29:
+  "take the default for D2"): the next one after this merges** (the
+  spec's assumption). Before 1.0 that is a
   TestPyPI release (spec 013's rule). The kit (0.2.3) and the
   Terraform line (0.2.2) are both released, so each moves by its third
   number: `just sdk-bump kit last` and `just sdk-bump terraform last`
-  (research R7). The docker plugin's lower bounds rise to that number.
-  **YOUR DECISION at "do 012"**: release with the next release
-  (default), or cut one for this.
+  (research R7). The docker plugin's lower bounds rise to those numbers,
+  and so does the Terraform roots library's on the kit.
+  Nothing is cut for this alone.
 - **D3. The order against spec 007.** If spec 007 moves the AWS family
   out first, its four exceptions travel with it. This spec then
   removes only the docker volume's, and the AWS family's four join the

@@ -72,9 +72,12 @@ class TofuEbsStorageBuilderModel(TofuStorageBuilderModel[EbsVariables]):
 2. **The refusal holds.** An unknown key under the narrowed field is
    refused at load, at the same location as before
    (`('credentials', '<key>')`, `('variables', '<key>')`).
-3. **The default is yours.** Declare the field again with your class's
-   default factory. If you do not, an absent key gives the general
-   class's instance.
+3. **Declare the field again.** Name your class's default factory on
+   the field (`variables: YourVariables = field(default_factory=YourVariables)`).
+   The type argument alone tells only the type checker: without the
+   field declared again, validation still uses the general class, so an
+   absent key gives the general class's instance and your class's own
+   keys are refused.
 4. **No argument, no change.** A subclass that names no argument
    keeps the general class and its default. Its declared surface
    entry is unchanged.

@@ -256,6 +256,12 @@ Checked by grep for `pyright: ignore`, `variable-override` and
   rise to the number that carries this change. This is a range edit
   on a plugin this spec changes anyway. It does not count against
   SC-004, which is about plugins that do not change.
+  *Note, added 2026-11-29 (found at implementation):* the Terraform
+  roots library's bound on the kit rises too, to `>=0.2.4`. The surface
+  record is the kit's code, so at the kit's 0.2.0 the old record reads
+  the new storage base as changed and the library's own baseline test
+  fails (its isolated low end did). So docker's bound on the kit rises
+  to 0.2.4 as well, the version that line needs.
 - The docker family's isolated low end then resolves the new number
   from this repository's build until it is published (the run says so
   by name; [scripts/isolated-run](../../scripts/isolated-run)). So

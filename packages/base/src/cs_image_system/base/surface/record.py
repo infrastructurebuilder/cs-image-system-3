@@ -34,8 +34,9 @@ import importlib
 import importlib.metadata
 import inspect
 import re
+import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from .check import ROOT, SDK
 
@@ -76,6 +77,31 @@ def _annotation(annotation: Any) -> str:
     return _ADDRESS.sub("", str(annotation))
 
 
+def _field_annotation(cls: type, field: Any) -> str:
+    """A field's annotation, a type parameter written as its default: what a subclass that names no
+    argument sees, every plugin written against the published library (specification 012). A string
+    annotation names the parameter in the module that declares the field, and gives the default's name
+    as written; an evaluated one is the parameter itself, and gives the default's qualified name."""
+    annotation = field.type
+    if isinstance(annotation, TypeVar):
+        return _annotation(annotation.__default__)
+    if isinstance(annotation, str):
+        for klass in cls.__mro__:
+            if field.name in klass.__dict__.get("__annotations__", {}):
+                found = getattr(sys.modules.get(klass.__module__), annotation, None)
+                if isinstance(found, TypeVar):
+                    default = found.__default__
+                    return default.__name__ if isinstance(default, type) else str(default)
+                break
+    return _annotation(annotation)
+
+
+def _typevar(obj: TypeVar) -> str:
+    """A declared type parameter: its bound, its default and its variance."""
+    variance = "covariant" if obj.__covariant__ else "contravariant" if obj.__contravariant__ else "invariant"
+    return f"typevar bound {_annotation(obj.__bound__)} default {_annotation(obj.__default__)} {variance}"
+
+
 def _ours(cls: type, name: str) -> bool:
     """Whether ``name`` on ``cls`` is defined by a class of this system
     (a member inherited from the language or a third party is not part of
@@ -107,7 +133,7 @@ def _class_entries(key: str, cls: type, hooks: tuple[str, ...]) -> dict[str, str
             if field.name.startswith("_"):
                 continue
             required = field.default is dataclasses.MISSING and field.default_factory is dataclasses.MISSING
-            out[f"{key}#{field.name}"] = f"field {_annotation(field.type)} {'required' if required else 'optional'}"
+            out[f"{key}#{field.name}"] = f"field {_field_annotation(cls, field)} {'required' if required else 'optional'}"
     for name in sorted(dir(cls)):
         if name.startswith("_") or f"{key}#{name}" in out or not _ours(cls, name):
             continue
@@ -138,6 +164,8 @@ def entries(library: str) -> dict[str, str]:
             obj = getattr(module, name, None)
             if obj is None and not hasattr(module, name):
                 out[key] = "MISSING: the declaration lists a name the module does not have"
+            elif isinstance(obj, TypeVar):
+                out[key] = _typevar(obj)
             elif inspect.ismodule(obj):
                 out[key] = "module"
             elif inspect.isclass(obj):

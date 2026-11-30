@@ -94,7 +94,9 @@ S3 backend when the bucket exists. See OPERATIONS.md, "The bootstrap".
 
 Extends `CredentialsBase` in
 [credentials.py](../base/src/cs_image_system/base/models/credentials.py).
-The base declares no fields; each provider narrows it. Field names are
+The base declares no fields; each provider narrows it, this one by naming it as the
+runtime base's type argument (`CloudBuilderModel[AwsCredentials]`), with no type-check
+exception. Field names are
 boto3 `Session` keyword arguments and pass straight through. The four
 keys, all `str | None` and `None` by default, are tabled in
 [CONFIGURATION 4.3](../../docs/CONFIGURATION.md#43-aws): `profile_name` names a
