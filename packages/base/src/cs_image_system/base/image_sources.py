@@ -26,17 +26,18 @@ being the word a tree wrote, bare (``rt``) or qualified
 runtime it names, and that runtime's blocks are read: from its OWN part
 of the release's layer, under its bare word, and from the tree's layer
 under its bare word and then under a qualified key of each namespace
-the registry holds it under (``some-plugin/rt``), which lands on the
-bare key's block key by key. So either form of the word reads the same
-blocks, and two runtimes that share a bare word from two plugins each
-read their own plugin's (specification 006). Within a layer an entry
-naming the version lands on the generic entry for the family, and the
-tree's layer lands on the default's. A runtime type with no block in
-either layer answers None; the OS builder's own ``query`` and its
-runtime entry's may still provide one, and ``validate`` refuses the
-entry when nothing does, and names a tree key that names no installed
-runtime (:meth:`ImageSourceCatalog.unread_tree_keys`). The one
-placeholder, ``{version}``, is filled at lookup.
+the registry holds it under as a runtime (``some-plugin/rt``), which
+lands on the bare key's block key by key. So either form of the word
+reads the same blocks, and two runtimes that share a bare word from two
+plugins each read their own plugin's (specification 006). Within a
+layer an entry naming the version lands on the generic entry for the
+family, and the tree's layer lands on the default's. A runtime type
+with no block in either layer answers None; the OS builder's own
+``query`` and its runtime entry's may still provide one, and
+``validate`` refuses the entry when nothing does, and names a tree key
+that names no installed runtime
+(:meth:`ImageSourceCatalog.unread_tree_keys`). The one placeholder,
+``{version}``, is filled at lookup.
 
 The local modification tests read one more thing here: the STAND-IN
 block, the block of the one installed runtime that offers a local test
@@ -68,7 +69,7 @@ from cs_image_system.contract.model_config import CSIS_MODEL_CONFIG
 from cs_image_system.contract.names import safe_name
 
 from .registry import NAMESPACE_SEPARATOR as REGISTRY_SEPARATOR
-from .registry import bare_name, split_qualified
+from .registry import RUNTIME_CLASSIFICATIONS, bare_name, split_qualified
 
 if TYPE_CHECKING:
     from .registry import Registry
@@ -237,22 +238,26 @@ def packaged_default_entries(classes: Mapping[str, type]) -> list[ImageSource]:
 
 
 #: What a registry knows of a runtime class's namespaces: every namespace
-#: it holds the class under (:func:`registry_namespaces`).
+#: it holds the class under as a runtime (:func:`registry_namespaces`).
 Namespaces = Callable[[type], Iterable[str]]
 
 
 def registry_namespaces(reg: Any) -> Callable[[type], tuple[str, ...]]:
-    """Every namespace ``reg`` holds a class under, sorted: each key of its
-    table of registered classes whose class it is, so a class two plugins
-    carry has both. A registry that keeps no such table, or holds the
-    class under no key, answers the one namespace it keys the class's
-    instances by (``namespace_of_class``), and one that says neither
-    answers none (any namespace is then taken as the class's own). Read
-    when asked, so a class registered later is seen."""
+    """Every namespace ``reg`` holds a class under AS a runtime, sorted:
+    each key of its table of registered classes whose class it is and
+    whose classification is a runtime's (``RUNTIME_CLASSIFICATIONS``),
+    so a class two plugins carry has both, and a namespace that holds the
+    class under another classification is not the runtime's. A registry
+    that keeps no such table, or holds the class under no runtime key,
+    answers the one namespace it keys the class's instances by
+    (``namespace_of_class``), and one that says neither answers none (any
+    namespace is then taken as the class's own). Read when asked, so a
+    class registered later is seen."""
     def namespaces(cls: type) -> tuple[str, ...]:
         models = getattr(reg, "models", None)
         if isinstance(models, Mapping):
-            held = sorted({str(key.namespace) for key, registered in models.items() if registered is cls})
+            held = sorted({str(key.namespace) for key, registered in models.items()
+                           if registered is cls and getattr(key, "classification", None) in RUNTIME_CLASSIFICATIONS})
             if held:
                 return tuple(held)
         of_class = getattr(reg, "namespace_of_class", None)
@@ -406,7 +411,7 @@ class ImageSourceCatalog:
     def _namespaces(self, listed: str, cls: type) -> tuple[str, ...]:
         """The namespaces a runtime's words are qualified by: the listed
         word's, where the registry lists it qualified, and every one the
-        registry holds its class under."""
+        registry holds its class under as a runtime."""
         return _namespaces_of(listed, self._of_class(cls))
 
     def _keys(self, listed: str, cls: type) -> tuple[str, ...]:

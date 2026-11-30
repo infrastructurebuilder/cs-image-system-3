@@ -640,13 +640,16 @@ def check_image_sources(ctx: RunContext) -> list[Exception]:
         stand_in_type = (stand_in_runtime_type(ctx.reg.runtime_builder_classes(), catalog.named_stand_in,
                                                namespaces=registry_namespaces(ctx.reg))
                          or "no installed runtime offers a local test target")
-    except StandInChoiceError:
-        # several can serve and none is named: validation only reports it; the
-        # modification tests are the command that needs the choice
+    except StandInChoiceError as e:
+        # validation only reports it; the modification tests are the command
+        # that needs the choice
         stand_in_type = None
-        log.info("mod-test stand-in: more than one installed runtime can serve "
-                 f"({', '.join(stand_in_types(ctx.reg.runtime_builder_classes()))}); "
-                 "the modification tests need one named with --stand-in")
+        if catalog.named_stand_in:
+            log.info(f"mod-test {e}")                 # the named one cannot serve, in the error's own words
+        else:
+            log.info("mod-test stand-in: more than one installed runtime can serve "
+                     f"({', '.join(stand_in_types(ctx.reg.runtime_builder_classes()))}); "
+                     "the modification tests need one named with --stand-in")
     installed = ", ".join(sorted(ctx.reg.runtime_builder_classes())) or "none"
     for family, key in catalog.unread_tree_keys():
         # a warning, not a refusal: a tree may carry a block for a runtime whose plugin is not installed here

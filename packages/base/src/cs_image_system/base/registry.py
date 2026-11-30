@@ -311,6 +311,12 @@ RUNTIME_NAMESPACE_OF: dict[VCT, VCT] = {
     VCT.CONTAINER_BUILDER: VCT.RUNTIME_BUILDER,
 }
 
+#: the classifications a runtime's class is registered under, the plain
+#: runtimes first, then the clouds and the containers: the one list the
+#: registry's runtimes (``Registry.runtime_builder_classes``), the
+#: image-source catalog's namespaces and the loader all read
+RUNTIME_CLASSIFICATIONS: tuple[VCT, ...] = (VCT.RUNTIME_BUILDER, VCT.CLOUD_BUILDER, VCT.CONTAINER_BUILDER)
+
 
 class Registry:
     """A registry for mapping type and key identifiers to classes for polymorphic deserialization.
@@ -489,9 +495,10 @@ class Registry:
     def runtime_builder_classes(self) -> dict[str, type]:
         """Every registered runtime builder class by its canonical name:
         the clouds, the containers and the plain runtimes, which the
-        loader registers under their own classifications."""
+        loader registers under their own classifications
+        (``RUNTIME_CLASSIFICATIONS``)."""
         out: dict[str, type] = {}
-        for classifier in (VCT.RUNTIME_BUILDER, VCT.CLOUD_BUILDER, VCT.CONTAINER_BUILDER):
+        for classifier in RUNTIME_CLASSIFICATIONS:
             out.update(self.models_under(classifier))
         return out
 

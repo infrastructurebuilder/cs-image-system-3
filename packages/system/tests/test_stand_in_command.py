@@ -87,3 +87,22 @@ def test_two_stand_ins_and_none_named_is_refused_before_anything_is_tested(tree:
 def cli_choice(classes, named, **kw):
     from cs_image_system.base.image_sources import stand_in_runtime_type
     return stand_in_runtime_type(classes, named, **kw)
+
+
+@pytest.mark.parametrize("named, serves", [(f"{double.NAMESPACE}/{double.DOUBLE}", True),
+                                           (f"nobody/{double.DOUBLE}", False)])
+def test_a_stand_in_named_under_a_namespace_not_its_own_is_refused_before_anything_is_tested(
+        tree: Path, monkeypatch: pytest.MonkeyPatch, named: str, serves: bool):
+    """The command reads ``--stand-in`` with the registry's namespaces
+    (T034, T045): the test-double named under its own namespace is the
+    stand-in, and under one that is not its own it is refused, naming the
+    word, and the tests are not run."""
+    from cs_image_system.system import cli
+    _offer(monkeypatch, lambda image, executables=None: None)
+    ran: list[str] = []
+    monkeypatch.setattr(cli, "run_mod_tests", lambda *a, **k: ran.append("ran") or [])
+    rc, out = _test_mods(tree, "--stand-in", named)
+    if serves:
+        assert rc == 0 and f"stand-in: {double.DOUBLE}" in out and ran == ["ran"]
+    else:
+        assert rc == 1 and named in out and ran == []

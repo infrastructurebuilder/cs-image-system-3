@@ -551,32 +551,42 @@ def test_a_tree_key_that_names_no_installed_runtime_is_named():
     assert catalog.unread_tree_keys() == [("debian", "awz"), ("debian", "nobody/docker")]
 
 
+#: the shared fixture's container runtime and its image builder: the docker
+#: family stays in this repository when spec 007 moves the AWS family out
+#: (research R10), so the tests of spec 006 that load the fixture use it
+DOCKER_RUNTIME, DOCKER_IMAGE_BUILDER = "docker-fixture", "pckr-docker"
+QUALIFIED_DOCKER = "docker-runtime/docker"
+
+
 def test_validate_names_a_tree_key_no_runtime_reads_and_refuses_nothing_for_it(tmp_path, monkeypatch, caplog):
+    """FR-004's second half through ``validate``: a tree entry whose keys
+    are the docker runtime's bare word, its qualified word and a typo of
+    it. The typo alone is named, with the installed words; neither form
+    of the runtime's word is."""
     from cs_image_system.engine.commands.validate import check_image_sources
     stub_environment(monkeypatch)
     root = copy_config(tmp_path)
     path = root / "cfg" / "image-sources.yml"
     doc = yaml.safe_load(path.read_text())
-    debian = next(e for e in doc["image_sources"] if e["family"] == "debian")
-    debian["sources"]["awz"] = {"name": "typo-*"}
+    doc["image_sources"].append({"family": "probe-family", "sources": {
+        "docker": {"name": "bare"}, QUALIFIED_DOCKER: {"name": "qualified"}, "dockr": {"name": "typo"}}})
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
     ctx = load_context(root)
     caplog.clear()
     with caplog.at_level(logging.WARNING):
         assert check_image_sources(ctx) == []
-    # the one WARNING of the whole check, so a rule that also named a valid
-    # key (the entry's own `aws`, the fixture's other blocks) would fail here
-    lines = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
-    assert len(lines) == 1 and "'awz'" in lines[0] and "'debian'" in lines[0] and "aws" in lines[0], lines
-    assert "'aws'" not in lines[0], lines
+    # every WARNING about the entry, so a rule that also named a valid key
+    # (the bare `docker`, the qualified `docker-runtime/docker`) would fail here
+    lines = [r.getMessage() for r in caplog.records
+             if r.levelno == logging.WARNING and "'probe-family'" in r.getMessage()]
+    assert len(lines) == 1 and "'dockr'" in lines[0], lines
+    assert "docker" in lines[0].partition("installed:")[2], lines
+    assert "'docker'" not in lines[0] and f"'{QUALIFIED_DOCKER}'" not in lines[0], lines
 
 
 # ------------------------------------------------- convergence of spec 006 (T033, T034, T035)
-QUALIFIED_AWS = "aws-runtime/aws"
-
-
 def test_a_qualified_runtime_with_no_source_is_refused_naming_its_word_as_written(tmp_path, monkeypatch):
-    """FR-006: the default runtime written ``aws-runtime/aws``, an OS
+    """FR-006: the docker runtime written ``docker-runtime/docker``, an OS
     builder entry on it whose family no layer gives a block for: the
     refusal names the entry and the runtime's word as the tree wrote it."""
     from cs_image_system.engine.commands.validate import check_image_sources
@@ -584,14 +594,15 @@ def test_a_qualified_runtime_with_no_source_is_refused_naming_its_word_as_writte
     root = copy_config(tmp_path)
     path = root / "cfg" / "runtime-builders.yml"
     doc = yaml.safe_load(path.read_text())
-    next(rt for rt in doc["runtime_builders"] if rt["name"] == AWS_RUNTIME)["type"] = QUALIFIED_AWS
+    next(rt for rt in doc["runtime_builders"] if rt["name"] == DOCKER_RUNTIME)["type"] = QUALIFIED_DOCKER
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
     _edit_os_builders(root, lambda entries: entries.append(
-        {"name": "mystery", "type": "rhel", "family": "nobody-knows", "family_version": "10",
-         "runtimes": [{"name": "aws-mystery", "image_builder": "pckr-ebs-ans"}]}))
+        {"name": "mystery", "identity_types": ["posix"], "storage_types": ["volume"], "type": "rhel",
+         "family": "nobody-knows", "family_version": "10",
+         "runtimes": [{"name": "docker-mystery", "image_builder": DOCKER_IMAGE_BUILDER}]}))
     errors = [str(e) for e in check_image_sources(load_context(root))]
-    assert len(errors) == 1 and "'mystery'" in errors[0] and AWS_RUNTIME in errors[0], errors
-    assert f"`{QUALIFIED_AWS}`" in errors[0] and "'nobody-knows'" in errors[0], errors
+    assert len(errors) == 1 and "'mystery'" in errors[0] and DOCKER_RUNTIME in errors[0], errors
+    assert f"`{QUALIFIED_DOCKER}`" in errors[0] and "'nobody-knows'" in errors[0], errors
 
 
 @pytest.mark.parametrize("named, serves", [("docker", True), ("docker-runtime/docker", True),
@@ -610,6 +621,22 @@ def test_the_stand_in_named_by_a_namespace_not_its_own_cannot_serve(named: str, 
         with pytest.raises(StandInChoiceError) as e:
             catalog.stand_in_block("debian", "12")
         assert named in str(e.value) and "docker" in str(e.value).replace(named, "")
+
+
+@pytest.mark.parametrize("named, serves", [("docker-runtime/docker", True), ("nobody/docker", False)])
+def test_validate_reads_a_named_stand_in_with_the_registrys_namespaces(ctx, caplog, named: str, serves: bool):
+    """``validate`` reads the run's named stand-in with the registry's
+    namespaces (T034, T045): named under its own namespace the docker
+    runtime is the stand-in and each OS builder's stand-in line names it;
+    named under one that is not its own it is not taken, no stand-in line
+    names it, and nothing is refused for it."""
+    from cs_image_system.engine.commands.validate import check_image_sources
+    ctx.image_sources.named_stand_in = named
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        assert check_image_sources(ctx) == []
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("mod-test stand-in: OS builder")]
+    assert any("(docker)" in ln for ln in lines) is serves, lines
 
 
 def _carried_by(*namespaces: str, part: type):
@@ -642,3 +669,35 @@ def test_a_runtime_class_two_plugins_carry_is_read_under_either_qualified_form()
     for word in ("rt", "one/rt"):
         assert catalog.block("x", "9", word) == block, word
     assert block is not None and (block.name, block.publisher, block.root_device) == ("rt-9", ("one",), "ebs")
+
+
+def test_a_namespace_that_holds_the_class_under_another_classification_is_not_the_runtimes():
+    """FR-002, FR-004 and research R5: a runtime's namespaces are those the
+    registry holds its class under AS a runtime, as the registry resolves
+    a runtime's word. The same class held by another namespace under
+    another classification gives that namespace no say: its qualified
+    word names nothing, its tree key is named unread, and a stand-in named
+    under it cannot serve."""
+    from cs_image_system.base.image_sources import (
+        ImageSourceCatalog,
+        StandInChoiceError,
+        registry_namespaces,
+        stand_in_runtime_type,
+    )
+    from cs_image_system.base.registry import RegistrationKey, Registry
+    from cs_image_system.contract.constants import VCT
+
+    class _Rt(_part("rt", "rhel", ("rt",))):                         # type: ignore[misc]
+        @classmethod
+        def local_test_target(cls):
+            return lambda image, executables=None: None
+    reg = Registry()
+    reg._register_model(RegistrationKey(VCT.CONTAINER_BUILDER, "one", "rt"), _Rt)
+    reg._register_model(RegistrationKey(VCT.INSTANCE_BUILDER, "other", "rt"), _Rt)
+    assert registry_namespaces(reg)(_Rt) == ("one",)
+    catalog = ImageSourceCatalog(reg)
+    assert _name(catalog, "one/rt") == "rt-9" and _name(catalog, "other/rt") is None
+    catalog.set_tree([{"family": "x", "sources": {"one/rt": {"publisher": ["one"]}, "other/rt": {"publisher": ["o"]}}}])
+    assert catalog.unread_tree_keys() == [("x", "other/rt")]
+    with pytest.raises(StandInChoiceError):
+        stand_in_runtime_type(reg.runtime_builder_classes(), "other/rt", namespaces=registry_namespaces(reg))

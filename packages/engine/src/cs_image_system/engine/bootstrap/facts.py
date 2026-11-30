@@ -21,6 +21,8 @@ from typing import Any, Callable
 
 import yaml
 
+from cs_image_system.base.registry import bare_name
+
 # The two rules over a value, and the protocol the facts are handed to a
 # plugin's section as, are the contract's; this path keeps the names.
 from cs_image_system.contract.bootstrap import (  # noqa: F401 - re-exported
@@ -190,9 +192,12 @@ def gather(config_root: Path, *, git: bool = True, gh: bool = True) -> Facts:
 
 def _type_words(written: Any) -> set[str]:
     """A written ``type:`` word and its name part: ``some-plugin/rt`` is a
-    runtime of the type ``rt`` as ``rt`` is (lowercased)."""
+    runtime of the type ``rt`` as ``rt`` is (lowercased). The name part is
+    read by the kit's rule (``bare_name``), a pure function of the word,
+    so the interview and the registry agree on every word with no
+    registry loaded."""
     word = str(written or "").lower()
-    return {word, word.rpartition("/")[2]}
+    return {word, bare_name(word)}
 
 
 def runtimes_of_type(facts: Facts, type_word: str) -> list[dict[str, Any]]:

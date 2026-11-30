@@ -244,6 +244,12 @@ def test_the_secrets_script_is_the_union_of_the_loaded_sections_secrets():
     qualified = Facts(config_root=Path("."), runtimes=[{"name": "q", "type": "beta-plugin/beta"}, {"name": "a", "type": "alpha"}])
     assert [r["name"] for r in runtimes_of_type(qualified, "beta")] == ["q"]
     assert runtimes_of_type(qualified, "beta-plugin") == []
+    # the name part is the kit's (bare_name), so the interview and the registry agree on every word:
+    # `one/two/beta` is not a runtime of the type `beta` to either
+    from cs_image_system.base.registry import bare_name
+    two = Facts(config_root=Path("."), runtimes=[{"name": "w", "type": "one/two/beta"}])
+    assert runtimes_of_type(two, "beta") == []
+    assert [r["name"] for r in runtimes_of_type(two, bare_name("one/two/beta"))] == ["w"]
     from cs_image_system.engine.bootstrap.facts import first_runtime_name
     second = Facts(config_root=Path("."), runtimes=[{"name": "a", "type": "alpha"}, {"name": "q", "type": "beta-plugin/beta"}])
     assert first_runtime_name(second, prefer=("beta",)) == "q"
