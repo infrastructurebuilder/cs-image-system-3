@@ -51,6 +51,15 @@ passes `tofu init -backend=false` and `tofu validate`, and a full
 check that the roots initialise must run a full `init` with the
 backend; `-backend=false` and `validate` cannot see this defect.
 
+*Re-measured 2026-11-30* (the same method, read-only, on `develop` at
+`0d26aee8`, after specification 008 took the Okta plugin out): twenty
+builder entries rewritten; 17 of the shared fixture's 101 files differ:
+the `.tf` and `.tfbackend.hcl` of six roots and
+`meta-state/state-locations.yaml` (state backends, 13); the two Packer
+builds (OS builders); `meta-state/storage.yaml` (storage builders);
+`meta-state/identity.yaml` (user builders). The table above is the
+record of 2026-11-21.
+
 ## R2. What the registry and the converter do with the word
 
 **Read**:
@@ -183,6 +192,12 @@ location (`local://state/...`, rendered by the kind), not the record's
 lines 554 to 562). That situation is the one where spec 131 already
 makes the neighbour's install change the tree (the bare word is refused).
 
+*Note, 2026-11-30:* the listing is the kind's own classification's
+(`models_under(<classification>)`). The cross-classification listing
+specification 006 added (`runtime_builder_classes`,
+`RUNTIME_CLASSIFICATIONS`) concerns runtimes, which keep their written
+word (D1).
+
 ## R7. Where the word is read: at the edge, once
 
 **Chosen**: in the converter's dispatch. `_dispatch` resolves the
@@ -219,6 +234,12 @@ finds the class the bare word finds today.
 Experiment: with R7 and R8 patched in-process, both of R3's qualified
 trees load and run, each with its own plugin's builder
 (`LocalStateBuilder`, the twin's builder).
+
+*Note, 2026-11-30:* specification 006 put a fallback at that line
+(its research R2, T018): on `AmbiguousTypeError` the loader asks again
+by `<namespace_of_class(model class)>/<csis_name>`, which knows only the
+smallest of a class's namespaces. This choice replaces it: the model
+class's own registration key, one rule and no retry.
 
 **Alternative considered**: the model's registered word under the
 builder classification. Rejected: the two classifications list their
@@ -300,7 +321,8 @@ lines 163, 212 and 474). 006's R8 names these two as this work's.
 
 **Chosen**: both match a written word that equals the section's word
 or whose name part does, by the matcher spec 006 adds for
-`runtimes_of_type`. The interview reads raw YAML with no registry, so
+`runtimes_of_type` (*2026-11-30*: added as `_type_words`, the name part
+read by the kit's `bare_name`; this work reuses it). The interview reads raw YAML with no registry, so
 with story 3's pair each section sees both backends; the pair exists
 only in tests, and the interview only proposes answers (006 R8).
 
@@ -338,6 +360,9 @@ D1's default the runtime's messages are unchanged (006's FR-006).
 
 ## R14. The test vehicles, and how they survive specs 007 and 008
 
+*Note, 2026-11-30:* specification 008 is merged, so the Okta plugin is
+already out of this repository; 007 is still planned.
+
 **Chosen**, each placed so it needs neither the AWS family nor the
 Okta plugin:
 
@@ -358,7 +383,8 @@ AWS family's own repository after spec 007.
 ## R15. Versions and the release
 
 **Read**: the kit and the Terraform libraries are 0.2.1, the contract
-0.5.0, the workspace and engine 0.1.12. A version line's middle number
+0.5.0, the workspace and engine 0.1.12 (*2026-11-30*: the kit 0.2.5, the
+Terraform line 0.2.3, the contract 0.5.3, the workspace 0.1.14.dev1). A version line's middle number
 rises only when its declared surface loses or alters a member
 ([.bumpversion-terraform.toml](../../.bumpversion-terraform.toml), its
 header); `TerraformCollector`'s methods keep their signatures.
@@ -367,12 +393,16 @@ header); `TerraformCollector`'s methods keep their signatures.
 library (R9). The kit's code does not change (its README does, R16), so
 the kit's version does not move; the contract is untouched. The
 Terraform line takes a PATCH, `just sdk-bump terraform last` (0.2.1 to
-0.2.2), with `just surface-check` green. The engine rides the release.
+0.2.2; *2026-11-30*: its third number, 0.2.3 to 0.2.4), with `just
+surface-check` green. The engine rides the release.
 
 **YOUR DECISION D2**: the release that carries this. **Default: the one
 final release the operator decided for specs 002, 003 and 006** (006's
 D2), when this specification is merged before it is cut; otherwise the
-next release after the merge. Why: this work's whole-tree proof waits on
+next release after the merge. *Note, 2026-11-30:* that batched release
+no longer exists (006 took the next release after its merge,
+2026-11-29); the plan's D2 was asked again, and the operator took its new
+default on 2026-11-30: the next release after this merge. Why: this work's whole-tree proof waits on
 006 (D1's default), and in one release the Google Cloud family's next
 release (0.2.1) can carry a whole qualified run of all four of its words
 (`gcloud-runtime/gcloud`, `tf-gcp/tofu-gce`, `tf-gcp/tf-gcp-pd`,

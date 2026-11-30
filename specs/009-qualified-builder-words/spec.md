@@ -2,11 +2,11 @@
 
 **Feature Directory**: `specs/009-qualified-builder-words`
 
-**Feature Branch**: `feature/009-qualified-builder-words` (to be created from `develop` when planning starts)
+**Feature Branch**: `feature/009-qualified-builder-words` (to be created from `develop` when implementation starts)
 
 **Created**: 2026-11-21
 
-**Status**: Draft
+**Status**: Planned, 2026-11-21 ([plan](plan.md)); its plan brought up to date 2026-11-30
 
 **Input**: User description: "A configuration that writes a builder's class word in its qualified form (state backends such as tf-s3-state/s3 or local-state/local, OS builders such as default-os/rhel, storage builders such as tf-ebs-instance/tf-aws-s3) loads today but does not emit as the bare word does: spec 006's planning (research R2) found 22 of the shared golden's 117 files move, the worst being each Terraform root's `backend \"tf-s3-state/s3\"` label (and its .tfbackend.hcl comment and meta-state/state-locations.yaml entry), which OpenTofu does not accept, so a qualified state backend word produces roots that cannot init; OS builders leak the qualified word into the Packer build's OS update comment, and storage builders into meta-state/storage.yaml's plugin field. Instance and image builder words already emit identically. Every builder kind's qualified class word should validate, bake and emit exactly as its bare word does, as the registry's namespaced words promise (spec 131), without the provider plugins each having to change, while the configuration's written word stays recorded where the system records what was written. Spec 006 covers the runtime word only, by the operator's decision of 2026-11-21 (its D1); this is the separate specification for the other builder kinds. Serves operators and an adopting team, and a plugin author (two plugins may register one bare word, and then only the qualified word says which is meant)."
 
@@ -25,7 +25,10 @@
   bare word does (006's FR-006 stands)
 - Q: Which release carries this specification? → A: The release batched
   for specifications 002, 003 and 006 if this one merges before it is
-  cut; otherwise the next one
+  cut; otherwise the next one *(that batched release no longer exists:
+  on 2026-11-29 specification 006 took the next release after its
+  merge, and 002 merged on its own; the operator took the plan's
+  new D2 on 2026-11-30: the next release after this merge)*
 - Q: Amend the four statements planning found inaccurate? → A: Yes, as
   the plan writes them (the dated notes below)
 
@@ -54,6 +57,8 @@ the qualified word appears in a bake's generated comments and in the
 storage record. In all, 23 of the shared fixture's 117 emitted files
 differ from the bare form's, once user builders are written qualified too
 *(amended 2026-11-21: the Input's count of 22 left them out)*.
+*Re-measured 2026-11-30, after specification 008 took the Okta plugin
+out: 17 of the 101 files differ, from twenty builder entries.*
 
 This matters most exactly when the qualified form is needed: once two
 installed plugins register the same bare word, the bare form is refused as
@@ -217,8 +222,9 @@ own backend, and a tree writing the bare word is refused as ambiguous.
 ### Measurable Outcomes
 
 - **SC-001**: The shared fixture with every builder kind's word written
-  qualified emits all 117 of its files identical to the bare form's
-  (today 23 differ).
+  qualified emits all 101 of its files identical to the bare form's
+  (today 17 differ; 23 of 117 when this was written, before
+  specification 008 took the Okta plugin out).
 - **SC-002**: Every Terraform root emitted from a tree with qualified state
   backend words initialises under OpenTofu (today none does).
 - **SC-003**: Writing any builder's qualified word changes zero image
@@ -233,6 +239,7 @@ own backend, and a tree writing the bare word is refused as ambiguous.
 
 - Specification 006 lands the runtime word first; this specification's
   whole-tree proof (SC-001) writes runtimes qualified only once it has.
+  *(Met 2026-11-30: 006 merged as `0d26aee8`.)*
 - The shared fixture stands for this repository's providers at the time:
   AWS and docker today, docker alone once specification 007 moves the AWS
   family out; the proof runs on what the fixture then declares, and the
@@ -240,7 +247,8 @@ own backend, and a tree writing the bare word is refused as ambiguous.
   docker cannot.
 - The families released from their own repositories (the Google Cloud
   family today) gain the fix with this repository's release that carries
-  it and the Terraform libraries' 0.2.2, the fix being the engine's and
+  it and the Terraform line's next third number (0.2.4 as of
+  2026-11-30), the fix being the engine's and
   the Terraform library's; their own tests of qualified words widen then
   (specification 006, research R11) *(amended 2026-11-21)*.
 - The order of work is the operator's decision of 2026-11-21: specification

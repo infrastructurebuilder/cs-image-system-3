@@ -101,13 +101,13 @@ libraries was removed or altered.
 Under 10 seconds.
 
 ```sh
-# step 6 -- box 2 of 2 -- v1
+# step 6 -- box 2 of 2 -- v2
 grep -h '^version' packages/hashicorp-utils/pyproject.toml packages/tofu-roots/pyproject.toml packages/base/pyproject.toml
 ```
 
-Expect `0.2.2` for the two Terraform libraries (one more than at the
-start, by `just sdk-bump terraform last`) and the kit's version as it
-was before this work.
+Expect the two Terraform libraries one third number above where they
+started (0.2.4 from 0.2.3, by `just sdk-bump terraform last`) and the
+kit's version as it was before this work.
 
 ## Step 7: the acceptance tests
 
@@ -124,42 +124,44 @@ tests/fixtures` printing nothing afterwards.
 
 ## Step 8: the release, and the Google Cloud family's whole run
 
-**YOUR DECISION** (D2 in [plan.md](plan.md#decisions-in-this-plan)):
-which release carries the fix. **Default: the one final release the
-operator decided for specs 002, 003 and 006**, cut by the operator on
-`main` after the merge, as every release is. This step reads that
-release, written here as `<version>`; skip it until the release is cut,
-and walk it then.
+D2 in [plan.md](plan.md#decisions-in-this-plan), taken 2026-11-30:
+the fix is carried by **the next release of this repository after the
+merge**, an interim release
+on TestPyPI (specification 013), cut by the operator (`just release
+patch`, or `just release patch --full` for the full proof). This step
+reads that release, written here as `<version>`; walk it once the
+release is out.
 
 About 10 minutes once the release has started: its runs are watched to
 the end.
 
 ```sh
-# step 8 -- box 1 of 3 -- v1
+# step 8 -- box 1 of 3 -- v2
 GH_PAGER=cat just release-watch <version>
 ```
 
 Expect every run the release started to have passed.
 
 In the Google Cloud family's repository, on its branch that takes the
-release and writes all four of its words qualified in the whole run
-(research R15). About 2 minutes.
+release (its lock moved to `<version>` and the Terraform line 0.2.4)
+and writes all four of its words qualified in the whole run (research
+R15). About 2 minutes.
 
 ```sh
-# step 8 -- box 2 of 3 -- v1
+# step 8 -- box 2 of 3 -- v2
 cd ../cs-image-system-google-cloud && just pytest tests/pipeline/test_qualified_words.py -q
 ```
 
 Expect every test to pass, the whole qualified run among them.
 
-The reference configuration takes the release (`UV_REFRESH=1 just take
-<version>` there first). About 5 minutes; it needs the reference's AWS
-session, as its drift check always does. Name the installed release as
-the command: a development checkout's venv does not hold the Google
-Cloud family the reference declares.
+The reference configuration takes the release (`just take <version>`
+there first). About 5 minutes; it needs the reference's AWS session, as
+its drift check always does. Name the installed release as the command:
+a development checkout's venv does not hold the Google Cloud family the
+reference declares.
 
 ```sh
-# step 8 -- box 3 of 3 -- v1
+# step 8 -- box 3 of 3 -- v2
 cd ../cs-image-system-testconfig && CSIS="$HOME/.local/bin/cs-image-system" just config-drift
 ```
 
