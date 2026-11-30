@@ -81,7 +81,15 @@ finds a model's builder by `get_builder_for_model(csis_name())`
 ([config_loader.py](../../packages/engine/src/cs_image_system/engine/config_loader.py)),
 which two plugins sharing a bare word make ambiguous, so story 3's tree
 could not load. It now asks by the class's qualified word when the bare
-one is ambiguous (tasks T018).
+one is ambiguous (tasks T018). *(Noted 2026-11-30, by the first
+convergence run, T039)*: that fallback is not the runtime's alone. The
+loader asks every builder model's class this way, so it already serves
+every builder kind whose bare word two plugins share (a state backend,
+an OS builder, a storage builder, ...), which is specification 009's
+ground ([009's spec](../009-qualified-builder-words/spec.md), its
+story 3). It is tested only for runtimes, by story 3's two plugins
+([test_qualified_runtime_words.py](../../packages/system/tests/test_qualified_runtime_words.py));
+the other kinds are 009's to prove (its SC-005).
 
 No OS builder compares a runtime's type: `get_osrtconfig_by_type`
 ([os_builder_model.py](../../packages/base/src/cs_image_system/base/models/os_builder_model.py)
@@ -362,3 +370,25 @@ release spec 007 cuts, and FR-008 waits for it.
 
 The starters ([docs/examples](../../docs/examples)) keep empty tree
 layers and bare words: nothing there becomes false.
+
+*(Noted 2026-11-30, by the first convergence run, T037)*: two
+statements in the contract are left as they are on purpose. The
+specification's assumption is that the contract does not change, and a
+change to it, even to a docstring, would need the contract's own
+version bump. Both stay true:
+
+- `FactsProtocol.runtimes_of_type`'s docstring
+  ([bootstrap.py](../../packages/contract/src/cs_image_system/contract/bootstrap.py),
+  "Every runtime the tree declares with ``type: <type_word>``"): a
+  runtime written `<namespace>/<word>` is one declared with that type
+  word, and the engine's implementation, whose docstring this change
+  corrects, finds it by its word either way.
+- `local_test_target`'s docstring
+  ([runtime.py](../../packages/contract/src/cs_image_system/contract/runtime.py),
+  "The catalog block the tests read is the one keyed by this runtime's
+  type"): the stand-in's block is keyed by its listed bare word, which
+  is its type.
+
+[docs/PLUGINS.md](../../docs/PLUGINS.md)'s description of
+`local_test_target()` ("under the chosen runtime's type") says the
+same, and stays true for the same reason.

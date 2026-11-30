@@ -37,7 +37,7 @@ from cs_image_system.base.encryption import (
     reset_decrypted_plaintexts,
     rotate_text,
 )
-from cs_image_system.base.image_sources import StandInChoiceError, stand_in_runtime_type
+from cs_image_system.base.image_sources import StandInChoiceError, registry_namespaces, stand_in_runtime_type
 from cs_image_system.base.lifecycles import all_lifecycles, parse_lifecycles
 from cs_image_system.base.network_facts import NetworkFactsError
 from cs_image_system.base.utils import apply_flag_allows, in_directory, is_base
@@ -888,7 +888,8 @@ def test_mods_command(
     unless --allow-not-run asks for the exclusion."""
     loaded = _loaded(ctx)
     try:
-        chosen = stand_in_runtime_type(loaded.reg.runtime_builder_classes(), stand_in)
+        chosen = stand_in_runtime_type(loaded.reg.runtime_builder_classes(), stand_in,
+                                       namespaces=registry_namespaces(loaded.reg))
     except StandInChoiceError as e:
         typer.secho(str(e), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from None

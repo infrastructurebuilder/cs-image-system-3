@@ -14,11 +14,12 @@ target matching the image's OS family -- a container -- twice:
 The harness is plugin-shaped and names no runtime. The target is an
 abstract ``LocalTarget``; the one installed runtime plugin that offers a
 local test target (``local_test_target()`` on its builder class) provides
-the factory that makes one, and the image-source catalog's block keyed by
-that runtime's type (``stand_in_block``) says which container image stands
-in for a family/version (overridable per OS builder through
-``local_test_image``). Each mod builder's ``local_test`` runs its kind of
-modification on the target; tests use a fake. Results are recorded in
+the factory that makes one, and the image-source catalog's block of that
+stand-in runtime, named by the word the registry lists it by
+(``stand_in_block``), says which container image stands in for a
+family/version (overridable per OS builder through ``local_test_image``).
+Each mod builder's ``local_test`` runs its kind of modification on the
+target; tests use a fake. Results are recorded in
 ``meta-state/mod-tests.yaml`` keyed by the mod's content hash, so an
 unchanged mod is not re-tested; nothing here touches a cloud.
 """
@@ -38,7 +39,12 @@ from typing import TYPE_CHECKING, Any, Protocol
 from pydantic.dataclasses import dataclass  # validation at construction
 
 from cs_image_system.base.capabilities import image_chain
-from cs_image_system.base.image_sources import container_reference, stand_in_runtime_type
+from cs_image_system.base.image_sources import (
+    Namespaces,
+    container_reference,
+    registry_namespaces,
+    stand_in_runtime_type,
+)
 from cs_image_system.base.lineage import mod_records
 from cs_image_system.base.meta_ledgers import MOD_TESTS
 from cs_image_system.base.os_types import os_type_for_family
@@ -109,13 +115,16 @@ class LocalTarget(Protocol):
 TargetFactory = Callable[..., "LocalTarget | None"]
 
 
-def stand_in_target_factory(classes: Mapping[str, type], named: str | None = None) -> tuple[str, TargetFactory] | None:
+def stand_in_target_factory(classes: Mapping[str, type], named: str | None = None, *,
+                            namespaces: Namespaces | None = None) -> tuple[str, TargetFactory] | None:
     """The runtime type that serves as the local stand-in and its target
     factory, read from the runtime builder classes in ``classes`` (the
     run's: ``ctx.reg.runtime_builder_classes()``): the only one that offers
     a target, or the one ``named`` when several do (none named is a
-    ``StandInChoiceError``); None when none offers one."""
-    runtime_type = stand_in_runtime_type(classes, named)
+    ``StandInChoiceError``), ``named`` read by the rule and with the
+    registry's ``namespaces`` that ``stand_in_runtime_type`` takes; None
+    when none offers one."""
+    runtime_type = stand_in_runtime_type(classes, named, namespaces=namespaces)
     if runtime_type is None:
         return None
     factory = classes[runtime_type].local_test_target()
@@ -301,7 +310,10 @@ def run_mod_tests(ctx: "RunContext", images: list[str] | None = None,
             # it; the tree's executables (cfg/executables.yml) tell its factory
             # which CLI to run
             if offered is None:
-                offered = stand_in_target_factory(ctx.reg.runtime_builder_classes(), stand_in)
+                # a named stand-in is read with the registry's namespaces, so
+                # one of another namespace is refused
+                offered = stand_in_target_factory(ctx.reg.runtime_builder_classes(), stand_in,
+                                                  namespaces=registry_namespaces(ctx.reg))
             if offered is None:
                 for mod, rec in zip(mods, records, strict=False):
                     results.append(ModTestResult(image=image.get_name(), mod=mod.get_name(), type=mod.get_type(),

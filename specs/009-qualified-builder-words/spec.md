@@ -245,3 +245,11 @@ own backend, and a tree writing the bare word is refused as ambiguous.
   (specification 006, research R11) *(amended 2026-11-21)*.
 - The order of work is the operator's decision of 2026-11-21: specification
   008, then 003, then 007, with 006, 002 and this one fitting between.
+- Part of story 3's load is already in place, from specification 006:
+  when two plugins register one bare word, the loader asks for a model's
+  builder by its class's qualified word
+  ([config_loader.py](../../packages/engine/src/cs_image_system/engine/config_loader.py);
+  006's research R2). That serves every builder kind, not only runtimes,
+  but 006 tests it only for runtimes; the other kinds remain this
+  specification's to prove (SC-005). No requirement here changes *(noted
+  2026-11-30, by 006's first convergence run)*.

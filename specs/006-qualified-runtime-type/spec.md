@@ -2,11 +2,11 @@
 
 **Feature Directory**: `specs/006-qualified-runtime-type`
 
-**Feature Branch**: `feature/006-qualified-runtime-type` (to be created from `develop` when implementation starts)
+**Feature Branch**: `feature/006-qualified-runtime-type` (created 2026-11-29 at `754d312f`, the commit that made its tasks ready)
 
 **Created**: 2026-11-19
 
-**Status**: In progress, 2026-11-30: implemented on `feature/006-qualified-runtime-type`, 26 of 31 tasks done, `just test` passed; open: the convergence run, the status, the release (D2), the reference's take and the Google Cloud family's whole run ([tasks.md](tasks.md)). Tasks ready 2026-11-29; planned 2026-11-21 ([plan](plan.md)), the plan brought up to date 2026-11-29; nothing is implemented yet
+**Status**: In progress, 2026-11-30: implemented on `feature/006-qualified-runtime-type`, 37 of 41 tasks done, `just test` passed; the first convergence run (2026-11-30) appended T032 to T041, all done the same day; open: the status (T028), the release (D2), the reference's take and the Google Cloud family's whole run ([tasks.md](tasks.md)). Tasks ready 2026-11-29; planned 2026-11-21 ([plan](plan.md)), the plan brought up to date 2026-11-29
 
 **Input**: User description: "A runtime whose type: is written in its qualified form (for example gcloud-runtime/gcloud instead of gcloud) loads, but validation then refuses every OS builder entry on that runtime with 'no image source: the image-source catalog has no `gcloud-runtime/gcloud` block', because the image query asks the image-source catalog for a block under the type word exactly as the configuration wrote it, while the catalog keys its blocks by the bare runtime type. Every other qualified word (instance, storage, state builders) already works. Found by spec 005's test of qualified words (T028) in the Google Cloud family's repository; the cause is in this repository's core, not in any provider. A configuration that writes a qualified runtime type should validate, bake and emit exactly as the bare form does. Serves operators and an adopting team."
 

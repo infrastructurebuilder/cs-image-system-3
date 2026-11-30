@@ -199,8 +199,10 @@ and everything that is docker's about the test container lives there:
   `docker diff` lines are noise (`/tmp`, `/var/log`, the package caches,
   ansible's own directories, `/run`) and tells the harness to ignore them.
 
-Which image the container starts from is the catalog's stand-in block,
-keyed by this runtime's type: the family's own `docker` block, else the
+Which image the container starts from is the catalog's stand-in block:
+the block of this runtime, the stand-in, named by the word the registry
+lists it by (`docker`), whether or not the tree declares a `docker`
+runtime. It is the family's own `docker` block, else the
 block of the family it IS, with the OS builder's `local_test_image`
 overriding both. The daemon this runs on is the host's own (the
 local `docker` CLI's current context), not the daemon a `docker` runtime

@@ -561,7 +561,84 @@ def test_validate_names_a_tree_key_no_runtime_reads_and_refuses_nothing_for_it(t
     debian["sources"]["awz"] = {"name": "typo-*"}
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
     ctx = load_context(root)
+    caplog.clear()
     with caplog.at_level(logging.WARNING):
         assert check_image_sources(ctx) == []
-    lines = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING and "'awz'" in r.getMessage()]
-    assert len(lines) == 1 and "'debian'" in lines[0] and "aws" in lines[0], lines
+    # the one WARNING of the whole check, so a rule that also named a valid
+    # key (the entry's own `aws`, the fixture's other blocks) would fail here
+    lines = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(lines) == 1 and "'awz'" in lines[0] and "'debian'" in lines[0] and "aws" in lines[0], lines
+    assert "'aws'" not in lines[0], lines
+
+
+# ------------------------------------------------- convergence of spec 006 (T033, T034, T035)
+QUALIFIED_AWS = "aws-runtime/aws"
+
+
+def test_a_qualified_runtime_with_no_source_is_refused_naming_its_word_as_written(tmp_path, monkeypatch):
+    """FR-006: the default runtime written ``aws-runtime/aws``, an OS
+    builder entry on it whose family no layer gives a block for: the
+    refusal names the entry and the runtime's word as the tree wrote it."""
+    from cs_image_system.engine.commands.validate import check_image_sources
+    stub_environment(monkeypatch)
+    root = copy_config(tmp_path)
+    path = root / "cfg" / "runtime-builders.yml"
+    doc = yaml.safe_load(path.read_text())
+    next(rt for rt in doc["runtime_builders"] if rt["name"] == AWS_RUNTIME)["type"] = QUALIFIED_AWS
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    _edit_os_builders(root, lambda entries: entries.append(
+        {"name": "mystery", "type": "rhel", "family": "nobody-knows", "family_version": "10",
+         "runtimes": [{"name": "aws-mystery", "image_builder": "pckr-ebs-ans"}]}))
+    errors = [str(e) for e in check_image_sources(load_context(root))]
+    assert len(errors) == 1 and "'mystery'" in errors[0] and AWS_RUNTIME in errors[0], errors
+    assert f"`{QUALIFIED_AWS}`" in errors[0] and "'nobody-knows'" in errors[0], errors
+
+
+@pytest.mark.parametrize("named, serves", [("docker", True), ("docker-runtime/docker", True),
+                                           ("nobody/docker", False), ("aws-runtime/docker", False)])
+def test_the_stand_in_named_by_a_namespace_not_its_own_cannot_serve(named: str, serves: bool):
+    """The stand-in a run names is read by the rule a tree's word is: a
+    namespace that is not the runtime's names nothing, so the catalog's
+    stand-in block is refused as one that cannot serve."""
+    from cs_image_system.base.image_sources import ImageSourceCatalog, StandInChoiceError
+    from cs_image_system.engine.loader import installed_registry
+    catalog = ImageSourceCatalog(installed_registry())
+    catalog.named_stand_in = named
+    if serves:
+        assert catalog.stand_in_block("debian", "12") is not None
+    else:
+        with pytest.raises(StandInChoiceError) as e:
+            catalog.stand_in_block("debian", "12")
+        assert named in str(e.value) and "docker" in str(e.value).replace(named, "")
+
+
+def _carried_by(*namespaces: str, part: type):
+    """A real registry that holds one runtime class under each namespace,
+    as it does for a class two plugins both carry."""
+    from cs_image_system.base.registry import RegistrationKey, Registry
+    from cs_image_system.contract.constants import VCT
+    reg = Registry()
+    for namespace in namespaces:
+        reg._register_model(RegistrationKey(VCT.RUNTIME_BUILDER, namespace, "rt"), part)
+    return reg
+
+
+def test_a_runtime_class_two_plugins_carry_is_read_under_either_qualified_form():
+    """FR-001 and FR-002: the class answers its bare word and each
+    namespace's qualified word alike, a third namespace names nothing, and
+    a tree key of either namespace is read, never named unread."""
+    from cs_image_system.base.image_sources import ImageSourceCatalog
+    reg = _carried_by("two", "one", part=_part("rt", "rhel", ("rt",)))
+    assert list(reg.runtime_builder_classes()) == ["rt"]
+    catalog = ImageSourceCatalog(reg)
+    catalog.set_declared(["two/rt"])
+    for word in ("rt", "one/rt", "two/rt"):
+        assert _name(catalog, word) == "rt-9", word
+    assert _name(catalog, "three/rt") is None
+    catalog.set_tree([{"family": "x", "sources": {"one/rt": {"publisher": ["one"]}, "two/rt": {"root_device": "ebs"},
+                                                  "three/rt": {"name": "theirs"}}}])
+    assert catalog.unread_tree_keys() == [("x", "three/rt")]
+    block = catalog.block("x", "9", "two/rt")
+    for word in ("rt", "one/rt"):
+        assert catalog.block("x", "9", word) == block, word
+    assert block is not None and (block.name, block.publisher, block.root_device) == ("rt-9", ("one",), "ebs")

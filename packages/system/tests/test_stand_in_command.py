@@ -74,7 +74,7 @@ def test_two_stand_ins_and_none_named_is_refused_before_anything_is_tested(tree:
                                "local_test_target": classmethod(lambda cls: lambda image, executables=None: None)})
     _offer(monkeypatch, lambda image, executables=None: None)
     monkeypatch.setattr(cli, "stand_in_runtime_type",
-                        lambda classes, named=None: cli_choice({**classes, "another": other}, named))
+                        lambda classes, named=None, **kw: cli_choice({**classes, "another": other}, named, **kw))
     ran: list[str] = []
     monkeypatch.setattr(cli, "run_mod_tests", lambda *a, **k: ran.append("ran") or [])
     rc, out = _test_mods(tree)
@@ -84,6 +84,6 @@ def test_two_stand_ins_and_none_named_is_refused_before_anything_is_tested(tree:
     assert rc == 0 and "stand-in: another (named with --stand-in)" in out and ran == ["ran"]
 
 
-def cli_choice(classes, named):
+def cli_choice(classes, named, **kw):
     from cs_image_system.base.image_sources import stand_in_runtime_type
-    return stand_in_runtime_type(classes, named)
+    return stand_in_runtime_type(classes, named, **kw)

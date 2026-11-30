@@ -158,11 +158,44 @@ def test_the_target_comes_from_the_runtime_that_offers_one(fixture_run, monkeypa
     def factory(image, executables=None):
         seen.append((image, executables))
         return FakeTarget(image)
-    monkeypatch.setattr(mod_tests, "stand_in_target_factory", lambda classes, named=None: ("fake", factory))
+    monkeypatch.setattr(mod_tests, "stand_in_target_factory", lambda classes, named=None, **kw: ("fake", factory))
     results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"])
     assert [r.status for r in results] == ["pass"]
     assert seen == [("almalinux:10", fixture_run.ctx.executables)]
-    monkeypatch.setattr(mod_tests, "stand_in_target_factory", lambda classes, named=None: None)
+    monkeypatch.setattr(mod_tests, "stand_in_target_factory", lambda classes, named=None, **kw: None)
     results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], force=True)
     assert [r.status for r in results] == ["skipped"]
     assert "local test target" in results[0].detail
+
+
+# ------------------------------------------- the stand-in's factory, named bare or qualified (spec 006)
+def _stand_in(name: str) -> type:
+    return type(f"Runtime_{name}", (), {
+        "csis_name": classmethod(lambda cls: name),
+        "local_test_target": classmethod(lambda cls: (lambda image, executables=None: None)),
+    })
+
+
+ONE_RT, TWO_RT = _stand_in("rt"), _stand_in("rt")
+#: two stand-ins that share one bare word, listed by their qualified words as a registry lists them
+SHARED = {"one/rt": ONE_RT, "two/rt": TWO_RT}
+NAMESPACES = {ONE_RT: ("one",), TWO_RT: ("two",)}
+
+
+@pytest.mark.parametrize("named", sorted(SHARED))
+def test_the_factory_finds_each_of_two_stand_ins_of_one_bare_word_by_its_qualified_name(named: str):
+    from cs_image_system.engine.mod_tests import stand_in_target_factory
+    for kw in ({}, {"namespaces": lambda cls: NAMESPACES.get(cls, ())}):
+        found = stand_in_target_factory(SHARED, named, **kw)
+        assert found is not None and found[0] == named
+
+
+@pytest.mark.parametrize("named", ["rt", "three/rt"])
+def test_the_factory_refuses_a_name_that_is_not_one_stand_in(named: str):
+    """The bare word the two share names both; a namespace neither has
+    names none: each is refused, the refusal naming the two that can serve."""
+    from cs_image_system.base.image_sources import StandInChoiceError
+    from cs_image_system.engine.mod_tests import stand_in_target_factory
+    with pytest.raises(StandInChoiceError) as e:
+        stand_in_target_factory(SHARED, named, namespaces=lambda cls: NAMESPACES.get(cls, ()))
+    assert "one/rt" in str(e.value) and "two/rt" in str(e.value)

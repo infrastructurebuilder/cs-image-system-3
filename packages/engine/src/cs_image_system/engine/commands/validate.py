@@ -25,6 +25,7 @@ from cs_image_system.base.image_names import output_names_by_runtime
 from cs_image_system.base.image_sources import (
     StandInChoiceError,
     container_reference,
+    registry_namespaces,
     stand_in_runtime_type,
     stand_in_types,
 )
@@ -636,7 +637,8 @@ def check_image_sources(ctx: RunContext) -> list[Exception]:
     exs: list[Exception] = []
     catalog = ctx.image_sources
     try:
-        stand_in_type = (stand_in_runtime_type(ctx.reg.runtime_builder_classes(), catalog.named_stand_in)
+        stand_in_type = (stand_in_runtime_type(ctx.reg.runtime_builder_classes(), catalog.named_stand_in,
+                                               namespaces=registry_namespaces(ctx.reg))
                          or "no installed runtime offers a local test target")
     except StandInChoiceError:
         # several can serve and none is named: validation only reports it; the

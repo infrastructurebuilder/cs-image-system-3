@@ -166,7 +166,9 @@ packages/base/src/cs_image_system/base/
 └── models/os_builder_runtime_config.py    # docstring only
 packages/engine/src/cs_image_system/engine/
 ├── commands/validate.py                   # one WARNING per tree key that names no runtime
-└── bootstrap/facts.py                     # a qualified runtime word found by its section's word
+├── bootstrap/facts.py                     # a qualified runtime word found by its section's word
+└── config_loader.py                       # added 2026-11-29 (research R2): a builder asked by its class's
+                                           #   qualified word when the bare one is ambiguous (every builder kind)
 packages/base/pyproject.toml               # the kit's third number (0.2.4 -> 0.2.5)
 tests/test_image_sources.py                # the catalog cases
 tests/test_a_qualified_tree_emits_what_the_bare_tree_emits.py   # the rewrite reaches runtime_builders.type
@@ -177,8 +179,10 @@ docs/CONFIGURATION.md, packages/base/README.md                  # Principle X
 ```
 
 **Structure Decision**: no package is added or moved. The change is in
-the kit's catalog and two engine readers; the tests are placed so that
-none needs the AWS family (research R10), and survive spec 007.
+the kit's catalog and two engine readers, and the loader's lookup of
+a builder (found while implementing, research R2); the tests are
+placed so that none needs the AWS family (research R10), and survive
+spec 007.
 
 ## Delivery order
 
