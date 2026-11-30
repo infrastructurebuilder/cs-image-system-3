@@ -243,6 +243,9 @@ stand-in (`--stand-in`) by the same rule as any word, so `docker` and
 one class per bare word the listed word is the bare word, so every
 message and test that names `docker` is unchanged. Two stand-ins of one
 bare word are then two names, and `mod_tests.py:121` finds each.
+*Note, added 2026-11-30 (T057):* a class two plugins carry is listed by
+two words; it is one stand-in, named by the first of its words sorted,
+and either of its words names it.
 
 **Alternatives considered**: *leave it* (the constitution lets a defect
 wait until its code is touched; this code is touched by R3 and R4, and

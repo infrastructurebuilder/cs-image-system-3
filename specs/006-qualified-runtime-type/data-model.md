@@ -31,8 +31,9 @@ in the same module: a word matches its own spelling; a bare word or a
 bare listed word matches the other's bare part; two qualified words
 match only when equal. Then, for a qualified written word, it checks
 the namespace: it must be one of the runtime's own (`_namespaces_of`:
-the listed word's namespace where the registry lists it qualified, then
-every namespace `registry_namespaces` gives). With no namespace known,
+every namespace that is the listed word's, where the registry lists it
+qualified, or one `registry_namespaces` gives, sorted). With no
+namespace known,
 any is taken. So `nobody/docker` names no runtime, though its bare part
 is `docker`. A written word that the load accepted names exactly one
 listed word (a bare word two classes share is refused at load as
@@ -56,8 +57,9 @@ For an OS builder entry on a runtime whose written word is `W`, family
 `F`, version `V`:
 
 1. Resolve `W` to the runtime (listed word `L`, class `C`, bare word
-   `b`, namespaces `N`: the listed word's namespace where `L` is
-   qualified, then every namespace of `registry_namespaces`) by
+   `b`, namespaces `N`: every namespace that is `L`'s, where `L` is
+   qualified, or one of `registry_namespaces`, sorted, so the order does
+   not depend on the form written) by
    `_names_runtime`. If `W` names no installed runtime, or more than
    one, the lookup is today's: `sources[W]` in every layer.
 2. Release layer, while `C` is declared, no declared runtime is known

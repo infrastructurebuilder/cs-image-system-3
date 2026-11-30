@@ -767,3 +767,66 @@ def test_two_runtimes_of_two_classifications_that_share_a_bare_word_each_keep_th
     with pytest.raises(StandInChoiceError) as e:
         stand_in_runtime_type(classes, "rt", namespaces=known)
     assert "one/rt" in str(e.value) and "two/rt" in str(e.value)
+
+
+# ------------------------------------------------- convergence of spec 006 (T056, T057)
+@pytest.mark.parametrize("listed", ["rt", "one/rt"])
+def test_one_runtimes_own_part_that_gives_a_familys_block_twice_differently_is_a_collision(caplog, listed: str):
+    """T056, FR-004 and research R4: one runtime's own part with two entries
+    of one family and versions, each giving a different block for its own
+    word, is a collision: one ERROR line names the runtime, the family and
+    the block, and the block is used neither in the merge nor when the
+    runtime's word is looked up."""
+    from cs_image_system.base.image_sources import merge_entries, structure_entries
+    entries = [{"family": "x", "versions": ["9"], "sources": {"rt": {"name": "first"}}},
+               {"family": "x", "versions": ["9"], "sources": {"rt": {"name": "second"}}}]
+    with caplog.at_level(logging.ERROR, logger="cs_image_system.base.image_sources"):
+        merged = merge_entries([(listed, structure_entries(entries, where=listed))])
+        catalog = _catalog(**{listed: type("Twice", (), {"image_source_entries": classmethod(lambda cls: entries)})})
+        assert catalog.block("x", "9", listed) is None
+    assert [e.sources for e in merged] == [{}]
+    said = [_words(r.getMessage()) for r in caplog.records if r.levelno == logging.ERROR]
+    assert said and all({listed, "x", "rt"} <= words for words in said), said
+
+
+def _carried_with_another(other_offers: bool):
+    """A real registry holding one runtime class ``A`` under two plugins'
+    namespaces (``one``, ``three``) and a different class ``B`` under a
+    third (``two``), all of the bare word ``rt``: so the registry lists
+    ``A`` by both qualified words and ``B`` by its own. ``A`` offers a
+    local test target; ``B`` does when ``other_offers``."""
+    from cs_image_system.base.registry import RegistrationKey, Registry
+    from cs_image_system.contract.constants import VCT
+
+    class _A(_part("a", "rhel", ("rt",))):                           # type: ignore[misc]
+        @classmethod
+        def local_test_target(cls):
+            return lambda image, executables=None: None
+
+    class _B(_part("b", "rhel", ("rt",))):                           # type: ignore[misc]
+        @classmethod
+        def local_test_target(cls):
+            return (lambda image, executables=None: None) if other_offers else None
+    reg = Registry()
+    for namespace, cls in (("one", _A), ("three", _A), ("two", _B)):
+        reg._register_model(RegistrationKey(VCT.RUNTIME_BUILDER, namespace, "rt"), cls)
+    assert reg.runtime_builder_classes() == {"one/rt": _A, "three/rt": _A, "two/rt": _B}
+    return reg, _A
+
+
+def test_a_runtime_class_two_plugins_carry_reads_one_query_whichever_qualified_form_is_written():
+    """T057 and FR-002: the class ``A`` two plugins carry, beside another
+    class of its bare word, written ``one/rt`` or ``three/rt``, reads the
+    same query from a tree that gives blocks under both qualified keys,
+    and the stand-in (``A`` alone offers a target, none named) reads it
+    too."""
+    from cs_image_system.base.image_sources import ImageSourceCatalog
+    reg, _a = _carried_with_another(other_offers=False)
+    catalog = ImageSourceCatalog(reg)
+    catalog.set_tree([{"family": "x", "sources": {"one/rt": {"publisher": ["one"]},
+                                                  "three/rt": {"publisher": ["three"]}}}])
+    block = catalog.block("x", "9", "one/rt")
+    assert block is not None and block.name == "a-9"
+    assert catalog.block("x", "9", "three/rt") == block
+    assert catalog.stand_in_block("x", "9") == block
+    assert catalog.unread_tree_keys() == []

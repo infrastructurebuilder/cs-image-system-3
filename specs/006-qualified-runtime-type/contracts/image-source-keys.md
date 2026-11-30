@@ -45,7 +45,7 @@ block.
 | --- | --- | --- |
 | `block(family, version, runtime_type, *, beside_declared=False)` | `runtime_type` is the exact key in every layer | `runtime_type` is a written word, bare or qualified. It is resolved to the installed runtime it names (`_names_runtime`: the word's bare part, and a qualified word's namespace one of the runtime's own); the release layer answers from that runtime's own part under its bare word (while the runtime is declared, while no runtime is declared, or with `beside_declared`), the tree layer under the keys of section 1. A word that names no installed runtime, or more than one, is looked up exactly, as before |
 | `stand_in_block(family, version)` | the block keyed by the stand-in's `csis_name()` | the block of the stand-in runtime, found by its listed word with the registry's namespaces; the same block for one class per bare word |
-| `stand_in_types(classes)` (module function) | each stand-in's `csis_name()` | each stand-in's listed word (its key in `classes`) |
+| `stand_in_types(classes)` (module function) | each stand-in's `csis_name()` | each stand-in's listed word (its key in `classes`), one per class: a class two plugins carry, listed by two words, by the first of them sorted |
 | `stand_in_runtime_type(classes, named=None, *, namespaces=None)` (module function) | `stand_in_runtime_type(classes, named=None)`: `named` must equal a `csis_name()` | `named` is read bare or qualified by `_names_runtime`, each class's namespaces from `namespaces`; the listed word it names is returned. A qualified `named` of another namespace names nothing; one that names no stand-in, or more than one, is a `StandInChoiceError`. Every caller passes `registry_namespaces(reg)` |
 | new: `registry_namespaces(reg)` (module function) | absent | a reader of `reg` answering, for a class, every namespace the registry holds it under as a runtime (classification in `RUNTIME_CLASSIFICATIONS`), sorted; the registry's `namespace_of_class` when it holds it under no runtime key |
 | new: `unread_tree_keys()` | absent | a read-only method over the tree's entries: each (family, key) whose key names no installed runtime, for `validate`'s warning |
@@ -76,6 +76,14 @@ of the runtime's word (as written).
 
 [`runtimes_of_type(facts, word)`](../../../packages/engine/src/cs_image_system/engine/bootstrap/facts.py)
 and `first_runtime_name(facts, prefer=...)`: a declared runtime whose
-`type` is `word`, or `<anything>/word`, is a runtime of that type. The
+`type` is `word`, or `<namespace>/<word>`, is a runtime of that type
+(lowercased). The name part is read by the kit's `bare_name`, which
+splits at the first `/`: `one/two/beta` has the name part `two/beta`,
+so it is not a runtime of the type `beta`. `first_runtime_name`'s
+`prefer` reads the same words, with the runtime's aliases. The
 `FactsProtocol` a plugin's section reads is the contract's and does not
 change; only what it answers does.
+
+*Corrected 2026-11-30 (T058)*: the section said `<anything>/word`,
+which `one/two/beta` would have matched for `beta`; the rule above is
+the one the code has.

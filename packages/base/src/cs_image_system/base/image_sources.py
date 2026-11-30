@@ -175,9 +175,11 @@ def merge_entries(parts: list[tuple[str, list[ImageSource]]]) -> list[ImageSourc
     A runtime type's block that two parts give DIFFERENTLY is a collision,
     and neither wins: the block is left out of the merged family and one
     ERROR line names both parts, so what the merge says never depends on
-    which part was read first. (Discovery already skips both plugins when
-    one ships a block for a runtime type the other registers; this is the
-    same rule for whatever reaches the merge.) Two runtimes that share a
+    which part was read first. One runtime's own part that gives a block
+    twice, differently, is the same collision, and its line names that
+    part twice (:func:`_each_owns`). (Discovery already skips both plugins
+    when one ships a block for a runtime type the other registers; this is
+    the same rule for whatever reaches the merge.) Two runtimes that share a
     bare word from two plugins, each giving its own block for it, are not
     a collision and no line is said: a query reads each runtime's blocks
     from its own part (:meth:`ImageSourceCatalog.block`), never from the
@@ -224,8 +226,9 @@ def merge_entries(parts: list[tuple[str, list[ImageSource]]]) -> list[ImageSourc
 def _each_owns(runtime_type: str, first: str, second: str) -> bool:
     """Whether two parts that give a block for ``runtime_type`` are two
     runtimes of that bare word, each giving its own (the parts are named by
-    the words the registry lists their runtimes by)."""
-    return bare_name(first).lower() == runtime_type == bare_name(second).lower()
+    the words the registry lists their runtimes by). One runtime's own part
+    that gives the block twice, differently, is not: it is a collision."""
+    return first != second and bare_name(first).lower() == runtime_type == bare_name(second).lower()
 
 
 def packaged_default_entries(classes: Mapping[str, type]) -> list[ImageSource]:
@@ -267,13 +270,11 @@ def registry_namespaces(reg: Any) -> Callable[[type], tuple[str, ...]]:
 
 def _namespaces_of(listed: str, of_class: Iterable[str]) -> tuple[str, ...]:
     """The namespaces a runtime's words are qualified by: the listed word's,
-    where the registry lists it qualified, then those its class is
-    registered under (``of_class``), each once."""
-    out: list[str] = []
-    for namespace in (split_qualified(listed)[0], *of_class):
-        if namespace and namespace not in out:
-            out.append(namespace)
-    return tuple(out)
+    where the registry lists it qualified, and those its class is
+    registered under (``of_class``), each once, sorted: so a class two
+    plugins carry, listed by each one's qualified word, has the same
+    namespaces in the same order whichever word it is listed by."""
+    return tuple(sorted({ns for ns in (split_qualified(listed)[0], *of_class) if ns}))
 
 
 def _names_runtime(word: str, listed: str, of_class: Iterable[str]) -> bool:
@@ -296,19 +297,31 @@ class StandInChoiceError(ValueError):
     is the one line a command prints."""
 
 
-def stand_in_types(classes: Mapping[str, type]) -> list[str]:
-    """The runtime types that have declared themselves a local stand-in,
-    sorted: the word ``classes`` (a registry's ``runtime_builder_classes()``)
-    lists each runtime builder class by whose ``local_test_target()`` is not
-    None -- the bare word, or the qualified word where two plugins share
-    the bare one. Returning a target factory from that hook is the
-    declaration; nothing else makes a runtime a stand-in."""
-    offered = set()
+def _stand_ins(classes: Mapping[str, type]) -> dict[str, tuple[str, ...]]:
+    """Each runtime builder class in ``classes`` that has declared itself a
+    local stand-in, ONCE: its first listed word in sorted order -> every
+    word ``classes`` lists it by, sorted. A class two plugins carry beside
+    another class of its bare word is listed by both plugins' qualified
+    words, and is still one stand-in. The one rule for which word stands
+    for such a class."""
+    words: dict[type, list[str]] = {}
     for listed, cls in classes.items():
         hook = getattr(cls, "local_test_target", None)
         if callable(hook) and hook() is not None:
-            offered.add(str(listed))
-    return sorted(offered)
+            words.setdefault(cls, []).append(str(listed))
+    return {min(listed): tuple(sorted(listed)) for listed in words.values()}
+
+
+def stand_in_types(classes: Mapping[str, type]) -> list[str]:
+    """The runtime types that have declared themselves a local stand-in,
+    sorted, one per class: the word ``classes`` (a registry's
+    ``runtime_builder_classes()``) lists each runtime builder class by whose
+    ``local_test_target()`` is not None -- the bare word, or the qualified
+    word where two plugins share the bare one, and for a class listed by
+    several words the first of them (:func:`_stand_ins`). Returning a
+    target factory from that hook is the declaration; nothing else makes a
+    runtime a stand-in."""
+    return sorted(_stand_ins(classes))
 
 
 def stand_in_runtime_type(classes: Mapping[str, type], named: str | None = None, *,
@@ -321,13 +334,19 @@ def stand_in_runtime_type(classes: Mapping[str, type], named: str | None = None,
     tree's ``type:`` word is, and the word it names is returned;
     ``namespaces`` (the registry's, :func:`registry_namespaces`) says
     each class's own namespaces, so a qualified ``named`` of another
-    namespace names nothing. ``named`` that cannot serve, or names more
-    than one, is the same error. None when no installed runtime offers a
-    local target."""
-    offered = stand_in_types(classes)
+    namespace names nothing. A class listed by several words is one
+    stand-in (:func:`_stand_ins`), named by any of them. ``named`` that
+    cannot serve, or names more than one, is the same error. None when no
+    installed runtime offers a local target."""
+    stand_ins = _stand_ins(classes)
+    offered = sorted(stand_ins)
     if named:
-        hits = [word for word in offered
-                if _names_runtime(named, word, namespaces(classes[word]) if namespaces is not None else ())]
+        hits: list[str] = []
+        for first in offered:
+            known = namespaces(classes[first]) if namespaces is not None else ()
+            said = [word for word in stand_ins[first] if _names_runtime(named, word, known)]
+            if said:
+                hits.append(said[0])
         if len(hits) > 1:
             raise StandInChoiceError(f"stand-in: {named} names {', '.join(hits)}; name one of them")
         if not hits:
@@ -417,7 +436,8 @@ class ImageSourceCatalog:
     def _keys(self, listed: str, cls: type) -> tuple[str, ...]:
         """The keys a runtime's blocks answer under in a tree's layer, in
         landing order: its bare word, then ``<namespace>/<bare word>`` for
-        each of its own namespaces (:meth:`_namespaces`), in that order."""
+        each of its own namespaces (:meth:`_namespaces`), sorted, so the
+        order is the same whichever word the tree wrote for it."""
         bare = bare_name(listed).strip().lower()
         return (bare, *(f"{namespace}{REGISTRY_SEPARATOR}{bare}".lower() for namespace in self._namespaces(listed, cls)))
 

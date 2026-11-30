@@ -122,3 +122,54 @@ def test_a_registry_knows_every_namespace_a_class_is_registered_under():
     assert stand_in_runtime_type(reg.runtime_builder_classes(), "two/alpha", namespaces=known) == "alpha"
     with pytest.raises(StandInChoiceError):
         stand_in_runtime_type(reg.runtime_builder_classes(), "three/alpha", namespaces=known)
+
+
+# ------------------------------------------- a stand-in class two plugins carry (T057)
+def _carried_beside_another(other_offers: bool):
+    """A real registry holding ALPHA under two plugins' namespaces (``one``,
+    ``three``) and a different class under a third (``two``), all of the
+    bare word ``alpha``: the registry lists ALPHA by both qualified words."""
+    from cs_image_system.base.image_sources import registry_namespaces
+    from cs_image_system.base.registry import RegistrationKey, Registry
+    from cs_image_system.contract.constants import VCT
+    other = _runtime("alpha", other_offers)
+    reg = Registry()
+    for namespace, cls in (("one", ALPHA), ("three", ALPHA), ("two", other)):
+        reg._register_model(RegistrationKey(VCT.RUNTIME_BUILDER, namespace, "alpha"), cls)
+    classes = reg.runtime_builder_classes()
+    assert classes == {"one/alpha": ALPHA, "three/alpha": ALPHA, "two/alpha": other}
+    return classes, registry_namespaces(reg)
+
+
+def test_a_stand_in_class_two_plugins_carry_is_one_stand_in_and_serves_alone():
+    classes, known = _carried_beside_another(other_offers=False)
+    assert len(stand_in_types(classes)) == 1
+    for chosen in (stand_in_runtime_type(classes), stand_in_runtime_type(classes, namespaces=known)):
+        assert chosen is not None and classes[chosen] is ALPHA, chosen
+
+
+# The two qualified cases pin behaviour the change kept; the bare case is
+# the one that fails if each listed word counts as a stand-in of its own.
+@pytest.mark.parametrize("named", ["one/alpha", "three/alpha", "alpha"])
+def test_a_stand_in_class_two_plugins_carry_is_named_by_either_of_its_words(named: str):
+    classes, known = _carried_beside_another(other_offers=False)
+    chosen = stand_in_runtime_type(classes, named, namespaces=known)
+    assert chosen is not None and classes[chosen] is ALPHA
+
+
+def test_a_stand_in_class_two_plugins_carry_beside_another_stand_in_is_two_and_refused_unnamed():
+    classes, known = _carried_beside_another(other_offers=True)
+    assert len(stand_in_types(classes)) == 2
+    with pytest.raises(StandInChoiceError) as e:
+        stand_in_runtime_type(classes, namespaces=known)
+    assert "two/alpha" in str(e.value)
+    for named in ("three/alpha", "two/alpha"):
+        chosen = stand_in_runtime_type(classes, named, namespaces=known)
+        assert chosen is not None and _names(named, chosen, classes)
+    with pytest.raises(StandInChoiceError):
+        stand_in_runtime_type(classes, "alpha", namespaces=known)
+
+
+def _names(named: str, chosen: str, classes: dict[str, type]) -> bool:
+    """Whether the word chosen is the class the named word is listed by."""
+    return classes[chosen] is classes[named]
