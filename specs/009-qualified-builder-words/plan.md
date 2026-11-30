@@ -118,14 +118,14 @@ method of spec 004's T002: lines of `*.py` under `packages/*/src` and `src`; tra
 `*.py` under `tests` and `packages/*/tests`, fixtures left out; tests as
 `just test-one --collect-only -q` counts them.
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Workspace packages | 19 | 19 | none added or removed by this work (specs 007 and 008 remove theirs) |
-| Source lines | 54,249 | +10 to +30 | the registered word found at dispatch (about 8, replacing the namespace-keeping rewrite and the dead alias branch); the builder lookup by key (about 2); the label from the kind (about 6); the bootstrap matcher (about 4, reusing spec 006's) |
-| Test lines | 46,069 | +170 to +260 | the story 3 twin plugin and its whole runs in both orders (about 90); the per-kind converter cases (about 25); the real `tofu init` (about 20); the rewrite extended to builder collections (about 20); the qualified core fixture case (about 20); the collector and bootstrap cases (about 25) |
-| Tests | 2,610 | +7 to +11 | one or more per scenario of stories 1 to 3 and per edge case with behaviour |
-| Contract protocol members | 0 | 0 | the contract does not change |
-| Golden files | 117 shared, 32 core | 117, 32 | nothing moves |
+| Measure | Today | Expected | Actual | Reason for any growth |
+| --- | --- | --- | --- | --- |
+| Workspace packages | 18 | 18 | 18 | none added or removed by this work (spec 008 removed its plugin before it; 007 will remove the AWS family) |
+| Source lines | 51,396 | +10 to +30 | 51,405 (+9) | the registered word found at dispatch (about 8, replacing the namespace-keeping rewrite and the dead alias branch); the builder lookup by key (about 2); the label from the kind (about 6); the bootstrap matcher (about 4, reusing spec 006's). *One under the range*: the builder lookup by the model class (`reg.builders`) also removed spec 006's fallback, and the two unused imports went with the rewrite |
+| Test lines | 46,464 | +170 to +260 | 46,800 (+336) | the story 3 twin plugin and its whole runs in both orders (about 90); the per-kind converter cases (about 25); the real `tofu init` (about 20); the rewrite extended to builder collections (about 20); the qualified core fixture case (about 20); the collector and bootstrap cases (about 25). *Over the range*: story 3 runs each qualified word in both discovery orders against the bare emission file for file, the fingerprint case compares a whole run, and the core fixture case qualifies every builder collection |
+| Tests | 2,626 | +7 to +11 | 2,646 (+20) | one or more per scenario of stories 1 to 3 and per edge case with behaviour. *Over the range*: the per-kind case is parametrized over the eight builder collections, and story 3 over two words and two discovery orders, with the bare word's refusal in both orders |
+| Contract protocol members | 0 | 0 | 0 | the contract does not change |
+| Golden files | 101 shared, 32 core | 101, 32 | unchanged | nothing moves |
 
 ### Statements this change makes false (Principle X)
 

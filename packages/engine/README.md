@@ -187,8 +187,12 @@ by name or by alias (`type` is the alias of `type_`).
 For each plugin key in the document, every entry is structured against the
 base class of that key (for example `runtime_builders` against
 `RuntimeBuilderModel`). The converter reads the entry's `type`, looks up
-`Registry().get_model(<classification>, type)` and structures the entry as
-that class. An alias is canonicalized to the class's `csis_name()` first.
+the run's registry (`reg.get_model(<classification>, type)`) and
+structures the entry as that class, its `type` set to the word the
+registry lists the class by (`models_under`), so a qualified word and the
+bare word give one model; a runtime keeps its written word
+(specifications 006 and 009). The builder class is the one the model's
+plugin pairs with the model class (`reg.builders`), found by the class.
 A missing `type` is an error; an unknown `type` is a `KeyError`.
 
 Every builder model is then finalized, wrapped in its builder class

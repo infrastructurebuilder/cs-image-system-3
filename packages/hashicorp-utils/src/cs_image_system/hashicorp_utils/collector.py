@@ -162,6 +162,17 @@ class PackerVariableDecl:
 # Terraform collector
 # --------------------------------------------------------------------------
 
+def _tool_word(reg: BackendRegistration) -> str:
+    """The word OpenTofu reads for a backend, a root's ``backend "<word>"``
+    label and a consumer's remote-state ``backend``: the backend kind's own
+    ``type`` (``s3``, ``local``), never the registration's ``type``, which is
+    the configuration's registered word and is qualified where two plugins
+    register one bare word (specification 009, research R9). A registration
+    whose kind declares no type keeps its own."""
+    kind_type = getattr(reg.kind, "type", None)
+    return str(kind_type) if kind_type else reg.type
+
+
 class TerraformCollector:
     """Run-scoped collector of terraform requirements, keyed by workspace.
 
@@ -488,8 +499,9 @@ class TerraformCollector:
         if reg is not None and self.backends_enabled():
             # Partial configuration: the block is empty here; the settings live
             # in the workspace's .tfbackend.hcl file (generate_backend_config)
-            # and are supplied via ``init -backend-config=<file>``.
-            tf.block("backend", labels=[f'"{reg.type}"'])
+            # and are supplied via ``init -backend-config=<file>``. The label is
+            # OpenTofu's word for the backend, its kind's type (_tool_word).
+            tf.block("backend", labels=[f'"{_tool_word(reg)}"'])
         return hcl2.dumps(doc.build(), formatter_options=FO).splitlines()
 
     def generate_backend_config(self, workspace: str) -> list[str]:
@@ -595,7 +607,7 @@ class TerraformCollector:
             ds = doc.block("data",
                            labels=['"terraform_remote_state"',
                                    f'"{ref.datasource_label()}"'],
-                           backend=QString(reg.type, quoted=True))
+                           backend=QString(_tool_word(reg), quoted=True))
             # whatever the producer's TYPE says a data source needs
             cargs: dict[str, Any] = {
                 k: (QString(v, quoted=True) if isinstance(v, str) else v)

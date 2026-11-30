@@ -240,6 +240,13 @@ def test_the_secrets_script_is_the_union_of_the_loaded_sections_secrets():
                                                    {"name": "c", "type": "Beta"}])
     assert [r["name"] for r in runtimes_of_type(facts, "beta")] == ["b", "c"] and (runtime_of_type(facts, "beta") or {})["name"] == "b"
     assert runtimes_of_type(facts, "gamma") == [] and runtime_of_type(facts, "gamma") is None
+    # a state backend written by its qualified word is found by its section's word (specification 009)
+    from cs_image_system.engine.bootstrap.facts import default_state_backend, other_state_backends
+    backends = Facts(config_root=Path("."), state_backends=[
+        {"name": "q", "type": "beta-state/beta", "is_default": True}, {"name": "b", "type": "beta"},
+        {"name": "w", "type": "one/two/beta"}])
+    assert (default_state_backend(backends, "beta") or {}).get("name") == "q"
+    assert [b["name"] for b in other_state_backends(backends, "beta")] == ["b"]
     # a runtime written by its qualified word is found by its section's word (specification 006)
     qualified = Facts(config_root=Path("."), runtimes=[{"name": "q", "type": "beta-plugin/beta"}, {"name": "a", "type": "alpha"}])
     assert [r["name"] for r in runtimes_of_type(qualified, "beta")] == ["q"]

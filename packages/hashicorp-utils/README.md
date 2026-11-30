@@ -129,7 +129,10 @@ they need; the collector dedupes, merges and validates, and renders.
 | `reference_remote_state(consumer_workspace, producer_workspace, backend_name=None, label=None)` | The consumer reads the producer's state through a `terraform_remote_state` data source. |
 | `sensitive_ref(workspace, key, value)` | See [Sensitive values](#sensitive-values-by-reference). |
 
-`BackendRegistration` fields: `name`, `type` (for example `s3`),
+`BackendRegistration` fields: `name`, `type` (the configuration's
+registered word for the backend: `s3`, or `tf-s3-state/s3` where two
+plugins register `s3`; the record and the backend file's comment carry
+it),
 `settings` (the type's own, as an opaque mapping), `kind` (the type's
 renderings, supplied by the state plugin that declares it) and
 `is_default`. Equality is the declaration (name, type, settings, default);
@@ -225,7 +228,8 @@ same emission bind to different backends.
 
 `generate_remote_state_datasources(workspace)` renders one
 `data "terraform_remote_state" "<label>"` per reference, with `backend`
-set to the producer's backend **type** and a `config = { ... }` object
+set to the producer's backend kind's **type** (OpenTofu's word, as the
+root's `backend "<type>"` label is) and a `config = { ... }` object
 holding whatever the producer's kind returns from `remote_state_settings`
 (for S3: `bucket`, `key`, `region` and `profile` when set, never `encrypt`
 or `use_lockfile`); the label is the sanitized producer name unless given.

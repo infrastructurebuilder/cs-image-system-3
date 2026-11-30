@@ -66,6 +66,48 @@ def test_the_core_fixture_with_its_runtime_written_qualified_emits_the_core_gold
         run.restore_cwd()
 
 
+#: every builder collection but the runtimes', and the classification its entries' `type` names
+BUILDER_KINDS = ("state_backends", "os_builders", "storage_builders", "instance_builders", "image_builders",
+                 "group_builders", "user_builders", "mod_builders")
+
+
+def test_the_core_fixture_with_every_builder_word_qualified_emits_the_core_golden(tmp_path, monkeypatch):
+    """Specification 009, stories 1 and 2 with no provider: the core
+    fixture with its runtime and every builder entry's own `type` written
+    by its plugin's qualified word emits the core golden file for file,
+    the OS update comment and `meta-state/identity.yaml` among its files."""
+    from cs_image_system.contract.constants import VCT
+    from cs_image_system.engine.loader import installed_registry
+    reg = installed_registry()
+    vcts = {"state_backends": VCT.STATE_BACKEND_MODEL, "os_builders": VCT.OS_BUILDER_MODEL,
+            "storage_builders": VCT.STORAGE_BUILDER_MODEL, "instance_builders": VCT.INSTANCE_BUILDER_MODEL,
+            "image_builders": VCT.IMAGE_BUILDER_MODEL, "group_builders": VCT.GROUP_BUILDER_MODEL,
+            "user_builders": VCT.USER_BUILDER_MODEL, "mod_builders": VCT.MOD_BUILDER_MODEL}
+    root = kit.copy_fixture(FIXTURE, tmp_path / "qualified")
+    written: list[str] = []
+    for path in sorted((root / "cfg").glob("*.yml")):
+        doc = yaml.safe_load(path.read_text()) or {}
+        for key in BUILDER_KINDS:
+            for entry in doc.get(key) or []:
+                cls = reg.get_model(vcts[key], str(entry.get("type", "")))
+                if cls is not None:
+                    entry["type"] = f"{reg.namespace_of_class(cls)}/{entry['type']}"
+                    written.append(entry["type"])
+        for entry in doc.get("runtime_builders") or []:
+            entry["type"] = f"{double.NAMESPACE}/{double.DOUBLE}"
+            written.append(entry["type"])
+        path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    assert len(written) >= 6, written                                    # state, OS, image, groups, mods, runtime
+    run = kit.Run(tmp_path, monkeypatch, fixture=FIXTURE, stubs=(double.stub,), config_root=root)
+    try:
+        summary = run.run("all", apply=True)
+        assert summary.ok, summary.error
+        kit.assert_matches(GOLDEN, kit.emitted(run.generated, run.meta_state),
+                           regenerate_with="just golden-regen core")
+    finally:
+        run.restore_cwd()
+
+
 def test_the_core_fixture_declares_one_runtime_and_it_is_the_double(core_run):
     runtimes = list(core_run.ctx.runtime_builders.values())
     assert [type(rb) for rb in runtimes] == [double.DoubleRuntimeBuilder]

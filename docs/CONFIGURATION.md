@@ -86,9 +86,8 @@ current directory). The Justfile drives the live tree named by
 ### 1.2 `type`, aliases and `is_default`
 
 - On a **builder**, `type` names the plugin model that structures the entry
-  (`aws`, `packer`, `tf-aws-efs`, `okta-tf-ro`, `s3`, …). A plugin may
-  register a model under several names; the canonical name is recorded.
-  Every registration also has a **qualified form**,
+  (`aws`, `packer`, `tf-aws-efs`, `okta-tf-ro`, `s3`, …). Every
+  registration also has a **qualified form**,
   `<namespace>/<name>`, where the namespace is the plugin's: its
   distribution name with `cs-image-system-` and `-plugin` dropped
   (`aws-runtime/aws`, `tf-ebs-instance/tofu`, `packer/packer`), or the
@@ -104,9 +103,15 @@ current directory). The Justfile drives the live tree named by
       type: tf-ebs-instance/tofu   # the AWS root's `tofu`, not another plugin's
   ```
 
-  What the entry wrote is what is recorded: a bare word stays bare, a
-  qualified word keeps its namespace; the registry answers either. The
-  reasoning is in [the stage index](CHANGES.md#s131).
+  Either form is one declaration: what a run emits and records holds
+  the builder's registered word, the bare word while one class answers
+  to it (the qualified word where two do), so a tree written either way
+  emits the same files and records. A state backend's root says the
+  word OpenTofu reads (`backend "s3"`), never the configuration's. A
+  runtime keeps the word as written, and reads the same image sources
+  either way (5a). The written word stays in the configuration file. The
+  reasoning is in [the stage index](CHANGES.md#s131) and specifications
+  006 and 009.
 - On a **collection item**, `type` names the builder that owns it, by the
   builder's `name` or one of its `aliases` (`type: pckr-ebs-ans`,
   `type: some-other-builder`). Inside `modifications:` and `storages:` the

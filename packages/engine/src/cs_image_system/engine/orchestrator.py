@@ -18,11 +18,9 @@ from cs_image_system.base.encryption import Decrypted, mark_plaintexts
 from cs_image_system.base.image_sources import ImageSourceCatalog
 from cs_image_system.base.models.builder_model import ModelBinding
 from cs_image_system.base.registry import (
-    NAMESPACE_SEPARATOR,
     PARENT_REFERENCE_FIELD,
     PARENT_SETTER,
     UnknownTypeError,
-    split_qualified,
 )
 from cs_image_system.contract import field_kinds
 from cs_image_system.contract.constants import (
@@ -988,14 +986,16 @@ class PydanticConverter:
             # no installed plugin registers the word: one configuration line
             # under `validate`, naming the extra that would (the umbrella's table)
             raise UnknownTypeError(vct, str(raw_identity), list(self._reg.models_under(vct)))
-        canonical = target_cls.csis_name()
-        # alias -> canonical; a tree that wrote the qualified form
-        # (<namespace>/<name>) keeps its namespace, so what it wrote is what
-        # is recorded, and a bare word stays bare (the mod fingerprint hashes
-        # the type word)
-        namespace, written = split_qualified(str(raw_identity))
-        if written != canonical:
-            data = {**data, "type": canonical if namespace is None else f"{namespace}{NAMESPACE_SEPARATOR}{canonical}"}
+        if vct != VCT.RUNTIME_BUILDER_MODEL:
+            # the word the registry lists the class by under its classification
+            # (specification 009, research R6, R7): the bare word while one class
+            # answers to it, `<namespace>/<word>` where two do. A tree that wrote
+            # either form then emits and records what the bare tree does. A
+            # runtime keeps its written word: the image-source catalog resolves
+            # it where it reads it (specification 006, decision D1)
+            listed = sorted(word for word, cls in self._reg.models_under(vct).items() if cls is target_cls)
+            if listed and listed[0] != raw_identity:
+                data = {**data, "type": listed[0]}
         return self.structure(data, target_cls)
 
     def _register(self, obj: Any) -> None:

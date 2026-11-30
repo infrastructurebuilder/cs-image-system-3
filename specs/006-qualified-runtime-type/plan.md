@@ -254,6 +254,11 @@ be rejected.
 | --- | --- | --- |
 | Under D1's default, FR-008's whole run in the Google Cloud family writes the runtime and instance words qualified and keeps its storage and state words at the load (research R11) | Those two words move the emission (a state backend's `backend "<namespace>/<word>"` is not valid OpenTofu) until the class-word defect of R2 is fixed, and that fix touches every state plugin and the recorded-word rule, which this spec says it does not | Widening this spec to every builder's class word is D1's other answer: it is open to the operator, and changes the spec's scope and its assumption that no plugin changes |
 
+*Note, 2026-11-30:* this cost ends with specification 009, which reads
+every other builder's class word as its registered word at the load and
+labels a backend by its kind's type; the Google Cloud family's whole run
+can then write all four of its words qualified (009's T032).
+
 ## Definition of done (constitution 1.2.0)
 
 `/speckit-tasks` ends the task list with these, in order, each with a
@@ -307,7 +312,9 @@ record of what was done and its evidence:
   the fix touches every state plugin and reverses part of the
   recorded-word rule, both outside this spec's stated scope, and the
   runtime fix stands without it. Say "widen 006" to amend this spec
-  instead.
+  instead. *Note, 2026-11-30:* specification 009's fix touched no state
+  plugin, as it turned out: the converter records each class's
+  registered word and the collector labels a backend by its kind.
 - **D2. The release that carries the fix** (research R12). **Taken
   2026-11-29: the default. The next release of this repository after
   the merge** (until 1.0 an interim release on TestPyPI, spec 013),

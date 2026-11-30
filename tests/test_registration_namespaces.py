@@ -268,10 +268,11 @@ def test_a_plugin_with_a_distribution_takes_its_namespace_from_it(monkeypatch):
 
 # ------------------------------------------------------------------ what is recorded
 
-def test_a_bare_word_stays_bare_and_a_qualified_word_keeps_its_namespace():
-    """The orchestrator canonicalises an alias but never rewrites a bare
-    word to its qualified form (the mod fingerprint hashes the type word)
-    nor a qualified one to the bare word."""
+def test_a_word_splits_into_its_namespace_and_its_name():
+    """A bare word has no namespace and is its own name part; a qualified
+    word splits at the first `/`. (What a run records for a builder is the
+    word the registry lists its class by, specification 009: see
+    tests/test_qualified_builder_words.py.)"""
     from cs_image_system.base.registry import bare_name, split_qualified
     assert split_qualified(WORD) == (None, WORD)
     assert split_qualified(f"tf-docker/{WORD}") == ("tf-docker", WORD)
