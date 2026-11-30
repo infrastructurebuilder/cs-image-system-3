@@ -1,0 +1,179 @@
+# Tasks: Every builder written by its qualified word works as its bare word does
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md),
+[research.md](research.md), [data-model.md](data-model.md),
+[contracts/recorded-builder-words.md](contracts/recorded-builder-words.md),
+[quickstart.md](quickstart.md)
+
+**Tests**: requested. Each story ends in a test the quickstart names;
+each is written first and seen to fail (plan, Constitution II and IX).
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: can run in parallel (different files, nothing unfinished it
+  depends on)
+- **[Story]**: the user story it serves (US1 to US3)
+- Every path is relative to the repository root.
+
+## Working rules
+
+- The work is on `feature/009-qualified-builder-words`, from `develop`
+  at `6bd3507d` (the plan brought up to date).
+- **Nothing is applied** and **nothing is published** by a task here. A
+  task marked **RELEASE** is the operator's and stops. Nothing is
+  committed or pushed unless the operator asks. The Google Cloud
+  family's repository is read, never changed, by any task before the
+  release.
+- A runtime keeps its written word (decision D1): the rule at the load
+  skips the runtime classifications, which specification 006 serves.
+- Every golden stays unmoved (Constitution IV); a moved file is read one
+  by one, never accepted whole.
+- Versions move only their third number. After a change to a package's
+  version, run `just init`.
+- No test asserts a sentence (Constitution IX): assert emissions,
+  records, which plugin's builder is used, and the names a line carries.
+- The kit's own tests (`packages/base/tests`) import nothing of the
+  engine; the core's sources name no provider word.
+- Run Python as `uv run --no-sync python`; iterate with `just test-one`;
+  the acceptance tests are `just test`. Do not edit the tree while they
+  run.
+
+## Records
+
+Filled in as tasks complete.
+
+| Task | Record |
+| --- | --- |
+
+---
+
+## Phase 1: Setup
+
+**Purpose**: the before-state, and the defect shown on today's tree.
+
+- [ ] T001 Confirm the checkout is on `feature/009-qualified-builder-words` with no change but this specification's files; read the shared tree first (the agents' list, `git reflog -5`); record the commit the branch started at
+- [ ] T002 Run `just init`, then `just test` to a log, before any change; record lint, the type check's error count, the tests passed and skipped, and each isolated run's line. Re-take the plan's measures by its method and write them as the Budget's "Today" column in `specs/009-qualified-builder-words/plan.md`
+- [ ] T003 Reproduce research R1 and R3 read-only on today's tree (a scratch script under the session scratchpad): the shared fixture with every builder entry's own `type` qualified emits 17 of 101 files differently (record the list); and a test-only twin of the local state plugin beside the real one makes both qualified words fail at the builder lookup or after it (record where, now that spec 006's fallback is in `config_loader.py`)
+
+---
+
+## Phase 2: Foundational (the rule at the load)
+
+**Purpose**: a builder's class word is read once, at the load, as the
+word the registry lists its class by, and its builder class is found by
+the model class's own key (research R6, R7, R8). Every story needs it.
+
+### Tests first (each fails before T007 and T008)
+
+- [ ] T004 Create `tests/test_qualified_builder_words.py` (the SPDX header its neighbours carry): for each builder classification but the runtime ones (state backend, OS, storage, instance, image, group, user, modification), a builder written by its qualified word loads a model whose `get_type()` is the registered word (the bare word while one class answers to it, research R6), and a tree that mixes forms loads as the bare tree (the spec's edge case). Run it: record which kinds fail
+- [ ] T005 In `tests/test_qualified_builder_words.py`: a test-only twin of the local state plugin (a different model class and builder class, both registering `local`, installed beside the real one the way `packages/system/src/cs_image_system/system/testing/neighbours.py` installs a neighbour, its namespace `twin`); over the shared fixture with `local-dev` written `local-state/local`, then `twin/local`, each load uses its own plugin's builder class (research R3, R8); the bare `local` is refused naming both qualified words; in both discovery orders (SC-005). Run it: record what fails
+
+### Implementation
+
+- [ ] T006 Read the registered word from the registry: in `packages/engine/src/cs_image_system/engine/orchestrator.py` `_dispatch`, after the written word resolves, set the entry's `type` to the word `self._reg.models_under(vct)` lists the resolved class by (research R6, R7), for every classification but the runtime ones (`registry.RUNTIME_CLASSIFICATIONS` and the runtime model classification; decision D1); a refusal at load still names the written word (R13). Remove the namespace-keeping rewrite and the alias branch it replaces, and correct `_dispatch`'s comment
+- [ ] T007 Find a model's builder class by the model class's own registration key in `packages/engine/src/cs_image_system/engine/config_loader.py` (`process_and_register_builders`, where spec 006 put its `AmbiguousTypeError` fallback): one lookup by the key under which the registry holds the model class (its namespace and `csis_name`), never ambiguous, replacing the fallback (research R8, its note of 2026-11-30)
+- [ ] T008 Checkpoint: T004 and T005 pass; `just typecheck` 0 errors; `just test-one tests/test_golden.py packages/system/tests/test_core_golden.py packages/system/tests/test_qualified_runtime_words.py tests/test_image_sources.py -q` passes (no golden moved; spec 006's runtime cases unchanged)
+
+---
+
+## Phase 3: User Story 1 - A qualified state backend word produces roots that run (Priority: P1) 🎯 MVP
+
+**Goal**: every Terraform root bound to a state backend written by its
+qualified word emits the bare form's backend, and OpenTofu initialises
+it.
+
+**Independent Test**: quickstart steps 1 and 2: the backend block,
+backend file and state-location record identical to the bare form's,
+and a real `tofu init` of a local root.
+
+### Tests first
+
+- [ ] T009 [P] [US1] In `tests/test_terraform_collector.py`, one case: a backend registration whose `type` is qualified (`twin/local`) and whose kind's `type` is `local` gives the root's `backend "local"` label and a consumer's remote-state `backend = "local"`, while the backend file's comment and the state-location record keep the registration's `type` (research R9, contracts/recorded-builder-words.md). Run it: record that it fails
+- [ ] T010 [P] [US1] In `tests/test_qualified_builder_words.py`: story 1 through a whole dry run: the shared fixture with its state backends written qualified emits every root's `.tf`, `.tfbackend.hcl` and `meta-state/state-locations.yaml` identical to the bare form's (scenarios 1 and 2); and SC-002: a root made of the emitted backend block and backend file of a local backend passes a full `tofu init` offline (no `-backend=false`), guarded as the suite's other real-OpenTofu test is (`shutil.which("tofu")`; a skip is a failure, Principle II) (scenario 3, research R1's note on `init`)
+- [ ] T011 [P] [US1] In `tests/test_bootstrap.py`, one case: `default_state_backend` and `other_state_backends` find a state backend written `<namespace>/<kind>`, not one written `one/two/<kind>` (research R11, contracts §4)
+
+### Implementation
+
+- [ ] T012 [US1] In `packages/hashicorp-utils/src/cs_image_system/hashicorp_utils/collector.py`: `generate_terraform_block`'s backend label and `generate_remote_state_datasources`' `backend` come from the registration's kind's `type`, else the registration's `type` for a kind that declares none; the backend file's comment and `backend_record` keep the registration's `type`; signatures unchanged (research R9). Correct both generators' docstrings
+- [ ] T013 [US1] In `packages/engine/src/cs_image_system/engine/bootstrap/facts.py`: `default_state_backend` and `other_state_backends` match through `_type_words` (spec 006's, the kit's `bare_name`), as `runtimes_of_type` does (research R11)
+- [ ] T014 [US1] Checkpoint (quickstart steps 1 and 2): `just test-one tests/test_qualified_builder_words.py tests/test_terraform_collector.py tests/test_bootstrap.py -q` passes, with no skip; `just typecheck` 0 errors
+
+**Checkpoint**: Story 1 holds.
+
+---
+
+## Phase 4: User Story 2 - Every other builder kind's qualified word emits as its bare word does (Priority: P2)
+
+**Goal**: every builder collection written qualified emits and records
+what the bare tree does; no fingerprint moves.
+
+**Independent Test**: quickstart steps 3 and 4: the core fixture and
+the shared fixture, every builder word qualified, emit their goldens
+file for file.
+
+- [ ] T015 [P] [US2] In `tests/test_a_qualified_tree_emits_what_the_bare_tree_emits.py`: extend the rewrite (its `CLASS_TYPE`, today `runtime_builders`) to every builder collection's own `type` (`state_backends`, `os_builders`, `storage_builders`, `instance_builders`, `image_builders`, `group_builders`, `user_builders`, `mod_builders`), each written by its class's qualified word; the qualified tree emits the bare emission file for file (SC-001, scenarios 1 to 3); assert the rewrite reached every collection the fixture declares
+- [ ] T016 [P] [US2] In `packages/system/tests/test_core_golden.py`, extend spec 006's qualified case (or add one): the core fixture with its OS, image, group, user, modification and state words qualified (and its runtime, as 006's case does) emits the core golden file for file, `meta-state/identity.yaml` and the OS update comment among its files
+- [ ] T017 [P] [US2] In `tests/test_qualified_builder_words.py`: an image's fingerprint is the same whichever form its builders are written in (scenario 4, FR-005, SC-003, research R4)
+- [ ] T018 [US2] Checkpoint (quickstart steps 3 and 4): `just test-one tests/test_a_qualified_tree_emits_what_the_bare_tree_emits.py packages/system/tests/test_core_golden.py tests/test_qualified_builder_words.py -q` passes; the cases failed before T006 (record which)
+
+**Checkpoint**: Story 2 holds.
+
+---
+
+## Phase 5: User Story 3 - Two plugins that register one bare word are told apart (Priority: P3)
+
+**Goal**: two plugins that register one bare state backend word each
+emit their own plugin's output, in every discovery order.
+
+**Independent Test**: T005's and T019's cases in
+`tests/test_qualified_builder_words.py`.
+
+- [ ] T019 [US3] In `tests/test_qualified_builder_words.py`: story 3 through a whole dry run over the docker family's roots (`local-dev`): each twin's qualified word emits its roots with `backend "local"` (what an external tool reads, each plugin's own output), the backend file's comment and the state-location record naming each registered word (`local-state/local`, `twin/local`; scenario 1, FR-007, research R6's cost); both discovery orders (SC-005)
+- [ ] T020 [US3] Checkpoint: `just test-one tests/test_qualified_builder_words.py -q` passes
+
+---
+
+## Phase 6: Polish & Cross-Cutting Concerns
+
+**Purpose**: what the change makes false (research R16), the version,
+the records and the proof.
+
+- [ ] T021 [P] Correct `packages/base/README.md`, "The registry", the Resolution paragraph: the recorded-word rule narrowed to "what a run emits and records holds the class's registered word" (FR-009), with D1's exception (a runtime keeps its written word)
+- [ ] T022 [P] Correct `docs/CONFIGURATION.md` section 1.2 ("A plugin may register a model under several names; the canonical name is recorded"; "What the entry wrote is what is recorded"), `packages/engine/README.md`'s converter paragraph (the alias canonicalised; `Registry().get_model`), `packages/hashicorp-utils/README.md` (what `BackendRegistration.type` holds; the remote-state `backend` is the kind's type) and `docs/WRITING_A_PROVIDER.md`, "The namespace" (a model's `type_` holds the registered word; a backend's label is its kind's `type`)
+- [ ] T023 [P] Add dated notes to spec 006's records (`specs/006-qualified-runtime-type/research.md` R2 and `plan.md` D1: the fix touches no state plugin) and close its Complexity Tracking row on the Google Cloud family's storage and state words
+- [ ] T024 Move the Terraform line by its third number: `just sdk-bump terraform last` (0.2.3 to 0.2.4, with `BUMPVERSION_ALLOW_DIRTY=true` if the tree holds the work); `uv lock`; `just init`; `just surface-check` exits 0
+- [ ] T025 Run the documentation tests (`just test-one tests/test_docs_contract.py tests/test_docs_examples.py tests/test_docs_parity.py tests/test_package_metadata.py -q`) and `just lint`; search the tree, with line wraps undone, for statements that a qualified class word is kept as written in what a run records or emits, or that a backend's label is the registration's word, and record that nothing outside `specs/`, `ATTIC/` and `docs/history/` still says so
+- [ ] T026 Measure the budget again by the plan's method and write an "Actual" column in `specs/009-qualified-builder-words/plan.md`, with a reason for any figure outside its range
+- [ ] T027 Walk quickstart steps 1 to 7 and record each result; step 5 confirms no golden moved, step 7 is `just test` to a log
+- [ ] T028 Run `/speckit-converge 009`; complete any task it appends, and record what it found
+- [ ] T029 Bring the specification's own files up to date: the status line of `specs/009-qualified-builder-words/spec.md` and the row for 009 in `specs/README.md`, with the date
+- [ ] T030 **RELEASE** (the operator's; decision D2, taken 2026-11-30: the next release of this repository after the merge, on TestPyPI): the release that carries the fix. Record the version, the Terraform line's version it carries, and its runs
+- [ ] T031 In the reference configuration (the operator's): take T030's release and run `just config-drift`; record the take and its exit
+- [ ] T032 In the Google Cloud family's repository (the operator's, after T030; research R15, R16): its `tests/pipeline/test_qualified_words.py` writes all four of its words qualified (`gcloud-runtime/gcloud`, `tf-gcp/tofu-gce`, `tf-gcp/tf-gcp-pd`, `gcs-state/gcs`) in a whole dry run emitting its bare emission file for file, its docstring saying so; its next release says so. Record the commit and the release
+
+---
+
+## Dependencies & Execution Order
+
+- **Phase 1** first; T003 shows the defect on today's tree.
+- **Phase 2** (the rule at the load) blocks every story.
+- **US1** (Phase 3) and **US2** (Phase 4) touch different files and may
+  run in either order once Phase 2 is done; **US3** (Phase 5) needs
+  Phase 2 and T012 (the label from the kind).
+- **Phase 6**: T021 to T023 after the stories; T024 before T027; T027
+  after everything before it; T028 after T027; T030 needs the merge,
+  T031 and T032 need T030.
+
+## Parallel Opportunities
+
+- T009, T010 and T011 (three files).
+- T015, T016 and T017 (three files).
+- T021, T022 and T023 (different files).
+
+## Implementation Strategy
+
+- **MVP**: Phases 1 to 3: a qualified state backend word produces
+  roots that OpenTofu initialises.
+- Then US2 (every other builder kind) and US3 (two plugins, one word),
+  the statements, the version, the proof, convergence, and the release
+  and the Google Cloud family's follow-up, which are the operator's.

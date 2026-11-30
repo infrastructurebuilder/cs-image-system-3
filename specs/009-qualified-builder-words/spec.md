@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-21
 
-**Status**: Planned, 2026-11-21 ([plan](plan.md)); its plan brought up to date 2026-11-30
+**Status**: Tasks ready, 2026-11-30 ([tasks.md](tasks.md)); planned 2026-11-21 ([plan](plan.md)), the plan brought up to date 2026-11-30; nothing is implemented yet
 
 **Input**: User description: "A configuration that writes a builder's class word in its qualified form (state backends such as tf-s3-state/s3 or local-state/local, OS builders such as default-os/rhel, storage builders such as tf-ebs-instance/tf-aws-s3) loads today but does not emit as the bare word does: spec 006's planning (research R2) found 22 of the shared golden's 117 files move, the worst being each Terraform root's `backend \"tf-s3-state/s3\"` label (and its .tfbackend.hcl comment and meta-state/state-locations.yaml entry), which OpenTofu does not accept, so a qualified state backend word produces roots that cannot init; OS builders leak the qualified word into the Packer build's OS update comment, and storage builders into meta-state/storage.yaml's plugin field. Instance and image builder words already emit identically. Every builder kind's qualified class word should validate, bake and emit exactly as its bare word does, as the registry's namespaced words promise (spec 131), without the provider plugins each having to change, while the configuration's written word stays recorded where the system records what was written. Spec 006 covers the runtime word only, by the operator's decision of 2026-11-21 (its D1); this is the separate specification for the other builder kinds. Serves operators and an adopting team, and a plugin author (two plugins may register one bare word, and then only the qualified word says which is meant)."
 
