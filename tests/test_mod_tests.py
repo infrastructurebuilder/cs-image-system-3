@@ -17,6 +17,7 @@ History: EXPLORE "Automated Testing for Modifications".
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -144,7 +145,7 @@ def test_without_a_daemon_results_are_skipped_not_failed(fixture_run, monkeypatc
     _only_bash(fixture_run.ctx)
     results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"])
     assert [r.status for r in results] == ["skipped"]
-    assert results[0].detail.startswith("docker:")      # the runtime's type, from the registry
+    assert "docker" in re.split(r"[\s:;,()]+", results[0].detail)    # the runtime's type, from the registry
 
 
 def test_the_target_comes_from_the_runtime_that_offers_one(fixture_run, monkeypatch):
@@ -185,7 +186,8 @@ def test_a_stand_in_named_under_a_namespace_not_its_own_is_refused_by_the_run(fi
         monkeypatch.setattr(osb.model, "local_test_image", "almalinux:10", raising=False)
     if serves:
         results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], stand_in=named)
-        assert [r.status for r in results] == ["skipped"] and results[0].detail.startswith("docker:")
+        # the skip names the stand-in by the word the registry lists it by
+        assert [r.status for r in results] == ["skipped"] and "docker" in re.split(r"[\s:;,()]+", results[0].detail)
     else:
         with pytest.raises(StandInChoiceError) as e:
             mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], stand_in=named)

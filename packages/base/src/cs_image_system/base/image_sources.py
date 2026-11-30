@@ -483,12 +483,18 @@ class ImageSourceCatalog:
 
         ``runtime_type`` is a written word, bare or qualified. It is
         resolved to the installed runtime it names, whose blocks are read:
-        the release's from that runtime's own part under its bare word (and
-        only while the configuration declares it), the tree's under the keys
-        :meth:`_keys` gives. A word that names no installed runtime is
-        looked up exactly as written in every layer. ``beside_declared``
-        reads the runtime's own part when the configuration does not
-        declare it (the stand-in's case)."""
+        the release's from that runtime's own part under its bare word, the
+        tree's under the keys :meth:`_keys` gives. The runtime's own part
+        is read when the configuration declares that runtime, and also when
+        nothing is declared (no tree is loaded, the tree declares no
+        runtime, or it writes a word no installed runtime answers to:
+        :meth:`set_declared`), the release layer then being every
+        installed runtime's; it is left out only when the configuration
+        declares other runtimes and not this one. A word that names no
+        installed runtime, or more than one, is looked up exactly as
+        written in every layer. ``beside_declared`` reads the runtime's
+        own part when the configuration declares other runtimes and not
+        this one (the stand-in's case)."""
         resolved = self._runtime_named(runtime_type)
         blocks: list[ImageQuery | None]
         if resolved is None:

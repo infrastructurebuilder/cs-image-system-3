@@ -948,8 +948,10 @@ query in one place, `image_query()` in
    (the generic entry, then the entry naming this version), read from
    that runtime's own plugin's part, whether the type is written bare or
    qualified;
-2. the tree catalog's block under the runtime's bare word, then its block
-   under the runtime's qualified word, each landing on what is below it
+2. the tree catalog's blocks for the family: its generic entry, then the
+   entry naming this version; within one entry, the block under the
+   runtime's bare word, then the blocks under its qualified words (one
+   for each of its namespaces); each block landing on what is below it
    key by key;
 3. the OS builder's own `query` (section 5), landing on that;
 4. the runtime entry's `query` (5.1), landing on that;

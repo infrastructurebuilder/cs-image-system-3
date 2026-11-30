@@ -16,6 +16,7 @@ is tested.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -103,6 +104,8 @@ def test_a_stand_in_named_under_a_namespace_not_its_own_is_refused_before_anythi
     monkeypatch.setattr(cli, "run_mod_tests", lambda *a, **k: ran.append("ran") or [])
     rc, out = _test_mods(tree, "--stand-in", named)
     if serves:
-        assert rc == 0 and f"stand-in: {double.DOUBLE}" in out and ran == ["ran"]
+        # the output names the stand-in by the word the registry lists it by,
+        # a word of its own, not only as part of the qualified word written
+        assert rc == 0 and double.DOUBLE in re.split(r"[\s:;,()]+", out) and ran == ["ran"]
     else:
         assert rc == 1 and named in out and ran == []

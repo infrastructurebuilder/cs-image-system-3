@@ -22,6 +22,7 @@ test target (``local_test_target()``).
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,13 @@ from cs_image_system.contract.image import QUERY_KEYS, ImageQuery
 
 AWS_RUNTIME = "aws-east2-runtime"
 ALMA_AWS_ACCOUNT = "764336703387"
+
+
+def _words(line: str) -> set[str]:
+    """The words a log line carries (names, keys, references), split on
+    blanks, quotes, brackets and commas, trailing ``:;.`` dropped: what
+    a test asserts a line names, never the prose around them."""
+    return {w.rstrip(":;.") for w in re.split(r"[\s'\"`(),\[\]{}]+", line)} - {""}
 
 
 def _block(cat, family: str, version: str, runtime_type: str) -> ImageQuery:
@@ -575,13 +583,15 @@ def test_validate_names_a_tree_key_no_runtime_reads_and_refuses_nothing_for_it(t
     caplog.clear()
     with caplog.at_level(logging.WARNING):
         assert check_image_sources(ctx) == []
-    # every WARNING about the entry, so a rule that also named a valid key
-    # (the bare `docker`, the qualified `docker-runtime/docker`) would fail here
+    # every WARNING that names the entry's family: one line per unread key,
+    # so a rule that also named a valid key (the bare `docker`, the
+    # qualified `docker-runtime/docker`) would give more than one here
     lines = [r.getMessage() for r in caplog.records
-             if r.levelno == logging.WARNING and "'probe-family'" in r.getMessage()]
-    assert len(lines) == 1 and "'dockr'" in lines[0], lines
-    assert "docker" in lines[0].partition("installed:")[2], lines
-    assert "'docker'" not in lines[0] and f"'{QUALIFIED_DOCKER}'" not in lines[0], lines
+             if r.levelno == logging.WARNING and "probe-family" in _words(r.getMessage())]
+    assert len(lines) == 1, lines
+    words = _words(lines[0])
+    assert "dockr" in words and QUALIFIED_DOCKER not in words, lines
+    assert set(ctx.reg.runtime_builder_classes()) <= words, lines   # every installed runtime word
 
 
 # ------------------------------------------------- convergence of spec 006 (T033, T034, T035)
@@ -627,16 +637,29 @@ def test_the_stand_in_named_by_a_namespace_not_its_own_cannot_serve(named: str, 
 def test_validate_reads_a_named_stand_in_with_the_registrys_namespaces(ctx, caplog, named: str, serves: bool):
     """``validate`` reads the run's named stand-in with the registry's
     namespaces (T034, T045): named under its own namespace the docker
-    runtime is the stand-in and each OS builder's stand-in line names it;
-    named under one that is not its own it is not taken, no stand-in line
-    names it, and nothing is refused for it."""
+    runtime is the stand-in, and every OS builder's stand-in line names
+    the OS builder, its stand-in image and the stand-in's word; named
+    under one that is not its own it is not taken, no line names them,
+    and nothing is refused for it. Read on the OS builders with no entry
+    on the docker image builder (pckr-docker), whose other lines never
+    name a stand-in image."""
+    from cs_image_system.base.image_sources import container_reference
     from cs_image_system.engine.commands.validate import check_image_sources
+    ctx.image_sources.named_stand_in = QUALIFIED_DOCKER
+    images: dict[str, str | None] = {}
+    for name, osb in ctx.os_builders.items():
+        if all(e.get_image_builder() != DOCKER_IMAGE_BUILDER for e in osb.get_configs_for_image_builders().values()):
+            block = ctx.image_sources.stand_in_block(osb.model.get_vendor_family(), osb.model.get_family_version())
+            images[name] = container_reference(block) if block is not None else None
+    assert images and all(images.values()), images
     ctx.image_sources.named_stand_in = named
     caplog.clear()
     with caplog.at_level(logging.INFO):
         assert check_image_sources(ctx) == []
-    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("mod-test stand-in: OS builder")]
-    assert any("(docker)" in ln for ln in lines) is serves, lines
+    said = [_words(r.getMessage()) for r in caplog.records]
+    for name, image in images.items():
+        assert any(name in words for words in said), name        # the OS builder is named by validate at all
+        assert any({name, str(image), "docker"} <= words for words in said) is serves, (name, image)
 
 
 def _carried_by(*namespaces: str, part: type):
@@ -701,3 +724,46 @@ def test_a_namespace_that_holds_the_class_under_another_classification_is_not_th
     assert catalog.unread_tree_keys() == [("x", "other/rt")]
     with pytest.raises(StandInChoiceError):
         stand_in_runtime_type(reg.runtime_builder_classes(), "other/rt", namespaces=registry_namespaces(reg))
+
+
+def test_two_runtimes_of_two_classifications_that_share_a_bare_word_each_keep_their_own():
+    """T049, FR-003, SC-003 and story 3 across classifications: a cloud
+    runtime ``one/rt`` and a container runtime ``two/rt`` are each listed
+    by their qualified word, each reads its own block, neither tree key is
+    named unread, each is found as the stand-in by its qualified word, and
+    the bare word they share is refused naming both."""
+    from cs_image_system.base.image_sources import (
+        ImageSourceCatalog,
+        StandInChoiceError,
+        registry_namespaces,
+        stand_in_runtime_type,
+    )
+    from cs_image_system.base.registry import RegistrationKey, Registry
+    from cs_image_system.contract.constants import VCT
+
+    def _offering(name: str) -> type:
+        class _Rt(_part(name, None, ("rt",))):                       # type: ignore[misc]
+            @classmethod
+            def local_test_target(cls):
+                return lambda image, executables=None: None
+        return _Rt
+    one, two = _offering("one"), _offering("two")
+    reg = Registry()
+    reg._register_model(RegistrationKey(VCT.CLOUD_BUILDER, "one", "rt"), one)
+    reg._register_model(RegistrationKey(VCT.CONTAINER_BUILDER, "two", "rt"), two)
+    classes = reg.runtime_builder_classes()
+    assert classes == {"one/rt": one, "two/rt": two}
+    catalog = ImageSourceCatalog(reg)
+    assert (_name(catalog, "one/rt"), _name(catalog, "two/rt")) == ("one-9", "two-9")
+    catalog.set_tree([{"family": "x", "sources": {"one/rt": {"publisher": ["p1"]}, "two/rt": {"publisher": ["p2"]},
+                                                  "three/rt": {"name": "theirs"}}}])
+    assert catalog.unread_tree_keys() == [("x", "three/rt")]
+    for word, own in (("one/rt", "p1"), ("two/rt", "p2")):
+        block = catalog.block("x", "9", word)
+        assert block is not None and (block.name, block.publisher) == (f"{word[:3]}-9", (own,)), word
+    known = registry_namespaces(reg)
+    for word in ("one/rt", "two/rt"):
+        assert stand_in_runtime_type(classes, word, namespaces=known) == word
+    with pytest.raises(StandInChoiceError) as e:
+        stand_in_runtime_type(classes, "rt", namespaces=known)
+    assert "one/rt" in str(e.value) and "two/rt" in str(e.value)

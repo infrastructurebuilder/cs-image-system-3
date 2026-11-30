@@ -36,3 +36,21 @@ def test_reset_clears_registered_state(clean_registry):
     assert reg.models == {}
     assert reg.instances[VCT.STORAGE_MODEL] == {}
     assert set(reg.instances.keys()) == set(VCT)
+
+
+def test_a_bare_word_runtimes_of_two_classifications_share_is_listed_by_its_qualified_words():
+    """Spec 006 (T049): a bare word that a cloud runtime and a container
+    runtime of two plugins share is listed by each one's qualified word,
+    so neither overwrites the other; a word one class answers to stays
+    bare, and one class two plugins (or two classifications) carry is one."""
+    one, two, alone, shared = (type(n, (), {}) for n in ("One", "Two", "Alone", "Shared"))
+    reg = _registry.Registry()
+    reg._register_model(_registry.RegistrationKey(VCT.CLOUD_BUILDER, "one", "rt"), one)
+    reg._register_model(_registry.RegistrationKey(VCT.CONTAINER_BUILDER, "two", "rt"), two)
+    reg._register_model(_registry.RegistrationKey(VCT.CONTAINER_BUILDER, "two", "alone"), alone)
+    reg._register_model(_registry.RegistrationKey(VCT.RUNTIME_BUILDER, "one", "shared"), shared)
+    reg._register_model(_registry.RegistrationKey(VCT.CLOUD_BUILDER, "two", "shared"), shared)
+    listed = reg.runtime_builder_classes()
+    assert listed == {"one/rt": one, "two/rt": two, "alone": alone, "shared": shared}
+    for word, cls in listed.items():
+        assert any(reg.get_model(c, word) is cls for c in _registry.RUNTIME_CLASSIFICATIONS), word
