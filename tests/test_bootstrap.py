@@ -240,6 +240,19 @@ def test_the_secrets_script_is_the_union_of_the_loaded_sections_secrets():
                                                    {"name": "c", "type": "Beta"}])
     assert [r["name"] for r in runtimes_of_type(facts, "beta")] == ["b", "c"] and (runtime_of_type(facts, "beta") or {})["name"] == "b"
     assert runtimes_of_type(facts, "gamma") == [] and runtime_of_type(facts, "gamma") is None
+    # a runtime written by its qualified word is found by its section's word (specification 006)
+    qualified = Facts(config_root=Path("."), runtimes=[{"name": "q", "type": "beta-plugin/beta"}, {"name": "a", "type": "alpha"}])
+    assert [r["name"] for r in runtimes_of_type(qualified, "beta")] == ["q"]
+    assert runtimes_of_type(qualified, "beta-plugin") == []
+    # the name part is the kit's (bare_name), so the interview and the registry agree on every word:
+    # `one/two/beta` is not a runtime of the type `beta` to either
+    from cs_image_system.base.registry import bare_name
+    two = Facts(config_root=Path("."), runtimes=[{"name": "w", "type": "one/two/beta"}])
+    assert runtimes_of_type(two, "beta") == []
+    assert [r["name"] for r in runtimes_of_type(two, bare_name("one/two/beta"))] == ["w"]
+    from cs_image_system.engine.bootstrap.facts import first_runtime_name
+    second = Facts(config_root=Path("."), runtimes=[{"name": "a", "type": "alpha"}, {"name": "q", "type": "beta-plugin/beta"}])
+    assert first_runtime_name(second, prefer=("beta",)) == "q"
     assert ci_can_reach({"type": "alpha"}) and ci_can_reach({"type": "alpha", "host": "ssh://h.example"})
     assert not ci_can_reach({"type": "alpha", "host": "tcp://h.example:2376"}) and not ci_can_reach({"type": "alpha", "context": "c"})
 

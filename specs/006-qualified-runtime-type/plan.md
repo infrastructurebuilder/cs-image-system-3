@@ -45,7 +45,7 @@ default a specification of its own.
 
 ## Technical Context
 
-**Language/Version**: Python 3.13 (uv workspace, 19 packages)
+**Language/Version**: Python 3.13 (uv workspace, 18 packages)
 
 **Primary Dependencies**: the kit (`packages/base`: the image-source
 catalog, the OS builder runtime entry); the engine (`packages/engine`:
@@ -102,19 +102,21 @@ state words waiting on D1).
 
 ### Budget (Principle VII)
 
-Measured on `develop` at `35446e3f` on 2026-11-21 (the method of spec
-004's T002: lines of `*.py` under `packages/*/src` and `src`; tracked
+Measured on `develop` at `35446e3f` on 2026-11-21 (the "Today" column
+below was re-measured by the same method on 2026-11-29, when the work
+started, on `develop` at `70796cd8`; the "Actual" column after it) (the
+method of spec 004's T002: lines of `*.py` under `packages/*/src` and `src`; tracked
 `*.py` under `tests` and `packages/*/tests`, fixtures left out; tests
 as `just test-one --collect-only -q` counts them).
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Workspace packages | 19 | 19 | none added or removed |
-| Source lines | 54,249 | +45 to +80 | the catalog resolves a word to its runtime and reads its own part (about 30); the tree's two keys and the finder of keys that name nothing (about 20); `validate`'s warning (about 6); the stand-in's listed word and the bootstrap comparisons (about 8). Nothing is deleted: the lookup gains the step it lacked |
-| Test lines | 46,069 | +220 to +350 | the catalog cases (about 80); the two test-only runtime plugins of story 3 and their load (about 120); the qualified core fixture (about 25); the shared fixture's rewrite reaching runtimes (about 10); the bootstrap case (about 15) |
-| Tests | 2,610 | +9 to +14 | the cases above, one or more per scenario of stories 1 to 3 and per edge case that has behaviour |
-| Contract protocol members | 0 | 0 | the contract does not change |
-| Golden files | 117 shared, 32 core | 117, 32 | nothing moves |
+| Measure | Today | Expected | Actual | Reason for any growth |
+| --- | --- | --- | --- | --- |
+| Workspace packages | 18 | 18 | 18 | none added or removed |
+| Source lines | 51,152 | +45 to +80 | 51,396 (+244) | the catalog resolves a word to its runtime and reads its own part (about 30); the tree's two keys and the finder of keys that name nothing (about 20); `validate`'s warning (about 6); the stand-in's listed word and the bootstrap comparisons (about 8). Nothing is deleted: the lookup gains the step it lacked. *Over the range, for three reasons*: about 50 lines are docstrings rewritten to say what is now true (Principle X); 6 are the loader's fix the estimate did not foresee (a model's builder asked by its class's qualified word when the bare one is ambiguous, without which story 3 could not load); and about 120 came from the four convergence runs: one rule for a word naming a runtime shared by the catalog and the stand-in (`_names_runtime`, `registry_namespaces`, counting only the runtime classifications, declared once in the registry), the stand-in's callers passing the registry's namespaces, `validate` saying the real reason a named stand-in cannot serve, the registry listing a bare word that runtimes of two classifications share by its qualified words, and a stand-in class two plugins carry counted once |
+| Test lines | 45,623 | +220 to +350 | 46,464 (+841) | the catalog cases (about 80); the two test-only runtime plugins of story 3 and their load (about 120); the qualified core fixture (about 25); the shared fixture's rewrite reaching runtimes (about 10); the bootstrap case (about 15). *Over the range*: the four convergence runs added tests the estimate did not hold: the stand-in's rule bare, qualified, of another namespace and shared by two plugins, in the kit and through the factory, the run, the CLI and `validate` (about 200 lines); a class carried by two namespaces or held under another classification; the qualified refusal moved onto the docker family's runtime (research R10); two runtimes of two classifications sharing a bare word; message prose taken out of the assertions; one part's block given twice; a class two plugins carry as a stand-in and in the tree |
+| Tests | 2,577 | +9 to +14 | 2,626 (+49) | the cases above, one or more per scenario of stories 1 to 3 and per edge case that has behaviour. *Over the range*: 37 of the 49 are the convergence runs' (above), most of them parametrized cases of the stand-in's rule |
+| Contract protocol members | 0 | 0 | 0 | the contract does not change |
+| Golden files | the shared golden (101) and the core's (32) | unchanged | unchanged | nothing moves |
 
 ### Statements this change makes false (Principle X)
 
@@ -123,9 +125,20 @@ Corrected in the same work (research R13):
 - [docs/CONFIGURATION.md](../../docs/CONFIGURATION.md) section 5a: the
   `sources` row, "The stack" step 1, and the merge paragraph.
 - [packages/base/README.md](../../packages/base/README.md), "Image
-  sources": the collision sentence and the stand-in's block.
+  sources": the collision sentence and the stand-in's block; and the
+  tree's layer, whose blocks land on a runtime's own part, not on the
+  merge (what a family IS lands on the merge).
+- [docs/PLUGINS.md](../../docs/PLUGINS.md), the `image_source_entries()`
+  paragraph: the core reads what a family IS from the merge, and a
+  runtime's blocks from its own part, not from the merge.
+- [packages/docker-plugin/README.md](../../packages/docker-plugin/README.md):
+  the stand-in block is named by the word the registry lists the
+  runtime by, whether or not the tree declares a `docker` runtime.
 - [image_sources.py](../../packages/base/src/cs_image_system/base/image_sources.py):
   the module docstring, `merge_entries`, `block` and `stand_in_types`.
+- [mod_tests.py](../../packages/engine/src/cs_image_system/engine/mod_tests.py):
+  the module docstring (the stand-in's block, named by the word the
+  registry lists it by).
 - [os_builder_runtime_config.py](../../packages/base/src/cs_image_system/base/models/os_builder_runtime_config.py):
   `runtime_type()`'s docstring.
 - [bootstrap/facts.py](../../packages/engine/src/cs_image_system/engine/bootstrap/facts.py):
@@ -160,23 +173,52 @@ specs/006-qualified-runtime-type/
 
 ```text
 packages/base/src/cs_image_system/base/
-├── image_sources.py                       # the word resolved; own part; tree keys; stand-in listed word
+├── image_sources.py                       # the word resolved; own part; tree keys; stand-in listed word;
+│                                          #   one rule for the catalog and the stand-in, with the registry's namespaces
+├── registry.py                            # RUNTIME_CLASSIFICATIONS, the one list of a runtime's classifications;
+│                                          #   runtime_builder_classes reads it (T049: a bare word that runtimes of
+│                                          #   two classifications share is listed by their qualified words)
 └── models/os_builder_runtime_config.py    # docstring only
 packages/engine/src/cs_image_system/engine/
-├── commands/validate.py                   # one WARNING per tree key that names no runtime
-└── bootstrap/facts.py                     # a qualified runtime word found by its section's word
-packages/base/pyproject.toml               # the kit 0.2.1 -> 0.2.2
+├── commands/validate.py                   # one WARNING per tree key that names no runtime; the stand-in
+│                                          #   read with the registry's namespaces
+├── bootstrap/facts.py                     # a qualified runtime word found by its section's word
+├── config_loader.py                       # added 2026-11-29 (research R2): a builder asked by its class's
+│                                          #   qualified word when the bare one is ambiguous (every builder kind)
+├── loader.py                              # its RUNTIME_CLASSIFICATIONS read from the kit's (registry.py)
+└── mod_tests.py                           # a named stand-in read with the registry's namespaces; the module docstring
+packages/system/src/cs_image_system/system/
+└── cli.py                                 # test-mods reads --stand-in with the registry's namespaces
+packages/base/pyproject.toml               # the kit's third number (0.2.4 -> 0.2.5); the bump moves every exact pin
+                                           #   of the kit with it (each package's pyproject.toml, the root's,
+                                           #   .bumpversion-kit.toml, uv.lock)
+packages/base/tests/test_stand_in_choice.py     # the stand-in's rule: a qualified name, two stand-ins of one bare word,
+                                                #   a namespace that is not the stand-in's
+packages/base/tests/test_registry.py            # T049: runtimes of two classifications sharing a bare word,
+                                                #   each listed by its qualified word
 tests/test_image_sources.py                # the catalog cases
 tests/test_a_qualified_tree_emits_what_the_bare_tree_emits.py   # the rewrite reaches runtime_builders.type
 tests/test_bootstrap.py                    # the bootstrap case
+tests/test_mod_tests.py                    # the factory finds each of two stand-ins of one bare word; its fakes take namespaces=
 packages/system/tests/test_core_golden.py  # the qualified core fixture emits the core golden
 packages/system/tests/test_qualified_runtime_words.py           # new: story 3 through a load
-docs/CONFIGURATION.md, packages/base/README.md                  # Principle X
+packages/system/tests/test_stand_in_command.py                  # its stand-in fake passes namespaces= through
+tests/, packages/system/tests/             # a case a later convergence run adds sits beside these
+docs/CONFIGURATION.md, docs/PLUGINS.md, packages/base/README.md,
+packages/docker-plugin/README.md           # Principle X
+specs/005-relocate-gcp-provider/plan.md, tasks.md   # records: a note that this specification mends the defect
+specs/009-qualified-builder-words/spec.md  # records: a dated note that the loader's fallback serves every builder kind
+specs/012-narrowed-fields-without-ignores/spec.md   # records: its status line gained its merge (70796cd8) in this
+                                                    #   branch's tasks commit 754d312f, before the implementation
+                                                    #   began; no implementation task changes it
+specs/README.md                            # records: row 006
 ```
 
 **Structure Decision**: no package is added or moved. The change is in
-the kit's catalog and two engine readers; the tests are placed so that
-none needs the AWS family (research R10), and survive spec 007.
+the kit's catalog and two engine readers, and the loader's lookup of
+a builder (found while implementing, research R2); the tests are
+placed so that none needs the AWS family (research R10), and survive
+spec 007.
 
 ## Delivery order
 
@@ -251,12 +293,14 @@ record of what was done and its evidence:
 - R10: the tests are placed so none needs the AWS family.
 - R11: the Google Cloud family's test gains a whole dry run once the
   fix is released.
-- R12: the kit 0.2.1 to 0.2.2 (PATCH); the contract unchanged.
+- R12: the kit by its third number (0.2.4 to 0.2.5); the contract unchanged.
 
-**YOUR DECISION** (the operator's, each with its default):
+**The operator's decisions:**
 
 - **D1. The class words of state backends, OS builders and storage
-  builders** (research R2). Written qualified, they load but move the
+  builders** (research R2). **Taken at planning, 2026-11-21: the
+  default** (the spec's amendment note); the separate specification is
+  [specification 009](../009-qualified-builder-words/spec.md). Written qualified, they load but move the
   emission (22 of the shared fixture's 117 files; a state backend's
   root gets `backend "tf-s3-state/s3"`). **Default: a specification of
   its own, written next; this one stays on the runtime word.** Why:
@@ -264,11 +308,12 @@ record of what was done and its evidence:
   recorded-word rule, both outside this spec's stated scope, and the
   runtime fix stands without it. Say "widen 006" to amend this spec
   instead.
-- **D2. The release that carries the fix** (research R12). **Default:
-  0.1.13, a final release of this repository after the merge, then the
-  Google Cloud family's next release (0.2.1) with R11's test.** Why:
-  FR-008 cannot be met without both. Say "ride spec 007's release" to
-  carry it in the next release spec 007 cuts instead.
+- **D2. The release that carries the fix** (research R12). **Taken
+  2026-11-29: the default. The next release of this repository after
+  the merge** (until 1.0 an interim release on TestPyPI, spec 013),
+  **then the Google Cloud family's next release with R11's test.** Why:
+  FR-008 cannot be met without both. This replaces the D2 of
+  2026-11-21 below.
 
 No NEEDS CLARIFICATION remains.
 
@@ -287,5 +332,5 @@ by `/speckit-clarify` and this plan is redone.
 Asked one at a time after planning; each supersedes the default above where they differ.
 
 - D1: the other builder kinds' qualified words are a separate specification, written next; this one stays on the runtime word, and the spec's input line is amended.
-- D2: one final release carries specs 002, 003 and 006 together; then the Google Cloud family's 0.2.1 carrying its new test.
+- D2: one final release carries specs 002, 003 and 006 together; then the Google Cloud family's 0.2.1 carrying its new test. *Replaced 2026-11-29* by the default above: the next release after the merge, an interim release on TestPyPI (spec 013 came after this decision), then the Google Cloud family's next release with its new test.
 - Order: 008, then 003, then 007; 006 fits between.

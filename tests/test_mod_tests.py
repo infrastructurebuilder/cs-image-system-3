@@ -17,6 +17,7 @@ History: EXPLORE "Automated Testing for Modifications".
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -144,7 +145,7 @@ def test_without_a_daemon_results_are_skipped_not_failed(fixture_run, monkeypatc
     _only_bash(fixture_run.ctx)
     results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"])
     assert [r.status for r in results] == ["skipped"]
-    assert results[0].detail.startswith("docker:")      # the runtime's type, from the registry
+    assert "docker" in re.split(r"[\s:;,()]+", results[0].detail)    # the runtime's type, from the registry
 
 
 def test_the_target_comes_from_the_runtime_that_offers_one(fixture_run, monkeypatch):
@@ -158,11 +159,69 @@ def test_the_target_comes_from_the_runtime_that_offers_one(fixture_run, monkeypa
     def factory(image, executables=None):
         seen.append((image, executables))
         return FakeTarget(image)
-    monkeypatch.setattr(mod_tests, "stand_in_target_factory", lambda classes, named=None: ("fake", factory))
+    monkeypatch.setattr(mod_tests, "stand_in_target_factory", lambda classes, named=None, **kw: ("fake", factory))
     results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"])
     assert [r.status for r in results] == ["pass"]
     assert seen == [("almalinux:10", fixture_run.ctx.executables)]
-    monkeypatch.setattr(mod_tests, "stand_in_target_factory", lambda classes, named=None: None)
+    monkeypatch.setattr(mod_tests, "stand_in_target_factory", lambda classes, named=None, **kw: None)
     results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], force=True)
     assert [r.status for r in results] == ["skipped"]
     assert "local test target" in results[0].detail
+
+
+@pytest.mark.parametrize("named, serves", [("docker-runtime/docker", True), ("nobody/docker", False)])
+def test_a_stand_in_named_under_a_namespace_not_its_own_is_refused_by_the_run(fixture_run, monkeypatch,
+                                                                              named: str, serves: bool):
+    """The run reads a named stand-in with the registry's namespaces
+    (T034, T045): the docker runtime named under its own namespace serves,
+    and under one that is not its own is refused before anything is
+    tested. Every OS builder declares its own test image, so the catalog's
+    stand-in block is never read and the refusal can only be the run's."""
+    from cs_image_system.base.image_sources import StandInChoiceError
+    from cs_image_system.docker_runtime import local_target
+    from cs_image_system.engine import mod_tests
+    monkeypatch.setattr(local_target, "docker_available", lambda docker="docker": False)
+    _only_bash(fixture_run.ctx)
+    for osb in fixture_run.ctx.os_builders.values():
+        monkeypatch.setattr(osb.model, "local_test_image", "almalinux:10", raising=False)
+    if serves:
+        results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], stand_in=named)
+        # the skip names the stand-in by the word the registry lists it by
+        assert [r.status for r in results] == ["skipped"] and "docker" in re.split(r"[\s:;,()]+", results[0].detail)
+    else:
+        with pytest.raises(StandInChoiceError) as e:
+            mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], stand_in=named)
+        assert named in str(e.value)
+
+
+# ------------------------------------------- the stand-in's factory, named bare or qualified (spec 006)
+def _stand_in(name: str) -> type:
+    return type(f"Runtime_{name}", (), {
+        "csis_name": classmethod(lambda cls: name),
+        "local_test_target": classmethod(lambda cls: (lambda image, executables=None: None)),
+    })
+
+
+ONE_RT, TWO_RT = _stand_in("rt"), _stand_in("rt")
+#: two stand-ins that share one bare word, listed by their qualified words as a registry lists them
+SHARED = {"one/rt": ONE_RT, "two/rt": TWO_RT}
+NAMESPACES = {ONE_RT: ("one",), TWO_RT: ("two",)}
+
+
+@pytest.mark.parametrize("named", sorted(SHARED))
+def test_the_factory_finds_each_of_two_stand_ins_of_one_bare_word_by_its_qualified_name(named: str):
+    from cs_image_system.engine.mod_tests import stand_in_target_factory
+    for kw in ({}, {"namespaces": lambda cls: NAMESPACES.get(cls, ())}):
+        found = stand_in_target_factory(SHARED, named, **kw)
+        assert found is not None and found[0] == named
+
+
+@pytest.mark.parametrize("named", ["rt", "three/rt"])
+def test_the_factory_refuses_a_name_that_is_not_one_stand_in(named: str):
+    """The bare word the two share names both; a namespace neither has
+    names none: each is refused, the refusal naming the two that can serve."""
+    from cs_image_system.base.image_sources import StandInChoiceError
+    from cs_image_system.engine.mod_tests import stand_in_target_factory
+    with pytest.raises(StandInChoiceError) as e:
+        stand_in_target_factory(SHARED, named, namespaces=lambda cls: NAMESPACES.get(cls, ()))
+    assert "one/rt" in str(e.value) and "two/rt" in str(e.value)

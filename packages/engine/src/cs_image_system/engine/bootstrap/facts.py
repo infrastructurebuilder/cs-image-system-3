@@ -21,6 +21,8 @@ from typing import Any, Callable
 
 import yaml
 
+from cs_image_system.base.registry import bare_name
+
 # The two rules over a value, and the protocol the facts are handed to a
 # plugin's section as, are the contract's; this path keeps the names.
 from cs_image_system.contract.bootstrap import (  # noqa: F401 - re-exported
@@ -188,13 +190,26 @@ def gather(config_root: Path, *, git: bool = True, gh: bool = True) -> Facts:
     return facts
 
 
+def _type_words(written: Any) -> set[str]:
+    """A written ``type:`` word and its name part: ``some-plugin/rt`` is a
+    runtime of the type ``rt`` as ``rt`` is (lowercased). The name part is
+    read by the kit's rule (``bare_name``), a pure function of the word,
+    so the interview and the registry agree on every word with no
+    registry loaded."""
+    word = str(written or "").lower()
+    return {word, bare_name(word)}
+
+
 def runtimes_of_type(facts: Facts, type_word: str) -> list[dict[str, Any]]:
     """Every runtime the tree declares with ``type: <type_word>`` (the word a
-    runtime plugin registers), in declaration order. The core knows no type
-    word of its own: the caller -- a plugin's section -- passes the one it
-    owns."""
+    runtime plugin registers), written bare or qualified
+    (``<namespace>/<type_word>``), in declaration order. The core knows no
+    type word of its own: the caller -- a plugin's section -- passes the one
+    it owns. The facts are raw YAML read with no registry, so two plugins
+    sharing a bare word are not told apart here; the interview only
+    proposes answers."""
     want = type_word.lower()
-    return [r for r in facts.runtimes if str(r.get("type", "")).lower() == want]
+    return [r for r in facts.runtimes if want in _type_words(r.get("type"))]
 
 
 def runtime_of_type(facts: Facts, kind: str) -> dict[str, Any] | None:
@@ -243,7 +258,7 @@ def first_runtime_name(facts: Facts, *, prefer: tuple[str, ...] = ()) -> str | N
         if r.get("is_default"):
             return str(r["name"])
     for r in facts.runtimes:
-        words = {str(r.get("type", "")).lower(), *(str(a).lower() for a in (r.get("aliases") or []))}
+        words = {*_type_words(r.get("type")), *(str(a).lower() for a in (r.get("aliases") or []))}
         if any(p in words for p in prefer):
             return str(r["name"])
     for r in facts.runtimes:

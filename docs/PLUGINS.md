@@ -175,8 +175,12 @@ runtime declares only what it has.
   image-source catalog (CONFIGURATION 5a), the blocks keyed by its own
   type, read from the plugin's package data (`data/image-sources.yml`
   beside its code). The core merges, by family, what the runtimes a tree
-  declares answer (a runtime installed and not declared has no say); a
-  runtime that ships none answers an empty list.
+  declares answer, and reads from that merge what a family IS (a runtime
+  installed and not declared has no say). A runtime's own blocks
+  are read from its own part, not from the merge, whether the tree
+  writes its `type:` bare or qualified, so two plugins that register one
+  bare runtime word each answer for their own runtime (CONFIGURATION 5a
+  is the reference). A runtime that ships none answers an empty list.
 - `local_test_target()`: a factory `factory(image, executables)` for the
   throwaway target the local modification tests run on, or `None` for a
   runtime that offers none. Offering one is what makes a runtime a

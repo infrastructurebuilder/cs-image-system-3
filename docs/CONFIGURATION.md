@@ -873,23 +873,39 @@ where a vendor image comes from, per family and runtime
 type, written in the SYSTEM's own query vocabulary, which each runtime
 translates to its own. The release's catalog is split by runtime: each
 runtime plugin ships its own part as package data, the blocks keyed by
-its type, and the core merges, by family, the parts of the runtimes the
-tree DECLARES (a provider that is installed and not declared has no say
-in what a family is; a command run with no tree loaded reads every
-installed runtime's) (the `aws` blocks in
+its type (the `aws` blocks in
 [the aws plugin's `image-sources.yml`](../packages/aws-runtime-plugin/src/cs_image_system/aws_runtime/data/image-sources.yml),
 the `gcloud` blocks in
 [the gcloud plugin's](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/src/cs_image_system/gcloud_runtime/data/image-sources.yml),
 in the Google Cloud family's repository,
 the `docker` blocks in
 [the docker plugin's](../packages/docker-plugin/src/cs_image_system/docker_runtime/data/image-sources.yml)).
-So the release catalog a tree sees carries a block for a runtime type
-exactly when that runtime's plugin is installed, whether or not the tree
-declares a runtime of that type, and a runtime the release does not know
-brings its own part with its plugin; the core names none of them. The
-tree's file extends or overrides the merged catalog by family (and
-version). A tree that declares nothing gets the release's catalog, and a
-tree whose OS builders still spell out their own `owners` and `query` is
+A runtime the release does not know brings its own part with its
+plugin; the core names none of them. Two things are read from those
+parts, and not alike:
+
+- **What a family IS** (whether the release knows the family, and its
+  `is:`) is read from the merge, by family, of the parts of the
+  runtimes the tree DECLARES: a provider that is installed and not
+  declared has no say in it. A command run with no tree loaded merges
+  every installed runtime's part.
+- **A runtime's blocks** are read from that runtime's own part, and
+  only while the tree declares that runtime (with no tree loaded, or
+  one that declares no runtime, every installed runtime's, as above),
+  or when it is the stand-in the local modification tests read (the
+  `sources` row below): an
+  installed runtime the tree does not declare gives the tree no block.
+  They are read whichever form the tree wrote its `type:` in (`aws` or
+  `aws-runtime/aws`), so two plugins that register one bare runtime word
+  each answer for their own runtime, the tree naming each by its
+  qualified word.
+
+The tree's file lands on those, by family and version: an entry for a
+family the release does not know adds it, an entry's `is:` replaces
+what the release says the family is, and an entry's blocks land on that
+runtime's own blocks key by key (the stack below gives the order). A
+tree with no `image_sources:` gets the release's catalog, and a tree
+whose OS builders still spell out their own `owners` and `query` is
 unchanged: those land on top.
 
 Model: `ImageSource`
@@ -901,7 +917,7 @@ Model: `ImageSource`
 | `is` | str or null | null | what the family REALLY is, a family the plugins serve (`rhel`, `debian`, ...): the type is defaulted from it, and the bake user, the session agent, the in-bake tests and the mod tests' stand-in read it. Null: the token itself |
 | `versions` | list[str] | `[]` | when set, the entry answers only for these `family_version` values and lands on the family's generic entry; empty: every version |
 | `description` | str or null | null | free text |
-| `sources` | mapping | `{}` | one block per runtime TYPE (`aws`, `gcloud`, `docker`, ...), each a query in the vocabulary below with `{version}` as the one placeholder. The local modification tests read the STAND-IN block: the one keyed by the type of the installed runtime that offers a local test target (the docker runtime's `docker`), whether or not the tree declares a runtime of that type |
+| `sources` | mapping | `{}` | one block per runtime TYPE (`aws`, `gcloud`, `docker`, ...), each a query in the vocabulary below with `{version}` as the one placeholder. The key is the runtime's bare word, which answers a runtime of that word whether the tree writes its `type:` bare or qualified (`docker` or `docker-runtime/docker`). A qualified key, `<namespace>/<word>`, answers only that plugin's runtime and lands on the same entry's bare block key by key: the way to give two runtimes that share a bare word blocks of their own. A key that names no installed runtime is never read, and `validate` says so in one WARNING line naming the family, the key and the installed runtime types; it is not refused, since a tree may carry a block for a plugin that is not installed where it is read. The local modification tests read the STAND-IN block: the block of the installed runtime that offers a local test target (the docker runtime's `docker`), whether or not the tree declares a runtime of that type |
 
 **The vocabulary.** The keys, in the order a query is written out; each
 runtime's README says which it translates and into what (its "Image
@@ -929,8 +945,14 @@ query in one place, `image_query()` in
 [`os_builder_runtime_config.py`](../packages/base/src/cs_image_system/base/models/os_builder_runtime_config.py):
 
 1. the release catalog's block for the runtime's type, for the family
-   (the generic entry, then the entry naming this version);
-2. the tree catalog's block, landing on it key by key;
+   (the generic entry, then the entry naming this version), read from
+   that runtime's own plugin's part, whether the type is written bare or
+   qualified;
+2. the tree catalog's blocks for the family: its generic entry, then the
+   entry naming this version; within one entry, the block under the
+   runtime's bare word, then the blocks under its qualified words (one
+   for each of its namespaces); each block landing on what is below it
+   key by key;
 3. the OS builder's own `query` (section 5), landing on that;
 4. the runtime entry's `query` (5.1), landing on that;
 5. the publishers declared anywhere (the OS builder's `owners`, the

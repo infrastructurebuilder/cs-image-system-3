@@ -105,41 +105,42 @@ tests/fixtures` printing nothing afterwards.
 
 ## Step 8: the release, and the Google Cloud family's whole run
 
-**YOUR DECISION** (D2 in [plan.md](plan.md#decisions-in-this-plan)):
-which release carries the fix. **Default: 0.1.13**, cut by the
-operator on `main` after the merge, as every release is
-(`just release patch pypi`). This step reads that release; skip it if
-the fix rides a later release, and walk it then.
+Decision D2 in [plan.md](plan.md#decisions-in-this-plan), taken
+2026-11-29: the next release of this repository after the merge, an
+interim release on TestPyPI (specification 013), cut by the operator
+(`just release patch`, or `just release patch --full` for the full
+proof). It carries the kit at 0.2.5. Below, `<version>` is the version
+that release says it cut. Walk this step once that release is out.
 
 About 10 minutes once the release has started: its runs are watched to
 the end.
 
 ```sh
-# step 8 -- box 1 of 3 -- v1
-GH_PAGER=cat just release-watch 0.1.13
+# step 8 -- box 1 of 3 -- v2
+GH_PAGER=cat just release-watch <version>
 ```
 
 Expect every run the release started to have passed.
 
 In the Google Cloud family's repository, on its branch that takes the
-release (its lock moved to 0.1.13 and kit 0.2.2) and carries the whole
-run of research R11. About 2 minutes.
+release (its lock moved to `<version>` and kit 0.2.5) and carries the
+whole run of research R11. About 2 minutes.
 
 ```sh
-# step 8 -- box 2 of 3 -- v1
+# step 8 -- box 2 of 3 -- v2
 cd ../cs-image-system-google-cloud && just pytest tests/pipeline/test_qualified_words.py -q
 ```
 
 Expect every test to pass, the whole qualified run among them.
 
-The reference configuration takes the release (`UV_REFRESH=1 just take
-0.1.13` there first). About 5 minutes; it needs the reference's AWS
-session, as its drift check always does. Name the installed release as
-the command: a development checkout's venv does not hold the Google
-Cloud family the reference declares.
+The reference configuration takes the release (`just take <version>`
+there first). About 5 minutes; it needs the reference's AWS session, as
+its drift check always does. Name the installed release as the command:
+a development checkout's venv does not hold the Google Cloud family the
+reference declares.
 
 ```sh
-# step 8 -- box 3 of 3 -- v1
+# step 8 -- box 3 of 3 -- v2
 cd ../cs-image-system-testconfig && CSIS="$HOME/.local/bin/cs-image-system" just config-drift
 ```
 

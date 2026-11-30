@@ -305,8 +305,8 @@ def _registrations(pname: str, derived: str | None, metadata: list[Any]) -> dict
     return out
 
 
-#: the classifications a runtime type is registered under
-RUNTIME_CLASSIFICATIONS = frozenset({VCT.RUNTIME_BUILDER, VCT.CLOUD_BUILDER, VCT.CONTAINER_BUILDER})
+#: the classifications a runtime type is registered under: the kit's one list
+RUNTIME_CLASSIFICATIONS = registry.RUNTIME_CLASSIFICATIONS
 def _runtime_types(metadata: list[Any]) -> set[str]:
     """The runtime types one plugin registers."""
     return {s.csis_name() for md in metadata if isinstance(md, PluginMetadataProtocol)

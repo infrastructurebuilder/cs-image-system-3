@@ -12,28 +12,45 @@ builder class answers ``image_source_entries()`` with its own part (the
 blocks keyed by its runtime type), and ``packaged_default_entries`` merges
 those by family. The core itself names no runtime: a runtime that is not
 installed contributes nothing, and a new runtime brings its own part. A
-tree's ``image_sources:`` entries (``cfg/image-sources*.yml``) extend or
-override the merged catalog by family and version. An entry may say what
-its family IS (``is: rhel``): everything that branches on a family reads
-that, so a custom family (``rhel-from-jerry``) is treated as what it is
-while its query is its own.
+tree's ``image_sources:`` entries (``cfg/image-sources*.yml``) are the
+second layer, by family and version: what a family IS lands on the merged
+catalog's, and a block lands on the block of the runtime it names, read
+from that runtime's own part (below), not on the merge. An entry may say
+what its family IS (``is: rhel``): everything that branches on a family
+reads that, so a custom family (``rhel-from-jerry``) is treated as what
+it is while its query is its own.
 
-A block is looked up by (family, version, runtime type): within a layer an
-entry naming the version lands on the generic entry for the family, and
-the tree's layer lands on the default's. A runtime type with no block in
-either layer answers None; the OS builder's own ``query`` and its runtime
-entry's may still provide one, and ``validate`` refuses the entry when
-nothing does. The one placeholder, ``{version}``, is filled at lookup.
+A block is looked up by (family, version, runtime type), the runtime type
+being the word a tree wrote, bare (``rt``) or qualified
+(``some-plugin/rt``). The word is resolved to the one installed
+runtime it names, and that runtime's blocks are read: from its OWN part
+of the release's layer, under its bare word, and from the tree's layer
+under its bare word and then under a qualified key of each namespace
+the registry holds it under as a runtime (``some-plugin/rt``), which
+lands on the bare key's block key by key. So either form of the word
+reads the same blocks, and two runtimes that share a bare word from two
+plugins each read their own plugin's (specification 006). Within a
+layer an entry naming the version lands on the generic entry for the
+family, and the tree's layer lands on the default's. A runtime type
+with no block in either layer answers None; the OS builder's own
+``query`` and its runtime entry's may still provide one, and
+``validate`` refuses the entry when nothing does, and names a tree key
+that names no installed runtime
+(:meth:`ImageSourceCatalog.unread_tree_keys`). The one placeholder,
+``{version}``, is filled at lookup.
 
 The local modification tests read one more thing here: the STAND-IN
-block, keyed by the runtime type of the one installed runtime that offers
-a local test target (``local_test_target()``); ``container_reference``
-turns that block into an image reference a container tool can pull.
+block, the block of the one installed runtime that offers a local test
+target (``local_test_target()``), named by the word the registry lists it
+by. A stand-in named for the run is read by the same rule as a tree's
+``type:`` word (bare or qualified, its namespace the runtime's own);
+``container_reference`` turns that block into an image reference a
+container tool can pull.
 """
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import field
 from importlib.resources import files
 from typing import TYPE_CHECKING, Annotated, Any
@@ -52,7 +69,7 @@ from cs_image_system.contract.model_config import CSIS_MODEL_CONFIG
 from cs_image_system.contract.names import safe_name
 
 from .registry import NAMESPACE_SEPARATOR as REGISTRY_SEPARATOR
-from .registry import bare_name
+from .registry import RUNTIME_CLASSIFICATIONS, bare_name, split_qualified
 
 if TYPE_CHECKING:
     from .registry import Registry
@@ -156,13 +173,17 @@ def merge_entries(parts: list[tuple[str, list[ImageSource]]]) -> list[ImageSourc
     in which they were first seen.
 
     A runtime type's block that two parts give DIFFERENTLY is a collision,
-    and neither wins: the block is left out of the family and one ERROR
-    line names both parts, so what the catalog says never depends on which
-    part was read first. A configuration that needs that block is told the
-    family has no source for the runtime type, as for any block that is
-    absent. (Discovery already skips both plugins when one ships a block
-    for a runtime type the other registers; this is the same rule for
-    whatever reaches the merge.)"""
+    and neither wins: the block is left out of the merged family and one
+    ERROR line names both parts, so what the merge says never depends on
+    which part was read first. One runtime's own part that gives a block
+    twice, differently, is the same collision, and its line names that
+    part twice (:func:`_each_owns`). (Discovery already skips both plugins
+    when one ships a block for a runtime type the other registers; this is
+    the same rule for whatever reaches the merge.) Two runtimes that share a
+    bare word from two plugins, each giving its own block for it, are not
+    a collision and no line is said: a query reads each runtime's blocks
+    from its own part (:meth:`ImageSourceCatalog.block`), never from the
+    merge, so neither block is lost."""
     merged: dict[tuple[str, tuple[str, ...]], dict[str, Any]] = {}
     owners: dict[tuple[str, tuple[str, ...]], str] = {}
     block_owner: dict[tuple[tuple[str, tuple[str, ...]], str], str] = {}
@@ -194,11 +215,20 @@ def merge_entries(parts: list[tuple[str, list[ImageSource]]]) -> list[ImageSourc
                     raw["sources"][runtime_type] = dict(block)
                     block_owner[slot] = name
                 elif raw["sources"][runtime_type] != dict(block):
-                    log.error(f"image sources: family {e.family}: the {block_owner[slot]} and {name} runtimes both "
-                              f"register image-source block {runtime_type!r}, differently; neither is used")
+                    if not _each_owns(runtime_type, block_owner[slot], name):
+                        log.error(f"image sources: family {e.family}: the {block_owner[slot]} and {name} runtimes both "
+                                  f"register image-source block {runtime_type!r}, differently; neither is used")
                     del raw["sources"][runtime_type]
                     collided.add(slot)
     return structure_entries(list(merged.values()), where="the release's image-source catalog")
+
+
+def _each_owns(runtime_type: str, first: str, second: str) -> bool:
+    """Whether two parts that give a block for ``runtime_type`` are two
+    runtimes of that bare word, each giving its own (the parts are named by
+    the words the registry lists their runtimes by). One runtime's own part
+    that gives the block twice, differently, is not: it is a collision."""
+    return first != second and bare_name(first).lower() == runtime_type == bare_name(second).lower()
 
 
 def packaged_default_entries(classes: Mapping[str, type]) -> list[ImageSource]:
@@ -210,40 +240,120 @@ def packaged_default_entries(classes: Mapping[str, type]) -> list[ImageSource]:
     return merge_entries(_runtime_entries(classes))
 
 
+#: What a registry knows of a runtime class's namespaces: every namespace
+#: it holds the class under as a runtime (:func:`registry_namespaces`).
+Namespaces = Callable[[type], Iterable[str]]
+
+
+def registry_namespaces(reg: Any) -> Callable[[type], tuple[str, ...]]:
+    """Every namespace ``reg`` holds a class under AS a runtime, sorted:
+    each key of its table of registered classes whose class it is and
+    whose classification is a runtime's (``RUNTIME_CLASSIFICATIONS``),
+    so a class two plugins carry has both, and a namespace that holds the
+    class under another classification is not the runtime's. A registry
+    that keeps no such table, or holds the class under no runtime key,
+    answers the one namespace it keys the class's instances by
+    (``namespace_of_class``), and one that says neither answers none (any
+    namespace is then taken as the class's own). Read when asked, so a
+    class registered later is seen."""
+    def namespaces(cls: type) -> tuple[str, ...]:
+        models = getattr(reg, "models", None)
+        if isinstance(models, Mapping):
+            held = sorted({str(key.namespace) for key, registered in models.items()
+                           if registered is cls and getattr(key, "classification", None) in RUNTIME_CLASSIFICATIONS})
+            if held:
+                return tuple(held)
+        of_class = getattr(reg, "namespace_of_class", None)
+        return (str(of_class(cls)),) if callable(of_class) else ()
+    return namespaces
+
+
+def _namespaces_of(listed: str, of_class: Iterable[str]) -> tuple[str, ...]:
+    """The namespaces a runtime's words are qualified by: the listed word's,
+    where the registry lists it qualified, and those its class is
+    registered under (``of_class``), each once, sorted: so a class two
+    plugins carry, listed by each one's qualified word, has the same
+    namespaces in the same order whichever word it is listed by."""
+    return tuple(sorted({ns for ns in (split_qualified(listed)[0], *of_class) if ns}))
+
+
+def _names_runtime(word: str, listed: str, of_class: Iterable[str]) -> bool:
+    """Whether a written ``type:`` word names the runtime the registry lists
+    as ``listed``, whose class is registered under the namespaces
+    ``of_class``: the rule ``set_declared`` reads a word by
+    (:func:`_names_the_same`), and for a qualified word, its namespace one
+    of the runtime's own. With no namespace known any is taken. The one
+    rule for the catalog's lookups and for the stand-in a run names."""
+    if not _names_the_same(word, listed):
+        return False
+    namespace = split_qualified(word)[0]
+    known = _namespaces_of(listed, of_class)
+    return namespace is None or not known or namespace in known
+
+
 class StandInChoiceError(ValueError):
     """The local stand-in cannot be settled: more than one installed runtime
     can serve and none was named, or the one named cannot serve. The message
     is the one line a command prints."""
 
 
-def stand_in_types(classes: Mapping[str, type]) -> list[str]:
-    """The runtime types that have declared themselves a local stand-in,
-    sorted: the ``csis_name()`` of every runtime builder class in
-    ``classes`` (a registry's ``runtime_builder_classes()``) whose
-    ``local_test_target()`` is not None. Returning a target factory from
-    that hook is the declaration; nothing else makes a runtime a stand-in."""
-    offered = set()
-    for cls in classes.values():
+def _stand_ins(classes: Mapping[str, type]) -> dict[str, tuple[str, ...]]:
+    """Each runtime builder class in ``classes`` that has declared itself a
+    local stand-in, ONCE: its first listed word in sorted order -> every
+    word ``classes`` lists it by, sorted. A class two plugins carry beside
+    another class of its bare word is listed by both plugins' qualified
+    words, and is still one stand-in. The one rule for which word stands
+    for such a class."""
+    words: dict[type, list[str]] = {}
+    for listed, cls in classes.items():
         hook = getattr(cls, "local_test_target", None)
         if callable(hook) and hook() is not None:
-            offered.add(str(cls.csis_name()))
-    return sorted(offered)
+            words.setdefault(cls, []).append(str(listed))
+    return {min(listed): tuple(sorted(listed)) for listed in words.values()}
 
 
-def stand_in_runtime_type(classes: Mapping[str, type], named: str | None = None) -> str | None:
+def stand_in_types(classes: Mapping[str, type]) -> list[str]:
+    """The runtime types that have declared themselves a local stand-in,
+    sorted, one per class: the word ``classes`` (a registry's
+    ``runtime_builder_classes()``) lists each runtime builder class by whose
+    ``local_test_target()`` is not None -- the bare word, or the qualified
+    word where two plugins share the bare one, and for a class listed by
+    several words the first of them (:func:`_stand_ins`). Returning a
+    target factory from that hook is the declaration; nothing else makes a
+    runtime a stand-in."""
+    return sorted(_stand_ins(classes))
+
+
+def stand_in_runtime_type(classes: Mapping[str, type], named: str | None = None, *,
+                          namespaces: Namespaces | None = None) -> str | None:
     """The runtime type whose catalog block the local modification tests
     read and whose target they run on. With exactly one stand-in among
     ``classes`` it is that one. With two or more, ``named`` says which,
     and none named is a :class:`StandInChoiceError`: the choice is never
-    made by name or by order. ``named`` that cannot serve is the same
-    error. None when no installed runtime offers a local target."""
-    offered = stand_in_types(classes)
+    made by name or by order. ``named`` is read bare or qualified, as a
+    tree's ``type:`` word is, and the word it names is returned;
+    ``namespaces`` (the registry's, :func:`registry_namespaces`) says
+    each class's own namespaces, so a qualified ``named`` of another
+    namespace names nothing. A class listed by several words is one
+    stand-in (:func:`_stand_ins`), named by any of them. ``named`` that
+    cannot serve, or names more than one, is the same error. None when no
+    installed runtime offers a local target."""
+    stand_ins = _stand_ins(classes)
+    offered = sorted(stand_ins)
     if named:
-        if named not in offered:
+        hits: list[str] = []
+        for first in offered:
+            known = namespaces(classes[first]) if namespaces is not None else ()
+            said = [word for word in stand_ins[first] if _names_runtime(named, word, known)]
+            if said:
+                hits.append(said[0])
+        if len(hits) > 1:
+            raise StandInChoiceError(f"stand-in: {named} names {', '.join(hits)}; name one of them")
+        if not hits:
             raise StandInChoiceError(
                 f"stand-in: {named} cannot serve; "
                 + (f"those that can: {', '.join(offered)}" if offered else "no installed plugin can"))
-        return named
+        return hits[0]
     if len(offered) > 1:
         raise StandInChoiceError(f"stand-in: {', '.join(offered)} can both serve; name one with --stand-in")
     return offered[0] if offered else None
@@ -270,6 +380,7 @@ class ImageSourceCatalog:
         self._reg = reg
         self._declared: frozenset[str] | None = None
         self._releases: dict[frozenset[str], list[ImageSource]] = {}
+        self._parts: dict[str, list[ImageSource]] = {}
         self._tree: list[ImageSource] = []
         #: the stand-in the caller named for this run, when more than one
         #: installed runtime can serve (:func:`stand_in_runtime_type`)
@@ -302,6 +413,39 @@ class ImageSourceCatalog:
                 return
             chosen |= hits
         self._declared = frozenset(chosen) or None
+
+    def _runtime_named(self, word: str) -> tuple[str, type] | None:
+        """The one installed runtime a written ``type:`` word names, as
+        (the word the registry lists it by, its class): by the rule
+        :meth:`set_declared` uses (``_names_the_same``), and for a
+        qualified word over a bare listed word, its namespace the class's
+        own. None when the word names no installed runtime, or more than one."""
+        hits = [(listed, cls) for listed, cls in self._classes().items()
+                if _names_runtime(word, listed, self._of_class(cls))]
+        return hits[0] if len(hits) == 1 else None
+
+    def _of_class(self, cls: type) -> tuple[str, ...]:
+        return registry_namespaces(self._reg)(cls)
+
+    def _namespaces(self, listed: str, cls: type) -> tuple[str, ...]:
+        """The namespaces a runtime's words are qualified by: the listed
+        word's, where the registry lists it qualified, and every one the
+        registry holds its class under as a runtime."""
+        return _namespaces_of(listed, self._of_class(cls))
+
+    def _keys(self, listed: str, cls: type) -> tuple[str, ...]:
+        """The keys a runtime's blocks answer under in a tree's layer, in
+        landing order: its bare word, then ``<namespace>/<bare word>`` for
+        each of its own namespaces (:meth:`_namespaces`), sorted, so the
+        order is the same whichever word the tree wrote for it."""
+        bare = bare_name(listed).strip().lower()
+        return (bare, *(f"{namespace}{REGISTRY_SEPARATOR}{bare}".lower() for namespace in self._namespaces(listed, cls)))
+
+    def _part(self, listed: str, cls: type) -> list[ImageSource]:
+        """One runtime's own part of the release's layer."""
+        if listed not in self._parts:
+            self._parts[listed] = packaged_default_entries({listed: cls})
+        return self._parts[listed]
 
     def _release(self, also: str | None = None) -> list[ImageSource]:
         """The release layer: the parts of the declared runtimes (every
@@ -338,9 +482,7 @@ class ImageSourceCatalog:
         version. Later ones land on earlier ones."""
         out: list[tuple[str, ImageSource]] = []
         for layer, entries in self.layers(also):
-            generic = [e for e in entries if e.matches(family, version) and not e.versions]
-            specific = [e for e in entries if e.matches(family, version) and e.versions]
-            out.extend((layer, e) for e in generic + specific)
+            out.extend((layer, e) for e in _in_landing_order(entries, family, version))
         return out
 
     def knows(self, family: str, version: str | None = None) -> bool:
@@ -358,24 +500,59 @@ class ImageSourceCatalog:
               beside_declared: bool = False) -> ImageQuery | None:
         """The catalog's query for ``family`` on a runtime type, the layers
         merged, ``{version}`` filled; None when no layer has one.
-        ``beside_declared`` reads the runtime type's own part too when the
-        configuration does not declare it (the stand-in's case)."""
+
+        ``runtime_type`` is a written word, bare or qualified. It is
+        resolved to the installed runtime it names, whose blocks are read:
+        the release's from that runtime's own part under its bare word, the
+        tree's under the keys :meth:`_keys` gives. The runtime's own part
+        is read when the configuration declares that runtime, and also when
+        nothing is declared (no tree is loaded, the tree declares no
+        runtime, or it writes a word no installed runtime answers to:
+        :meth:`set_declared`), the release layer then being every
+        installed runtime's; it is left out only when the configuration
+        declares other runtimes and not this one. A word that names no
+        installed runtime, or more than one, is looked up exactly as
+        written in every layer. ``beside_declared`` reads the runtime's
+        own part when the configuration declares other runtimes and not
+        this one (the stand-in's case)."""
+        resolved = self._runtime_named(runtime_type)
+        blocks: list[ImageQuery | None]
+        if resolved is None:
+            blocks = [entry.block(runtime_type)
+                      for _layer, entry in self._matching(family, version, runtime_type if beside_declared else None)]
+        else:
+            listed, cls = resolved
+            keys = self._keys(listed, cls)
+            blocks = []
+            if beside_declared or self._declared is None or listed in self._declared:
+                blocks += [entry.block(keys[0]) for entry in _in_landing_order(self._part(listed, cls), family, version)]
+            for entry in _in_landing_order(self.tree_entries(), family, version):
+                blocks += [entry.block(key) for key in keys]
         merged: ImageQuery | None = None
-        for _layer, entry in self._matching(family, version, runtime_type if beside_declared else None):
-            b = entry.block(runtime_type)
+        for b in blocks:
             if b is None:
                 continue
             merged = b if merged is None else merged.merged(b)
         return merged.substituted(version=str(version or "")) if merged is not None else None
 
+    def unread_tree_keys(self) -> list[tuple[str, str]]:
+        """Every block key of the tree's entries that names no installed
+        runtime, as (family, key), in the tree's order: a key is read when
+        it is an installed runtime's bare word, or ``<namespace>/<word>`` of
+        an installed runtime of that namespace (:meth:`_keys`). ``validate``
+        names each; nothing is refused for one."""
+        read = {key for listed, cls in self._classes().items() for key in self._keys(listed, cls)}
+        return [(entry.family, key) for entry in self.tree_entries() for key in entry.runtime_types() if key not in read]
+
     def stand_in_block(self, family: str, version: str | None) -> ImageQuery | None:
-        """The block the local modification tests read, keyed by the
-        runtime type that offers the local test target
-        (``stand_in_runtime_type``): the family's own, else the family it
+        """The block the local modification tests read: the block of the
+        runtime that offers the local test target, named by the word the
+        registry lists it by (``stand_in_runtime_type``): the family's own, else the family it
         IS (a custom family with no container of its own is tested as what
         it is). None when no installed runtime offers a local target; a
         :class:`StandInChoiceError` when several do and none is named."""
-        runtime_type = stand_in_runtime_type(self._classes(), self.named_stand_in)
+        runtime_type = stand_in_runtime_type(self._classes(), self.named_stand_in,
+                                             namespaces=registry_namespaces(self._reg))
         if runtime_type is None:
             return None
         own = self.block(family, version, runtime_type, beside_declared=True)
@@ -392,6 +569,13 @@ class ImageSourceCatalog:
                 if e.family not in out:
                     out.append(e.family)
         return out
+
+
+def _in_landing_order(entries: Iterable[ImageSource], family: str, version: str | None) -> list[ImageSource]:
+    """The entries that match ``family`` and ``version``, in the order they
+    land: the generic ones, then those naming the version."""
+    matching = [e for e in entries if e.matches(family, version)]
+    return [e for e in matching if not e.versions] + [e for e in matching if e.versions]
 
 
 def _names_the_same(word: str, name: str) -> bool:

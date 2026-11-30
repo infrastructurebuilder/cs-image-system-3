@@ -227,14 +227,22 @@ def _resolve(table: dict[RegistrationKey, type], classification: VCT, word: str)
     return classes[0]
 
 
-def _names_under(table: dict[RegistrationKey, type], classification: VCT) -> dict[str, type]:
-    """Every class in ``table`` under ``classification`` by the shortest
+def _names_under(table: dict[RegistrationKey, type], *classifications: VCT) -> dict[str, type]:
+    """Every class in ``table`` under ``classifications`` by the shortest
     word that resolves to it: the bare name where one class answers to it,
-    the qualified form where several do."""
+    the qualified form where several do. With several classifications
+    (the runtimes'), they are read as one: a bare name classes of two of
+    them share is listed by each one's qualified form, and one class held
+    under several of them is listed once (when no other class shares its
+    name). Read in the order the classifications are given, then in the
+    table's order. Two classes one namespace holds under one name in two
+    of them share one qualified form, and the later one is listed by it;
+    no plugin registers such a pair."""
     by_name: dict[str, list[tuple[RegistrationKey, type]]] = {}
-    for key, cls in table.items():
-        if key.classification == classification:
-            by_name.setdefault(key.name, []).append((key, cls))
+    for classification in classifications:
+        for key, cls in table.items():
+            if key.classification == classification:
+                by_name.setdefault(key.name, []).append((key, cls))
     out: dict[str, type] = {}
     for name, hits in by_name.items():
         first = hits[0][1]
@@ -310,6 +318,12 @@ RUNTIME_NAMESPACE_OF: dict[VCT, VCT] = {
     VCT.CLOUD_BUILDER: VCT.RUNTIME_BUILDER,
     VCT.CONTAINER_BUILDER: VCT.RUNTIME_BUILDER,
 }
+
+#: the classifications a runtime's class is registered under, the plain
+#: runtimes first, then the clouds and the containers: the one list the
+#: registry's runtimes (``Registry.runtime_builder_classes``), the
+#: image-source catalog's namespaces and the loader all read
+RUNTIME_CLASSIFICATIONS: tuple[VCT, ...] = (VCT.RUNTIME_BUILDER, VCT.CLOUD_BUILDER, VCT.CONTAINER_BUILDER)
 
 
 class Registry:
@@ -487,13 +501,15 @@ class Registry:
         return sorted(k for k in self.models if classifier is None or k.classification == classifier)
 
     def runtime_builder_classes(self) -> dict[str, type]:
-        """Every registered runtime builder class by its canonical name:
-        the clouds, the containers and the plain runtimes, which the
-        loader registers under their own classifications."""
-        out: dict[str, type] = {}
-        for classifier in (VCT.RUNTIME_BUILDER, VCT.CLOUD_BUILDER, VCT.CONTAINER_BUILDER):
-            out.update(self.models_under(classifier))
-        return out
+        """Every registered runtime builder class by the word that
+        resolves to it: the clouds, the containers and the plain runtimes,
+        which the loader registers under their own classifications
+        (``RUNTIME_CLASSIFICATIONS``), read as one. A bare name one class
+        answers to is listed bare; one that different classes share is
+        listed by each one's qualified form, whichever classifications
+        hold them, so a cloud runtime and a container runtime of one bare
+        name are both listed and neither hides the other."""
+        return _names_under(self.models, *RUNTIME_CLASSIFICATIONS)
 
     def state_builder_classes(self) -> dict[str, type]:
         """Every registered state backend builder class by its canonical name."""

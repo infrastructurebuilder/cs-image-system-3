@@ -528,37 +528,52 @@ The release's layer is not a file of this package: each installed
 runtime plugin ships its own part as package data
 (`data/image-sources.yml` beside its code, the blocks keyed by its
 runtime type) and answers it from its builder class's
-`image_source_entries()`; `packaged_default_entries(classes)` here asks
+`image_source_entries()`. Two things are read from those parts, and not
+alike. What a family IS (whether the release knows it, and its `is:`)
+is read from their merge: `packaged_default_entries(classes)` here asks
 every runtime builder class it is given and merges the parts by family
 (`sources` is the union by runtime type; `description`, `is` and
 `versions` take the first non-empty value, a disagreement logged at
 WARNING). A runtime type's block that two parts give differently is a
-collision: neither is used, and one error line names both parts; and
-when one plugin ships a block for a runtime type another plugin
-registers, discovery skips both plugins. The classes asked are those of
-the runtimes a configuration DECLARES, once the loader has said which
-(`ImageSourceCatalog.set_declared`): a provider installed beside them
-has no say in what a family is or in its blocks. Before a configuration
-is loaded they are every installed runtime's. The one reader that looks
-past the declared runtimes is the stand-in for the local modification
-tests, an installed runtime by its nature, whose own block is read
-beside them. This module names no runtime. The tree's `image_sources:` entries land on the merged result
-by family and version (`ImageSourceCatalog(reg)`, one per run like the
-registry: the loader makes it over the run's registry and carries it as
-`ctx.image_sources`; an OS model holds the one of the run that
+collision in the merge: neither is kept there, and one error line names
+both parts; and when one plugin ships a block for a runtime type another
+plugin registers, discovery skips both plugins. A runtime's blocks are
+not read from the merge: a query reads them from that runtime's own
+part, whichever form the tree wrote its `type:` in
+(`ImageSourceCatalog.block` resolves the word to the runtime it names),
+so two runtimes that share a bare word from two plugins each give their
+own block, which is no collision and says no line. The classes asked are
+those of the runtimes a configuration DECLARES, once the loader has said
+which (`ImageSourceCatalog.set_declared`): a provider installed beside
+them has no say in what a family is or in its blocks. Before a
+configuration is loaded they are every installed runtime's. The one
+reader that looks past the declared runtimes is the stand-in for the
+local modification tests, an installed runtime by its nature, whose own
+block is read beside them. This module names no runtime.
+
+The tree's `image_sources:` entries are the second layer, by family and
+version, and land on each of those two where it is read: an entry's
+`is:`, and a family the release does not know, land on the merge; an
+entry's blocks, under the runtime's bare word and then
+`<namespace>/<word>`, land on that runtime's own blocks key by key, not
+on the merge. The catalog is `ImageSourceCatalog(reg)`, one per run like
+the registry: the loader makes it over the run's registry and carries it
+as `ctx.image_sources`; an OS model holds the one of the run that
 structured it, handed over with the registry, so `get_family()` and
-`image_query()` take no argument. `current_catalog()` and
+`image_query()` take no argument (`current_catalog()` and
 `bind_current_catalog()` are gone: read `ctx.image_sources`). An OS
 builder's runtime entry resolves its effective
 query through it (`image_query()`), `get_family()` reads what a family
 IS through it (`is:`), a missing OS builder `type` is defaulted from it
 (`default_os_type`), the modification tests take their stand-in
-container from its stand-in block (`stand_in_block`: the block keyed by
-the type of the one registered runtime whose `local_test_target()` is
-not None, `stand_in_runtime_type(classes)`; `container_reference` turns it into
-an image reference), and `validate.check_image_sources` refuses an
-unknown key, an entry with no source and a key the runtime cannot
-translate. CONFIGURATION 5a is the reference.
+container from its stand-in block (`stand_in_block`: the block of the
+one registered runtime whose `local_test_target()` is not None, named by
+the word the registry lists it by, `stand_in_runtime_type(classes)`,
+which reads a named stand-in bare or qualified; `container_reference`
+turns it into an image reference), and `validate.check_image_sources`
+refuses an unknown key, an entry with no source and a key the runtime
+cannot translate, and names a tree key no installed runtime reads
+(`unread_tree_keys`). CONFIGURATION 5a is the reference.
 
 ## The base models
 

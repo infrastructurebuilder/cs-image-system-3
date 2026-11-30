@@ -16,6 +16,7 @@ is tested.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -74,7 +75,7 @@ def test_two_stand_ins_and_none_named_is_refused_before_anything_is_tested(tree:
                                "local_test_target": classmethod(lambda cls: lambda image, executables=None: None)})
     _offer(monkeypatch, lambda image, executables=None: None)
     monkeypatch.setattr(cli, "stand_in_runtime_type",
-                        lambda classes, named=None: cli_choice({**classes, "another": other}, named))
+                        lambda classes, named=None, **kw: cli_choice({**classes, "another": other}, named, **kw))
     ran: list[str] = []
     monkeypatch.setattr(cli, "run_mod_tests", lambda *a, **k: ran.append("ran") or [])
     rc, out = _test_mods(tree)
@@ -84,6 +85,27 @@ def test_two_stand_ins_and_none_named_is_refused_before_anything_is_tested(tree:
     assert rc == 0 and "stand-in: another (named with --stand-in)" in out and ran == ["ran"]
 
 
-def cli_choice(classes, named):
+def cli_choice(classes, named, **kw):
     from cs_image_system.base.image_sources import stand_in_runtime_type
-    return stand_in_runtime_type(classes, named)
+    return stand_in_runtime_type(classes, named, **kw)
+
+
+@pytest.mark.parametrize("named, serves", [(f"{double.NAMESPACE}/{double.DOUBLE}", True),
+                                           (f"nobody/{double.DOUBLE}", False)])
+def test_a_stand_in_named_under_a_namespace_not_its_own_is_refused_before_anything_is_tested(
+        tree: Path, monkeypatch: pytest.MonkeyPatch, named: str, serves: bool):
+    """The command reads ``--stand-in`` with the registry's namespaces
+    (T034, T045): the test-double named under its own namespace is the
+    stand-in, and under one that is not its own it is refused, naming the
+    word, and the tests are not run."""
+    from cs_image_system.system import cli
+    _offer(monkeypatch, lambda image, executables=None: None)
+    ran: list[str] = []
+    monkeypatch.setattr(cli, "run_mod_tests", lambda *a, **k: ran.append("ran") or [])
+    rc, out = _test_mods(tree, "--stand-in", named)
+    if serves:
+        # the output names the stand-in by the word the registry lists it by,
+        # a word of its own, not only as part of the qualified word written
+        assert rc == 0 and double.DOUBLE in re.split(r"[\s:;,()]+", out) and ran == ["ran"]
+    else:
+        assert rc == 1 and named in out and ran == []

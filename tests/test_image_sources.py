@@ -22,6 +22,7 @@ test target (``local_test_target()``).
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,13 @@ from cs_image_system.contract.image import QUERY_KEYS, ImageQuery
 
 AWS_RUNTIME = "aws-east2-runtime"
 ALMA_AWS_ACCOUNT = "764336703387"
+
+
+def _words(line: str) -> set[str]:
+    """The words a log line carries (names, keys, references), split on
+    blanks, quotes, brackets and commas, trailing ``:;.`` dropped: what
+    a test asserts a line names, never the prose around them."""
+    return {w.rstrip(":;.") for w in re.split(r"[\s'\"`(),\[\]{}]+", line)} - {""}
 
 
 def _block(cat, family: str, version: str, runtime_type: str) -> ImageQuery:
@@ -432,3 +440,393 @@ def test_where_two_plugins_share_a_runtime_word_the_qualified_word_reads_its_own
     assert block is not None and "mine" in str(block)
     catalog.set_declared(["theirs/docker"])
     assert catalog.effective_family("x") == "debian"
+
+
+
+# ------------------------------------------------- a runtime's word, bare or qualified (spec 006)
+def _catalog_in(namespaces: dict[str, str], **parts: type):
+    """A catalog over stand-in parts whose registry also says each listed
+    word's namespace, as a real registry does for its classes."""
+    from types import SimpleNamespace
+    from typing import Any, cast
+
+    from cs_image_system.base.image_sources import ImageSourceCatalog
+    by_class = {cls: namespaces[listed] for listed, cls in parts.items() if listed in namespaces}
+    return ImageSourceCatalog(cast(Any, SimpleNamespace(runtime_builder_classes=lambda: dict(parts),
+                                                        namespace_of_class=lambda cls: by_class.get(cls, "base"))))
+
+
+def _name(catalog, word: str, version: str = "9") -> str | None:
+    block = catalog.block("x", version, word)
+    return block.name if block is not None else None
+
+
+def test_a_qualified_runtime_word_reads_the_block_its_bare_word_reads():
+    """FR-001: the catalog resolves the word to the runtime it names and
+    reads that runtime's blocks; a namespace that is not the runtime's
+    names nothing, and a word no installed runtime answers to is looked up
+    exactly as written."""
+    catalog = _catalog_in({"mine": "my-plugin", "aaa": "other"},
+                          aaa=_part("aaa", "debian", ("aaa",)), mine=_part("mine", "rhel", ("mine",)))
+    catalog.set_declared(["my-plugin/mine"])
+    assert _name(catalog, "mine") == "mine-9"
+    assert _name(catalog, "my-plugin/mine") == "mine-9"
+    assert _name(catalog, "other/mine") is None                       # another plugin's namespace: no runtime
+    catalog.set_tree([{"family": "x", "sources": {"nobody/rt": {"name": "exact"}}}])
+    assert _name(catalog, "nobody/rt") == "exact"                     # names no installed runtime: the exact key
+
+
+def test_every_installed_runtime_type_reads_one_block_whichever_form_it_is_written_in():
+    """FR-001 over the installed plugins: for every runtime type and every
+    family and version its part answers, the qualified word's query is the
+    bare word's."""
+    from cs_image_system.base.image_sources import ImageSourceCatalog
+    from cs_image_system.base.registry import bare_name
+    from cs_image_system.engine.loader import installed_registry
+    installed = installed_registry()
+    catalog = ImageSourceCatalog(installed)
+    compared = 0
+    for listed, cls in sorted(installed.runtime_builder_classes().items()):
+        qualified = f"{installed.namespace_of_class(cls)}/{bare_name(listed)}"
+        for entry in catalog.default_entries():
+            for version in entry.versions or ["9"]:
+                bare = catalog.block(entry.family, version, listed)
+                if bare is None:
+                    continue
+                assert catalog.block(entry.family, version, qualified) == bare, (qualified, entry.family, version)
+                compared += 1
+    assert compared, "no installed runtime answers any family"
+
+
+def test_two_runtimes_of_one_bare_word_each_read_their_own_part_and_no_collision_is_said(caplog):
+    """FR-003: two plugins that share a bare runtime word, both declared,
+    each answer from their own part; the merge says no collision for them,
+    because no block is lost."""
+    catalog = _catalog(**{"theirs/docker": _part("theirs", "debian", ("docker",)),
+                          "mine/docker": _part("mine", "rhel", ("docker",))})
+    catalog.set_declared(["mine/docker", "theirs/docker"])
+    with caplog.at_level(logging.ERROR, logger="cs_image_system.base.image_sources"):
+        catalog.default_entries()
+        assert _name(catalog, "mine/docker") == "mine-9"
+        assert _name(catalog, "theirs/docker") == "theirs-9"
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
+def test_a_block_one_part_gives_for_another_runtimes_type_is_still_a_collision(caplog):
+    from cs_image_system.base.image_sources import merge_entries, structure_entries
+    parts = [("aaa", structure_entries([{"family": "x", "sources": {"bbb": {"name": "a"}}}], where="aaa")),
+             ("bbb", structure_entries([{"family": "x", "sources": {"bbb": {"name": "b"}}}], where="bbb"))]
+    with caplog.at_level(logging.ERROR, logger="cs_image_system.base.image_sources"):
+        merged = merge_entries(parts)
+    assert merged[0].sources == {}
+    said = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(said) == 1 and "aaa" in said[0] and "bbb" in said[0], said
+
+
+def test_a_trees_block_answers_its_runtime_bare_or_qualified_and_another_namespaces_key_does_not():
+    """FR-004: a tree's bare key answers the runtime written either way; a
+    qualified key of the runtime's own namespace lands on it key by key;
+    a key of another namespace is not read for it."""
+    catalog = _catalog_in({"docker": "docker-runtime"}, docker=_part("docker", "debian", ("docker",)))
+    catalog.set_declared(["docker-runtime/docker"])
+    catalog.set_tree([{"family": "x", "sources": {"docker": {"name": "tree-{version}", "publisher": ["t"]}}}])
+    for word in ("docker", "docker-runtime/docker"):
+        assert _name(catalog, word) == "tree-9", word
+    catalog.set_tree([{"family": "x", "sources": {"docker": {"name": "bare", "publisher": ["t"]},
+                                                  "docker-runtime/docker": {"name": "mine"},
+                                                  "someone-else/docker": {"name": "theirs"}}}])
+    for word in ("docker", "docker-runtime/docker"):
+        block = catalog.block("x", "9", word)
+        assert block is not None and (block.name, block.publisher) == ("mine", ("t",)), word
+
+
+def test_a_tree_gives_two_runtimes_of_one_bare_word_blocks_of_their_own_by_qualified_keys():
+    catalog = _catalog(**{"one/rt": _part("one", "rhel", ("rt",)), "two/rt": _part("two", "rhel", ("rt",))})
+    catalog.set_declared(["one/rt", "two/rt"])
+    catalog.set_tree([{"family": "x", "sources": {"rt": {"publisher": ["shared"]},
+                                                  "one/rt": {"name": "one-tree"}, "two/rt": {"name": "two-tree"}}}])
+    for word, name in (("one/rt", "one-tree"), ("two/rt", "two-tree")):
+        block = catalog.block("x", "9", word)
+        assert block is not None and (block.name, block.publisher) == (name, ("shared",)), word
+
+
+def test_a_tree_key_that_names_no_installed_runtime_is_named():
+    """FR-004's second half: a key that no installed runtime answers to is
+    named, never silently left unread."""
+    catalog = _catalog_in({"docker": "docker-runtime"}, docker=_part("docker", "debian", ("docker",)))
+    catalog.set_tree([{"family": "debian", "sources": {"docker": {"name": "a"}, "docker-runtime/docker": {"name": "b"},
+                                                       "awz": {"name": "c"}, "nobody/docker": {"name": "d"}}}])
+    assert catalog.unread_tree_keys() == [("debian", "awz"), ("debian", "nobody/docker")]
+
+
+#: the shared fixture's container runtime and its image builder: the docker
+#: family stays in this repository when spec 007 moves the AWS family out
+#: (research R10), so the tests of spec 006 that load the fixture use it
+DOCKER_RUNTIME, DOCKER_IMAGE_BUILDER = "docker-fixture", "pckr-docker"
+QUALIFIED_DOCKER = "docker-runtime/docker"
+
+
+def test_validate_names_a_tree_key_no_runtime_reads_and_refuses_nothing_for_it(tmp_path, monkeypatch, caplog):
+    """FR-004's second half through ``validate``: a tree entry whose keys
+    are the docker runtime's bare word, its qualified word and a typo of
+    it. The typo alone is named, with the installed words; neither form
+    of the runtime's word is."""
+    from cs_image_system.engine.commands.validate import check_image_sources
+    stub_environment(monkeypatch)
+    root = copy_config(tmp_path)
+    path = root / "cfg" / "image-sources.yml"
+    doc = yaml.safe_load(path.read_text())
+    doc["image_sources"].append({"family": "probe-family", "sources": {
+        "docker": {"name": "bare"}, QUALIFIED_DOCKER: {"name": "qualified"}, "dockr": {"name": "typo"}}})
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    ctx = load_context(root)
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        assert check_image_sources(ctx) == []
+    # every WARNING that names the entry's family: one line per unread key,
+    # so a rule that also named a valid key (the bare `docker`, the
+    # qualified `docker-runtime/docker`) would give more than one here
+    lines = [r.getMessage() for r in caplog.records
+             if r.levelno == logging.WARNING and "probe-family" in _words(r.getMessage())]
+    assert len(lines) == 1, lines
+    words = _words(lines[0])
+    assert "dockr" in words and QUALIFIED_DOCKER not in words, lines
+    assert set(ctx.reg.runtime_builder_classes()) <= words, lines   # every installed runtime word
+
+
+# ------------------------------------------------- convergence of spec 006 (T033, T034, T035)
+def test_a_qualified_runtime_with_no_source_is_refused_naming_its_word_as_written(tmp_path, monkeypatch):
+    """FR-006: the docker runtime written ``docker-runtime/docker``, an OS
+    builder entry on it whose family no layer gives a block for: the
+    refusal names the entry and the runtime's word as the tree wrote it."""
+    from cs_image_system.engine.commands.validate import check_image_sources
+    stub_environment(monkeypatch)
+    root = copy_config(tmp_path)
+    path = root / "cfg" / "runtime-builders.yml"
+    doc = yaml.safe_load(path.read_text())
+    next(rt for rt in doc["runtime_builders"] if rt["name"] == DOCKER_RUNTIME)["type"] = QUALIFIED_DOCKER
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    _edit_os_builders(root, lambda entries: entries.append(
+        {"name": "mystery", "identity_types": ["posix"], "storage_types": ["volume"], "type": "rhel",
+         "family": "nobody-knows", "family_version": "10",
+         "runtimes": [{"name": "docker-mystery", "image_builder": DOCKER_IMAGE_BUILDER}]}))
+    errors = [str(e) for e in check_image_sources(load_context(root))]
+    assert len(errors) == 1 and "'mystery'" in errors[0] and DOCKER_RUNTIME in errors[0], errors
+    assert f"`{QUALIFIED_DOCKER}`" in errors[0] and "'nobody-knows'" in errors[0], errors
+
+
+@pytest.mark.parametrize("named, serves", [("docker", True), ("docker-runtime/docker", True),
+                                           ("nobody/docker", False), ("aws-runtime/docker", False)])
+def test_the_stand_in_named_by_a_namespace_not_its_own_cannot_serve(named: str, serves: bool):
+    """The stand-in a run names is read by the rule a tree's word is: a
+    namespace that is not the runtime's names nothing, so the catalog's
+    stand-in block is refused as one that cannot serve."""
+    from cs_image_system.base.image_sources import ImageSourceCatalog, StandInChoiceError
+    from cs_image_system.engine.loader import installed_registry
+    catalog = ImageSourceCatalog(installed_registry())
+    catalog.named_stand_in = named
+    if serves:
+        assert catalog.stand_in_block("debian", "12") is not None
+    else:
+        with pytest.raises(StandInChoiceError) as e:
+            catalog.stand_in_block("debian", "12")
+        assert named in str(e.value) and "docker" in str(e.value).replace(named, "")
+
+
+@pytest.mark.parametrize("named, serves", [("docker-runtime/docker", True), ("nobody/docker", False)])
+def test_validate_reads_a_named_stand_in_with_the_registrys_namespaces(ctx, caplog, named: str, serves: bool):
+    """``validate`` reads the run's named stand-in with the registry's
+    namespaces (T034, T045): named under its own namespace the docker
+    runtime is the stand-in, and every OS builder's stand-in line names
+    the OS builder, its stand-in image and the stand-in's word; named
+    under one that is not its own it is not taken, no line names them,
+    and nothing is refused for it. Read on the OS builders with no entry
+    on the docker image builder (pckr-docker), whose other lines never
+    name a stand-in image."""
+    from cs_image_system.base.image_sources import container_reference
+    from cs_image_system.engine.commands.validate import check_image_sources
+    ctx.image_sources.named_stand_in = QUALIFIED_DOCKER
+    images: dict[str, str | None] = {}
+    for name, osb in ctx.os_builders.items():
+        if all(e.get_image_builder() != DOCKER_IMAGE_BUILDER for e in osb.get_configs_for_image_builders().values()):
+            block = ctx.image_sources.stand_in_block(osb.model.get_vendor_family(), osb.model.get_family_version())
+            images[name] = container_reference(block) if block is not None else None
+    assert images and all(images.values()), images
+    ctx.image_sources.named_stand_in = named
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        assert check_image_sources(ctx) == []
+    said = [_words(r.getMessage()) for r in caplog.records]
+    for name, image in images.items():
+        assert any(name in words for words in said), name        # the OS builder is named by validate at all
+        assert any({name, str(image), "docker"} <= words for words in said) is serves, (name, image)
+
+
+def _carried_by(*namespaces: str, part: type):
+    """A real registry that holds one runtime class under each namespace,
+    as it does for a class two plugins both carry."""
+    from cs_image_system.base.registry import RegistrationKey, Registry
+    from cs_image_system.contract.constants import VCT
+    reg = Registry()
+    for namespace in namespaces:
+        reg._register_model(RegistrationKey(VCT.RUNTIME_BUILDER, namespace, "rt"), part)
+    return reg
+
+
+def test_a_runtime_class_two_plugins_carry_is_read_under_either_qualified_form():
+    """FR-001 and FR-002: the class answers its bare word and each
+    namespace's qualified word alike, a third namespace names nothing, and
+    a tree key of either namespace is read, never named unread."""
+    from cs_image_system.base.image_sources import ImageSourceCatalog
+    reg = _carried_by("two", "one", part=_part("rt", "rhel", ("rt",)))
+    assert list(reg.runtime_builder_classes()) == ["rt"]
+    catalog = ImageSourceCatalog(reg)
+    catalog.set_declared(["two/rt"])
+    for word in ("rt", "one/rt", "two/rt"):
+        assert _name(catalog, word) == "rt-9", word
+    assert _name(catalog, "three/rt") is None
+    catalog.set_tree([{"family": "x", "sources": {"one/rt": {"publisher": ["one"]}, "two/rt": {"root_device": "ebs"},
+                                                  "three/rt": {"name": "theirs"}}}])
+    assert catalog.unread_tree_keys() == [("x", "three/rt")]
+    block = catalog.block("x", "9", "two/rt")
+    for word in ("rt", "one/rt"):
+        assert catalog.block("x", "9", word) == block, word
+    assert block is not None and (block.name, block.publisher, block.root_device) == ("rt-9", ("one",), "ebs")
+
+
+def test_a_namespace_that_holds_the_class_under_another_classification_is_not_the_runtimes():
+    """FR-002, FR-004 and research R5: a runtime's namespaces are those the
+    registry holds its class under AS a runtime, as the registry resolves
+    a runtime's word. The same class held by another namespace under
+    another classification gives that namespace no say: its qualified
+    word names nothing, its tree key is named unread, and a stand-in named
+    under it cannot serve."""
+    from cs_image_system.base.image_sources import (
+        ImageSourceCatalog,
+        StandInChoiceError,
+        registry_namespaces,
+        stand_in_runtime_type,
+    )
+    from cs_image_system.base.registry import RegistrationKey, Registry
+    from cs_image_system.contract.constants import VCT
+
+    class _Rt(_part("rt", "rhel", ("rt",))):                         # type: ignore[misc]
+        @classmethod
+        def local_test_target(cls):
+            return lambda image, executables=None: None
+    reg = Registry()
+    reg._register_model(RegistrationKey(VCT.CONTAINER_BUILDER, "one", "rt"), _Rt)
+    reg._register_model(RegistrationKey(VCT.INSTANCE_BUILDER, "other", "rt"), _Rt)
+    assert registry_namespaces(reg)(_Rt) == ("one",)
+    catalog = ImageSourceCatalog(reg)
+    assert _name(catalog, "one/rt") == "rt-9" and _name(catalog, "other/rt") is None
+    catalog.set_tree([{"family": "x", "sources": {"one/rt": {"publisher": ["one"]}, "other/rt": {"publisher": ["o"]}}}])
+    assert catalog.unread_tree_keys() == [("x", "other/rt")]
+    with pytest.raises(StandInChoiceError):
+        stand_in_runtime_type(reg.runtime_builder_classes(), "other/rt", namespaces=registry_namespaces(reg))
+
+
+def test_two_runtimes_of_two_classifications_that_share_a_bare_word_each_keep_their_own():
+    """T049, FR-003, SC-003 and story 3 across classifications: a cloud
+    runtime ``one/rt`` and a container runtime ``two/rt`` are each listed
+    by their qualified word, each reads its own block, neither tree key is
+    named unread, each is found as the stand-in by its qualified word, and
+    the bare word they share is refused naming both."""
+    from cs_image_system.base.image_sources import (
+        ImageSourceCatalog,
+        StandInChoiceError,
+        registry_namespaces,
+        stand_in_runtime_type,
+    )
+    from cs_image_system.base.registry import RegistrationKey, Registry
+    from cs_image_system.contract.constants import VCT
+
+    def _offering(name: str) -> type:
+        class _Rt(_part(name, None, ("rt",))):                       # type: ignore[misc]
+            @classmethod
+            def local_test_target(cls):
+                return lambda image, executables=None: None
+        return _Rt
+    one, two = _offering("one"), _offering("two")
+    reg = Registry()
+    reg._register_model(RegistrationKey(VCT.CLOUD_BUILDER, "one", "rt"), one)
+    reg._register_model(RegistrationKey(VCT.CONTAINER_BUILDER, "two", "rt"), two)
+    classes = reg.runtime_builder_classes()
+    assert classes == {"one/rt": one, "two/rt": two}
+    catalog = ImageSourceCatalog(reg)
+    assert (_name(catalog, "one/rt"), _name(catalog, "two/rt")) == ("one-9", "two-9")
+    catalog.set_tree([{"family": "x", "sources": {"one/rt": {"publisher": ["p1"]}, "two/rt": {"publisher": ["p2"]},
+                                                  "three/rt": {"name": "theirs"}}}])
+    assert catalog.unread_tree_keys() == [("x", "three/rt")]
+    for word, own in (("one/rt", "p1"), ("two/rt", "p2")):
+        block = catalog.block("x", "9", word)
+        assert block is not None and (block.name, block.publisher) == (f"{word[:3]}-9", (own,)), word
+    known = registry_namespaces(reg)
+    for word in ("one/rt", "two/rt"):
+        assert stand_in_runtime_type(classes, word, namespaces=known) == word
+    with pytest.raises(StandInChoiceError) as e:
+        stand_in_runtime_type(classes, "rt", namespaces=known)
+    assert "one/rt" in str(e.value) and "two/rt" in str(e.value)
+
+
+# ------------------------------------------------- convergence of spec 006 (T056, T057)
+@pytest.mark.parametrize("listed", ["rt", "one/rt"])
+def test_one_runtimes_own_part_that_gives_a_familys_block_twice_differently_is_a_collision(caplog, listed: str):
+    """T056, FR-004 and research R4: one runtime's own part with two entries
+    of one family and versions, each giving a different block for its own
+    word, is a collision: one ERROR line names the runtime, the family and
+    the block, and the block is used neither in the merge nor when the
+    runtime's word is looked up."""
+    from cs_image_system.base.image_sources import merge_entries, structure_entries
+    entries = [{"family": "x", "versions": ["9"], "sources": {"rt": {"name": "first"}}},
+               {"family": "x", "versions": ["9"], "sources": {"rt": {"name": "second"}}}]
+    with caplog.at_level(logging.ERROR, logger="cs_image_system.base.image_sources"):
+        merged = merge_entries([(listed, structure_entries(entries, where=listed))])
+        catalog = _catalog(**{listed: type("Twice", (), {"image_source_entries": classmethod(lambda cls: entries)})})
+        assert catalog.block("x", "9", listed) is None
+    assert [e.sources for e in merged] == [{}]
+    said = [_words(r.getMessage()) for r in caplog.records if r.levelno == logging.ERROR]
+    assert said and all({listed, "x", "rt"} <= words for words in said), said
+
+
+def _carried_with_another(other_offers: bool):
+    """A real registry holding one runtime class ``A`` under two plugins'
+    namespaces (``one``, ``three``) and a different class ``B`` under a
+    third (``two``), all of the bare word ``rt``: so the registry lists
+    ``A`` by both qualified words and ``B`` by its own. ``A`` offers a
+    local test target; ``B`` does when ``other_offers``."""
+    from cs_image_system.base.registry import RegistrationKey, Registry
+    from cs_image_system.contract.constants import VCT
+
+    class _A(_part("a", "rhel", ("rt",))):                           # type: ignore[misc]
+        @classmethod
+        def local_test_target(cls):
+            return lambda image, executables=None: None
+
+    class _B(_part("b", "rhel", ("rt",))):                           # type: ignore[misc]
+        @classmethod
+        def local_test_target(cls):
+            return (lambda image, executables=None: None) if other_offers else None
+    reg = Registry()
+    for namespace, cls in (("one", _A), ("three", _A), ("two", _B)):
+        reg._register_model(RegistrationKey(VCT.RUNTIME_BUILDER, namespace, "rt"), cls)
+    assert reg.runtime_builder_classes() == {"one/rt": _A, "three/rt": _A, "two/rt": _B}
+    return reg, _A
+
+
+def test_a_runtime_class_two_plugins_carry_reads_one_query_whichever_qualified_form_is_written():
+    """T057 and FR-002: the class ``A`` two plugins carry, beside another
+    class of its bare word, written ``one/rt`` or ``three/rt``, reads the
+    same query from a tree that gives blocks under both qualified keys,
+    and the stand-in (``A`` alone offers a target, none named) reads it
+    too."""
+    from cs_image_system.base.image_sources import ImageSourceCatalog
+    reg, _a = _carried_with_another(other_offers=False)
+    catalog = ImageSourceCatalog(reg)
+    catalog.set_tree([{"family": "x", "sources": {"one/rt": {"publisher": ["one"]},
+                                                  "three/rt": {"publisher": ["three"]}}}])
+    block = catalog.block("x", "9", "one/rt")
+    assert block is not None and block.name == "a-9"
+    assert catalog.block("x", "9", "three/rt") == block
+    assert catalog.stand_in_block("x", "9") == block
+    assert catalog.unread_tree_keys() == []

@@ -75,6 +75,22 @@ runtime-type literal under `packages/*/src` and `src`:
 | `describe_runtime`, [runtime_facts.py](../../packages/engine/src/cs_image_system/engine/commands/runtime_facts.py) line 105 | prints the word as written | a message: as written, as the spec asks |
 | The goldens ([tests/fixtures/golden](../../tests/fixtures/golden), 117 files; [packages/system/tests/golden](../../packages/system/tests/golden), 32 files) | every fixture writes its runtimes bare | unmoved (FR-007) |
 
+*Found while implementing (2026-11-29)*: one more place, not a
+comparison of the written word but of the class's bare word. The loader
+finds a model's builder by `get_builder_for_model(csis_name())`
+([config_loader.py](../../packages/engine/src/cs_image_system/engine/config_loader.py)),
+which two plugins sharing a bare word make ambiguous, so story 3's tree
+could not load. It now asks by the class's qualified word when the bare
+one is ambiguous (tasks T018). *(Noted 2026-11-30, by the first
+convergence run, T039)*: that fallback is not the runtime's alone. The
+loader asks every builder model's class this way, so it already serves
+every builder kind whose bare word two plugins share (a state backend,
+an OS builder, a storage builder, ...), which is specification 009's
+ground ([009's spec](../009-qualified-builder-words/spec.md), its
+story 3). It is tested only for runtimes, by story 3's two plugins
+([test_qualified_runtime_words.py](../../packages/system/tests/test_qualified_runtime_words.py));
+the other kinds are 009's to prove (its SC-005).
+
 No OS builder compares a runtime's type: `get_osrtconfig_by_type`
 ([os_builder_model.py](../../packages/base/src/cs_image_system/base/models/os_builder_model.py)
 line 167) compares the entry's `image_builder`, an instance name, which
@@ -227,6 +243,9 @@ stand-in (`--stand-in`) by the same rule as any word, so `docker` and
 one class per bare word the listed word is the bare word, so every
 message and test that names `docker` is unchanged. Two stand-ins of one
 bare word are then two names, and `mod_tests.py:121` finds each.
+*Note, added 2026-11-30 (T057):* a class two plugins carry is listed by
+two words; it is one stand-in, named by the first of its words sorted,
+and either of its words names it.
 
 **Alternatives considered**: *leave it* (the constitution lets a defect
 wait until its code is touched; this code is touched by R3 and R4, and
@@ -309,7 +328,12 @@ engine and system follow the release.
 **YOUR DECISION D2**: the release that carries the fix. **Default:
 0.1.13**, a final release of this repository, cut by the operator once
 the branch is merged (`just release patch pypi` on `main`), then the
-Google Cloud family's next release (0.2.1) with R11's test. FR-008
+Google Cloud family's next release (0.2.1) with R11's test.
+*Note, added 2026-11-29:* since specification 013 every release goes to
+TestPyPI as an interim one (0.1.13.dev1 and 0.1.14.dev1 are out), and
+the kit is 0.2.4, so it moves by its third number to 0.2.5; the plan's
+D2 now reads "the next release after the merge", and the operator
+took that default on 2026-11-29. FR-008
 cannot be met without both, and the definition of done (its fifth
 condition) then names them. The other way: carry the fix in the next
 release spec 007 cuts, and FR-008 waits for it.
@@ -349,3 +373,25 @@ release spec 007 cuts, and FR-008 waits for it.
 
 The starters ([docs/examples](../../docs/examples)) keep empty tree
 layers and bare words: nothing there becomes false.
+
+*(Noted 2026-11-30, by the first convergence run, T037)*: two
+statements in the contract are left as they are on purpose. The
+specification's assumption is that the contract does not change, and a
+change to it, even to a docstring, would need the contract's own
+version bump. Both stay true:
+
+- `FactsProtocol.runtimes_of_type`'s docstring
+  ([bootstrap.py](../../packages/contract/src/cs_image_system/contract/bootstrap.py),
+  "Every runtime the tree declares with ``type: <type_word>``"): a
+  runtime written `<namespace>/<word>` is one declared with that type
+  word, and the engine's implementation, whose docstring this change
+  corrects, finds it by its word either way.
+- `local_test_target`'s docstring
+  ([runtime.py](../../packages/contract/src/cs_image_system/contract/runtime.py),
+  "The catalog block the tests read is the one keyed by this runtime's
+  type"): the stand-in's block is keyed by its listed bare word, which
+  is its type.
+
+[docs/PLUGINS.md](../../docs/PLUGINS.md)'s description of
+`local_test_target()` ("under the chosen runtime's type") says the
+same, and stays true for the same reason.
