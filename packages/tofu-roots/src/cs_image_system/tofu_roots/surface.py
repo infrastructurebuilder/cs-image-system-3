@@ -32,7 +32,7 @@ NAMES: dict[str, tuple[str, ...]] = {
     "cs_image_system.tofu_roots.testing": ("stub",),
     "cs_image_system.tofu_roots.roots": ("TerraformRootMixin",),
     "cs_image_system.tofu_roots.tofu_instance_builder": ("TofuInstanceBuilderBase", "TofuVersionChecker"),
-    "cs_image_system.tofu_roots.tofu_models": ("TofuInstanceBuilderModelBase", "TofuStorageBuilderModelBase"),
+    "cs_image_system.tofu_roots.tofu_models": ("TofuInstanceBuilderModelBase", "TofuStorageBuilderModelBase", "VariablesT"),
     "cs_image_system.tofu_roots.tofu_storage_builder": (
         "RecordedStorage",
         "TofuStorageBuilderBase",

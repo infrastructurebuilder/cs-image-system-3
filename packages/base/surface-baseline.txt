@@ -1416,6 +1416,7 @@ cs_image_system.base.models.provider_specific_image:ProviderSpecificImage.global
 cs_image_system.base.models.provider_specific_image:ProviderSpecificImage.is_resolved = method (self) -> bool
 cs_image_system.base.models.provider_specific_image:ProviderSpecificImage.resolved = classmethod (*, source_name: str, source_kind: cs_image_system.contract.image.PSISourceKind, runtime: str, identifier: str, owner: str | None = None, raw_query_result: typing.Any | None = None, architecture: str | None = None) -> 'ProviderSpecificImage'
 cs_image_system.base.models.references:REFERENCE_TARGET = constant str 'reference_target'
+cs_image_system.base.models.runtime:CredentialsT = typevar bound cs_image_system.base.models.credentials.CredentialsBase default cs_image_system.base.models.credentials.CredentialsBase covariant
 cs_image_system.base.models.state_builder:StateBuilderModel = class (cs_image_system.base.models.builder_model.BuilderModel, cs_image_system.base.models.builder_model.NameTyped, cs_image_system.contract.core.BuilderModelProtocol, cs_image_system.contract.core.NameTypedProtocol, cs_image_system.contract.core.PluginArtifactProtocol, cs_image_system.contract.state.StateBackendModelProtocol)
 cs_image_system.base.models.state_builder:StateBuilderModel#aliases = field set[str] optional
 cs_image_system.base.models.state_builder:StateBuilderModel#config = field dict[str, Any] optional

@@ -97,3 +97,25 @@ def test_a_baseline_is_not_rewritten_over_a_broken_rule(baseline):
 
 def test_a_missing_baseline_is_a_problem_not_a_pass(tmp_path: Path):
     assert record.problems(LIB, tmp_path / "none.txt") != []
+
+
+# ------------------------------------------------------------ a type parameter (specification 012)
+
+def test_a_field_typed_by_a_type_parameter_is_recorded_as_its_default_and_the_parameter_as_a_typevar():
+    """What a subclass that names no argument sees is what the baseline holds, so a base made generic
+    keeps its entry byte for byte; the parameter itself is a declared entry of its own kind."""
+    import dataclasses
+    from typing import TypeVar
+
+    from cs_image_system.base.models.cloud_builder import CloudBuilderModel
+    from cs_image_system.base.models.credentials import CredentialsBase
+
+    T = TypeVar("T", bound=CredentialsBase, default=CredentialsBase, covariant=True)
+    evaluated = dataclasses.make_dataclass("Evaluated", [("credentials", T, dataclasses.field(default_factory=CredentialsBase))])
+    entries = record._class_entries("m:Evaluated", evaluated, ())
+    assert entries["m:Evaluated#credentials"] == "field cs_image_system.base.models.credentials.CredentialsBase optional"
+    assert record._typevar(T) == ("typevar bound cs_image_system.base.models.credentials.CredentialsBase "
+                                  "default cs_image_system.base.models.credentials.CredentialsBase covariant")
+    written = record._class_entries("m:CloudBuilderModel", CloudBuilderModel, ())   # a string annotation
+    assert written["m:CloudBuilderModel#credentials"] == "field CredentialsBase optional"
+

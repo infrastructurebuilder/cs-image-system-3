@@ -24,17 +24,17 @@ requires-python = ">=3.13"
 # names exactly (tests/test_contract_version.py holds both).
 dependencies = [
     "cs-image-system-ansible-plugin==0.1.14.dev1",
-    "cs-image-system-base==0.2.3",
+    "cs-image-system-base==0.2.4",
     "cs-image-system-bash-mod-plugin==0.1.14.dev1",
     "cs-image-system-default-os-plugin==0.1.14.dev1",
     "cs-image-system-contract==0.5.3",
     "cs-image-system-engine==0.1.14.dev1",
-    "cs-image-system-hashicorp-utils==0.2.2",
+    "cs-image-system-hashicorp-utils==0.2.3",
     "cs-image-system-local-state-plugin==0.1.14.dev1",
     "cs-image-system-packer-plugin==0.1.14.dev1",
     "cs-image-system-posix-identity-plugin==0.1.14.dev1",
     "cs-image-system-system==0.1.14.dev1",
-    "cs-image-system-tofu-roots==0.2.2",
+    "cs-image-system-tofu-roots==0.2.3",
 ]
 
 # The extras: a provider's runtime plugin with its terraform-root and state-backend
@@ -318,10 +318,12 @@ known-first-party = ["cs_image_system"]
 # "standard" mode over the whole workspace, blocking (0 errors is the bar):
 # basic's checks plus the override checks (a method's and a variable's),
 # possibly-unbound names and attribute access on functions. Strict typing
-# is not enforced yet; a package earns it once it is small enough. A field
-# a subclass narrows on purpose (a provider's own `credentials:` or
-# `variables:` class, which pydantic validates against) carries a
-# rule-named `pyright: ignore[reportIncompatibleVariableOverride]`.
+# is not enforced yet; a package earns it once it is small enough. A
+# provider's own `credentials:` or `variables:` class is named as the
+# base's type argument (`CloudBuilderModel[AwsCredentials]`,
+# `TofuStorageBuilderModelBase[YourVariables]`), so it needs no exception;
+# the one `pyright: ignore[reportIncompatibleVariableOverride]` left is the
+# OS builder entry's `description`, deferred (specification 012).
 # NB: "packages/*/src" matches nothing in pyright's spec globbing (it silently
 # analyzed 0 files, which also broke find-all-references); use ** instead.
 include = ["src", "packages/**/src", "packages/**/tests", "tests"]

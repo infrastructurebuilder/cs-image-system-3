@@ -3305,6 +3305,7 @@ repository's, which the release ships.
 | `headers` | the SPDX header on every source file that lacks one | nothing |
 | `reuse-live` | the REUSE lint over the reference configuration | reference configuration |
 | `typecheck` | pyright, standard mode | nothing |
+| `typecheck-path <path>` | pyright over one file outside the workspace's include list, against the workspace's settings, venv and packages: a scratch proof (specification 012 checks a family's model rewritten in a new form this way) | nothing |
 | `pytest` | the unit tests alone | nothing |
 | `test-core` | the core's own tests (the contract, the kit, the engine, the command line and the always-installed plugins) in an empty environment that holds a plain `cs-image-system` with no extras, installed from built wheels: no docker, AWS, Google Cloud or Okta plugin. Fails when no test was collected or any was skipped | nothing; the package index for third-party packages |
 | `test-kit-alone` | the kit as a plugin author installs it: an empty environment that holds only `cs-image-system-base` and what it declares, installed from built wheels, where every entry point the kit declares is loaded and held to the kit's own code (specification 011); fails when no test was collected or any was skipped | nothing; the package index, for third-party packages |

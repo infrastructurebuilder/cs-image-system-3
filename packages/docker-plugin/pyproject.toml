@@ -13,12 +13,14 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
     "cs-image-system-contract>=0.5,<0.6",
-    # The SDK, by range: this package works with any release of the kit's 0.2 line and of the terraform
-    # libraries' 0.2 line (a release there adds; a removal or alteration of their surface starts 0.3).
+    # The SDK, by range: this package works with the kit's 0.2 line and the terraform libraries' 0.2 line
+    # from the releases that carry the narrowed-field form (specification 012): the terraform line's 0.2.3,
+    # whose storage base takes its variables class as a type argument, and the kit's 0.2.4, which that line
+    # needs; a release there adds, and a removal or alteration of their surface starts 0.3.
     # `just test-docker-alone` tests it at both ends of each range.
-    "cs-image-system-base>=0.2,<0.3",
-    "cs-image-system-hashicorp-utils>=0.2,<0.3",
-    "cs-image-system-tofu-roots>=0.2,<0.3",
+    "cs-image-system-base>=0.2.4,<0.3",
+    "cs-image-system-hashicorp-utils>=0.2.3,<0.3",
+    "cs-image-system-tofu-roots>=0.2.3,<0.3",
     "python-hcl2>=8.1",
     "pydantic>=2.13",
 ]

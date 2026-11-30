@@ -75,7 +75,7 @@ class AwsCredentials(CredentialsBase):
 
 
 @dataclass(kw_only=True, config=CSIS_MODEL_CONFIG)
-class AwsCloudBuilderModel(CloudBuilderModel):
+class AwsCloudBuilderModel(CloudBuilderModel[AwsCredentials]):
     """AWS cloud provider configuration data object."""
     type = AWS
     account_id: str | None = None
@@ -115,11 +115,7 @@ class AwsCloudBuilderModel(CloudBuilderModel):
     def csis_name(cls) -> str:
         return AWS
 
-    # narrowed on purpose: pydantic validates the declared `credentials:` against this
-    # provider's class, so an unknown key is refused; the invariance rule
-    # cannot express a field that is only ever narrowed, never reassigned
-    credentials: AwsCredentials = field(  # pyright: ignore[reportIncompatibleVariableOverride]
-        default_factory=AwsCredentials)
+    credentials: AwsCredentials = field(default_factory=AwsCredentials)
 
     def self_to_aws_client_config(self) -> dict[str, Any]:
         config: dict[str, Any] = {}

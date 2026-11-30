@@ -274,6 +274,13 @@ lint-unsafe-fix:
 typecheck:
 	@uv run pyright
 
+# One file outside the workspace's include list, type-checked against the workspace: its settings, its
+# venv and every package's sources, as `typecheck` checks the tree. For a scratch proof (specification 012
+# checks a family's model rewritten in a new form this way, that family's repository untouched).
+[doc("Type-check one file outside the workspace against the workspace's settings and packages")]
+typecheck-path path:
+	@uv run pyright {{quote(path)}}
+
 # The unit tests alone (`test` runs them after lint and typecheck)
 pytest:
 	@uv run pytest
@@ -368,8 +375,8 @@ test-terraform-alone:
 # empty environment outside the workspace gets the docker package and only what
 # it declares (its dependencies and its `test` extra), each from its wheel, and
 # the suite runs there with the package's own pytest settings. Three runs, at
-# the two ends of the SDK range the package declares (the kit and the two
-# terraform libraries, each `>=0.2,<0.3`): at the HIGH end the whole suite, in
+# the two ends of the SDK range the package declares (the kit `>=0.2.4,<0.3` and the
+# two terraform libraries `>=0.2.3,<0.3`): at the HIGH end the whole suite, in
 # place and again from a copy of the package's directory outside the
 # workspace; at the LOW end the unit tests and the surface check, with the
 # package and the SDK alone (no command line, no test kit: the engine pins

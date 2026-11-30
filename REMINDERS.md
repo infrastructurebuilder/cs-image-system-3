@@ -114,23 +114,24 @@ options, read-only), against contract 0.5.1.
 
 Raised when the first 1.0 release is planned, not on a date.
 
-### The nine variable-override ignores
+### The four variable-override ignores left
 
 **Revisit before 1.0** (the operator, 2026-11-12, at hygiene bundle
-XXV item 5). Nine pydantic fields carry `# pyright:
-ignore[reportIncompatibleVariableOverride]` where a subclass narrows a
-field's type on purpose: `credentials` on the AWS runtime model,
-`variables` on the storage models of tf-docker (one), tf-ebs (three)
-and tf-gcp (three), and `description` on the OS builder's runtime
-config. The narrowed type is what refuses an unknown key, and pyright's
-invariance rule cannot say "narrowed only". The decision that day: the
-ignores stand. The question to settle before 1.0: keep them, or make
-the base models generic over the field's type so that no ignore is
-needed (a refactor across base and four plugins).
+XXV item 5). Of the nine pydantic fields that carried `# pyright:
+ignore[reportIncompatibleVariableOverride]`,
+[specification 012](specs/012-narrowed-fields-without-ignores/spec.md)
+removed the five a provider in this repository narrowed (the AWS
+runtime's `credentials`, the docker volume's and the EBS, EFS and S3
+storage's `variables`): each provider now names its class as the base's
+type argument. Four are left:
 
-- Before 1.0: specified 2026-11-22 as
-  [specification 012](specs/012-narrowed-fields-without-ignores/spec.md)
-  (open until it is complete)
+- the OS builder entry's `description`, here: deferred until the
+  patch-only rule ends, since removing it widens a kit surface entry
+  (the operator, 2026-11-24);
+- the Google Cloud family's three (`tf-gcp`'s storage models): that
+  family's to remove in its own repository, in the same form, once it
+  takes the kit 0.2.4 and the Terraform line 0.2.3 (a scratch proof of
+  the rewrite type-checks at zero errors).
 
 ## GCP account housekeeping (csis-sandbox)
 

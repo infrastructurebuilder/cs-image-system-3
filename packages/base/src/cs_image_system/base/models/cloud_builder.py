@@ -4,7 +4,7 @@
 
 from pydantic.dataclasses import dataclass  # validation at construction
 
-from cs_image_system.base.models.runtime import RuntimeBuilderModel, RuntimeNetworkingModel
+from cs_image_system.base.models.runtime import CredentialsT, RuntimeBuilderModel, RuntimeNetworkingModel
 from cs_image_system.contract.constants import VCT
 from cs_image_system.contract.model_config import CSIS_MODEL_CONFIG
 from cs_image_system.contract.runtime import CloudBuilderModelProtocol
@@ -16,7 +16,7 @@ class CloudNetworkingConfig(RuntimeNetworkingModel):
 
 
 @dataclass(kw_only=True, config=CSIS_MODEL_CONFIG)
-class CloudBuilderModel(RuntimeBuilderModel, CloudBuilderModelProtocol):
+class CloudBuilderModel(RuntimeBuilderModel[CredentialsT], CloudBuilderModelProtocol):
     """
     Cloud provider configuration data object.
     """

@@ -5,8 +5,8 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
-from typing import Any
+from collections.abc import Callable, Mapping
+from typing import Any, Generic, TypeVar, cast
 
 from cs_image_system.contract.fields import fk_field
 
@@ -21,6 +21,12 @@ from cs_image_system.contract.runtime import RuntimeBuilderModelProtocol
 
 from .builder_model import BuilderModel
 from .credentials import CredentialsBase
+
+#: The type of a runtime's `credentials:`: a provider names its own class as the argument
+#: (`CloudBuilderModel[AwsCredentials]`); a runtime that names none keeps `CredentialsBase`.
+#: Covariant, so an annotation or a bound on the unparametrized base takes every narrowed
+#: model (specification 012).
+CredentialsT = TypeVar("CredentialsT", bound=CredentialsBase, default=CredentialsBase, covariant=True)
 
 
 @dataclass(kw_only=True, config=CSIS_MODEL_CONFIG)
@@ -112,7 +118,7 @@ class RuntimeNetworkingModel:
         return None
 
 @dataclass(kw_only=True, config=CSIS_MODEL_CONFIG)
-class RuntimeBuilderModel(BuilderModel, RuntimeBuilderModelProtocol):
+class RuntimeBuilderModel(BuilderModel, RuntimeBuilderModelProtocol, Generic[CredentialsT]):
     """Runtime provider configuration data object."""
     default_machine_type: str # reqired field
     # this was once `init=False`, so cattrs never structured it and the
@@ -127,10 +133,10 @@ class RuntimeBuilderModel(BuilderModel, RuntimeBuilderModelProtocol):
                                               "required": True,
                                           })
     default_owners: list[str] | None = None 
-    # a declared object, not an opaque mapping. Each provider
-    # narrows this to its own subclass, so an unknown key inside
-    # `credentials:` is a validation error rather than a silent drop.
-    credentials: CredentialsBase = field(default_factory=CredentialsBase)
+    # a declared object, not an opaque mapping. A provider names its own
+    # class as the type argument, so an unknown key inside `credentials:`
+    # is a validation error rather than a silent drop.
+    credentials: CredentialsT = field(default_factory=cast("Callable[[], CredentialsT]", CredentialsBase))
     default_config_username: str | None = None
     # Declared ephemerality: nothing baked on this runtime survives a
     # successful run -- the closing `retention` lifecycle disposes every image
