@@ -7,7 +7,9 @@
 
 * a copy of the fixture with every reference it holds rewritten in the
   qualified form (runtimes, the builders items name by ``type``, state
-  backends, image builders, images, groups, users and a source image)
+  backends, image builders, images, groups, users and a source image),
+  and every runtime's own ``type`` written by its plugin's qualified word
+  (specification 006: each installed runtime type the fixture declares)
   loads, validates and generates exactly the emission of
   the bare fixture, file for file;
 * the rewrite reaches every kind of reference the fixture writes, so the
@@ -50,6 +52,8 @@ ITEM_TYPE: dict[str, VCT] = {
     "groups": VCT.GROUP_BUILDER_MODEL, "users": VCT.USER_BUILDER_MODEL,
     "modifications": VCT.MOD_BUILDER_MODEL,
 }
+#: a declaration whose ``type`` is its class's word, written ``<namespace>/<word>`` (specification 006)
+CLASS_TYPE = ("runtime_builders",)
 #: not read by a load: output, records, overlays a test applies, playbooks, and the
 #: base-image declarations (the loader reads that kind in no flow today)
 NOT_A_TREE = ("generated", "meta-state", "overlays", "playbooks", "base_images")
@@ -66,6 +70,14 @@ def _qualified(reg: Any, targets: tuple[VCT, ...], word: Any) -> str | None:
     return None
 
 
+def _qualified_class(reg: Any, word: Any) -> str | None:
+    """A runtime's class word in its plugin's qualified form, from the registry that lists it."""
+    if not isinstance(word, str) or "/" in word:
+        return None
+    cls = reg.runtime_builder_classes().get(word)
+    return f"{reg.namespace_of_class(cls)}/{word}" if cls is not None else None
+
+
 def _rewrite(reg: Any, node: Any, collection: str | None, written: set[str]) -> None:
     if isinstance(node, list):
         for item in node:
@@ -74,6 +86,12 @@ def _rewrite(reg: Any, node: Any, collection: str | None, written: set[str]) -> 
     if not isinstance(node, dict):
         return
     for key, val in list(node.items()):
+        if key == "type" and collection in CLASS_TYPE:
+            qualified = _qualified_class(reg, val)
+            if qualified:
+                node[key] = qualified
+                written.add(f"{collection}.{key}")
+            continue
         targets = (ITEM_TYPE[collection],) if key == "type" and collection in ITEM_TYPE else REFERENCES.get(key)
         words = val if isinstance(val, list) and all(isinstance(w, str) for w in val) else None
         if targets and (isinstance(val, str) or words is not None):
@@ -83,7 +101,8 @@ def _rewrite(reg: Any, node: Any, collection: str | None, written: set[str]) -> 
                 node[key] = new
                 written.add(f"{collection}.{key}" if key == "type" else key)
             continue
-        _rewrite(reg, val, key if key in ITEM_TYPE else (None if key == "runtimes" else collection), written)
+        _rewrite(reg, val, key if key in ITEM_TYPE or key in CLASS_TYPE else (None if key == "runtimes" else collection),
+                 written)
 
 
 def _qualify(root: Path, reg: Any) -> set[str]:
@@ -141,7 +160,7 @@ def test_the_rewrite_reaches_every_kind_of_reference(emissions):
     assert written == {"admins", "default_image_builder", "group", "groups", "image", "image_builder",
                        "members", "runtime", "source_image", "state_configuration",
                        "groups.type", "images.type", "instances.type",
-                       "modifications.type", "storages.type", "users.type"}
+                       "modifications.type", "storages.type", "users.type", "runtime_builders.type"}
 
 
 def test_a_qualified_tree_emits_what_the_bare_tree_emits(emissions):

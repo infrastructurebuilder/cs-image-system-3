@@ -45,6 +45,9 @@ committed, each carried into the documents below:
   pushes to `develop` (contract; a follow-up to THERE's workflow).
 - **A defect found, not this feature's**: a runtime written by its
   qualified word fails validation; it is specification 006.
+  *Note, added 2026-11-29:* specification 006 mends it in this
+  repository; the Google Cloud family's test gains its whole run after
+  the release that carries the fix (006's T031).
 
 ## Technical Context
 

@@ -432,3 +432,136 @@ def test_where_two_plugins_share_a_runtime_word_the_qualified_word_reads_its_own
     assert block is not None and "mine" in str(block)
     catalog.set_declared(["theirs/docker"])
     assert catalog.effective_family("x") == "debian"
+
+
+
+# ------------------------------------------------- a runtime's word, bare or qualified (spec 006)
+def _catalog_in(namespaces: dict[str, str], **parts: type):
+    """A catalog over stand-in parts whose registry also says each listed
+    word's namespace, as a real registry does for its classes."""
+    from types import SimpleNamespace
+    from typing import Any, cast
+
+    from cs_image_system.base.image_sources import ImageSourceCatalog
+    by_class = {cls: namespaces[listed] for listed, cls in parts.items() if listed in namespaces}
+    return ImageSourceCatalog(cast(Any, SimpleNamespace(runtime_builder_classes=lambda: dict(parts),
+                                                        namespace_of_class=lambda cls: by_class.get(cls, "base"))))
+
+
+def _name(catalog, word: str, version: str = "9") -> str | None:
+    block = catalog.block("x", version, word)
+    return block.name if block is not None else None
+
+
+def test_a_qualified_runtime_word_reads_the_block_its_bare_word_reads():
+    """FR-001: the catalog resolves the word to the runtime it names and
+    reads that runtime's blocks; a namespace that is not the runtime's
+    names nothing, and a word no installed runtime answers to is looked up
+    exactly as written."""
+    catalog = _catalog_in({"mine": "my-plugin", "aaa": "other"},
+                          aaa=_part("aaa", "debian", ("aaa",)), mine=_part("mine", "rhel", ("mine",)))
+    catalog.set_declared(["my-plugin/mine"])
+    assert _name(catalog, "mine") == "mine-9"
+    assert _name(catalog, "my-plugin/mine") == "mine-9"
+    assert _name(catalog, "other/mine") is None                       # another plugin's namespace: no runtime
+    catalog.set_tree([{"family": "x", "sources": {"nobody/rt": {"name": "exact"}}}])
+    assert _name(catalog, "nobody/rt") == "exact"                     # names no installed runtime: the exact key
+
+
+def test_every_installed_runtime_type_reads_one_block_whichever_form_it_is_written_in():
+    """FR-001 over the installed plugins: for every runtime type and every
+    family and version its part answers, the qualified word's query is the
+    bare word's."""
+    from cs_image_system.base.image_sources import ImageSourceCatalog
+    from cs_image_system.base.registry import bare_name
+    from cs_image_system.engine.loader import installed_registry
+    installed = installed_registry()
+    catalog = ImageSourceCatalog(installed)
+    compared = 0
+    for listed, cls in sorted(installed.runtime_builder_classes().items()):
+        qualified = f"{installed.namespace_of_class(cls)}/{bare_name(listed)}"
+        for entry in catalog.default_entries():
+            for version in entry.versions or ["9"]:
+                bare = catalog.block(entry.family, version, listed)
+                if bare is None:
+                    continue
+                assert catalog.block(entry.family, version, qualified) == bare, (qualified, entry.family, version)
+                compared += 1
+    assert compared, "no installed runtime answers any family"
+
+
+def test_two_runtimes_of_one_bare_word_each_read_their_own_part_and_no_collision_is_said(caplog):
+    """FR-003: two plugins that share a bare runtime word, both declared,
+    each answer from their own part; the merge says no collision for them,
+    because no block is lost."""
+    catalog = _catalog(**{"theirs/docker": _part("theirs", "debian", ("docker",)),
+                          "mine/docker": _part("mine", "rhel", ("docker",))})
+    catalog.set_declared(["mine/docker", "theirs/docker"])
+    with caplog.at_level(logging.ERROR, logger="cs_image_system.base.image_sources"):
+        catalog.default_entries()
+        assert _name(catalog, "mine/docker") == "mine-9"
+        assert _name(catalog, "theirs/docker") == "theirs-9"
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
+def test_a_block_one_part_gives_for_another_runtimes_type_is_still_a_collision(caplog):
+    from cs_image_system.base.image_sources import merge_entries, structure_entries
+    parts = [("aaa", structure_entries([{"family": "x", "sources": {"bbb": {"name": "a"}}}], where="aaa")),
+             ("bbb", structure_entries([{"family": "x", "sources": {"bbb": {"name": "b"}}}], where="bbb"))]
+    with caplog.at_level(logging.ERROR, logger="cs_image_system.base.image_sources"):
+        merged = merge_entries(parts)
+    assert merged[0].sources == {}
+    said = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(said) == 1 and "aaa" in said[0] and "bbb" in said[0], said
+
+
+def test_a_trees_block_answers_its_runtime_bare_or_qualified_and_another_namespaces_key_does_not():
+    """FR-004: a tree's bare key answers the runtime written either way; a
+    qualified key of the runtime's own namespace lands on it key by key;
+    a key of another namespace is not read for it."""
+    catalog = _catalog_in({"docker": "docker-runtime"}, docker=_part("docker", "debian", ("docker",)))
+    catalog.set_declared(["docker-runtime/docker"])
+    catalog.set_tree([{"family": "x", "sources": {"docker": {"name": "tree-{version}", "publisher": ["t"]}}}])
+    for word in ("docker", "docker-runtime/docker"):
+        assert _name(catalog, word) == "tree-9", word
+    catalog.set_tree([{"family": "x", "sources": {"docker": {"name": "bare", "publisher": ["t"]},
+                                                  "docker-runtime/docker": {"name": "mine"},
+                                                  "someone-else/docker": {"name": "theirs"}}}])
+    for word in ("docker", "docker-runtime/docker"):
+        block = catalog.block("x", "9", word)
+        assert block is not None and (block.name, block.publisher) == ("mine", ("t",)), word
+
+
+def test_a_tree_gives_two_runtimes_of_one_bare_word_blocks_of_their_own_by_qualified_keys():
+    catalog = _catalog(**{"one/rt": _part("one", "rhel", ("rt",)), "two/rt": _part("two", "rhel", ("rt",))})
+    catalog.set_declared(["one/rt", "two/rt"])
+    catalog.set_tree([{"family": "x", "sources": {"rt": {"publisher": ["shared"]},
+                                                  "one/rt": {"name": "one-tree"}, "two/rt": {"name": "two-tree"}}}])
+    for word, name in (("one/rt", "one-tree"), ("two/rt", "two-tree")):
+        block = catalog.block("x", "9", word)
+        assert block is not None and (block.name, block.publisher) == (name, ("shared",)), word
+
+
+def test_a_tree_key_that_names_no_installed_runtime_is_named():
+    """FR-004's second half: a key that no installed runtime answers to is
+    named, never silently left unread."""
+    catalog = _catalog_in({"docker": "docker-runtime"}, docker=_part("docker", "debian", ("docker",)))
+    catalog.set_tree([{"family": "debian", "sources": {"docker": {"name": "a"}, "docker-runtime/docker": {"name": "b"},
+                                                       "awz": {"name": "c"}, "nobody/docker": {"name": "d"}}}])
+    assert catalog.unread_tree_keys() == [("debian", "awz"), ("debian", "nobody/docker")]
+
+
+def test_validate_names_a_tree_key_no_runtime_reads_and_refuses_nothing_for_it(tmp_path, monkeypatch, caplog):
+    from cs_image_system.engine.commands.validate import check_image_sources
+    stub_environment(monkeypatch)
+    root = copy_config(tmp_path)
+    path = root / "cfg" / "image-sources.yml"
+    doc = yaml.safe_load(path.read_text())
+    debian = next(e for e in doc["image_sources"] if e["family"] == "debian")
+    debian["sources"]["awz"] = {"name": "typo-*"}
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    ctx = load_context(root)
+    with caplog.at_level(logging.WARNING):
+        assert check_image_sources(ctx) == []
+    lines = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING and "'awz'" in r.getMessage()]
+    assert len(lines) == 1 and "'debian'" in lines[0] and "aws" in lines[0], lines

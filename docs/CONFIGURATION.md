@@ -886,7 +886,12 @@ the `docker` blocks in
 So the release catalog a tree sees carries a block for a runtime type
 exactly when that runtime's plugin is installed, whether or not the tree
 declares a runtime of that type, and a runtime the release does not know
-brings its own part with its plugin; the core names none of them. The
+brings its own part with its plugin; the core names none of them.
+What a family IS is read from that merge. A runtime's own blocks are
+read from its own plugin's part, whichever form the tree wrote its
+`type:` in (`aws` or `aws-runtime/aws`), so two plugins that register
+one bare runtime word each answer for their own runtime, the tree
+naming each by its qualified word. The
 tree's file extends or overrides the merged catalog by family (and
 version). A tree that declares nothing gets the release's catalog, and a
 tree whose OS builders still spell out their own `owners` and `query` is
@@ -901,7 +906,7 @@ Model: `ImageSource`
 | `is` | str or null | null | what the family REALLY is, a family the plugins serve (`rhel`, `debian`, ...): the type is defaulted from it, and the bake user, the session agent, the in-bake tests and the mod tests' stand-in read it. Null: the token itself |
 | `versions` | list[str] | `[]` | when set, the entry answers only for these `family_version` values and lands on the family's generic entry; empty: every version |
 | `description` | str or null | null | free text |
-| `sources` | mapping | `{}` | one block per runtime TYPE (`aws`, `gcloud`, `docker`, ...), each a query in the vocabulary below with `{version}` as the one placeholder. The local modification tests read the STAND-IN block: the one keyed by the type of the installed runtime that offers a local test target (the docker runtime's `docker`), whether or not the tree declares a runtime of that type |
+| `sources` | mapping | `{}` | one block per runtime TYPE (`aws`, `gcloud`, `docker`, ...), each a query in the vocabulary below with `{version}` as the one placeholder. The key is the runtime's bare word, which answers a runtime of that word whether the tree writes its `type:` bare or qualified (`docker` or `docker-runtime/docker`). A qualified key, `<namespace>/<word>`, answers only that plugin's runtime and lands on the same entry's bare block key by key: the way to give two runtimes that share a bare word blocks of their own. A key that names no installed runtime is never read, and `validate` says so in one WARNING line naming the family, the key and the installed runtime types; it is not refused, since a tree may carry a block for a plugin that is not installed where it is read. The local modification tests read the STAND-IN block: the block of the installed runtime that offers a local test target (the docker runtime's `docker`), whether or not the tree declares a runtime of that type |
 
 **The vocabulary.** The keys, in the order a query is written out; each
 runtime's README says which it translates and into what (its "Image
@@ -929,8 +934,12 @@ query in one place, `image_query()` in
 [`os_builder_runtime_config.py`](../packages/base/src/cs_image_system/base/models/os_builder_runtime_config.py):
 
 1. the release catalog's block for the runtime's type, for the family
-   (the generic entry, then the entry naming this version);
-2. the tree catalog's block, landing on it key by key;
+   (the generic entry, then the entry naming this version), read from
+   that runtime's own plugin's part, whether the type is written bare or
+   qualified;
+2. the tree catalog's block under the runtime's bare word, then its block
+   under the runtime's qualified word, each landing on what is below it
+   key by key;
 3. the OS builder's own `query` (section 5), landing on that;
 4. the runtime entry's `query` (5.1), landing on that;
 5. the publishers declared anywhere (the OS builder's `owners`, the

@@ -533,9 +533,15 @@ every runtime builder class it is given and merges the parts by family
 (`sources` is the union by runtime type; `description`, `is` and
 `versions` take the first non-empty value, a disagreement logged at
 WARNING). A runtime type's block that two parts give differently is a
-collision: neither is used, and one error line names both parts; and
-when one plugin ships a block for a runtime type another plugin
-registers, discovery skips both plugins. The classes asked are those of
+collision in the merge: neither is kept there, and one error line names
+both parts; and when one plugin ships a block for a runtime type another
+plugin registers, discovery skips both plugins. Two runtimes that share a
+bare word from two plugins each give their own block, which is no
+collision and says no line: a query reads a runtime's blocks from its own
+part, never from the merge, whichever form the tree wrote its `type:` in
+(`ImageSourceCatalog.block` resolves the word to the runtime it names),
+and a tree's blocks under its bare word and then `<namespace>/<word>`
+(CONFIGURATION 5a). The classes asked are those of
 the runtimes a configuration DECLARES, once the loader has said which
 (`ImageSourceCatalog.set_declared`): a provider installed beside them
 has no say in what a family is or in its blocks. Before a configuration
@@ -553,12 +559,14 @@ builder's runtime entry resolves its effective
 query through it (`image_query()`), `get_family()` reads what a family
 IS through it (`is:`), a missing OS builder `type` is defaulted from it
 (`default_os_type`), the modification tests take their stand-in
-container from its stand-in block (`stand_in_block`: the block keyed by
-the type of the one registered runtime whose `local_test_target()` is
-not None, `stand_in_runtime_type(classes)`; `container_reference` turns it into
-an image reference), and `validate.check_image_sources` refuses an
-unknown key, an entry with no source and a key the runtime cannot
-translate. CONFIGURATION 5a is the reference.
+container from its stand-in block (`stand_in_block`: the block of the
+one registered runtime whose `local_test_target()` is not None, named by
+the word the registry lists it by, `stand_in_runtime_type(classes)`,
+which reads a named stand-in bare or qualified; `container_reference`
+turns it into an image reference), and `validate.check_image_sources`
+refuses an unknown key, an entry with no source and a key the runtime
+cannot translate, and names a tree key no installed runtime reads
+(`unread_tree_keys`). CONFIGURATION 5a is the reference.
 
 ## The base models
 

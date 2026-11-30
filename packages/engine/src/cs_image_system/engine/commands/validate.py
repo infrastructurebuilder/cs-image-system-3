@@ -645,6 +645,11 @@ def check_image_sources(ctx: RunContext) -> list[Exception]:
         log.info("mod-test stand-in: more than one installed runtime can serve "
                  f"({', '.join(stand_in_types(ctx.reg.runtime_builder_classes()))}); "
                  "the modification tests need one named with --stand-in")
+    installed = ", ".join(sorted(ctx.reg.runtime_builder_classes())) or "none"
+    for family, key in catalog.unread_tree_keys():
+        # a warning, not a refusal: a tree may carry a block for a runtime whose plugin is not installed here
+        log.warning(f"image sources: cfg/image-sources: family {family!r}: block {key!r} names no installed "
+                    f"runtime type (installed: {installed}); it is never read")
     for osb_name, osb in sorted((ctx.os_builders or {}).items()):
         model = osb.model
         family, version = model.get_vendor_family(), model.get_family_version()

@@ -102,22 +102,21 @@ state words waiting on D1).
 
 ### Budget (Principle VII)
 
-Measured on `develop` at `35446e3f` on 2026-11-21 (stale since: the
-"Today" column is re-measured when the work starts, by the same method;
-on 2026-11-29 `develop` had 51,152 source lines, 18 workspace packages
-and a shared golden of 101 files; the core golden is still 32) (the
+Measured on `develop` at `35446e3f` on 2026-11-21 (the "Today" column
+below was re-measured by the same method on 2026-11-29, when the work
+started, on `develop` at `70796cd8`; the "Actual" column after it) (the
 method of spec 004's T002: lines of `*.py` under `packages/*/src` and `src`; tracked
 `*.py` under `tests` and `packages/*/tests`, fixtures left out; tests
 as `just test-one --collect-only -q` counts them).
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Workspace packages | 19 | 19 | none added or removed |
-| Source lines | 54,249 | +45 to +80 | the catalog resolves a word to its runtime and reads its own part (about 30); the tree's two keys and the finder of keys that name nothing (about 20); `validate`'s warning (about 6); the stand-in's listed word and the bootstrap comparisons (about 8). Nothing is deleted: the lookup gains the step it lacked |
-| Test lines | 46,069 | +220 to +350 | the catalog cases (about 80); the two test-only runtime plugins of story 3 and their load (about 120); the qualified core fixture (about 25); the shared fixture's rewrite reaching runtimes (about 10); the bootstrap case (about 15) |
-| Tests | 2,610 | +9 to +14 | the cases above, one or more per scenario of stories 1 to 3 and per edge case that has behaviour |
-| Contract protocol members | 0 | 0 | the contract does not change |
-| Golden files | the shared golden and the core's (32) | unchanged | nothing moves |
+| Measure | Today | Expected | Actual | Reason for any growth |
+| --- | --- | --- | --- | --- |
+| Workspace packages | 18 | 18 | 18 | none added or removed |
+| Source lines | 51,152 | +45 to +80 | 51,277 (+125) | the catalog resolves a word to its runtime and reads its own part (about 30); the tree's two keys and the finder of keys that name nothing (about 20); `validate`'s warning (about 6); the stand-in's listed word and the bootstrap comparisons (about 8). Nothing is deleted: the lookup gains the step it lacked. *Over the range*: about 50 of the lines are the docstrings of the module, `block`, `merge_entries` and the stand-in, rewritten to say what is now true (Principle X), and 6 are a fix the estimate did not foresee: the loader found a model's builder by its bare word, which two plugins sharing that word made ambiguous, so story 3 could not load (it now asks by the class's qualified word when the bare one is ambiguous) |
+| Test lines | 45,623 | +220 to +350 | 45,977 (+354) | the catalog cases (about 80); the two test-only runtime plugins of story 3 and their load (about 120); the qualified core fixture (about 25); the shared fixture's rewrite reaching runtimes (about 10); the bootstrap case (about 15). Four lines over the estimate; nothing beyond its cases was added |
+| Tests | 2,577 | +9 to +14 | 2,589 (+12) | the cases above, one or more per scenario of stories 1 to 3 and per edge case that has behaviour |
+| Contract protocol members | 0 | 0 | 0 | the contract does not change |
+| Golden files | the shared golden (101) and the core's (32) | unchanged | unchanged | nothing moves |
 
 ### Statements this change makes false (Principle X)
 

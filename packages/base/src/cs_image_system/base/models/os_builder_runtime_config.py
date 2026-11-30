@@ -201,9 +201,10 @@ class OSBuilderBaseImageBuilderSubconfig(SubRootItem):
         return tags
 
     def runtime_type(self) -> str | None:
-        """The TYPE of the runtime this entry bakes on (the runtime model's
-        ``type``, each plugin's own word): the image-source catalog's key for
-        it."""
+        """The TYPE of the runtime this entry bakes on: the runtime model's
+        ``type`` as the tree wrote it, bare or qualified. The image-source
+        catalog resolves it to the runtime it names and reads that runtime's
+        blocks (``ImageSourceCatalog.block``); messages name it as written."""
         _rt = self._runtime_model()
         return str(_rt.get_type()) if _rt is not None else None
 

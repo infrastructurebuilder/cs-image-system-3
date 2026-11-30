@@ -75,6 +75,14 @@ runtime-type literal under `packages/*/src` and `src`:
 | `describe_runtime`, [runtime_facts.py](../../packages/engine/src/cs_image_system/engine/commands/runtime_facts.py) line 105 | prints the word as written | a message: as written, as the spec asks |
 | The goldens ([tests/fixtures/golden](../../tests/fixtures/golden), 117 files; [packages/system/tests/golden](../../packages/system/tests/golden), 32 files) | every fixture writes its runtimes bare | unmoved (FR-007) |
 
+*Found while implementing (2026-11-29)*: one more place, not a
+comparison of the written word but of the class's bare word. The loader
+finds a model's builder by `get_builder_for_model(csis_name())`
+([config_loader.py](../../packages/engine/src/cs_image_system/engine/config_loader.py)),
+which two plugins sharing a bare word make ambiguous, so story 3's tree
+could not load. It now asks by the class's qualified word when the bare
+one is ambiguous (tasks T018).
+
 No OS builder compares a runtime's type: `get_osrtconfig_by_type`
 ([os_builder_model.py](../../packages/base/src/cs_image_system/base/models/os_builder_model.py)
 line 167) compares the entry's `image_builder`, an instance name, which
