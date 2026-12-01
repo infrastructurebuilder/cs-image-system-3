@@ -12,7 +12,8 @@ load these trees. These tests can: ``just test-cloud-starters`` runs them
 with the family and the plugin layered in from the index by the
 ``gcloud`` and ``okta`` extras' ranges (spec 005, research R11; spec 008,
 T047), a ``full-test`` leg and a step of CI's ``live`` job. Each starter
-validates; ``standard-gce`` and ``standard-aws`` dry-run every lifecycle;
+validates; ``standard-gce`` and ``standard-aws`` dry-run every lifecycle,
+``standard-aws``'s machine launching with the Okta plugin's enrollment step;
 ``complete`` loads under each of its overlays and carries every variation.
 The Okta plugin asks only that its credentials be present at a load (spec
 008, T003), so the starters get dummy ones (``stub_opa_credentials_from``)
@@ -91,10 +92,43 @@ def test_a_google_cloud_starter_validates_and_dry_runs_every_lifecycle(tmp_path,
         os.chdir(cwd)
 
 
+def _assert_okta_machines_enrol(root: Path) -> None:
+    """Every machine of an Okta group launches with the plugin's ``sftd-token``
+    enrollment: its launch parameters name the kind, its user-data writes the
+    token variable to the OPA server agent's token file and (re)starts the
+    agent, only when a token is supplied, and its instance root hands it the
+    group's token from the identity root's output."""
+    from cs_image_system.contract.launch_vocabulary import ENROLLMENT_TOKEN_VARIABLE as token
+    launches = yaml.safe_load((root / "meta-state" / "launch-params.yaml").read_text())["instances"]
+    okta = {name: p for name, p in launches.items() if p.get("identity_type") == "okta"}
+    assert okta, sorted(launches)
+    generation = root / "generated" / "instance-image"
+    for name, params in okta.items():
+        assert (params.get("enrollment") or {}).get("enrollment") == "sftd-token", (name, params)
+        stem = name.replace("-", "_")
+        [user_data] = generation.glob(f"*/instance-generation/user-data-{stem}.sh.tftpl")
+        lines = [line.strip() for line in user_data.read_text().splitlines()]
+        writes = [i for i, line in enumerate(lines)
+                  if "${" + token + "}" in line and "/var/lib/sftd/enrollment.token" in line]
+        assert writes, f"{user_data.name}: no line writes the enrollment token for sftd"
+        gate = max((i for i, line in enumerate(lines[:writes[0]]) if line.startswith("%{ if") and token in line),
+                   default=None)
+        assert gate is not None, f"{user_data.name}: the token is written whether or not one was supplied"
+        assert not any(line.startswith("%{ endif") for line in lines[gate:writes[0]]), \
+            f"{user_data.name}: the token's gate closes before the token is written"
+        assert any("systemctl" in line and "sftd" in line for line in lines[writes[0]:]), \
+            f"{user_data.name}: the agent is not started after the token is written"
+        [root_file] = generation.glob(f"*/instance-generation/*-instance-{stem}.tf")
+        handed = [line for line in root_file.read_text().splitlines()
+                  if f'"{token}"' in line and f'group_enrollment_tokens["{params["group"]}"]' in line]
+        assert handed, f"{root_file.name}: the group's enrollment token is not handed to the launch"
+
+
 def test_the_okta_starter_validates_and_dry_runs_every_lifecycle(tmp_path, monkeypatch, rendered_starters):
-    """Spec 008, T047: with the Okta plugin from the index, ``standard-aws``
-    (its groups on Okta's builders) validates and dry-runs every lifecycle,
-    emitting its Okta identity root."""
+    """Spec 008, T047 and T066: with the Okta plugin from the index,
+    ``standard-aws`` (its groups on Okta's builders) validates and dry-runs
+    every lifecycle, emitting its Okta identity root, and its machine
+    launches with the plugin's ``sftd-token`` enrollment (US1, AC2)."""
     cwd = os.getcwd()
     try:
         root, ctx = _starter(tmp_path, monkeypatch, rendered_starters, "standard-aws")
@@ -104,6 +138,7 @@ def test_the_okta_starter_validates_and_dry_runs_every_lifecycle(tmp_path, monke
         assert summary.ok, summary.error
         emitted = {p.relative_to(root / "generated").parts[0] for p in (root / "generated").rglob("*") if p.is_file()}
         assert {"base-image", "identity", "instance-image"} <= emitted, sorted(emitted)
+        _assert_okta_machines_enrol(root)
     finally:
         os.chdir(cwd)
 

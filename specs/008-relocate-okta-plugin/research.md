@@ -34,6 +34,14 @@ now, by a range that also admits the AWS family's own line
 (`>=0.1.11,<0.3`). It must land before spec 007's phase 3 (spec 007,
 research R7).
 
+Note (2026-12-01): the text above is the record of the choice. The
+family is now taken from TestPyPI, not PyPI: every release after 0.1.12
+is on TestPyPI alone (specification 013), so the Okta plugin's
+repository names the family's three distributions in its `instance`
+group by `>=0.1.13.dev1,<0.3`, a `.dev` floor that admits them, with
+the TestPyPI source under `[tool.uv.sources]` (`plan.md`, Technical
+Context; T061).
+
 ## R3. What carries the instance-side proofs there
 
 **Decided** (Q1: A): the AWS family from the index, as a test

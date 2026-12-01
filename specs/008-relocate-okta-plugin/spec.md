@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-19
 
-**Status**: Merged, 2026-11-23: phases 1 to 3 into `develop` with specification 010's squash (`6bd23ee7`), phases 4 to 6 by its own squash (`770ef2d8`), the feature branch kept: the plugin is released from cs-image-system-okta and this repository passes without it. T057 (this repository's release without it) and T058 (the reference configuration's take and `config-drift`) are the operator's. Records are in [tasks.md](tasks.md).
+**Status**: Merged, 2026-11-23: phases 1 to 3 into `develop` with specification 010's squash (`6bd23ee7`), phases 4 to 6 by its own squash (`770ef2d8`), the feature branch kept: the plugin is released from cs-image-system-okta and this repository passes without it. T057 done: 0.1.13.dev1 (2026-11-24) is this repository's first release without the plugin, its released-elsewhere probe passing. T058 done: the reference configuration took 0.1.13.dev1 (2026-11-24) and then 0.1.14.dev1 (2026-11-29), `config-drift` exit 0 after each. Two convergence runs (2026-11-30, 2026-12-01) appended T061 to T071, all done 2026-12-01; the plugin repository's part landed there as `3ff1f29`. Open: T059 (the quickstart's step 3, which now names the strict state query beside `config-drift`). Records are in [tasks.md](tasks.md).
 
 ## Clarifications
 
@@ -154,6 +154,13 @@ from its own release, reports no change of its own emission.
   of them against published releases.
 - **FR-003**: Its repository MUST have the five lifecycle targets and a
   CI job that runs its acceptance tests on every push.
+  *Narrowed, 2026-12-01 (T067):* the plugin's CI runs them on every push
+  to `develop`, every pull request and a dispatch by hand, not on a push
+  to any other branch (the Google Cloud family's runs on every push).
+  Work reaches `develop` by a push there or a pull request, so nothing
+  lands without a run; a feature branch is tested once it is pushed to
+  `develop` or opened as a pull request. The narrowing is recorded in
+  [the contract](contracts/okta-repository.md).
 - **FR-004**: Its instance-side behaviour (enrollment at launch,
   activation in the bake, the login proof) MUST be proven in its own
   repository on the AWS family, installed from the index as a test

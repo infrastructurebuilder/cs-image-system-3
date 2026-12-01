@@ -3865,17 +3865,18 @@ This repository:
 | Secret | What reads it | Job |
 | --- | --- | --- |
 | `AWS_ROLE_ARN` | the federated-credentials action, then the `[noaa]` shim; a READ-ONLY role (EC2 describes for the fixture's load) | live |
-| `OKTA_API_PRIVATE_KEY` | the load's check that the okta provider can authenticate | live |
-| `TF_VAR_NOS_KEY`, `TF_VAR_NOS_SECRET` → exported as `TF_VAR_nos_coastal_modeling_cloud_sandbox_key` / `_secret` | the load's `_require_tfvar` assertion (the fixture names the real team) | live |
 | `STARTER_PUSH_TOKEN` | `just publish-starters`: a fine-grained token with Contents and Workflows read/write on the five template repositories alone (pushing `.github/workflows/` needs Workflows) | Publish (`starters`) |
+| `CSIS_RUNNER_IMAGE_PASSWORD` (optional) | the `credentials:` of the runner image a job runs in, for a team's own image in another registry; unset, it falls back to the job's own token ([CI_RUNNER.md](CI_RUNNER.md), "A team's own image"). The `quickstart` jobs (a stock `ubuntu:24.04`, no credentials) and Publish's `testpypi` (no container) do not read it | `ci.yml`: verify, core-alone, terraform-alone, docker-alone, live; Publish (`build`, `starters`) |
 
 No index token: the Publish workflow uploads to TestPyPI by trusted
 publishing ([Releasing until 1.0](#releasing-until-10)). The secrets
 `TEST_PYPI_TOKEN` and `PYPI_TOKEN`, which the earlier `publish` job of
-`ci.yml` read, are read by no workflow now; they may be deleted once
-the first release has published through `publish.yml` (`gh secret
-delete TEST_PYPI_TOKEN --repo <owner>/<repository>`, and the same for
-`PYPI_TOKEN`). Set the starter token by pasting it at the prompt, so no
+`ci.yml` read, are read by no workflow now, and were deleted from this
+repository on 2026-11-24, after the first release published through
+`publish.yml` (specification 013, T016); a fork that still holds them
+can delete them (`gh secret delete TEST_PYPI_TOKEN
+--repo <owner>/<repository>`, and the same for `PYPI_TOKEN`). Set the
+starter token by pasting it at the prompt, so no
 stray newline, space or quote is added to it:
 
 ```sh
@@ -3884,7 +3885,12 @@ gh secret set STARTER_PUSH_TOKEN --repo <owner>/<repository>   # prompts; paste 
 
 `AWS_APPLY_ROLE_ARN`, `CSIS_CONFIG_IDENTITY` and `CSIS_CONFIG_PUSH_TOKEN`
 on this repository are read by nothing: this repository performs on no
-configuration.
+configuration. Nor are `OKTA_API_PRIVATE_KEY`, `TF_VAR_NOS_KEY` and
+`TF_VAR_NOS_SECRET`, which the `live` job read while the frozen fixture
+named the real OPA team: its groups are POSIX ones now, so no workflow
+here names an Okta or OPA secret. The Okta identity plugin's own
+repository reads the team's key pair in its dispatched lookup job
+alone.
 
 A configuration repository (the starter's names; the reference
 configuration uses them):
