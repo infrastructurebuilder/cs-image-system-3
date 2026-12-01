@@ -10,10 +10,25 @@ developer's real caches -- an expired real session would fail the headless
 CLI tests on one machine and pass on another -- so every test sees an
 empty AWS dir and no ADC unless it fakes its own (a test's monkeypatch
 wins over this fixture).
+
+The same holds for the developer's git settings: a scratch repository's
+commits and tags are never signed, whatever the developer's global
+`commit.gpgsign` says. Signing asks the developer's agent once per commit,
+and under the parallel run many at once, where it fails a commit now and
+then; a test's scratch history proves nothing about signing.
 """
 from __future__ import annotations
 
+import os
+
 import pytest
+
+_UNSIGNED = {"commit.gpgsign": "false", "tag.gpgsign": "false"}
+_base = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
+for _i, (_key, _value) in enumerate(_UNSIGNED.items(), start=_base):
+    os.environ[f"GIT_CONFIG_KEY_{_i}"] = _key
+    os.environ[f"GIT_CONFIG_VALUE_{_i}"] = _value
+os.environ["GIT_CONFIG_COUNT"] = str(_base + len(_UNSIGNED))
 from starter_support import rendered_starters  # noqa: F401 - the session fixture every starter-reading test may take
 
 
