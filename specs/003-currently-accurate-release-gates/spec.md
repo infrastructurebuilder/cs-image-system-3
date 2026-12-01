@@ -2,11 +2,11 @@
 
 **Feature Directory**: `specs/003-currently-accurate-release-gates`
 
-**Feature Branch**: `feature/003-currently-accurate-release-gates` (to be created from `develop` when planning starts)
+**Feature Branch**: `feature/003-currently-accurate-release-gates` (to be created from `develop` when implementation starts)
 
 **Created**: 2026-11-16
 
-**Status**: Draft
+**Status**: Planned, 2026-12-01 ([plan](plan.md)): the plan redone against specification 013's release (first planned 2026-11-21); the spec brought up to date 2026-11-30; D2 taken 2026-12-01
 
 **Input**: User description: "A release that cannot fool you: a skipped gate fails, the tag is pushed by name, the take waits for the index, a missing CI run is reported at once."
 
@@ -16,10 +16,10 @@
 
 - Q: In what order do specs 002, 003, 006, 007 and 008 land? → A: 008 first, then 003, then 007; 006 and 002 fit between, and 002, 003 and 006 are carried by one batched release
 - Q: Where do full-test's two Podman legs go? → A: Their own recipe, `just test-podman`, which no release gate requires
-- Q: How does the dry-run leg stop passing with the Okta roots unplanned? → A: The `reference` prerequisite requires the `OKTA_API_*` variables set and not empty; the cure in the plugin belongs to spec 008's repository
+- Q: How does the dry-run leg stop passing with the Okta roots unplanned? → A: The `reference` prerequisite requires the `OKTA_API_*` variables set and not empty; the cure in the plugin belongs to spec 008's repository *(replaced 2026-12-01, the plan's D2: the plugin never plans in a dry run, so the requirement is dropped; the plugin's real-run check is a follow-up noted in specification 008)*
 - Q: Do the starters' own SKIPPED gates and `_skeleton/Justfile` change too? → A: No; they belong to what an adopting team sees, spec 002's
 - Q: What exit status does a run that passes with exclusions have? → A: 0, its last line saying `passed WITH EXCLUSIONS`
-- Q: Which release carries this specification? → A: One final release batched with specs 002 and 006, taken on the reference's `main` too
+- Q: Which release carries this specification? → A: One final release batched with specs 002 and 006, taken on the reference's `main` too *(2026-11-30: the batched release no longer exists, and PyPI is refused until 1.0; the operator took the plan's D6 default on 2026-11-30: the next release after the merge, on TestPyPI, with `--full`)*
 
 **Users served**: operators (the person cutting a release); an adopting team and a plugin author (they install what a release publishes and must be able to trust it).
 
@@ -43,6 +43,15 @@ The release of 0.1.10 showed the last of these, and two more faults that
 have since been fixed and must stay fixed: the release's own tag is now
 pushed by name, and an upgrade now asks the package index afresh.
 
+A release's gate is the lighter check (`just test` and the quickstart
+page's own commands) or, with `--full`, the full proof (`full-test`, the
+live configuration's sessions and its modification-test evidence)
+(constitution 1.3.0). Below, "a check the gate requires" means a check
+of the gate that release chose. *(2026-11-30: since specification 013 a
+release uploads nothing itself; the tag's push runs the publish
+workflow, which uploads to TestPyPI. "Published" below means the tag
+was pushed.)*
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - A release never passes a check that did not run (Priority: P1)
@@ -55,6 +64,10 @@ checks did not run and why. Nothing is published.
 on the public index. Everything else in this feature is about speed or
 convenience; this is about trust.
 
+*(2026-11-30: `--full` already asks every runtime session before the
+gate and refuses a lapsed one; what is left is a session that lapses
+during the gate, whose legs report `SKIPPED` and pass.)*
+
 **Independent Test**: start a release in a rehearsal mode with the
 container daemon stopped; the gate fails and names the checks that could
 not run. Repeat with a session that expires during the gate; same
@@ -62,11 +75,13 @@ outcome. In both cases nothing was uploaded.
 
 **Acceptance Scenarios**:
 
-1. **Given** a release whose gate includes checks that need a container
-   daemon, **When** the daemon is not available, **Then** the gate fails,
-   names those checks, and nothing is published.
-2. **Given** a release whose gate includes checks that need a live
-   session, **When** the session is absent or expires before those checks
+1. **Given** a release with `--full`, whose gate includes checks that
+   need a container daemon, **When** the daemon is not available,
+   **Then** the gate fails, names those checks, and nothing is
+   published. (A lighter release whose quickstart leg needs the daemon
+   fails the same way, as it does today.)
+2. **Given** a release with `--full`, whose gate includes checks that
+   need a live session, **When** the session is absent or expires before those checks
    run, **Then** the gate fails at those checks, names the session and
    how to renew it, and nothing is published.
 3. **Given** a gate in which every required check ran and passed,
@@ -184,9 +199,17 @@ rest and reports the two as already done.
 1. **Given** some starter repositories already carry the release's tag
    and others do not, **When** publishing is run again, **Then** it
    publishes to the others and reports the first group as already done.
-2. **Given** a release whose upload succeeded and whose push of the
-   branch was refused, **When** the operator runs the finishing command,
-   **Then** it completes the push and what follows it.
+2. **Given** a release whose tag was pushed and whose push of `main` or
+   `develop` after it was refused, **When** the operator runs the
+   command the release named, **Then** it completes the remaining
+   pushes and nothing is published twice.
+
+*(2026-11-30: since specification 013 the release uploads nothing; the
+tag's push runs the publish workflow, which uploads only what TestPyPI
+does not hold yet, so a stopped publish is run again with `gh run
+rerun --failed`, and `release-finish` is gone. What can still be left
+part-way is a push after the tag, and the starters at a final
+release.)*
 
 ---
 
@@ -233,13 +256,15 @@ rest and reports the two as already done.
 - **FR-006**: A release MUST NOT accept exclusions. Every check its
   target requires either runs and passes or the release stops.
 - **FR-007**: When a check in a release's gate cannot run, the release
-  MUST stop before anything is published, name the check and the cause,
+  MUST stop before its tag is pushed, name the check and the cause,
   and leave the checkout as it found it.
 - **FR-008**: A release's record MUST list each required check and that
-  it ran.
-- **FR-009**: After the gate and before the first upload, a release MUST
-  confirm again that the remote has not moved and that every session a
-  remaining step needs is alive, and stop if either fails.
+  it ran. *(2026-11-30: the tag's message already records `fully proven:
+  full-test` for a `--full` release; the record builds on it.)*
+- **FR-009**: After the gate and before the bump (the first change the
+  release makes), a release MUST confirm again that the remote has not
+  moved and, with `--full`, that every session a remaining step needs
+  is alive, and stop if either fails.
 
 **The watcher**
 
@@ -255,8 +280,10 @@ rest and reports the two as already done.
 - **FR-012**: Publishing to the starter repositories MUST be repeatable:
   a repository that already carries the release's tag is reported as
   done and skipped, and the rest are published.
-- **FR-013**: One finishing command MUST complete a release from any
-  state after a successful upload, including a refused push.
+- **FR-013**: After the tag is pushed, any later step that fails MUST
+  name the one command that finishes the release, and that command MUST
+  be safe to run again. *(Amended 2026-11-30: was "one finishing command
+  ... after a successful upload"; the release no longer uploads.)*
 
 **What must stay fixed**
 
@@ -279,7 +306,9 @@ rest and reports the two as already done.
 - **Check (leg)**: one named part of the full test run, with its
   prerequisites.
 - **Exclusion**: a caller's explicit request to leave a named check out
-  of one run.
+  of one run. Choosing the lighter gate is not an exclusion: an
+  exclusion leaves a check out of the gate a run chose, and a release
+  accepts none.
 - **Gate**: the set of checks a release target requires, with no
   exclusions allowed.
 - **Run summary**: the counts of checks run, excluded and failed, and the
@@ -303,13 +332,16 @@ rest and reports the two as already done.
 - **SC-004**: A missing expected run is reported within 5 minutes, down
   from 60.
 - **SC-005**: A remote that moved during the gate stops a rehearsed
-  release before any upload.
+  release before its tag is pushed.
 - **SC-006**: Publishing to the starter repositories completes on a
   second attempt after a partial first attempt, with no cleanup by hand.
 - **SC-007**: The release tooling and its tests are no larger after this
   feature than before it.
 - **SC-008**: The next real release after this feature completes its walk
   with no step done by hand that the walk did not plan for.
+  *(2026-11-30: D6 taken: the first release after the merge, on TestPyPI
+  with `--full`, its walk `just release-take ... --full` then `just
+  release-watch`.)*
 
 ## Assumptions
 
@@ -320,9 +352,9 @@ rest and reports the two as already done.
 - The two fixes made after 0.1.10 (the tag pushed by name; the index
   asked afresh) are in the tree; this feature keeps them and does not
   redo them.
-- Running a release entirely from CI, replacing long-lived tokens with
-  trusted publishing, and reducing the number of published packages are
-  out of scope. Each would shrink the release further and deserves its
+- Running a release entirely from CI and reducing the number of
+  published packages are out of scope (trusted publishing came with
+  specification 013, 2026-11-24). Each would shrink the release further and deserves its
   own specification.
 - The reference configuration remains a sibling checkout for now. This
   feature makes its absence explicit; it does not remove the dependency.

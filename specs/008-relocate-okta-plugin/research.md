@@ -116,3 +116,23 @@ it by `>=0.2,<0.3`.
 groups or users): no task applies an identity root; the reference
 configuration's drift check is the proof, and its plan must show no
 change to any OPA group or user (spec SC-003).
+
+## Follow-up for the plugin's repository (noted 2026-12-01)
+
+**Read**, while specification 003 was re-planned (its research R7, its
+decision D2): in a real (non-dry) run, the plugin plans its identity
+roots only when Okta credentials are in the environment; when they are
+not, it logs that `plan` will be skipped and the run goes on
+(`okta_tf_workspace.py`, the finalize warning; the user and read-only
+group builders' `elif okta_credentials_present()` branches). That is a
+check that did not run reading as a pass, in the plugin's own code. A
+dry run never plans these roots, with or without credentials, so
+specification 003 requires nothing of them here, and this repository's
+tooling names no Okta variable.
+
+**For the plugin's repository**: a real run with no Okta credentials
+fails, naming the variables, instead of skipping its plan (a small
+specification there). A further step, both repositories' and not asked:
+`just preflight` asks only runtime builders and state backends for their
+sessions; asking identity builders too would be a contract change here
+and the plugin's half there.

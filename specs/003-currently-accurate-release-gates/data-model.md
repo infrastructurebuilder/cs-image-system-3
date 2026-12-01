@@ -2,112 +2,90 @@
 
 **Feature**: [spec.md](spec.md) | **Decisions**: [research.md](research.md)
 
-No record or field of the system's configuration changes, and nothing
-the system emits. What this feature defines are the release tooling's
-own records: the legs of the full test run, an exclusion, a run's
-summary, an expected CI run and a release's record.
+Redone 2026-12-01. No record or field of the system's configuration
+changes, and nothing the system emits. What this feature defines are the
+release tooling's own records.
 
 ## Leg (a check)
 
 One row of the leg table in [scripts/release.py](../../scripts/release.py),
-the one source; `just full-test-legs list` prints it (research R2, R3).
+the one source; `just full-test-legs list` prints it (research R2).
 
 | Field | Meaning | Rule |
 | --- | --- | --- |
 | `name` | the leg's name, as the recipe it runs (`test-mods`, `dry-run-all`) | unique; an exclusion may name it |
-| `needs` | the prerequisites: none, `docker`, `reference`, or both | a prerequisite is checked once per run, before the first leg that needs it |
-| `command` | what the leg runs, through the script's `run` callable | its exit status is the leg's verdict |
+| `needs` | its prerequisites: none, `docker`, `reference` | asked once per run, before the first leg |
+| `command` | what it runs, through the script's `run` callable | its exit status is its verdict |
+| `strict` | whether it runs pytest under the strict session | an all-skipped leg fails |
 
-The table, in run order (research R5; R7 keeps the Podman legs out):
+The table, in run order (D1 keeps the Podman legs out):
 
 | Leg | Needs |
 | --- | --- |
-| `dry-run-all` | `reference` |
-| `state-query-strict` | `reference` |
-| `test-mods` | `reference`, `docker` |
 | `dev-pin-resolves` | none (the network) |
 | `test-cloud-starters` | none (the network) |
-| `test-docker-install` | `docker` |
+| `test-quickstart` | `docker` |
 | `test-docker-live` | `docker` |
+| `test-mods` | `docker`, `reference` |
 | `test-posix-accounts` | `docker` |
 | `test-bake-steps` | `docker` |
 | `runner-image` | `docker` |
 | `test-docker-bake` | `docker` |
 | `test-docker-cycle` | `docker` |
+| `dry-run-all` | `reference` |
+| `state-query-strict` | `reference` |
 
 ## Prerequisite
 
-| Name | Present when |
-| --- | --- |
-| `docker` | `docker info` exits 0, and `packer`, `ansible-playbook` and `tofu` are on PATH |
-| `reference` | `<config_root>/cfg/_config.yml` exists, `just preflight` exits 0, and the identity credentials the reference's identity roots read are set and not empty (research R8) |
-
-A prerequisite that is absent makes every leg that needs it, and was
-not excluded, a leg that **did not run**: a failure, named with the
-cause and with the word that would exclude it.
+| Name | Asked by | Fails when, said as |
+| --- | --- | --- |
+| `docker` | `docker info` | the daemon does not answer |
+| `reference` | the configuration at `config_root`, its load, `just preflight` | no configuration; it does not load; a session absent or expired (named) (research R5) |
 
 ## Exclusion
 
-| Field | Meaning | Rule |
-| --- | --- | --- |
-| names | the words after `without=`, split on commas | each a leg's or a prerequisite's name; any other name refuses the run (exit 2) before a leg starts |
-| source | the command line of this one run | never the environment, a file or an absent tool (FR-003) |
+A name the caller wrote after `without=`: a leg's or a prerequisite's
+(which excludes every leg that needs it). Validation: an unknown name is
+refused before any leg runs. Nothing in the environment creates one
+(FR-003). `release` and `release-take` refuse the word (FR-006).
 
-A release accepts none: `release.py` refuses any word it does not know
-(research R9).
-
-## Run summary
+## Run summary (the verdict)
 
 | Field | Meaning |
 | --- | --- |
-| run | legs that ran (passed or failed) |
-| excluded | legs left out on request, with the names that left them out |
-| failed | legs that ran and failed, plus legs that did not run and were not excluded |
-| result | `passed` (excluded = 0, failed = 0), `passed WITH EXCLUSIONS` (excluded > 0, failed = 0), `FAILED` (failed > 0) |
+| `ran` | the legs that ran, each with its exit status |
+| `excluded` | the legs left out by an exclusion |
+| `failed` | the legs that failed, and the legs a missing prerequisite stopped |
+| `result` | `passed`, `passed WITH EXCLUSIONS`, or `FAILED` |
 
-run + excluded + failed counts each leg once; a leg that did not run is
-in failed, not in run. The line formats are
+The last line and the exit status are in
 [contracts/full-test-verdict.md](contracts/full-test-verdict.md).
-
-## Expected run (the watcher)
-
-[scripts/release-watch](../../scripts/release-watch)'s `Expected`, with
-one field added (research R12).
-
-| Field | Meaning | Rule |
-| --- | --- | --- |
-| `label`, `cwd`, `commit`, `workflow`, `branch`, `kind`, `found` | as today | unchanged |
-| `file` | the workflow's file (`ci.yml`, `ci-from-scratch.yml`) | the remedy names it |
-
-A run is settled as never started either at the timeout, as today, or
-five minutes after the first run of the same repository and commit was
-found, whichever comes first. Its line carries the remedy:
-`GH_PAGER=cat gh workflow run <file> --ref <branch> -R <owner/repo>`.
 
 ## Release record
 
-The body of the release commit `release <version>` (research R9):
+The tag's message (research R9): `release <version>`; a `gate:` line
+naming the gate and, for `--full`, how many legs ran and that none was
+excluded, and the modification-test evidence; `fully proven: full-test`
+under `--full` (read by the advisory).
 
-```text
-release 0.1.13
+## Expected run
 
-gate (pypi): full-test, no exclusions
-  test: ran and passed
-  dry-run-all: ran and passed
-  state-query-strict: ran and passed
-  ...
-  test-docker-cycle: ran and passed
-```
+A CI run a release should have started (research R11).
 
-For a TestPyPI release the gate is `test` and `test-docker-install`.
-A release whose gate did not pass makes no commit, so a record never
-says a check failed or did not run.
+| Field | Meaning |
+| --- | --- |
+| `workflow` | the workflow file (`ci.yml`, `publish.yml`, `ci-from-scratch.yml`) |
+| `ref` | the branch or tag |
+| `commit` | the commit it runs on |
+| `state` | pending, running, passed, failed, or never started |
 
-## States of a release that `release-finish` completes (research R14)
+State transitions: pending → running → passed or failed; pending → never
+started, five minutes after another run for the same commit started, or
+at the timeout. The run judged is the newest for the commit and ref,
+pushed or dispatched.
 
-```text
-uncommitted bump, upload partial   ->  just publish <index> until every project holds it, then release-finish
-uncommitted bump, upload complete  ->  release-finish: evidence, record, commit, tag, ending
-committed and tagged, ending refused or interrupted  ->  release-finish: the ending (each step safe to repeat)
-ending complete                    ->  release-finish refuses: nothing to finish
-```
+## Starter publication
+
+Per template repository: `done` (it holds the tag on the tree this
+release builds), `published`, or refused (it holds the tag on another
+tree) (research R12).
