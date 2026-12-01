@@ -833,9 +833,12 @@ class TemplateResolver:
 # the mapper is pydantic, behind the converter interface
 # the rest of the system already calls. Replaces ~190 lines of cattrs hook
 # registration. What it must reproduce, and does:
-#   * VCT dispatch: a base class named in BASE_VCTS picks its concrete class
-#     from the registry by the item's `type`, canonicalising an alias to the
-#     target's csis_name first (vct_dispatch did this).
+#   * VCT dispatch: a base class _dispatch_vct recognises (it classifies
+#     itself, names no type of its own) picks its concrete class from the
+#     registry by the item's `type` (bare or qualified; an unknown word is
+#     UnknownTypeError) and sets the type to the word the registry
+#     lists that class by under its classification, so either written form
+#     gives one model; a runtime's type is left as the tree wrote it.
 #   * the registry side effect structure_model performed: every built model is
 #     handed to reg.register_built_instance.
 #   * the scalar unions cattrs needed hand-written hooks for: `str | int`

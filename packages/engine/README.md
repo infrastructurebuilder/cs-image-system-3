@@ -194,7 +194,13 @@ registered word (the rule is
 qualified word and the bare word give one model; a runtime's is left as
 written. The builder class is the one the model's
 plugin pairs with the model class (`reg.builders`), found by the class.
-A missing `type` is an error; an unknown `type` is a `KeyError`.
+A missing `type` is an error. An unknown `type`, one no installed,
+usable plugin registers under the classification, is an
+`UnknownTypeError` (the kit's), which the load prints as one
+configuration line: the umbrella's extra that would register the word,
+or the installed plugin that would and could not be used, or else the
+words the installed plugins register there (the line's forms are under
+[Failures the code raises](#failures-the-code-raises)).
 
 Every builder model is then finalized, wrapped in its builder class
 (`builders_for_models`), registered, and the classification's default is
@@ -685,8 +691,8 @@ short, and each item says how the core finds it.
   groups `cs_image_system.plugins.<type>` in the order of `PLUGIN_TYPES`
   and registers what each returns; run hooks come from
   `cs_image_system.plugins.hooks`. A configuration whose `type:` names a
-  model no installed plugin registered does not load (`KeyError` from the
-  converter), and a tree with no `runtime_builders:` at all is refused
+  model no installed plugin registered does not load (`UnknownTypeError`
+  from the converter, one configuration line), and a tree with no `runtime_builders:` at all is refused
   (`No runtime providers configured.`). Every builder class the tree
   declares needs exactly one entry marked `is_default: true` among the
   installed plugins' models. What each plugin needs is in its own
@@ -828,7 +834,7 @@ is written.
   `parameters` key on a builder is refused naming `variables:`; names and
   aliases may not be a reserved word (`default`, `self`, `none`, empty or
   `None`), nor contain `/` or `\`; each plugin key's entries need `name` and `type`; an unknown
-  `type` is a `KeyError`; exactly one `is_default` per classification
+  `type` is an `UnknownTypeError`; exactly one `is_default` per classification
   (`No default builder found` / `Multiple default builders found`); a
   duplicate builder name; a builder's `runtime` must resolve; a
   `RuntimeBuilderModel` needs `default_machine_type`; networking needs a
@@ -1056,7 +1062,8 @@ the order the operator meets them, follow it.
 
 | Symptom | Meaning | Action |
 | --- | --- | --- |
-| `Error reading config file : <e>` and a traceback, exit 1, nothing generated | The load refused a declaration: an unknown key, a reserved name, a marker where none may stand, a marker no identity opens, a `type` no installed plugin registers | Read the line before the traceback; it names the file, the entry or the value. A refusal that still ends in a bare stack is a defect to report ([the ones made into one line so far](../../docs/INCIDENTS.md#refusals-that-surfaced-as-tracebacks)). |
+| `Validation failed with 1 error(s).` after one line naming a `type`, exit 1, nothing generated | A `type` no installed, usable plugin registers (`UnknownTypeError`): the line names the extra that would register it, or the installed plugin that could not be used | Install the extra, or repair the plugin the line names; see [Failures the code raises](#failures-the-code-raises). |
+| `Error reading config file : <e>` and a traceback, exit 1, nothing generated | The load refused a declaration: an unknown key, a reserved name, a marker where none may stand, a marker no identity opens | Read the line before the traceback; it names the file, the entry or the value. A refusal that still ends in a bare stack is a defect to report ([the ones made into one line so far](../../docs/INCIDENTS.md#refusals-that-surfaced-as-tracebacks)). |
 | `validation: <exe>: binary '<b>' not found` / `<exe> <v> does not meet its requirement` | A declared tool is absent, or its version floor moved | Install or repoint it; in CI a failure naming a version means the floor moved. Every declared version is checked at `validate` and every run ([the checks that once never ran](../../docs/INCIDENTS.md#checks-that-had-never-run-versions-foreign-keys-playbooks-the-manifest)). |
 | `validation: state: <class> <kind> <name> ... [HARD]` | Reality disagrees with the record: a pinned build gone, a recorded storage absent, a managed group the provider answered does not exist | Repair through `state import`, `upgrade`, `forget instance` or the provider, never by editing the record. A provider that could not be ASKED is an `unavailable:` line, never hard drift ([a lapsed key once read as five missing groups](../../docs/INCIDENTS.md#a-lapsed-opa-key-read-as-five-missing-groups)). |
 | `run scope: bake(s) outside the apply scope [...]` | The bake surface is wider than the apply scope of a real run | Select images with `--only` / `--only-runtime`, or pass `--allow-unscoped-bakes` ([the scoped apply that baked on the other cloud](../../docs/INCIDENTS.md#an-apply-scoped-to-gce-baked-two-amis-on-aws)). |
@@ -1171,9 +1178,21 @@ code writes it (values in angle brackets).
   the field; a packaging problem. The plugin is skipped: the line is
   logged once as `Plugin <name> is skipped: refused: ...`, every other
   plugin loads, and only a configuration that needs this one fails.
-- `KeyError: <type>` while structuring -- the `type:` names no registered
-  model: the plugin is not installed or the name is misspelt (aliases are
-  canonicalised first).
+- `<kind> type '<word>' is registered by no installed plugin: install
+  the extra: uv tool install ... '<umbrella>[<extra>]==<release>'`, or
+  `<kind> type '<word>' is unknown: no installed plugin registers it
+  under <classification>[, and no extra of <umbrella> carries it]; the
+  installed plugins register <words>` (the bracket only with the
+  umbrella installed), or `<kind> type '<word>' is
+  registered by <plugin>, which is installed but could not be used:
+  <cause>` (`UnknownTypeError`, raised while structuring; `validate`
+  prints it as ` - <the line>` under `Validation failed with 1
+  error(s).`, the first two forms followed by one `(installed but could
+  not be used: ...)` line per plugin whose words could not be read) --
+  the `type:`, bare or qualified, names no class an
+  installed, usable plugin registers under its classification: install
+  the extra the line names, correct a misspelt word, or repair the
+  plugin named.
 - pydantic `Extra inputs are not permitted` naming the key -- a key the
   model does not have; every model forbids extras.
 - `... declares 'parameters'; ... use 'variables:'` -- the retired key on

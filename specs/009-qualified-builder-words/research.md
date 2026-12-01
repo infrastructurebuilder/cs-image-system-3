@@ -163,6 +163,19 @@ sort order when several plugins carry the one class). It is the class
 word's counterpart of `Registry.word_for`, which already reads an
 instance word as the word the registry lists the instance by.
 
+*Note, 2026-11-30, as built (T043):* the converter takes the class's
+registered word as the first word, in sort order, that `models_under`
+lists the class by, not by composing `namespace_of_class`. The two
+agree except in one corner: a class two plugins carry beside a different
+class of the same bare word is listed by each of its qualified words,
+and the converter takes the smallest whole qualified word, where
+`namespace_of_class` takes the smallest namespace. Where the namespaces
+are prefix-related the two differ (`aa` and `aa-b` carrying one class
+of `x`: the smallest namespace is `aa`, the smallest word `aa-b/x`,
+since `-` sorts before `/`). Either word names the class, and neither
+depends on the load order, so the rule chosen above stands with this
+reading of "the first in sort order".
+
 Experiment: with the converter patched in-process to this rule (no
 repository file changed), the shared fixture with all 23 builder words
 qualified emits the bare emission, 117 files of 117, and the bare

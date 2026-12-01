@@ -70,11 +70,16 @@ while only one installed plugin registers it, and qualified
 class's registered word, whichever form the tree wrote (the rule is in
 [CONFIGURATION.md, 1.2](CONFIGURATION.md#12-type-aliases-and-is_default)),
 and that word is `<namespace>/<word>` where two plugins register
-different classes under the same word. Copy it into your records and
-comments. A word an external tool reads never comes from `type_`: take
-it from your plugin's own constant, or from your backend kind. A state
-backend's root label, and a consumer's remote-state `backend`, are your
-backend kind's `type`, the word OpenTofu reads.
+different classes under the same word. A runtime is the one exception:
+its `type_` keeps the word the tree wrote, bare or qualified, and the
+image-source catalog resolves that word where it reads it
+(specification 006). Copy `type_` into your records and comments; a
+runtime that needs its bare word takes it from its plugin's own
+constant, never from `type_`, since a tree may have written it
+qualified. A word an external tool reads never comes from `type_`
+either: take it from your plugin's own constant, or from your backend
+kind. A state backend's root label, and a consumer's remote-state
+`backend`, are your backend kind's `type`, the word OpenTofu reads.
 
 ## What it may import
 
