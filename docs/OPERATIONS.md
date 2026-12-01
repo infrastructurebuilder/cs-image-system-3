@@ -3866,7 +3866,7 @@ This repository:
 | --- | --- | --- |
 | `AWS_ROLE_ARN` | the federated-credentials action, then the `[noaa]` shim; a READ-ONLY role (EC2 describes for the fixture's load) | live |
 | `STARTER_PUSH_TOKEN` | `just publish-starters`: a fine-grained token with Contents and Workflows read/write on the five template repositories alone (pushing `.github/workflows/` needs Workflows) | Publish (`starters`) |
-| `CSIS_RUNNER_IMAGE_PASSWORD` (optional) | the `credentials:` of the runner image every job runs in, for a team's own image in another registry; unset, it falls back to the job's own token ([CI_RUNNER.md](CI_RUNNER.md), "A team's own image") | every job of `ci.yml` |
+| `CSIS_RUNNER_IMAGE_PASSWORD` (optional) | the `credentials:` of the runner image a job runs in, for a team's own image in another registry; unset, it falls back to the job's own token ([CI_RUNNER.md](CI_RUNNER.md), "A team's own image"). The `quickstart` jobs (a stock `ubuntu:24.04`, no credentials) and Publish's `testpypi` (no container) do not read it | `ci.yml`: verify, core-alone, terraform-alone, docker-alone, live; Publish (`build`, `starters`) |
 
 No index token: the Publish workflow uploads to TestPyPI by trusted
 publishing ([Releasing until 1.0](#releasing-until-10)). The secrets

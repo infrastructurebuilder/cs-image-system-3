@@ -73,28 +73,34 @@ say what a plan of the identity roots would change in OPA.
 About 2 minutes.
 
 ```sh
-# step 3 -- box 2 of 2 -- v2
+# step 3 -- box 2 of 2 -- v3
 cd ../cs-image-system-testconfig && CSIS="$HOME/.local/bin/cs-image-system" just state-query --strict
 ```
 
 Expect exit 0 and the report's line `no drift: meta-state agrees with
-reality`, with no drift line and no `unavailable: groups/<name>` line
-for an OPA group (an `unavailable:` line for another runtime, such as a
-docker context this machine lacks, says nothing about OPA; and an
-`unavailable:` line does not by itself exit 1, so it must be read). In
+reality`, with no drift line and no `unavailable: groups/...` line for
+OPA. Two such lines fail the box: `unavailable: groups/<group name>`, a
+group OPA could not be asked about, and
+`unavailable: groups/<builder name>`, the Okta group builder's whole
+query failing, which leaves none of its groups in the report at all, so
+none was compared. (An `unavailable:` line for another runtime, such
+as a docker context this machine lacks, says nothing about OPA; and an
+`unavailable:` line does not by itself exit 1, so it must be read.) In
 strict form any drift class but `stale` exits 1. Read the report whole,
-never its tail. The query is read-only: the Okta plugin asks OPA for
-every managed group by its gid, its memberships, its enrollment tokens
-and its resource group and policies against what the identity module
-makes, and diffs them with `meta-state/`, writing
+never its tail. The
+query is read-only: the Okta plugin asks OPA for every managed group by
+its gid, its members, its admins, its enrollment tokens and its
+resource group and policies against what the identity module makes,
+and diffs them with `meta-state/`, writing
 `generated/state-report.json` and nothing else. Only a group that could
-not be read at all gets an `unavailable:` line: when OPA answers for the
-group but not for its memberships, its tokens or its resource group and
-policies, the plugin leaves those out of the report with no line of
-their own. So read the report too: in `generated/state-report.json`,
-each group under `reality.groups` must carry `members`,
-`enrollment_token` and `module_objects`; a group missing one of them was
-not compared on it. The reference's CI `live` job runs the same two
+not be read at all, or a builder whose query failed whole, gets an
+`unavailable:` line: when OPA answers for the group but not for its
+members, its admins, its tokens or its resource group and policies, the
+plugin leaves those out of the report with no line of their own. So
+read the report too: in `generated/state-report.json`, each group under
+`reality.groups` must carry `members`, `admins`, `enrollment_token` and
+`module_objects`; a group missing one of them was not compared on it,
+and fails the box. The reference's CI `live` job runs the same two
 commands, in this order, with the pinned release, on every push and
 nightly. With box 1 green, the identity roots' declarations and
 emission are unchanged, and with this box green, and every group's
