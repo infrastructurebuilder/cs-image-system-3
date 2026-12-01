@@ -2,11 +2,11 @@
 
 **Feature Directory**: `specs/003-currently-accurate-release-gates`
 
-**Feature Branch**: `feature/003-currently-accurate-release-gates` (to be created from `develop` when implementation starts)
+**Feature Branch**: `feature/003-currently-accurate-release-gates` (created 2026-12-01 from `develop` at `5c1dc6ef`)
 
 **Created**: 2026-11-16
 
-**Status**: Planned, 2026-12-01 ([plan](plan.md)): the plan redone against specification 013's release (first planned 2026-11-21); the spec brought up to date 2026-11-30; D2 taken 2026-12-01
+**Status**: Tasks ready, 2026-12-01 ([tasks.md](tasks.md)); planned 2026-12-01 ([plan](plan.md)), redone against specification 013's release (first planned 2026-11-21); D2 and D6 taken; nothing is implemented yet
 
 **Input**: User description: "A release that cannot fool you: a skipped gate fails, the tag is pushed by name, the take waits for the index, a missing CI run is reported at once."
 
