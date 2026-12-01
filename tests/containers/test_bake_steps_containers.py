@@ -13,13 +13,11 @@ the bake's own settle step writes the runner, and a package step is run the
 way packer runs one (the emitted `execute_command`): it must fail with the
 tool's real words, wait, and pass once the lock is free.
 
-Runs only from `just test-bake-steps` (a leg of `just full-test`), which sets
-CSIS_CONTAINER_TESTS=1; under `just test` every test here is skipped, and so
-is every test when docker is not there.
+A leg of `just full-test` (`just test-bake-steps`). Run by path from its leg's recipe under the strict session (tests/containers is not in the default
+collection), so a test that skips, for want of docker among others, fails the leg.
 """
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 
@@ -53,11 +51,7 @@ def _docker_answers() -> bool:
     return subprocess.run([DOCKER, "info"], capture_output=True, timeout=30).returncode == 0
 
 
-_WANTED = os.environ.get("CSIS_CONTAINER_TESTS") == "1"
-pytestmark = [
-    pytest.mark.skipif(not _WANTED, reason="container leg: run by `just test-bake-steps` (a leg of `just full-test`)"),
-    pytest.mark.skipif(_WANTED and not _docker_answers(), reason="docker is not answering (is its daemon running?)"),
-]
+pytestmark = pytest.mark.skipif(not _docker_answers(), reason="docker is not answering (is its daemon running?)")
 
 
 def _run(family: str, body: str) -> subprocess.CompletedProcess[str]:

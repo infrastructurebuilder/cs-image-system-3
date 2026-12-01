@@ -5,7 +5,7 @@
 """A container runtime (``type: docker``) beside every other provider: what
 the core and the other plugins do with it, over an overlay of the frozen
 fixture. No daemon: the runtime's queries and docker calls are stubbed as
-the clouds' are; the live cycle is tests/test_docker_cycle_live.py (``just
+the clouds' are; the live cycle is tests/containers/test_docker_cycle_live.py (``just
 test-docker-cycle``).
 
 The docker runtime's and its roots' own behaviour (what they emit, what
@@ -293,7 +293,7 @@ def test_the_docker_legs_follow_the_docker_commands_active_context():
 
 # ====================================== containers and volumes on the runtime
 # (tofu-docker, tf-docker-volume) over the same overlay; the live cycle is
-# tests/test_docker_cycle_live.py (`just test-docker-cycle`).
+# tests/containers/test_docker_cycle_live.py (`just test-docker-cycle`).
 
 INSTANCE_BUILDER = "tofu-docker-local"
 

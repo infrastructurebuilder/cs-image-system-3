@@ -41,6 +41,8 @@ The table, in run order (D1 keeps the Podman legs out):
 | --- | --- | --- |
 | `docker` | `docker info` | the daemon does not answer |
 | `reference` | the configuration at `config_root`, its load, `just preflight` | no configuration; it does not load; a session absent or expired (named) (research R5) |
+| `podman-service` | `CSIS_PODMAN_HOST` set (`just test-podman` only) | unset |
+| `podman-desktop` | `scripts/podman-machine-host` exits 0 (`just test-podman` only) | no machine, or a stopped one (its exit and reason quoted) |
 
 ## Exclusion
 
@@ -80,7 +82,9 @@ A CI run a release should have started (research R11).
 | `state` | pending, running, passed, failed, or never started |
 
 State transitions: pending → running → passed or failed; pending → never
-started, five minutes after another run for the same commit started, or
+started, five minutes after another of the release's runs in the same
+repository started (the release's own `after release` commit carries
+`main`'s and `develop`'s runs, so the commit alone would miss it), or
 at the timeout. The run judged is the newest for the commit and ref,
 pushed or dispatched.
 

@@ -60,8 +60,12 @@ once, in
 - **The secrets the gate reads**, as the workflow names them
   ([CI_SETUP.md](examples/_skeleton/CI_SETUP.md), 3.7): the Okta API
   key and the OPA key pair (for a tree that declares Okta groups), the
-  age identity, the role ARNs or service account names. A job with none configured is skipped and says so; one
-  with some missing fails by name.
+  age identity, the role ARNs or service account names. In a starter's
+  workflow a job with none configured is skipped and says so in its
+  summary (its green conclusion is then no proof that anything ran); one
+  with some missing fails by name. This system's own repository is
+  stricter: its `live` jobs fail, naming `AWS_ROLE_ARN`, when that secret
+  is missing or empty, and do not run at all in a fork.
 - **The network it must reach:** the package indexes (PyPI and
   TestPyPI), the registries the tools come from (below) and Docker Hub
   for the test images, the clouds' APIs (AWS in the runtime's region,

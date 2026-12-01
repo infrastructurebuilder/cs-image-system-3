@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-16
 
-**Status**: Tasks ready, 2026-12-01 ([tasks.md](tasks.md)); planned 2026-12-01 ([plan](plan.md)), redone against specification 013's release (first planned 2026-11-21); D2 and D6 taken; nothing is implemented yet
+**Status**: Implemented, 2026-12-01 ([tasks.md](tasks.md), 55 of 56 tasks; T046, the release of D6, is the operator's); one converge run, its ten tasks done; SC-007 amended 2026-12-01; planned 2026-12-01 ([plan](plan.md)), redone against specification 013's release (first planned 2026-11-21); D2 and D6 taken
 
 **Input**: User description: "A release that cannot fool you: a skipped gate fails, the tag is pushed by name, the take waits for the index, a missing CI run is reported at once."
 
@@ -210,6 +210,10 @@ does not hold yet, so a stopped publish is run again with `gh run
 rerun --failed`, and `release-finish` is gone. What can still be left
 part-way is a push after the tag, and the starters at a final
 release.)*
+*(2026-12-01: this feature brings `release-finish` back, as a
+subcommand of `scripts/release.py` (`release.py finish <version>`,
+research R10): it finishes the pushes after a tag, skipping each step
+already done, and the release's refusal after the tag names it.)*
 
 ---
 
@@ -335,8 +339,15 @@ release.)*
   release before its tag is pushed.
 - **SC-006**: Publishing to the starter repositories completes on a
   second attempt after a partial first attempt, with no cleanup by hand.
-- **SC-007**: The release tooling and its tests are no larger after this
-  feature than before it.
+- **SC-007**: The release tooling and its tests grow only by the
+  behaviours this feature adds, each named with its cost in the plan's
+  Complexity Tracking, and by nothing that repeats what already exists;
+  no release script is added (FR-016).
+  *(Amended 2026-12-01 by the operator: "amend SC-007". As first
+  written: "no larger after this feature than before it". Measured
+  when the work was done, after convergence: the release tooling +292
+  lines, its tests +1,159 lines; plan.md's Budget and Complexity
+  Tracking name each.)*
 - **SC-008**: The next real release after this feature completes its walk
   with no step done by hand that the walk did not plan for.
   *(2026-11-30: D6 taken: the first release after the merge, on TestPyPI

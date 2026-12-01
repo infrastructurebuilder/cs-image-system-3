@@ -17,19 +17,16 @@ history: bundle VII item 2, VIII item 4.
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
+from harness import tool
 from starter_support import starters_this_workspace_renders
 
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLES = REPO / "docs" / "examples"
-JUST = shutil.which("just")
-
-needs_just = pytest.mark.skipif(JUST is None, reason="`just` is not on PATH")
+JUST = tool("just")
 
 
 def test_the_system_cli_runs_as_the_running_interpreters_module(monkeypatch, tmp_path):
@@ -65,7 +62,6 @@ def test_the_emitted_scripts_still_name_the_bare_command(tmp_path, monkeypatch):
         fixture_run.restore_cwd()
 
 
-@needs_just
 def test_the_starter_justfile_puts_a_csis_path_first_on_path(rendered_starters: Path):
     """Through `just` itself: PATH as the recipes see it, with CSIS naming a
     path and with CSIS bare; and the dry form of `init` asks which command the

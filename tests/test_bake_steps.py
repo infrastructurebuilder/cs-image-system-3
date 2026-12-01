@@ -16,7 +16,7 @@ which no base carries.
 
 The runner and the settle are exercised here as the shell they emit, with
 stand-ins for the machine; the same shell against a really held rpm and dpkg
-lock is `tests/test_bake_steps_containers.py` (a leg of `just full-test`).
+lock is `tests/containers/test_bake_steps_containers.py` (a leg of `just full-test`).
 
 history: stage 86, from the walk's findings F28 and F29 (stage 65).
 """

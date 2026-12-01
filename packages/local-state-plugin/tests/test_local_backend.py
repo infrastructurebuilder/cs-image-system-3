@@ -9,14 +9,12 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
-
 from cs_image_system.hashicorp_utils.collector import StateLocation, TerraformCollector
 from cs_image_system.local_state_plugin.local_state_models import LOCAL_KIND, LocalBackendKind
+from cs_image_system.system.testing.strict import tool
 
 
 def test_the_kind_renders_a_relative_directory_from_the_roots_depth():
@@ -37,10 +35,10 @@ def test_the_kind_keeps_an_absolute_directory_and_normalises_spelling():
 
 
 
-@pytest.mark.skipif(shutil.which("tofu") is None, reason="tofu is not installed")
 def test_a_real_init_against_the_local_backend_needs_no_credentials(tmp_path: Path):
     """What nothing else in the suite can do -- a real `tofu init` with an
     empty environment, against the file the kind renders."""
+    tofu = tool("tofu", "brew install opentofu (other systems: https://opentofu.org/docs/intro/install/)")
     root = tmp_path / "root"
     root.mkdir()
     state_dir = tmp_path / "state"
@@ -51,11 +49,11 @@ def test_a_real_init_against_the_local_backend_needs_no_credentials(tmp_path: Pa
     (root / "ws.tfbackend.hcl").write_text("\n".join(lines) + "\n")
     env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "TF_IN_AUTOMATION": "1"}
     assert not any(k.startswith(("AWS_", "GOOGLE_", "OKTA_")) for k in env)
-    init = subprocess.run(["tofu", "init", "-input=false", "-backend-config=ws.tfbackend.hcl"],
+    init = subprocess.run([tofu, "init", "-input=false", "-backend-config=ws.tfbackend.hcl"],
                           cwd=root, env=env, capture_output=True, text=True)
     assert init.returncode == 0, init.stdout + init.stderr
     record = json.loads((root / ".terraform" / "terraform.tfstate").read_text())
     assert record["backend"]["type"] == "local"
     assert record["backend"]["config"]["path"] == f"{state_dir}/ws.tfstate"
-    pull = subprocess.run(["tofu", "state", "pull"], cwd=root, env=env, capture_output=True, text=True)
+    pull = subprocess.run([tofu, "state", "pull"], cwd=root, env=env, capture_output=True, text=True)
     assert pull.returncode == 0 and pull.stdout.strip() == ""            # an empty location

@@ -73,7 +73,8 @@ before the first leg runs
 **Constraints**: nothing is published, pushed or powered on or off by a
 rehearsal (R15); releases are the operator's; the emission does not
 move; no new release script (FR-016); the release tooling and its tests
-no larger after the feature (SC-007)
+grow only by the behaviours they add, each named (SC-007, amended
+2026-12-01)
 
 **Scale/Scope**: 14 legs (12 once the Podman legs leave, D1); 23 skipped
 tests and 22 tool guards and one data guard in the default run; 14 guard
@@ -97,29 +98,43 @@ Constitution 1.3.0.
 | III. Nothing irreversible by default | The release refuses more and earlier: after the gate, before the bump, it asks the remote and the sessions again and returns the checkout on a refusal; a rehearsal publishes and pushes nothing | Pass |
 | IV. The emission is the contract | No emission changes; no golden moves | Pass |
 | V. Public by construction | No secret is written; a missing secret is named, never printed | Pass |
-| VI. Layers and no interference | No package's code changes; the release tooling names no plugin's variables (R7 drops the old D2's Okta names) | Pass |
-| VII. Budget, subtraction | Below; the release tooling's net growth is held at zero by moving 57 lines of bash into the leg table and removing text-reading tests | Pass, reasoned |
+| VI. Layers and no interference | One package's code changes: the system package's test kit (`cs_image_system/system/testing/strict.py`) counts a skip at collection and gains `tool(name, install)`, which the 22 tool guards became (T021; the plugins' tests call it, so they import only the published kit); no runtime code changes; the release tooling names no plugin's variables (R7 drops the old D2's Okta names) | Pass |
+| VII. Budget, subtraction | Below; 57 lines of bash move into the leg table and text-reading tests go; the growth that remains is named in Complexity Tracking (SC-007 amended 2026-12-01: the release tooling +292 lines, its tests +1,159) | Pass, reasoned |
 | VIII. One source per fact | The leg table is one source, printed by `just full-test-legs list`; the documents link to it | Pass |
 | IX. Tests guard behaviour | The new tests assert exit codes, the commands run or not run, and the counts; the tests that read a recipe's or a workflow's text for `SKIPPED` become tests that run it | Pass |
 | X. What a change makes false | R16 | Pass |
 | Additional constraints (1.3.0: the lighter check, `--full`, the advisory that never refuses) | The lighter gate is not an exclusion (spec, Key Entities); a release with either gate refuses an exclusion; the advisory is unchanged | Pass |
 
-**Re-check after design**: still passes. One cost is recorded under
-Complexity Tracking.
+**Re-check after design**: still passes. One cost was recorded under
+Complexity Tracking at design; at the end (T042, T054) two rows name
+the release tooling's growth and its tests', each behaviour with its
+cost (SC-007 amended 2026-12-01).
 
 ### Budget (Principle VII)
 
 Measured on `develop` at `d6d99765` on 2026-12-01 (R17; spec 004's
-method). The "Today" column is re-measured when the work starts.
+method), then re-measured when the work started (T002, at `49ef5d7a`,
+2026-12-01): source lines are the `.py` files under `packages/*/src`
+and `src`; test lines the `.py` files under `tests/` and
+`packages/*/tests`; tests the collected count. R17 did not name its
+eighteen test files, so the release tooling's tests are now these
+eighteen, named so the "Actual" column reads the same set (plus any file
+this feature adds for the release tooling): `tests/test_release_*.py`
+(grace, lifecycle, on_main, probes, script, version, watch, whole),
+`tests/test_publish_*.py` (commands_parse, dist, target, tree),
+`test_ci_workflow.py`, `test_ci_runner.py`, `test_justfile_contract.py`,
+`test_podman_machine_host.py`, `test_isolated_run.py`,
+`test_with_released_families.py`; their tests are the collected count,
+parametrized cases included.
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Workspace packages | 18 | 18 | none |
-| Source lines | 51,405 | 0 | the work is in `scripts/`, the Justfile and the workflows |
-| Test lines | 46,960 | −50 to +250 | the leg runner's verdicts and exclusions, the re-asks after the gate, the record, `finish`'s states, the watcher's settling and dispatched runs, the starters' resumption, the CI gates run; offset by the text-reading tests removed and the tool guards' skips gone |
-| Tests | 2,653 | +10 to +25 | the same cases; the 23 container tests leave the default count (they run in their legs) |
-| Release tooling (R17) | 4,782 | −80 to 0 | SC-007; the leg table (about +100 in `release.py`) replaces about 57 lines of bash and the Podman legs' recipes shrink; `finish` (about +40) and the watcher's settling (about +30); docstrings trimmed where they repeat the Justfile |
-| Release tooling's tests (R17) | 5,062 lines, 237 tests | at most 5,062 lines; +5 to +15 tests | SC-007 holds the lines by removing the text assertions of `test_justfile_contract.py`, `test_ci_workflow.py`, `test_ci_runner.py`, `test_podman_machine_host.py`, `test_publish_commands_parse.py` |
+| Measure | Today | Expected | Actual (T042, 2026-12-01) | Reason for any growth |
+| --- | --- | --- | --- | --- |
+| Workspace packages | 18 | 18 | 18 | none |
+| Source lines | 51,408 | 0 | 51,432 (+24) | outside the range: the system package's test kit (`testing/strict.py`) counts a skip at collection and carries `tool()`, the helper the 22 tool guards became (T021), with its docstring |
+| Test lines | 46,995 | −50 to +250 | 48,138 (+1,143) | outside the range: the release tooling's tests below (+1,159); the tool guards and the moved container files' gates went (−16 net elsewhere) |
+| Tests | 2,653 (2,630 passed, 23 skipped) | +10 to +25 | 2,735 (+82): `just test` 2,712 passed, none skipped; the 23 container tests run in their legs | outside the range: the release tooling's 79 new cases (Complexity Tracking) and three in the system package's strict-session tests |
+| Release tooling (R17) | 4,782 | −80 to 0 | 5,074 (+292): `release.py` 1,411 (+294), `release-watch` 545 (+41), Justfile 786 (−1), ci.yml 259 (−23), ci-from-scratch.yml 143 (−20), publish.yml 212 (−3) | outside the range; each behaviour's cost is in Complexity Tracking (SC-007 as amended) |
+| Release tooling's tests (R17) | 5,114 lines, 316 tests (the eighteen above) | at most 5,114 lines; +5 to +15 tests | 6,273 lines (+1,159), 395 tests (+79): the eighteen 5,737 lines, 359 tests; new `test_full_test_legs.py` 315, `test_starter_publish.py` 199, `test_docker_live_strict.py` 22 (36 tests) | outside the range; each behaviour's cost is in Complexity Tracking (SC-007 as amended); the text assertions of `test_justfile_contract.py`, `test_ci_workflow.py`, `test_ci_runner.py`, `test_podman_machine_host.py`, `test_publish_commands_parse.py` were removed as planned, which did not offset the new cases |
 
 ### Statements this change makes false (Principle X)
 
@@ -222,7 +237,10 @@ tests/test_*.py                    # the tool guards become requirements; the ne
 docs/OPERATIONS.md, docs/DAILY_DRIVER.md, docs/CI_RUNNER.md, README.md   # Principle X
 ```
 
-**Structure Decision**: no package changes. The release family keeps its
+**Structure Decision**: one package change, in the system package's test
+kit (`testing/strict.py`: a skip at collection counted; `tool()`, T021,
+recorded in the module's docstring beside `verdict`);
+no runtime package changes. The release family keeps its
 one script, which gains the leg runner and `finish`; the Justfile keeps
 its recipes as wrappers.
 
@@ -245,7 +263,8 @@ Each step ends with `just test` green before the next.
 
 | Cost | Why needed | Simpler alternative rejected because |
 | --- | --- | --- |
-| Test lines may grow by up to 250 across the suite | Seven behaviours (the leg runner's verdicts, the re-asks, the record, `finish`, the watcher's settling, the starters' resumption, the CI gates) need cases under the stubbed shell | Leaving them untested would make the gates honest by assertion only; the release tooling's own tests are held at no growth by removing tests of wording |
+| The release tooling +292 lines (SC-007 amended 2026-12-01), each behaviour's cost from the diff against `49ef5d7a` (`release.py` by function; about) | **The leg runner, +153**: `Leg`, `Verdict`, the `LEGS` and `PODMAN_LEGS` tables and their words (+~73), `legs`, `run_legs`, `missing` with the reference's three causes, `full_test` (+99), less `probes`' own checks now asking `missing` (−19). **The `--full` gate and its record, +42**: the legs run in-process with `test-mods --force` (a review showed a cached pass could count as this gate's evidence), `minutes_or_refuse` refusing an unread answer, the tag's `gate:` line. **The re-asks before the bump, +23**: `before_bump`, the dry form's plan. **`finish` and the endings that name it, +49**: `finish`, `step_done`, `remote_refs`, `run_ending`, their refusals. **The command line, +10** (`legs`, `finish`, the words refused); **docstrings, +~17**. **The watcher's settling, +41** (`release-watch`: per repository, from the sibling's start time, its remedies, said once). **The Justfile, −1**: −57 lines of bash, plus `release-finish`, `test-podman`, `fixture-live`'s word and `publish-starters`' resumption (`done`, `main` moved forward, an atomic push, `STARTER_REMOTE_BASE`). **The workflows, −46**: the `SKIPPED` branches gone | Running `just full-test` as a subprocess and reading its text would bring back the verdict this feature removes; a second script is barred (FR-016); leaving `finish` out would leave the ending by hand (FR-013) |
+| The release tooling's tests +1,159 lines, 79 cases | **The leg runner**: `test_full_test_legs.py` 315 (31 cases: verdicts, exclusions, each prerequisite's causes), `test_justfile_contract.py` +27 (`full-test` and `fixture-live` run under a stand-in `just`). **The gate, its record and the re-asks, and `finish`**: `test_release_script.py` +315, `test_release_probes.py` +43 (refusals, the evidence of this gate, the `gate:` line, the remote moving and the session lapsing after the gate, `finish`'s states, the endings naming it). **The watcher**: `test_release_watch.py` +143. **The starters**: `test_starter_publish.py` 199 (4 cases against bare remotes). **The CI gates**: `test_ci_workflow.py` +109 (the steps run from the files). **The strict leg**: `test_docker_live_strict.py` 22. Less the text assertions removed: `test_publish_commands_parse.py` −15, `test_ci_runner.py` −4; `test_podman_machine_host.py` +7 (a run replacing a read) | A behaviour asserted by its text is what Constitution IX forbids; fewer cases would leave a refusal untested |
 
 ## Definition of done (constitution 1.3.0)
 

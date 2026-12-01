@@ -27,8 +27,9 @@ from pathlib import Path
 
 import pytest
 import yaml
+from harness import tool
 
-REPO = Path(__file__).resolve().parents[1]
+REPO =Path(__file__).resolve().parents[1]
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 
 # steps that are environment or transport plumbing rather than the system
@@ -93,16 +94,10 @@ def test_live_proves_the_fixture_read_only_and_is_gated():
         assert secret not in yaml.safe_dump(live), secret
     # the fixture's identity is committed beside it: no identity secret here
     assert "CSIS_CONFIG_IDENTITY" not in yaml.safe_dump(live)
-    # none configured skips (and says so in the job summary); some configured
-    # and some missing or EMPTY fails by name -- a green job that ran nothing is the bug
-    assert "SKIPPED" in gate["run"] and "GITHUB_STEP_SUMMARY" in gate["run"]
-    assert "EMPTY" in gate["run"] and "exit 1" in gate["run"]
-    for s in live["steps"]:
-        if s.get("id") != "gate":
-            assert s.get("if") == "steps.gate.outputs.ready == 'true'", s.get("name")
+    # the gate is run by test_a_gate_fails_on_a_missing_or_empty_secret_naming_it; the starters that need every
+    # provider run before it, with the Google Cloud family from the index (spec 005)
     commands = [run for name, run in _run_steps(live) if not name.startswith(_PLUMBING)]
-    # the starters that need every provider run beside it, with the Google Cloud family from the index (spec 005)
-    assert commands == ["just init", "just fixture-live", "just test-cloud-starters"]
+    assert commands == ["just init", "just test-cloud-starters", "just fixture-live"]
     creds = [s for s in live["steps"] if (s.get("uses") or "").startswith("aws-actions/")]
     assert [c["with"]["role-to-assume"] for c in creds] == ["${{ secrets.AWS_ROLE_ARN }}"]
     proof = next(s for s in live["steps"] if "run" in s and s["run"].strip() == "just fixture-live")
@@ -121,9 +116,7 @@ def test_the_fixture_live_recipe_is_read_only_over_a_copy():
     fixture (and private copies of it); never the live configuration, never a real
     run. Its steps are the Justfile's own business: the plan is judged
     by what it exports and what it never does, not by its lines."""
-    if not shutil.which("just"):
-        pytest.skip("needs just")
-    assert "fixture-live" in subprocess.run(["just", "--summary"], cwd=REPO, capture_output=True, text=True, check=True).stdout.split()
+    assert "fixture-live" in subprocess.run([tool("just"), "--summary"], cwd=REPO, capture_output=True, text=True, check=True).stdout.split()
     plan = _plan("fixture-live")
     assert "tests/fixtures/config/.age-identity" in plan                                  # the fixture's identity, exported
     assert "--no-dry-run" not in plan and "--commit" not in plan and "cs-image-system-testconfig" not in plan
@@ -166,11 +159,127 @@ def test_the_quickstart_job_cannot_pass_without_running_the_page_twice_on_a_clea
     assert "--passes 2" in page and "--page-path /opt/quickstart/bin:/usr/bin:/bin" in page
 
 
-def test_the_full_proof_runs_the_quickstart_page_as_a_leg_that_fails():
-    """Specification 002, FR-011 and SC-008 under `--full`: a release proven in full is gated by `just
-    full-test`, where the page runs only as a leg of full-test-legs. The leg's failure fails the proof."""
-    if not shutil.which("just"):
-        pytest.skip("needs just")
-    assert "just full-test-legs" in _plan("full-test")
-    legs = _plan("full-test-legs")
-    assert "just test-quickstart || " in legs and "FAILED test-quickstart" in legs
+
+THIS = "infrastructurebuilder/cs-image-system-3"
+
+
+def _github_if(expression: str, github: dict[str, str], secrets: dict[str, str] | None = None) -> bool:
+    """Run a job's `if:` (or a step's `${{ }}` value) as GitHub does, for the forms these workflows use:
+    `github.<name>`, `secrets.<name>` (one not set reads as ''), quoted strings, `==`, `!=`, `&&`, `||`, `!`,
+    parentheses, and `startsWith`/`contains` (string comparisons ignore case, as GitHub's do)."""
+    expression = expression.strip().removeprefix("${{").removesuffix("}}")
+    tokens = re.findall(r"'[^']*'|(?:github|secrets)\.\w+|startsWith|contains|==|!=|&&|\|\||!|[(),]", expression)
+    assert "".join(tokens) == re.sub(r"\s+", "", expression), expression
+    words = {"&&": " and ", "||": " or ", "!": " not ", "startsWith": "_starts", "contains": "_contains"}
+
+    def word(t: str) -> str:
+        if t.startswith(("github.", "secrets.")):
+            context, name = t.split(".", 1)
+            return repr((github[name] if context == "github" else (secrets or {}).get(name, "")).lower())
+        return t.lower() if t.startswith("'") else words.get(t, t)
+    return bool(eval("".join(map(word, tokens)), {"__builtins__": {}, "_starts": str.startswith,  # noqa: S307 -- the tokens above alone
+                                                  "_contains": lambda a, b: b in a}))
+
+
+def _run_step(tmp_path: Path, job: dict, step: dict, secrets: dict[str, str], path: str | None = None,
+              **env: str) -> tuple[int, str]:
+    """STEP of JOB run as the runner runs it (`bash --noprofile --norc -eo pipefail`), with the job's and the step's
+    environment, each `${{ }}` value evaluated over SECRETS (a name not there is a secret not set); ENV overrides."""
+    github = {"repository": THIS, "event_name": "push", "ref": "refs/tags/v0.1.9", "ref_name": "v0.1.9"}
+    declared = {**job.get("env", {}), **step.get("env", {})}
+    full = {k: (str(_github_if(v, github, secrets)).lower() if "${{" in str(v) else str(v)) for k, v in declared.items()}
+    full.update(PATH=path or "/usr/bin:/bin", GITHUB_OUTPUT=str(tmp_path / "out"), GITHUB_STEP_SUMMARY=str(tmp_path / "sum"),
+                **env)
+    bash = shutil.which("bash") or "/bin/bash"
+    proc = subprocess.run([bash, "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]], env=full,
+                          capture_output=True, text=True, check=False)
+    return proc.returncode, proc.stdout + proc.stderr
+
+
+def _jobs(workflow: str) -> dict:
+    return yaml.safe_load((REPO / ".github" / "workflows" / workflow).read_text())["jobs"]
+
+
+@pytest.mark.parametrize(("workflow", "job", "secret"), [("ci.yml", "live", "AWS_ROLE_ARN"),
+                                                         ("ci-from-scratch.yml", "live", "AWS_ROLE_ARN"),
+                                                         ("publish.yml", "starters", "STARTER_PUSH_TOKEN")])
+def test_a_gate_fails_on_a_missing_or_empty_secret_naming_it(tmp_path, workflow, job, secret):
+    """FR-005, contracts/ci-gate.md: where the job runs, a secret missing or empty fails its gate by name, and
+    no step after it waits on the gate's word (a failed gate fails the job; nothing skips and reads green)."""
+    body = _jobs(workflow)[job]
+    gate = next(s for s in body["steps"] if s.get("id") == "gate")
+    assert _run_step(tmp_path, body, gate, {secret: "arn-or-token"}) == (0, "")
+    for absent in ({}, {secret: ""}):
+        code, said = _run_step(tmp_path, body, gate, absent)
+        assert code == 1 and secret in said, (absent, said)
+    assert [s.get("name") for s in body["steps"] if "if" in s] == []
+    assert not body.get("continue-on-error") and not gate.get("continue-on-error")
+
+
+@pytest.mark.parametrize("workflow", ["ci.yml", "ci-from-scratch.yml"])
+def test_live_runs_in_this_repository_alone_with_the_starters_outside_its_gate(workflow):
+    """FR-005: a fork (or a pull request) never runs `live`, so it shows skipped, not green; in this repository it
+    runs on every other trigger. `just test-cloud-starters` needs no secret and runs before the gate; the
+    credentials and the fixture's proof come after it."""
+    live = _jobs(workflow)["live"]
+
+    def runs(event: str, repository: str = THIS) -> bool:
+        return _github_if(live["if"], {"event_name": event, "repository": repository})
+    assert all(runs(event) for event in ("push", "schedule", "workflow_dispatch"))
+    assert not runs("pull_request") and not runs("push", "someone/fork")
+    steps = live["steps"]
+
+    def at(found) -> int:
+        return next(i for i, s in enumerate(steps) if found(s))
+    gate = at(lambda s: s.get("id") == "gate")
+    assert at(lambda s: str(s.get("run", "")).strip() == "just test-cloud-starters") < gate
+    assert gate < at(lambda s: (s.get("uses") or "").startswith("aws-actions/"))
+    assert gate < at(lambda s: str(s.get("run", "")).strip() == "just fixture-live")
+
+
+def test_the_from_scratch_tool_placement_fails_naming_a_tool_it_cannot_find(tmp_path):
+    """Research R1 item 14: each tool the fixture's executables.yml pins under /usr/local/bin is linked there from
+    PATH; one PATH lacks fails the step, naming it, rather than linking nothing."""
+    live = _jobs("ci-from-scratch.yml")["live"]
+    step = next(s for s in live["steps"] if s.get("name", "").startswith("Place the tools"))
+    pinned_dir = step["env"]["TOOLS_DIR"]
+    executables = yaml.safe_load((REPO / "tests/fixtures/config/cfg/executables.yml").read_text())["executables"]
+    pinned = sorted(Path(e["binary"]).name for e in executables if Path(e.get("binary", "")).parent == Path(pinned_dir))
+    assert pinned
+
+    def place(tools: list[str], where: Path) -> tuple[int, str, list[str]]:
+        bin_dir, target = where / "bin", where / "pinned"
+        bin_dir.mkdir(parents=True)
+        target.mkdir()
+        (bin_dir / "ln").symlink_to(shutil.which("ln") or "/bin/ln")
+        for name, body in [("sudo", 'exec "$@"'), *((t, "exit 0") for t in tools)]:
+            (bin_dir / name).write_text(f"#!/bin/sh\n{body}\n")
+            (bin_dir / name).chmod(0o755)
+        code, said = _run_step(where, live, step, {}, path=str(bin_dir), TOOLS_DIR=str(target))
+        return code, said, sorted(p.name for p in target.iterdir())
+    assert place(pinned, tmp_path / "all") == (0, "", pinned)
+    for missing in pinned:
+        code, said, _ = place([t for t in pinned if t != missing], tmp_path / missing)
+        assert code == 1 and missing in said, (missing, said)
+
+
+def test_publish_runs_on_a_pushed_or_dispatched_v_tag_of_this_repository_alone():
+    """FR-010/011, research R11: a Publish run that never started is started by `gh workflow run publish.yml
+    --ref v<version>`, so Publish takes a dispatch; each job runs only on a `v*` tag of this repository
+    (the starters for a final version alone), whatever started it."""
+    wf = yaml.safe_load((REPO / ".github" / "workflows" / "publish.yml").read_text())
+    triggers: dict = wf["on"] if "on" in wf else wf[True]
+    assert set(triggers) == {"push", "workflow_dispatch"} and triggers["push"] == {"tags": ["v*"]}
+    this = THIS
+
+    def runs(ref: str, event: str = "push", repository: str = this) -> set[str]:
+        name = ref.rsplit("/", 1)[-1]
+        github = {"ref": ref, "ref_name": name, "event_name": event, "repository": repository}
+        return {job for job, body in wf["jobs"].items() if _github_if(body["if"], github)}
+    every = set(wf["jobs"])
+    for event in ("push", "workflow_dispatch"):
+        assert runs("refs/tags/v0.1.9", event) == every
+        assert runs("refs/tags/v0.1.9.dev2", event) == every - {"starters"}
+    assert runs("refs/heads/develop", "workflow_dispatch") == set()          # a dispatch on a branch publishes nothing
+    assert runs("refs/heads/v0.1.9", "workflow_dispatch") == set()           # nor on a branch named like a tag
+    assert runs("refs/tags/v0.1.9", repository="someone/fork") == set()

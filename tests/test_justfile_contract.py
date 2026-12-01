@@ -4,8 +4,9 @@
 
 """The Justfile's contract.  Five reserved targets in lifecycle
 order (`init`, `build`, `test`, `full-test`, `release`), listed first;
-`build` wraps `uv build`; `full-test` runs the slow legs and reports a
-missing prerequisite as SKIPPED; `release` probes, gates on the lighter
+`build` wraps `uv build`; `full-test` checks its words, runs the bar,
+then the legs (scripts/release.py's leg runner, whose verdicts
+tests/test_full_test_legs.py holds); `release` probes, gates on the lighter
 check or, with `--full`, on `full-test`, bumps, commits and tags, and
 uploads nothing (its tag's push publishes); and the `preflight` command that gates
 full-test's cloud-reading legs reads the credential caches without loading
@@ -25,19 +26,18 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
-from harness import FIXTURE_CONFIG
+from harness import FIXTURE_CONFIG, tool
 
 REPO = Path(__file__).resolve().parents[1]
 STARTER = REPO / "docs" / "examples" / "_skeleton" / "Justfile"      # the starter Justfile the release ships
 CONTRACT = ["init", "build", "test", "full-test", "release"]
 RELEASE_SCRIPT = REPO / "scripts" / "release.py"       # the release family; the recipes wrap it
 
-pytestmark = pytest.mark.skipif(not shutil.which("just"), reason="the recipes are judged through `just` itself")
+JUST = tool("just")                                       # the recipes are judged through `just` itself
 
 
 def _just(*args: str, justfile: Path | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -83,41 +83,77 @@ def test_build_wraps_uv_build_and_the_gates_hold():
     bar = _plan("test")
     assert "pytest" in bar and "ruff" in bar and "pyright" in bar
     assert _plan("verify") == bar                                                # the alias
-    full = _plan("full-test")
-    assert full.startswith(bar)                                                  # the bar first, then the legs
-    # the live legs live in full-test-legs (re-runnable alone after a
-    # session renewal); full-test is the bar and then those legs, so its closure does it all
-    legs = _closure("full-test")
-    for needle in ("just test-mods --strict", "just preflight", "run --all", "state query --strict", "--exclude=./_private",
-                   "--exclude=./.tofu-plugin-cache"):   # the provider cache never travels
-        assert needle in legs, needle
-    # and a configuration repository's own full-test copies its tree the same way
+    # a configuration repository's own full-test copies its tree without its private files and provider cache
     starter = _closure("full-test", STARTER)
     for needle in ("--exclude=./_private", "--exclude=./.tofu-plugin-cache"):
         assert needle in starter, needle
-    assert "cs-image-system-3/tfmodules" not in legs, "stage 64: the reference configuration carries its own tfmodules"
-    assert legs.count("SKIPPED") >= 2                         # docker leg, credential legs
     # the gate follows `--full` -- the lighter check by default, full-test (with the mod-test
     # evidence and a clean live checkout) with it -- so it is chosen in the body, never a static dependency
     release = _plan("release", "patch", "yes")
     assert not release.startswith(bar) and "scripts/release.py" in release        # the script chooses: a wrapper, no dependency
+    # the full gate is the leg runner in-process now; tests/test_release_script.py runs it under the stubbed shell
     script = RELEASE_SCRIPT.read_text()
-    for needle in ('["just", "full-test"]', '["just", "test"]', "mod-tests.yaml", '"status", "--porcelain"', "bump-my-version",
+    for needle in ('["just", "test"]', "mod-tests.yaml", '"status", "--porcelain"', "bump-my-version",
                    '["uv", "lock"]', '"tag", "-a"'):
         assert needle in script, needle
-    assert "uv version" not in script and "UV_PUBLISH_URL" not in script and "SKIPPED" not in script   # the tag is no longer the release
+    assert "uv version" not in script and "UV_PUBLISH_URL" not in script   # the tag is no longer the release
+
+
+def test_full_test_checks_its_words_then_runs_the_bar_then_the_legs(tmp_path: Path):
+    """An unknown word (`list` and `check` too) is refused before the bar runs; a known one reaches the bar
+    and then the legs; `full-test-legs list` prints the leg runner's table and runs nothing. A stand-in `just`
+    on the PATH records what the recipe runs (the legs that would reach anything else are excluded)."""
+    record = tmp_path / "ran"
+    stub = tmp_path / "just"
+    stub.write_text(f'#!/bin/sh\necho "$*" >> {record}\n')
+    stub.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
+    for word in ("without=nope", "list", "check"):
+        refused = subprocess.run([JUST, "full-test", word], cwd=REPO, capture_output=True, text=True, env=env)
+        assert refused.returncode == 2 and not record.exists(), refused.stdout + refused.stderr
+    words = ["without=docker", "without=reference", "without=dev-pin-resolves"]
+    done = subprocess.run([JUST, "full-test", *words], cwd=REPO, capture_output=True, text=True, env=env)
+    assert done.returncode == 0 and record.read_text().splitlines() == ["test", "test-cloud-starters"]
+    listed = _just("full-test-legs", "list")
+    assert len(listed.stdout.splitlines()) == 12
+    assert _just("full-test-legs", "without=nope", check=False).returncode == 2
+
+
+def test_fixture_live_without_docker_fails_unless_without_docker(tmp_path: Path):
+    """`fixture-live` runs the modification tests when docker answers; without docker it fails unless
+    `without=docker` (the leg runner's word) excludes them, and any other word is refused before anything
+    runs, exit 2. Stand-ins: `docker` answers `info` as told, `uv` records the system's commands."""
+    ran = tmp_path / "ran"
+    (tmp_path / "uv").write_text(f'#!/bin/sh\necho "$*" >> "{ran}"\n')
+    env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}", "TMPDIR": str(tmp_path)}
+
+    def fixture_live(docker: int, *words: str) -> tuple[int, str]:
+        (tmp_path / "docker").write_text(f"#!/bin/sh\nexit {docker}\n")
+        for stub in ("uv", "docker"):
+            (tmp_path / stub).chmod(0o755)
+        ran.unlink(missing_ok=True)
+        done = subprocess.run([JUST, "fixture-live", *words], cwd=REPO, capture_output=True, text=True, env=env)
+        return done.returncode, ran.read_text() if ran.exists() else ""
+    assert fixture_live(1, "without=nope") == (2, "")
+    assert fixture_live(1, "without=docker", "x") == (2, "")
+    code, commands = fixture_live(1)
+    assert code == 1 and "validate --online" in commands and "test-mods" not in commands, commands
+    code, commands = fixture_live(1, "without=docker")
+    assert code == 0 and "validate --online" in commands and "test-mods" not in commands, commands
+    code, commands = fixture_live(0)
+    assert code == 0 and "test-mods --strict" in commands, commands
 
 
 def test_the_release_uploads_nothing_and_its_tag_push_publishes():
     """Specification 013: the order -- every probe before the bump, the commit and the tag, the index
     asked again after the bar -- is scripts/release.py's and tests/test_release_script.py holds it
     against a stubbed shell; here, the recipes are wrappers over the script, the release holds no
-    upload and no token (the tag's push publishes, by trusted publishing), and neither `publish` nor
-    `release-finish` is a recipe any longer."""
+    upload and no token (the tag's push publishes, by trusted publishing), and `publish` is not a
+    recipe any longer (`release-finish` finishes the pushes after the tag, specification 003)."""
     body = _plan("release", "patch", "--full", "yes")
     assert "scripts/release.py" in body and 'release "patch" --full yes' in body and len(body.strip().splitlines()) == 1
     assert "--release-branch" in body and "--config-root" in body
-    assert not {"publish", "release-finish"} & set(_summary())
+    assert "publish" not in _summary()
     script = RELEASE_SCRIPT.read_text()
     assert "index-knows" in script and "--refuse-held" in script and "NOT_NOW = 75" in script
     for gone in ('"publish-dist"', "uv publish", "UV_PUBLISH_TOKEN", "TEST_PYPI_TOKEN", "PYPI_TOKEN", "--all-held"):
@@ -128,32 +164,23 @@ def test_the_release_uploads_nothing_and_its_tag_push_publishes():
     assert os.access(probe, os.X_OK) and "PEP 700" in probe.read_text()
 
 
-def test_publish_starters_checks_every_repository_before_it_pushes_any():
-    """The template repositories take a final version from its tag, once:
-    a development version, a dirty tree, HEAD off the tag or no token (the real form)
-    refuse; every repository is read and every tree built and gated before the
-    first push, so one that already holds the version refuses them all; the
-    starters and their repositories come from scripts/starter-tree --list."""
+def test_publish_starters_refuses_what_is_not_a_final_release_and_sends_its_token_as_a_header():
+    """A development version, a dirty tree, HEAD off the tag or no token (the real form)
+    refuse, and the token only ever travels as a header. What a run does with the
+    repositories (done, refused on another tree, published, every one read before the
+    first push) is tests/test_starter_publish.py's, which runs the recipe."""
     body = _plan("publish-starters", "yes")
-    for needle in ('*.dev*)', 'git status --porcelain', 'git tag --points-at HEAD',
-                   'STARTER_PUSH_TOKEN', 'scripts/starter-tree --list', 'ls-remote --tags origin "refs/tags/v$version"',
-                   'public-safe --tree "$work/$name.tree" --config "$work/$name.tree/cfg/_config.yml"',
-                   'commit -q -m "cs-image-system $version"', 'tag -a "v$version"'):
+    for needle in ('*.dev*)', 'git status --porcelain', 'git tag --points-at HEAD', 'STARTER_PUSH_TOKEN'):
         assert needle in body, needle
-    first_push = body.index("push -q origin main")
-    assert body.index("ls-remote --tags") < body.index("public-safe --tree") < body.index("done < <(") < first_push
-    assert body.index('[ "yes" = "yes" ]') < first_push, "the dry form stops before any commit"
     assert "pypi-" not in body and "$STARTER_PUSH_TOKEN\" | base64" in body, "the token only ever as a header"
-    # the dry form itself: a development version refuses before the tag check, with exit 1 and nothing published
-    dry = _just("publish-starters", "yes", check=False)
-    assert dry.returncode in (0, 1) and "git push" not in dry.stdout, dry.stdout + dry.stderr
 
 
 def test_the_live_configuration_never_reaches_the_fast_suite_and_is_guarded_elsewhere():
     """`just test` needs no live configuration (the tests own the
     frozen fixture), and every recipe that drives one is guarded -- by
     config-guard in its dependency chain, or an inline check of
-    cfg/_config.yml (full-test-legs, whose SKIPPED line names the reason)."""
+    cfg/_config.yml, or the script's own (release, and full-test-legs, whose
+    missing `reference` fails its legs: tests/test_full_test_legs.py)."""
     live = "cs-image-system-testconfig"                       # config_root's default, evaluated into every plan that reads it
     for n in ("test", "init", "build"):
         assert live not in _closure(n), n
@@ -161,7 +188,7 @@ def test_the_live_configuration_never_reaches_the_fast_suite_and_is_guarded_else
     for n in drivers:
         plan = _closure(n, None, *(("x",) if n == "cli" else ("patch", "test", "yes") if n == "release" else ()))
         assert live in plan, n
-        if n == "release":                                            # the guard is the script's (read_sibling)
+        if n in ("release", "full-test-legs"):                        # the guard is the script's (read_sibling)
             assert "cfg/_config.yml" in RELEASE_SCRIPT.read_text() and "nothing was changed" in RELEASE_SCRIPT.read_text()
             continue
         assert "exit 2" in plan and ("cfg/_config.yml" in plan or "just config-guard" in plan), n   # guarded

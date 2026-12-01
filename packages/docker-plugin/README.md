@@ -571,7 +571,8 @@ this package as its example.
   A rootless Podman user needs `/etc/subuid` and `/etc/subgid` ranges.
   Podman Desktop's machine on macOS works too, rootful and beside
   OrbStack (`just test-podman-desktop-cycle` runs the cycle on it and
-  skips when no machine runs). Podman 6 dropped Intel Macs, so an Intel
+  fails, saying why, when no machine runs; `just test-podman
+  without=podman-desktop` excludes it). Podman 6 dropped Intel Macs, so an Intel
   host stays on Podman 5 and the proof there has an end date, kept in
   [REMINDERS.md](../../REMINDERS.md).
 - The posix identity plugin for the groups an instance image activates; an
@@ -693,8 +694,14 @@ of these.
   runs it, as a leg of `just full-test`, and without a daemon it fails.
 - `just test-docker-bake`, a leg of `just full-test`, bakes an AlmaLinux 10
   and a Debian 12 base image and an instance image on the local daemon,
-  checks the lineage and the tags, disposes them, and skips loudly without
-  docker.
+  checks the lineage and the tags, and disposes them. Without docker (a
+  daemon that answers `docker info`) it fails: its test skips, and the
+  strict session every pytest run here uses counts a skip as a failure,
+  because a skipped test is a test that did not run. Under
+  `just full-test` a missing daemon fails this leg, and every other leg
+  that needs docker, by name before the first leg runs; to run the rest
+  without docker, exclude it by name: `just full-test without=docker`,
+  whose verdict then says `passed WITH EXCLUSIONS`.
 - The bootstrap section is tested without a daemon: its discovery and
   wanting, the reach rule (an `ssh://` host or none declared is reachable;
   a socket, a context, `tcp://` and a marker are not), the quiet interview
@@ -716,7 +723,7 @@ of these.
   answers over a stubbed daemon. The delivery of the launch script by the
   core's hook is the system's
   [tests/test_container_runtime.py](../../tests/test_container_runtime.py).
-- `tests/test_docker_cycle_live.py` (`just test-docker-cycle`, a leg of
+- `tests/containers/test_docker_cycle_live.py` (`just test-docker-cycle`, a leg of
   `just full-test`): the cycle on the local daemon from nothing to nothing:
   bake, launch two containers on one volume, verify, reconcile accounts,
   stop one and show the next apply leaves it stopped, start it, upgrade one

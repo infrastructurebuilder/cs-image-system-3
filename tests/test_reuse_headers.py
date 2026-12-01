@@ -16,8 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-from harness import FIXTURE_CONFIG, REPO
+from harness import FIXTURE_CONFIG, REPO, tool
 
 HEADER = "SPDX-License-" + "Identifier: Apache-2.0"   # concatenated: a literal tag would be parsed by reuse
 HOLDER = "Mykel Alvis <mykelalvis@infrastructurebuilder.org>"
@@ -31,8 +30,7 @@ def _recipe(name: str) -> str:
 
 
 def test_lint_runs_the_licensing_check_and_the_recipes_exist():
-    if not shutil.which("just"):
-        pytest.skip("needs just")
+    tool("just")
     assert "reuse lint" in _recipe("lint")
     headers = _recipe("headers")
     assert "--skip-existing" in headers and HOLDER in headers and "reuse lint" in headers

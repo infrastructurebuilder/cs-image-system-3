@@ -19,11 +19,7 @@ from __future__ import annotations
 import importlib.machinery
 import importlib.util
 import re
-import shutil
-import subprocess
 from pathlib import Path
-
-import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 LINE = ('indexes="--index-url https://test.pypi.org/simple/ '
@@ -78,14 +74,10 @@ def test_a_package_with_a_version_of_its_own_resolves_at_it_and_still_from_testp
     assert m.misplaced({**ours, "cs-image-system-base": ("0.1.7.dev2", pypi)}, "0.1.7.dev2", own_line) == ["cs-image-system-base"]
 
 
-def test_the_live_check_reads_the_line_from_the_starters_and_is_a_full_test_leg():
+def test_the_live_check_reads_the_line_from_the_starters():
+    """Its run as a full-test leg, and its failure failing the run: tests/test_full_test_legs.py."""
     m = _the_check()
     assert m.install_options(REPO)[-2:] == ["--index-strategy", "unsafe-first-match"]
-    if not shutil.which("just"):
-        pytest.skip("needs just")
-    assert "full-test-legs" in subprocess.run(["just", "--summary"], cwd=REPO, capture_output=True, text=True, check=True).stdout.split()
-    legs = subprocess.run(["just", "-n", "full-test-legs"], cwd=REPO, capture_output=True, text=True, check=True).stderr   # the printed plan
-    assert "scripts/dev-pin-resolves" in legs and "FAILED dev-pin-resolves" in legs
 
 
 def test_the_families_released_elsewhere_keep_their_own_versions_and_still_come_from_testpypi():

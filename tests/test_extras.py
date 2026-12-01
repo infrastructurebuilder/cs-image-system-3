@@ -25,7 +25,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from harness import REPO, copy_config, stub_environment
+from harness import REPO, copy_config, stub_environment, tool
 from typer.testing import CliRunner
 
 from cs_image_system import extras
@@ -149,12 +149,11 @@ def test_the_starters_justfile_maps_the_same_words_to_the_same_extras(tmp_path: 
     recipe = SKELETON_JUSTFILE.read_text().split("\nextras:\n", 1)[1].split("\n\n", 1)[0]
     assert "executables.yml) continue" in recipe, "the checkers' file is not read"
     assert "[private]\nextras:" in SKELETON_JUSTFILE.read_text()
-    if shutil.which("just"):                                               # the recipe's effect, in order
-        tree = tmp_path / "tree"
-        shutil.copytree(REPO / "docs" / "examples" / "complete", tree)
-        shutil.copy2(SKELETON_JUSTFILE, tree / "Justfile")
-        done = subprocess.run(["just", "-f", str(tree / "Justfile"), "extras"], capture_output=True, text=True, check=True)
-        assert done.stdout.strip() == ",".join(extras.EXTRA_ORDER)
+    tree = tmp_path / "tree"                                               # the recipe's effect, in order
+    shutil.copytree(REPO / "docs" / "examples" / "complete", tree)
+    shutil.copy2(SKELETON_JUSTFILE, tree / "Justfile")
+    done = subprocess.run([tool("just"), "-f", str(tree / "Justfile"), "extras"], capture_output=True, text=True, check=True)
+    assert done.stdout.strip() == ",".join(extras.EXTRA_ORDER)
 
 
 def test_take_and_every_workflow_install_the_umbrella_with_the_trees_extras():
@@ -170,8 +169,7 @@ def test_take_and_every_workflow_install_the_umbrella_with_the_trees_extras():
         assert 'uv tool install $indexes "cs-image-system${pin}"' not in text, wf
     setup = (REPO / "docs/examples/_skeleton/CI_SETUP.md").read_text()
     assert "just extras" in setup and re.search(r"cs-image-system\[[a-z,]+\]", setup)      # the guide names the recipe and the install shape
-    if shutil.which("just"):
-        assert subprocess.run(["just", "-f", str(SKELETON_JUSTFILE), "--show", "extras"], capture_output=True).returncode == 0
+    assert subprocess.run([tool("just"), "-f", str(SKELETON_JUSTFILE), "--show", "extras"], capture_output=True).returncode == 0
 
 
 # -------------------------------------------------- validate names the extra of an absent plugin
