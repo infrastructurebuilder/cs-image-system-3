@@ -51,15 +51,26 @@ each class under the classification its own `csis_classifier()` reports.
 | `DummyUserBuilderModel` ([dummy_models.py](src/cs_image_system/dummy_plugin/dummy_models.py)) | `dummy` | `VCT.USER_BUILDER_MODEL` | `user_builder_model` |
 | `DummyUserBuilder` ([dummy_builders.py](src/cs_image_system/dummy_plugin/dummy_builders.py)) | `dummy` | `VCT.USER_BUILDER` | `user_builder` |
 
-How a model finds its builder: not through `builders_for_models`. The
-registry ([registry.py](../base/src/cs_image_system/base/registry.py))
-stores that map (and refuses a model class bound twice), but the lookup
-the context performs when it builds a declared builder
-(`Registry.get_builder_for_model(type_name, classification)`) goes by the
-service registry: the class registered under the same `csis_name()` and
-the builder classification. That is why model and builder must report the
-same name. The `builders_for_models` map is registered and read by
-nothing; it stays as the template's shape.
+How a model finds its builder: through `builders_for_models`, by the
+model's class. The registry
+([registry.py](../base/src/cs_image_system/base/registry.py)) stores that
+map as `Registry.builders` (and refuses a model class bound to two
+builders), and the loader
+([config_loader.py](../engine/src/cs_image_system/engine/config_loader.py))
+builds a declared builder from `reg.builders[type(model)]`. No word is
+read, so the lookup is exact even where two plugins register the same
+`type:` word. A builder model missing from the map is refused at load
+(`No builder class registered for model class ...`); the services alone
+are not enough.
+
+Model and builder still report the same `csis_name()`, though the lookup
+no longer needs it: every class in the services is registered under its
+own classification, namespace and `csis_name()` (`register_service`, and
+`_register_model` from `register_plugin_metadata`), so the builder is
+listed and checked for collisions under the model's word; a group
+builder's `identity_type()`, the token base images declare, defaults to
+that name; and a builder's `type_` is read from its model, so one word
+names the pair everywhere.
 
 A `group_builders:` entry selects the group pair with `type: dummy`; a
 `user_builders:` entry selects the user pair with the same key. There are

@@ -66,11 +66,15 @@ their own (`docker-runtime` and `tf-docker`), as they were when they
 were two distributions, so a configuration that wrote a qualified word
 still loads. A configuration may write a `type:` word bare (`docker`)
 while only one installed plugin registers it, and qualified
-(`docker-runtime/docker`) always. Your model's `type_` holds the word
-the registry lists its class by, whichever form the tree wrote (a
-runtime's keeps the written word), so copy it into output freely. A
-state backend's root label, and a consumer's remote-state `backend`, are
-your backend kind's `type`, the word OpenTofu reads.
+(`docker-runtime/docker`) always. Your model's `type_` holds its
+class's registered word, whichever form the tree wrote (the rule is in
+[CONFIGURATION.md, 1.2](CONFIGURATION.md#12-type-aliases-and-is_default)),
+and that word is `<namespace>/<word>` where two plugins register
+different classes under the same word. Copy it into your records and
+comments. A word an external tool reads never comes from `type_`: take
+it from your plugin's own constant, or from your backend kind. A state
+backend's root label, and a consumer's remote-state `backend`, are your
+backend kind's `type`, the word OpenTofu reads.
 
 ## What it may import
 

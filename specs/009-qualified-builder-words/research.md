@@ -241,6 +241,23 @@ by `<namespace_of_class(model class)>/<csis_name>`, which knows only the
 smallest of a class's namespaces. This choice replaces it: the model
 class's own registration key, one rule and no retry.
 
+*Note, 2026-11-30, as built (T007):* the loader does not read the
+model's key; it reads `reg.builders[model class]`, the map each
+plugin's `builders_for_models` fills
+([registry.py](../../packages/base/src/cs_image_system/base/registry.py)
+`register_plugin_metadata`). That is the plugin's own pairing of the
+model class with its builder class: exact, never ambiguous, and it reads
+no word, so it meets this item's intent more directly than the key. It
+replaced specification 006's fallback, and `get_builder_for_model` is no
+longer called. One consequence: a plugin that paired a model with its
+builder only through its services (the same `csis_name()` under the
+builder classification) and left `builders_for_models` out would now be
+refused at the load. None of this repository's plugins does: every
+plugin under `packages/*/src` pairs each of its builder models there
+(read 2026-11-30; the plugins in the sibling repositories were not
+read; the item models the modification plugins register,
+`mod_builder_item_model`, are not builder models and need no builder).
+
 **Alternative considered**: the model's registered word under the
 builder classification. Rejected: the two classifications list their
 words separately, so a word unique among models may be shared among

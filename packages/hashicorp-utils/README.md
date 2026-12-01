@@ -129,10 +129,11 @@ they need; the collector dedupes, merges and validates, and renders.
 | `reference_remote_state(consumer_workspace, producer_workspace, backend_name=None, label=None)` | The consumer reads the producer's state through a `terraform_remote_state` data source. |
 | `sensitive_ref(workspace, key, value)` | See [Sensitive values](#sensitive-values-by-reference). |
 
-`BackendRegistration` fields: `name`, `type` (the configuration's
-registered word for the backend: `s3`, or `tf-s3-state/s3` where two
-plugins register `s3`; the record and the backend file's comment carry
-it),
+`BackendRegistration` fields: `name`, `type` (the backend's registered
+word, by [the kit's rule](../base/README.md#the-registry), under
+"Resolution"; the record and the backend file's comment carry it, while
+the root's `backend` label is the kind's `type`, or this `type` for a
+kind that declares none),
 `settings` (the type's own, as an opaque mapping), `kind` (the type's
 renderings, supplied by the state plugin that declares it) and
 `is_default`. Equality is the declaration (name, type, settings, default);
