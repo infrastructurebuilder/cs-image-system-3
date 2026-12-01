@@ -1,31 +1,18 @@
-# Contract: a CI job's gate on its secrets
+# Contract: the CI gates
 
-**Feature**: [spec.md](../spec.md) | **Decisions**:
-[research.md](../research.md) R16, R17
+**Feature**: [spec.md](../spec.md) | **Research**: [../research.md](../research.md) R13
 
-The gate step of the `live` job in
-[ci.yml](../../../.github/workflows/ci.yml) and
-[ci-from-scratch.yml](../../../.github/workflows/ci-from-scratch.yml),
-and of the `publish` job in `ci.yml`. The starters' workflows are not
-changed (research R17).
+Redone 2026-12-01.
 
-## The rule
+| Gate | Where it runs | A secret missing or empty | A fork (or a pull request from one) |
+| --- | --- | --- | --- |
+| ci.yml `live` (`AWS_ROLE_ARN`) | this repository, pushes | the gate fails, naming the secret | the job does not run (skipped, not green) |
+| ci-from-scratch.yml `live` | this repository, its triggers | the same | the same |
+| publish.yml `starters` (`STARTER_PUSH_TOKEN`) | a final tag | the job fails, naming the secret | the job does not run |
+| ci-from-scratch.yml's tool placement | every run | a tool it cannot find fails the step, naming it | (no secret) |
 
-| Event | Secrets | The job |
-| --- | --- | --- |
-| `pull_request` | any | not started (`if: github.event_name != 'pull_request'`): GitHub shows it **skipped**, which is neither success nor failure and blocks nothing |
-| any other | every one the job needs is set and not empty | runs its steps |
-| any other | one or more missing or empty | **fails** at the gate, one line naming each: `<job>: FAILED -- these secrets are missing or EMPTY: <names> (no step ran)` |
+`just test-cloud-starters`, which needs no secret, runs in the `live`
+jobs whatever the secrets say.
 
-The `publish` job needs `TEST_PYPI_TOKEN` for every tag, and also
-`PYPI_TOKEN` and `STARTER_PUSH_TOKEN` for a final one.
-
-## What the job's steps add
-
-`just fixture-live` fails without docker, as the full test run's legs
-do: a `live` job that could not run its modification tests is red.
-
-## What never happens
-
-- A gate step that exits 0 without setting `ready=true`.
-- The words `SKIPPED` in a job's summary for a job that ran its gate.
+A green gate means its steps ran; the job summary no longer carries a
+"SKIPPED: a green conclusion here is not proof" notice.

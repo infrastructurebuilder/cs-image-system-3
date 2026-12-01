@@ -1,184 +1,186 @@
 # Implementation Plan: Release gates that cannot report a pass they did not earn
 
-**Branch**: `feature/003-currently-accurate-release-gates` (to be created from `develop` when the work starts) | **Date**: 2026-11-21 | **Spec**: [spec.md](spec.md)
+**Branch**: `feature/003-currently-accurate-release-gates` (to be created from `develop` when implementation starts) | **Date**: 2026-12-01 (redone; first planned 2026-11-21) | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/003-currently-accurate-release-gates/spec.md`
 
+**Users served**: operators (the person cutting a release); an adopting
+team and a plugin author (they install what a release publishes).
+
 ## Summary
 
-Eleven places let a check that did not run read as a pass (research
-R1): the full test run's `SKIPPED` legs (no daemon, no reference
-configuration, an expired session, no Podman), the 23 tests `just test`
-skips on every run, the tools a leg's tests skip without, the Okta
-roots a dry run leaves unplanned without credentials, `fixture-live`
-without docker, and the CI jobs that end green with no secret. Each
-becomes a failure unless the caller excluded it by name, and a release
-accepts no exclusion.
+Fifteen places let a check that did not run read as a pass
+([research.md](research.md) R1): `full-test-legs`' `SKIPPED` legs (no
+docker, no reference, a session absent or a configuration that does not
+load), the Podman legs, the 23 tests `just test` skips on every run and
+the guards inside the legs, 22 tool guards, `fixture-live`, the CI `live`
+gates and the starters' token gate that end green, the release's
+`SESSIONS_OK` when the minutes cannot be read, and the `--full` gate's
+evidence checked by a file's presence. Each becomes a failure unless the
+caller excluded it by name, and a release accepts no exclusion.
 
-The approach subtracts more than it adds. The full test run's legs move
-from bash in the [Justfile](../../Justfile) into
-[scripts/release.py](../../scripts/release.py) as one table, with an
-explicit `without=` exclusion, a three-count summary and the session
-legs first (R2 to R5). The container tests leave the default collection
-and run only in their legs, under the strict session, which the
-workspace's pytest settings also take (R6). The release refuses any
-word it does not know, records the checks that ran in its commit, and
-after the gate fetches the remote again and, for a take, asks the
-reference's sessions again (R9, R10). The watcher settles a missing run
-five minutes after its siblings started and prints the command that
-starts it (R12). `publish-starters` leaves alone a repository that
-already holds the tag (R13), and `release-finish` also finishes a
-release whose push was refused (R14). The CI gates lose their "none
-configured" branch (R16). The two fixes made after 0.1.10 stay, held by
-the tests that hold them today (R15).
+The approach (R2 to R13):
+
+1. The legs move from bash into [scripts/release.py](../../scripts/release.py)
+   as one table run by a subcommand, with `without=` exclusions, the
+   prerequisites asked once up front, and a three-count verdict whose
+   last line distinguishes a complete pass from a pass with exclusions.
+2. The container tests leave the default collection and run only in
+   their legs under the strict session; the tool guards become
+   requirements; the default run takes the strict session.
+3. The release asks again, after the gate and before the bump, whether
+   the remote moved and (with `--full`, and for a take) whether the
+   sessions are alive; `--full`'s evidence is the leg runner's report
+   that `test-mods` ran; the tag's message records the gate.
+4. One command, `just release-finish <version>`, finishes a release
+   after its tag from any step, safe to run again.
+5. The watcher settles a missing run five minutes after a sibling
+   started and prints `gh workflow run ... --ref ...`; Publish can be
+   dispatched on a tag; the newest run for a commit is the one judged.
+6. `publish-starters` finishes a part-way publish; its remote base is a
+   variable for rehearsals.
+7. The CI gates fail on a missing or empty secret in this repository and
+   do not run in a fork.
+
+The two fixes made after 0.1.10 stay, held by their tests (R14).
 
 ## Technical Context
 
-**Language/Version**: Python 3.13; bash in the Justfile's recipes;
-GitHub Actions YAML
+**Language/Version**: Python 3.13 (the release family's script, the
+watcher); bash in the Justfile's recipes; GitHub Actions YAML
 
 **Primary Dependencies**: `just`; uv; pytest and the test kit's strict
 session ([strict.py](../../packages/system/src/cs_image_system/system/testing/strict.py));
 `gh` (the watcher); git; bump-my-version (unchanged)
 
-**Storage**: N/A (the release record is the release commit's body)
+**Storage**: N/A (the release's record is its tag's message)
 
-**Testing**: pytest; the release family's and the watcher's stubbed
-shells (`Family(run=...)`, `Watch(run=..., clock=..., sleep=...)`);
-the CI gate steps executed from the workflow files with their
-environment, as `tests/test_docs_examples.py` already does for the
-starters' gates
+**Testing**: pytest; the release family's stubbed shell over real
+repositories with scratch bare remotes (`tests/test_release_script.py`);
+the watcher's stubbed clock and `gh` (`tests/test_release_watch.py`); the
+CI gate steps executed from the workflow files with their environment
 
-**Target Platform**: your local machine (the release is run there) and
-GitHub Actions (the runner image; `ubuntu-24.04` for CI from scratch)
+**Target Platform**: your local machine (releases are cut there) and
+GitHub Actions
 
-**Project Type**: the release tooling of a compiler-like CLI: scripts,
-Justfile recipes and CI workflows
+**Project Type**: the release tooling of a compiler-like command line:
+scripts, Justfile recipes and CI workflows
 
-**Performance Goals**: a missing CI run reported within 5 minutes of
-its siblings starting (SC-004); a full test run with a missing
-prerequisite fails before it starts any leg that needs it
+**Performance Goals**: a missing CI run reported within 5 minutes of a
+sibling starting (SC-004, from 60); a missing prerequisite reported
+before the first leg runs
 
-**Constraints**: nothing is published, pushed or powered on or off by
-a rehearsal (R18); releases are the operator's; the emission does not
+**Constraints**: nothing is published, pushed or powered on or off by a
+rehearsal (R15); releases are the operator's; the emission does not
 move; no new release script (FR-016); the release tooling and its tests
 no larger after the feature (SC-007)
 
-**Scale/Scope**: 12 legs; 23 skipped tests and 19 tool-guard skips in
-the default run; 3 CI gate steps in two workflows; 4 commands of the
-release walk changed (`release`, `release-finish`, `publish-starters`,
-`release-watch`)
+**Scale/Scope**: 14 legs (12 once the Podman legs leave, D1); 23 skipped
+tests and 22 tool guards and one data guard in the default run; 14 guard
+conditions inside the legs; 4 CI gates (two `live`, `starters`, the
+tool placement); 4 commands of the release walk changed (`release`,
+`release-take`, `release-watch`, `publish-starters`) and one added
+(`release-finish`, a subcommand of the existing script)
 
-**Unknowns at the start**, each resolved in [research.md](research.md):
-
-- What `just test`'s 23 skips are (R1, R6): resolved.
-- Whether the Podman legs are required by a final release: NEEDS
-  CLARIFICATION, resolved as a recommended default pending the operator
-  (R7, D1).
-- Whether the dry run leg plans the identity roots without credentials:
-  it does not (R1 item 7); what to require is pending the operator (R8,
-  D2).
-- Whether a rehearsal mode exists: it does not as a mode; R18 composes
-  one from the stubbed shell, the dry form and scratch remotes.
-- Whether the watcher accepts a run started by hand: it does (R12),
-  untested.
+No NEEDS CLARIFICATION remains: each unknown was read (R1, R7, R8, R10 to
+R12) or is a decision below.
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+Constitution 1.3.0.
 
 | Principle | How this plan meets it | Result |
 | --- | --- | --- |
-| I. Purpose first | Serves operators (the release) and, through them, an adopting team and a plugin author, who install what a release publishes; named in the spec | Pass |
-| II. Acceptance is executable | Quickstart steps 1 to 7; every scenario is a command or a test under the stubbed shell. This feature is Principle II's second sentence made true of `full-test`, the release gate and CI | Pass |
-| III. Nothing irreversible by default | The release refuses more and earlier: after the gate it checks the remote and the take's sessions before the bump, and a refusal returns the checkout (R10); rehearsals publish and push nothing (R18) | Pass |
+| I. Purpose first | Serves operators (the release) and, through them, an adopting team and a plugin author; named in the spec | Pass |
+| II. Acceptance is executable | Quickstart steps 1 to 9; every scenario is a command or a test under the stubbed shell; this feature makes "a gate that did not run reports failure" true of `full-test`, the release and CI | Pass |
+| III. Nothing irreversible by default | The release refuses more and earlier: after the gate, before the bump, it asks the remote and the sessions again and returns the checkout on a refusal; a rehearsal publishes and pushes nothing | Pass |
 | IV. The emission is the contract | No emission changes; no golden moves | Pass |
-| V. Public by construction | Nothing new is written to a public tree; scratch remotes are local; no secret is named in a log, only its name | Pass |
-| VI. Layers and no interference | No package's code changes. R8 names the Okta plugin's variables in the release tooling's leg runner, which is about the reference configuration, not the core (Complexity Tracking) | Pass |
-| VII. Budget, subtraction | Below. Source and package counts unchanged; the release tooling shrinks; test growth is the new behaviours' cases, offset in the release tooling's tests by removing tests of wording | Pass, with the test growth reasoned |
-| VIII. One source per fact | The leg table is one source, printed by `just full-test-legs list`; the documents link to it and stop listing legs by hand | Pass |
-| IX. Tests guard behaviour | The new tests assert exit codes, the commands sent or not sent, and the parsed counts; the tests that read the Justfile's or a workflow's text for `SKIPPED` are removed or turned into tests that run the gate | Pass |
-| X. What a change makes false | Listed below | Pass |
+| V. Public by construction | No secret is written; a missing secret is named, never printed | Pass |
+| VI. Layers and no interference | No package's code changes; the release tooling names no plugin's variables (R7 drops the old D2's Okta names) | Pass |
+| VII. Budget, subtraction | Below; the release tooling's net growth is held at zero by moving 57 lines of bash into the leg table and removing text-reading tests | Pass, reasoned |
+| VIII. One source per fact | The leg table is one source, printed by `just full-test-legs list`; the documents link to it | Pass |
+| IX. Tests guard behaviour | The new tests assert exit codes, the commands run or not run, and the counts; the tests that read a recipe's or a workflow's text for `SKIPPED` become tests that run it | Pass |
+| X. What a change makes false | R16 | Pass |
+| Additional constraints (1.3.0: the lighter check, `--full`, the advisory that never refuses) | The lighter gate is not an exclusion (spec, Key Entities); a release with either gate refuses an exclusion; the advisory is unchanged | Pass |
 
-**Re-check after design**: still passes. Two costs are recorded under
+**Re-check after design**: still passes. One cost is recorded under
 Complexity Tracking.
 
 ### Budget (Principle VII)
 
-Measured on `develop` at `35446e3f` on 2026-11-21 (research R20: lines
-of `*.py` under `packages/*/src` and `src`; tracked `*.py` under `tests`
-and `packages/*/tests`, fixtures left out; tests are `def test_`
-functions).
+Measured on `develop` at `d6d99765` on 2026-12-01 (R17; spec 004's
+method). The "Today" column is re-measured when the work starts.
 
 | Measure | Today | Expected | Reason for any growth |
 | --- | --- | --- | --- |
-| Workspace packages | 19 | 19 | none |
-| Source lines | 54,249 | 0 | none (the work is in `scripts/`, the Justfile and the workflows) |
-| Test lines | 46,069 | −50 to +200 | The new cases: the leg runner's verdicts and exclusions, the re-checks after the gate, the record, the finish's second state, the watcher's settling and dispatched run, the starters' resumption, the CI gates run. Offset by 19 tool-guard skips, the container files' gating and the tests of wording |
-| Tests | 2,007 | +8 to +20 | The same cases |
-| Contract protocol members | none | 0 | none |
-| Release tooling (11 scripts 3,263, Justfile 773, two workflows 535) | 4,571 | −80 to 0 | none (SC-007: no larger). The leg runner (about +90 in `release.py`) replaces 57 lines of bash; the gates lose a branch each; the finish and the watcher grow by about 50 together; the release's docstrings are trimmed where they repeat the Justfile |
-| Release tooling's tests (16 files, R20) | 4,078 lines, 183 tests | at most 4,078 lines; +5 to +15 tests | SC-007 holds the lines; the count grows by the new cases, offset by removing the text assertions of `test_justfile_contract.py`, `test_ci_workflow.py`, `test_ci_runner.py` and `test_podman_machine_host.py` |
+| Workspace packages | 18 | 18 | none |
+| Source lines | 51,405 | 0 | the work is in `scripts/`, the Justfile and the workflows |
+| Test lines | 46,960 | −50 to +250 | the leg runner's verdicts and exclusions, the re-asks after the gate, the record, `finish`'s states, the watcher's settling and dispatched runs, the starters' resumption, the CI gates run; offset by the text-reading tests removed and the tool guards' skips gone |
+| Tests | 2,653 | +10 to +25 | the same cases; the 23 container tests leave the default count (they run in their legs) |
+| Release tooling (R17) | 4,782 | −80 to 0 | SC-007; the leg table (about +100 in `release.py`) replaces about 57 lines of bash and the Podman legs' recipes shrink; `finish` (about +40) and the watcher's settling (about +30); docstrings trimmed where they repeat the Justfile |
+| Release tooling's tests (R17) | 5,062 lines, 237 tests | at most 5,062 lines; +5 to +15 tests | SC-007 holds the lines by removing the text assertions of `test_justfile_contract.py`, `test_ci_workflow.py`, `test_ci_runner.py`, `test_podman_machine_host.py`, `test_publish_commands_parse.py` |
 
 ### Statements this change makes false (Principle X)
 
-Corrected in the same work (FR-017).
+[research.md](research.md) R16 lists them with their lines: README.md's
+lifecycle rows; docs/OPERATIONS.md (the `full-test` leg list, replaced by
+a link to `just full-test-legs list`; "A leg whose prerequisite is
+absent reports `SKIPPED`"; `fixture-live`; "Nothing is left to finish by
+hand", which `release-finish` changes; the CI gates); docs/DAILY_DRIVER.md
+(its troubleshooting rows on `full-test: passed` above `SKIPPED` and on a
+tag run that never started, and the release walk's steps); the Justfile's
+comments; ci.yml's header; the scripts' docstrings; spec 001's research
+R17 (a note); `specs/README.md` row 003. docs/INCIDENTS.md keeps its
+history and gains a line per incident cured. Not changed (D3): the
+starters' own workflows and `_skeleton/`.
 
-- **The Justfile's comments**: `full-test` ([Justfile:66-75](../../Justfile#L66):
-  "reports SKIPPED loudly ... does not fail the run", the identity
-  credentials "not gated"); `full-test-legs` (191-193); the release's
-  gate and probes (93-96, 147-158: "the live legs would be SKIPPED");
-  `test-posix-accounts`, `test-bake-steps`, `test-docker-bake`,
-  `test-docker-cycle` ("under `just test` the same file is skipped");
-  `test-podman-cycle` and `test-podman-desktop-cycle` ("SKIPPED with
-  exit 0"); `fixture-live` ("SKIPPED test-mods"); `publish-starters`
-  ("never twice", "one that holds the version refuses them all");
-  `release-finish` (its one starting state); `release-watch` ("sixty
-  minutes at most" for a run that never started).
-- **The scripts' docstrings**: [scripts/release.py](../../scripts/release.py)
-  (the ending's failure "by hand", the probes' reason, `release-finish`'s
-  one state); [scripts/release-watch](../../scripts/release-watch) (a
-  missing run waited on to the timeout); [scripts/podman-machine-host](../../scripts/podman-machine-host)
-  ("a recipe can skip, loudly").
-- **The workflows' comments**: [ci.yml:18-22](../../.github/workflows/ci.yml#L18)
-  ("every such leg reports SKIPPED and the job passes"), the gate
-  steps' comments in both workflows.
-- **[README.md](../../README.md)**: the `full-test` and `release` rows
-  of the lifecycle table (lines 42-43).
-- **[docs/OPERATIONS.md](../../docs/OPERATIONS.md)**: "`just full-test`"
-  (1763-1791: the leg list, replaced by a link to `just full-test-legs
-  list`, and "A leg whose prerequisite is absent reports `SKIPPED`");
-  `fixture-live` (1882: "skipped loudly without docker"); the release
-  walk's finish and the starters' publication (the section around
-  2442-2458).
-- **[docs/DAILY_DRIVER.md](../../docs/DAILY_DRIVER.md)**: the
-  troubleshooting rows at 1227 (`full-test: passed` above `SKIPPED`)
-  and 1259 (a missing tag run found after the timeout); the release
-  walk's steps that name the watch's wait and the hand-typed ending.
-- **[docs/CI_RUNNER.md](../../docs/CI_RUNNER.md)**: what this
-  repository's jobs do with no secret, where it speaks of them.
-- **History documents** (`docs/CHANGES.md`, `docs/INCIDENTS.md`): what
-  they say stays; each incident this feature cures gains a line saying
-  so, as spec 005 did.
-- **Specifications**: spec 001's research R17 boundary gets a note that
-  this feature took the legs; `specs/README.md` row 003.
-- **Not changed, by D3**: the starters' workflows, `_skeleton/Justfile`
-  and `_skeleton/CI_SETUP.md` 3.7 to 3.9, and `docs/DAILY_DRIVER.md`
-  424-430 and 688-692, which describe them.
+## Decisions in this plan
 
-### Decisions for the operator
+**Decided** by the operator (2026-11-21 unless dated), each still
+standing:
 
-None of these is recorded in the spec's Clarifications; each has a
-recommended default the plan is written to.
+- **D1**: the Podman legs move to `just test-podman`, outside every gate.
+- **D3**: the starters' own gates stay out of this feature.
+- **D4**: a pass with exclusions exits 0, saying `passed WITH
+  EXCLUSIONS`.
+- **D5**: the order: this feature before specification 007 (008 is
+  merged, so 007's phase releases pass the new gate).
+- **D6** (taken 2026-11-30, the default): the release that carries this
+  is the next one after the merge, on TestPyPI, cut with `--full`;
+  SC-008 is measured on its walk (`just release-take ... --full`, then
+  `just release-watch`).
 
-| # | Decision | Recommended default | Why |
-| --- | --- | --- | --- |
-| D1 | The Podman legs: required by every final release, or a recipe of their own outside `full-test` | Their own recipe, `just test-podman`, no gate requires it (R7) | No release has required them (they passed when absent); the spec keeps what each release requires; the Podman machine's power state is yours |
-| D2 | The identity roots in the dry run leg | The `reference` prerequisite requires the Okta variables set and not empty (R8) | Otherwise the leg passes having planned less than the tree; the cure in the plugin itself belongs to spec 008's repository |
-| D3 | Whether the starters' gates (their CI and `_skeleton/Justfile`) change too | Not in this feature (R17) | It changes what an adopting team sees on its first push, which spec 002 owns; this feature's gates do not depend on them |
-| D4 | The exit status of a pass with exclusions | 0, with the last line saying `passed WITH EXCLUSIONS` (R4) | The developer asked for it by name; a non-zero exit reads as a failure in `just`; the release cannot reach it |
-| D5 | The order against specs 007 and 008 | This feature first, before 007's phase 1 release (R19) | Their four phase releases then pass the honest gate; all three edit `ci.yml`'s `live` job and the Justfile |
-| D6 | The release that carries this feature | The next final release, 0.1.13 to PyPI, by `just release-take 0.1.13 pypi main` (R21) | It is the only release whose gate is `full-test` and whose tag run publishes the starters, which SC-008 measures |
+**Asked again and taken 2026-12-01:**
+
+- **D2. The Okta credentials in the dry run** (research R7). **Taken
+  2026-12-01: the default; the release tooling names no Okta variable.**
+  The decision of 2026-11-21 was that the `reference` prerequisite requires
+  the `OKTA_API_*` variables set and not empty. Its premise no longer
+  holds: the plugin, now released from its own repository, never plans
+  in a dry run, so the variables would only silence a warning, and this
+  repository's tooling would name a plugin it does not hold. The check
+  belongs to the plugin: a real run with no Okta credentials skips its
+  plan with a warning, which is the plugin's own unearned pass; that
+  follow-up is noted in specification 008 for the plugin's repository.
+
+**Chosen** by this plan (the operator may overturn any), one line each:
+
+- R2: the legs as one table in `scripts/release.py`, run by `legs`.
+- R3: the three-count verdict and its last line.
+- R4: the container tests under `tests/containers/`, out of the default
+  collection; the tool guards become requirements; the default run
+  strict.
+- R5: one `reference` prerequisite, its three failures told apart.
+- R8: the re-asks after the gate; `--full`'s evidence from the leg
+  runner; the minutes refused when unreadable.
+- R9: the gate recorded in the tag's message.
+- R10: `release.py finish`, wrapped as `just release-finish <version>`.
+- R11: a missing run settled in five minutes with its `gh workflow run`;
+  `publish.yml` dispatchable on a tag; the newest run judged.
+- R12: `publish-starters` resumable; `STARTER_REMOTE_BASE`.
+- R13: the CI gates fail on a missing or empty secret here, and do not
+  run in a fork.
 
 ## Project Structure
 
@@ -186,56 +188,77 @@ recommended default the plan is written to.
 
 ```text
 specs/003-currently-accurate-release-gates/
-├── plan.md
-├── research.md
-├── data-model.md
-├── quickstart.md
+├── spec.md
+├── plan.md              # this file
+├── research.md          # R1 to R17
+├── data-model.md        # the legs, exclusions, verdicts, expected runs, the record
+├── quickstart.md        # how to prove the feature
 ├── contracts/
-│   ├── full-test-verdict.md
-│   ├── release.md
-│   └── ci-gate.md
+│   ├── full-test-verdict.md   # full-test's words, its lines and its exit
+│   ├── release.md             # the release's words, its re-asks, its record, release-finish, the watcher, the starters
+│   └── ci-gate.md             # the CI gates
 ├── checklists/requirements.md
 └── tasks.md             # /speckit-tasks
 ```
 
-### Source Code
+### Source Code (repository root)
 
 ```text
-scripts/release.py                 # the leg table and runner (full-test-legs, list, without=); the words refused;
-                                   # the gate's record; the fetch and the take's preflight after the gate;
-                                   # release-finish's second state; ENDING_FAILED names the finish; R1 item 11
-scripts/release-watch              # Expected.file; a missing run settled five minutes after its siblings, with its remedy
+scripts/release.py                 # the leg table and runner (legs, list, without=); the re-asks after the gate;
+                                   # --full's evidence from the runner; the minutes refused when unreadable;
+                                   # the gate in the tag's message; finish; ENDING_FAILED names release-finish
+scripts/release-watch              # a missing run settled in five minutes with its remedy; the newest run judged
 scripts/podman-machine-host        # docstring only (D1)
-Justfile                           # full-test and full-test-legs take words and wrap release.py; test-podman (D1);
-                                   # the container legs run tests/containers under the strict session, their env
-                                   # gates gone; fixture-live fails without docker; publish-starters resumes and
-                                   # reads starter_remote; the comments of Principle X
-pyproject.toml                     # pytest addopts take the strict session; norecursedirs gains containers
-tests/containers/                  # the five container files, moved from tests/, their skips gone (R6)
-tests/test_*.py                    # the 19 tool-guard skips removed; the new cases; the tests of wording removed
-.github/workflows/ci.yml           # the live and publish gates: any missing secret fails
-.github/workflows/ci-from-scratch.yml   # the live gate: the same
+Justfile                           # full-test and full-test-legs wrap `release.py legs`; test-podman (D1);
+                                   # release-finish; the container legs run tests/containers under the strict
+                                   # session; fixture-live fails without docker unless excluded; publish-starters
+                                   # resumes and reads STARTER_REMOTE_BASE; the comments of Principle X
+pyproject.toml                     # pytest's addopts take the strict session; norecursedirs gains containers
+tests/containers/                  # the five container files, moved from tests/, their variables gone
+tests/test_*.py                    # the tool guards become requirements; the new cases; text-reading tests removed
+.github/workflows/ci.yml           # the live gate fails on a missing or empty secret here; test-cloud-starters ungated
+.github/workflows/ci-from-scratch.yml   # the same; the tool placement fails loudly
+.github/workflows/publish.yml      # workflow_dispatch on a v* tag; the starters' token gate fails on a final tag
 docs/OPERATIONS.md, docs/DAILY_DRIVER.md, docs/CI_RUNNER.md, README.md   # Principle X
 ```
 
-**Structure Decision**: no package changes. The release family keeps
-its one script ([scripts/release.py](../../scripts/release.py)), which
-gains the leg runner; the Justfile keeps its recipes as wrappers.
+**Structure Decision**: no package changes. The release family keeps its
+one script, which gains the leg runner and `finish`; the Justfile keeps
+its recipes as wrappers.
+
+## Delivery order
+
+1. The leg table and runner, its verdicts and exclusions; `full-test`
+   and `full-test-legs` wrap it; `test-podman` (D1); `fixture-live`.
+2. The container tests out of the default run; the tool guards; the
+   default run strict.
+3. The release: the re-asks after the gate, `--full`'s evidence, the
+   minutes, the record, `finish`, the words' tests.
+4. The watcher; `publish.yml`'s dispatch.
+5. `publish-starters`' resumption.
+6. The CI gates.
+7. The documents of Principle X.
+
+Each step ends with `just test` green before the next.
 
 ## Complexity Tracking
 
 | Cost | Why needed | Simpler alternative rejected because |
 | --- | --- | --- |
-| The leg runner names the Okta plugin's credential variables (D2, R8) | The dry run leg otherwise passes having skipped the identity roots' plan, which FR-001 forbids | A contract hook for identity sessions adds a protocol member; changing the plugin's skip is a change spec 008 is about to carry to another repository; accepting the skip is the fault itself |
-| Test lines may grow by up to 200 across the suite | Five new behaviours (the re-checks, the record, the finish's second state, the watcher's settling, the starters' resumption) and the leg runner's verdicts need cases under the stubbed shell | Leaving them untested would make the gate honest by assertion only; the release tooling's own tests are held at no growth by removing tests of wording |
+| Test lines may grow by up to 250 across the suite | Seven behaviours (the leg runner's verdicts, the re-asks, the record, `finish`, the watcher's settling, the starters' resumption, the CI gates) need cases under the stubbed shell | Leaving them untested would make the gates honest by assertion only; the release tooling's own tests are held at no growth by removing tests of wording |
 
-## Operator decisions of 2026-11-21
+## Definition of done (constitution 1.3.0)
 
-Asked one at a time after planning; each supersedes the default above where they differ.
+`/speckit-tasks` ends the task list with these, each with a record:
 
-- D1: the Podman legs move to `just test-podman`, outside every gate.
-- D2: the `reference` prerequisite requires the `OKTA_API_*` variables set and not empty.
-- D3: the starters' own gates stay out of this feature.
-- D4: a pass with exclusions exits 0, saying `passed WITH EXCLUSIONS`.
-- D5: the order is 008, then this feature, then 007 (so 007's phase releases pass the new gate; 008's come first).
-- D6: one final release carries specs 002, 003 and 006 together, taken on the reference's `main` too (SC-008's proof).
+1. `/speckit-converge` after the last implementation task, and every
+   task it appends done.
+2. The quickstart walked on the final code, each result recorded.
+3. The squash-merge of `feature/003-currently-accurate-release-gates`
+   into `develop`, the branch kept.
+4. The release of D6 (`--full`), every run it starts passed (`just
+   release-watch <version>`), the reference has taken it (`just take
+   <version>`) with `just config-drift` green; SC-008 recorded from that
+   walk.
+5. `spec.md`'s status line and row 003 of `specs/README.md` say
+   **complete**, with the date.
