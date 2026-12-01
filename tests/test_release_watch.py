@@ -25,6 +25,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -191,15 +192,69 @@ def test_one_failed_run_is_named_and_the_exit_is_1(change: dict, label: str, ver
     assert said[-1] == f"release-watch: {W.NOT_ALL_GOOD.format(bad=1, total=7)}"
 
 
-def test_a_run_that_never_starts_is_waited_on_until_the_timeout_and_said_so():
+RESTORED = "d" * 40                                     # the `after release` commit main and develop were pushed at
+
+
+@pytest.mark.parametrize(("empty", "missing"), [
+    # 0.1.10: the tag's push started nothing; main's and develop's runs sit on the `after release` commit
+    ("tag", ("system tag v0.1.9 (CI)", "system tag v0.1.9 (Publish)")),
+    ("restored", ("system main (CI)", "system develop (CI)", "system develop (CI from scratch)")),
+])
+def test_a_commit_that_starts_nothing_is_settled_five_minutes_after_the_releases_other_runs(
+        empty: str, missing: tuple[str, ...]):
     clock = Clock()
-    shell = FakeShell(_answers(_system_runs(scratch={})))
+    tag_runs = [r for r in _system_runs() if r["headBranch"].startswith("v")]
+    branch_runs = [r for r in _system_runs() if not r["headBranch"].startswith("v")]
+    shell = FakeShell([("v0.1.9..refs/heads/main", W.Done(0, f"{RESTORED} {SYSTEM_SHA} after release 0.1.9: x\n")),
+                       (f"run list --commit {RESTORED}", W.Done(0, json.dumps([] if empty == "restored" else branch_runs))),
+                       (f"run list --commit {SYSTEM_SHA}", W.Done(0, json.dumps([] if empty == "tag" else tag_runs))),
+                       *_answers()])
+    said: list[str] = []
+    say, timed = _timed(clock, said)
+    w = W.Watch(VERSION, SYSTEM, CONFIG, run=shell, gh="/bin/gh", sleep=clock.sleep, clock=lambda: clock.now,
+                say=say, timeout_minutes=60, interval=60)
+    assert w.watch() == 1
+    assert 4 * 60 < clock.now <= 5 * 60                                  # not the 60-minute timeout
+    for label in missing:
+        lines = [(t, line) for t, line in timed if line.startswith(f"release-watch: {label}: ")]
+        assert len(lines) == 1 and lines[0][0] <= 5 * 60 and "NEVER STARTED" in lines[0][1]
+    assert sum(not v.startswith("passed") for v in _verdicts(said).values()) == len(missing)
+    assert said[-1] == f"release-watch: {W.NOT_ALL_GOOD.format(bad=len(missing), total=7)}"
+
+
+def test_a_repository_that_starts_nothing_is_waited_on_until_the_timeout_with_its_remedies():
+    clock = Clock()
+    shell = FakeShell([(f"run list --commit {SYSTEM_SHA}", W.Done(0, "[]")), *_answers()])
     said: list[str] = []
     assert _watch(shell, said, clock).watch() == 1
-    assert clock.now >= 10 * 60 and set(clock.slept) == {60}                         # asked every interval, then given up
+    assert clock.now >= 10 * 60 and set(clock.slept) == {60}             # asked every interval, then given up
     assert shell.count(f"run list --commit {SYSTEM_SHA}") == len(clock.slept) + 1
-    assert _verdicts(said)["system develop (CI from scratch)"] == W.NEVER.format(
-        workflow="CI from scratch", branch="develop", commit=SYSTEM_SHA[:7], minutes=10)
+    verdicts = _verdicts(said)
+    assert verdicts["system develop (CI from scratch)"].endswith("gh workflow run ci-from-scratch.yml --ref develop")
+    assert verdicts["system main (CI)"].endswith("gh workflow run ci.yml --ref main")
+    # the configuration's runs keep their own clock: present there, they settle nothing here
+    assert verdicts["configuration main (CI)"].startswith("passed")
+    assert sum(not v.startswith("passed") for v in verdicts.values()) == 5
+
+
+def test_a_configuration_main_run_never_started_is_started_by_a_recording_dispatch():
+    # a dispatched run of the configuration's CI is dry unless asked to record (its `mode` input)
+    said: list[str] = []
+    assert _watch(FakeShell(_answers(config=[_run(21, "CI", "develop")])), said).watch() == 1
+    verdicts = _verdicts(said)
+    assert verdicts["configuration main (CI)"].endswith(f"cd {CONFIG} && gh workflow run ci.yml --ref main -f mode=record")
+    assert verdicts["configuration develop (CI)"].startswith("passed")
+
+
+def test_a_watch_started_late_settles_a_missing_run_by_when_its_siblings_started():
+    clock = Clock()
+    clock.now = start = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc).timestamp()
+    late = [{**r, "createdAt": "2026-12-01T11:30:00Z"} for r in _system_runs(tag={})]
+    said: list[str] = []
+    assert _watch(FakeShell(_answers(late)), said, clock).watch() == 1
+    assert clock.now == start and clock.slept == []                     # settled at the first look
+    assert _verdicts(said)["system tag v0.1.9 (CI)"].startswith("NEVER STARTED")
+    assert sum(line.startswith("release-watch: system tag v0.1.9 (CI): ") for line in said) == 1
 
 
 def test_a_run_still_running_at_the_timeout_is_said_so():
@@ -498,3 +553,91 @@ def test_the_branch_runs_are_looked_for_at_the_commit_the_release_pushed():
     commits = {e.label: e.commit for e in w.system_runs()}
     assert commits["system tag v0.1.9 (CI)"] == SYSTEM_SHA and commits["system main (CI)"] == restored
     assert commits["system develop (CI)"] == restored
+
+
+def _timed(clock: Clock, said: list[str]):
+    """A ``say`` that keeps each line with the clock's time when it was said."""
+    timed: list[tuple[float, str]] = []
+
+    def say(line: str) -> None:
+        said.append(line)
+        timed.append((clock.now, line))
+    return say, timed
+
+
+@pytest.mark.parametrize(("missing", "label", "remedy"), [
+    ("tag", "system tag v0.1.9 (CI)", "gh workflow run ci.yml --ref v0.1.9"),
+    ("publish", "system tag v0.1.9 (Publish)", "gh workflow run publish.yml --ref v0.1.9"),
+])
+def test_a_run_missing_beside_its_started_siblings_is_settled_within_five_minutes_with_its_remedy(
+        missing: str, label: str, remedy: str):
+    clock = Clock()
+    asked: list[int] = []
+
+    def system(cmd: list[str]):                          # the siblings appear at the third look, two minutes in
+        asked.append(1)
+        return W.Done(0, json.dumps([] if len(asked) < 3 else _system_runs(**{missing: {}})))
+    answers = _answers()
+    answers.insert(0, (f"run list --commit {SYSTEM_SHA}", system))
+    said: list[str] = []
+    say, timed = _timed(clock, said)
+    w = W.Watch(VERSION, SYSTEM, CONFIG, run=FakeShell(answers), gh="/bin/gh", sleep=clock.sleep,
+                clock=lambda: clock.now, say=say, timeout_minutes=60, interval=60)
+    assert w.watch() == 1
+    first_sibling = 2 * 60
+    reported = [t for t, line in timed if line.startswith(f"release-watch: {label}: NEVER STARTED")]
+    assert reported and first_sibling + 4 * 60 < reported[0] <= first_sibling + 5 * 60
+    assert clock.now <= first_sibling + 5 * 60                      # every other run done: the watch ends there
+    verdicts = _verdicts(said)
+    assert remedy in verdicts[label]
+    assert sum(line.startswith(f"release-watch: {label}: ") for line in said) == 1   # its one line, said once
+    assert sum(not v.startswith("passed") for v in verdicts.values()) == 1
+    assert said[-1] == f"release-watch: {W.NOT_ALL_GOOD.format(bad=1, total=7)}"
+
+
+def test_with_every_run_present_each_is_said_once():
+    said: list[str] = []
+    assert _watch(FakeShell(_answers()), said).watch() == 0
+    for label in _verdicts(said):
+        assert sum(line.startswith(f"release-watch: {label}: ") for line in said) == 1
+
+
+def _dispatched(rid: int, workflow: str, branch: str, conclusion: str = "success") -> dict:
+    return {**_run(rid, workflow, branch, conclusion), "event": "workflow_dispatch"}
+
+
+@pytest.mark.parametrize(("runs", "judged", "good"), [
+    # a dispatch after a failed push run: the dispatch, the newest, is judged
+    ([_run(11, "CI", "v0.1.9", conclusion="failure"), _dispatched(31, "CI", "v0.1.9")], 31, True),
+    # a failed dispatch after a green push run: still the newest judged
+    ([_run(11, "CI", "v0.1.9"), _dispatched(31, "CI", "v0.1.9", conclusion="failure")], 31, False),
+    # a dispatch alone
+    ([_dispatched(31, "CI", "v0.1.9")], 31, True),
+    # a dispatch on another ref of the same commit is not the tag's run
+    ([_run(11, "CI", "v0.1.9"), _dispatched(31, "CI", "feature/x", conclusion="failure")], 11, True),
+])
+def test_the_newest_run_for_the_commit_and_ref_pushed_or_dispatched_is_judged(runs: list[dict], judged: int,
+                                                                               good: bool):
+    system = _system_runs(tag={}) + runs
+    said: list[str] = []
+    assert _watch(FakeShell(_answers(system)), said).watch() == (0 if good else 1)
+    assert _verdicts(said)["system tag v0.1.9 (CI)"].endswith(f"(https://example.invalid/runs/{judged})")
+
+
+def test_a_look_gh_does_not_answer_settles_nothing():
+    clock = Clock()
+    asked: list[int] = []
+
+    def system(cmd: list[str]):                          # the siblings at once, then no answer, then the run itself
+        asked.append(1)
+        if len(asked) == 1:
+            return W.Done(0, json.dumps(_system_runs(tag={})))
+        if len(asked) < 9:
+            return W.Done(1, "", TLS + "\n")
+        return W.Done(0, json.dumps(_system_runs()))
+    answers = _answers()
+    answers.insert(0, (f"run list --commit {SYSTEM_SHA}", system))
+    said: list[str] = []
+    assert _watch(FakeShell(answers), said, clock).watch() == 0
+    assert clock.now > 5 * 60 and not any("NEVER STARTED" in line for line in said)
+    assert _verdicts(said)["system tag v0.1.9 (CI)"].startswith("passed")

@@ -13,7 +13,6 @@ history: bundle XIII item 2, XVIII item 1.
 """
 from __future__ import annotations
 
-import shutil
 import subprocess
 from importlib.metadata import version
 from pathlib import Path
@@ -46,7 +45,6 @@ def test_version_answers_before_anything_loads(tmp_path: Path):
 
 # ------------------------------------------------------------- the starter's init
 
-@pytest.mark.skipif(shutil.which("just") is None, reason="`just` is not on PATH")
 def test_every_starter_init_asks_the_command_for_its_version(rendered_starters: Path):
     from test_starter_recipes import dry_run
     assert EXAMPLE_STARTERS == sorted(starters.STARTERS), "every starter under docs/examples is one the release carries"
@@ -55,10 +53,10 @@ def test_every_starter_init_asks_the_command_for_its_version(rendered_starters: 
         assert "--version" in init, f"{name}: init no longer asks --version"
 
 
-@pytest.mark.skipif(shutil.which("cs-image-system") is None or shutil.which("just") is None,
-                    reason="the command or `just` is not on PATH")
 def test_the_starters_init_line_names_the_release(rendered_starters: Path):
+    from harness import tool
     from test_starter_recipes import dry_run
+    tool("cs-image-system")
     # the recipe's own line, with the command on PATH as `just init` finds it
     starter = rendered_starters / "standard-aws-posix"
     line = next(ln for ln in dry_run(starter, "init").splitlines() if "--version" in ln and ln.startswith("echo"))

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -25,6 +24,7 @@ import pytest
 from cs_image_system.contract.state import BackendRegistration
 from cs_image_system.hashicorp_utils.collector import TerraformCollector
 from cs_image_system.local_state_plugin.local_state_models import LOCAL_KIND
+from cs_image_system.system.testing.strict import tool
 
 PRODUCER, CONSUMER = "producer", "consumer"
 
@@ -37,10 +37,10 @@ def _write_root(col: TerraformCollector, workspace: str, directory: Path) -> Non
 
 
 def _tofu(directory: Path, env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["tofu", *args], cwd=directory, env=env, capture_output=True, text=True, timeout=120)
+    tofu = tool("tofu", "brew install opentofu (other systems: https://opentofu.org/docs/intro/install/)")
+    return subprocess.run([tofu, *args], cwd=directory, env=env, capture_output=True, text=True, timeout=120)
 
 
-@pytest.mark.skipif(shutil.which("tofu") is None, reason="tofu is not installed")
 @pytest.mark.parametrize("word", ["local-state/local", "twin/local"])
 def test_roots_of_a_qualified_local_backend_initialise_under_opentofu(word: str, tmp_path: Path):
     state_dir = tmp_path / "state"

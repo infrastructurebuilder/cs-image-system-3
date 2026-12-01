@@ -31,6 +31,22 @@ def test_a_session_that_skips_a_test_fails(pytester: pytest.Pytester):
     assert pytester.runpytest_subprocess(*STRICT).ret == 1
 
 
+@pytest.mark.parametrize("skip", ["pytest.skip('absent', allow_module_level=True)",
+                                  "pytest.importorskip('a_module_nobody_installed')"])
+def test_a_session_that_skips_a_whole_file_while_collecting_fails(pytester: pytest.Pytester, skip: str):
+    pytester.makepyfile(test_ok="def test_a(): pass\n", test_dropped=f"import pytest\n{skip}\ndef test_b(): pass\n")
+    assert pytester.runpytest_subprocess(*STRICT).ret == 1
+
+
+def test_a_missing_tool_fails_the_test_naming_it_and_its_install_line(pytester: pytest.Pytester):
+    pytester.makepyfile(test_one="from cs_image_system.system.testing.strict import tool\n"
+                                  "def test_a(): tool('no-such-tool-anywhere', 'get-it-here')\n"
+                                  "def test_b(): assert tool('sh', 'never-shown')\n")
+    result = pytester.runpytest_subprocess(*STRICT)
+    assert result.parseoutcomes() == {"failed": 1, "passed": 1}
+    assert [line for line in result.outlines if "no-such-tool-anywhere" in line and "get-it-here" in line]
+
+
 def test_a_session_that_passes_everything_passes(pytester: pytest.Pytester):
     pytester.makepyfile(test_one="def test_a(): pass\ndef test_b(): pass\n")
     assert pytester.runpytest_subprocess(*STRICT).ret == 0

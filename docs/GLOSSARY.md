@@ -25,7 +25,7 @@ and it is not `just test-one`, which runs
 one file so that proving a single change does not cost a full suite.
 There is no looser recipe by design: a test asserts that a `ci` recipe
 with a non-blocking type check stays gone. Read
-[OPERATIONS.md, "The bar: `just test`"](OPERATIONS.md#the-bar-just-test)
+[OPERATIONS.md, "The acceptance tests: `just test`"](OPERATIONS.md#the-acceptance-tests-just-test)
 and [README.md, "The Justfile contract"](../README.md#the-justfile-contract).
 
 ### box

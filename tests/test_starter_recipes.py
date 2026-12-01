@@ -21,31 +21,27 @@ history: bundle V item 4, XXI items 3 and 4.
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
 import yaml
+from harness import tool
 from starter_support import starters_this_workspace_renders
 
 # the starters rendered here: those whose providers are installed (spec 005, research R11)
 STARTERS = starters_this_workspace_renders()
 
-JUST = shutil.which("just")
-needs_just = pytest.mark.skipif(JUST is None, reason="`just` is not on PATH")
+JUST = tool("just")
 
 
 def recipe_names(starter: Path) -> set[str]:
     """The recipes `just --summary` names in the starter."""
-    assert JUST, "`just` is not on PATH"
     out = subprocess.run([JUST, "--summary"], cwd=starter, capture_output=True, text=True, check=True).stdout
     return set(out.split())
 
 
 def dry_run(starter: Path, *args: str) -> str:
     """The recipe's lines as `just -n` prints them: evaluated, nothing run."""
-    assert JUST, "`just` is not on PATH"
     env = {**os.environ, "CSIS": "cs-image-system"}
     res = subprocess.run([JUST, "-n", *args], cwd=starter, env=env, capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
@@ -57,7 +53,6 @@ def _order(text: str, *needles: str) -> None:
     assert positions == sorted(positions), needles
 
 
-@needs_just
 def test_every_starter_carries_the_same_take_recipe(rendered_starters: Path):
     assert STARTERS, "the release carries starters"
     texts = {s: (rendered_starters / s / "Justfile").read_text() for s in STARTERS}
@@ -75,7 +70,6 @@ def test_every_starter_carries_the_same_take_recipe(rendered_starters: Path):
     assert "--index-strategy unsafe-first-match" in recipe                              # every release comes from TestPyPI until 1.0
 
 
-@needs_just
 def test_the_upgrade_recipe_is_the_second_release_procedure_with_the_rule_left_on(rendered_starters: Path):
     from harness import REPO
     assert "cloud-upgrade" not in (REPO / "Justfile").read_text(), "the cycle recipes live in a configuration repository's Justfile"

@@ -13,11 +13,10 @@ history: bundle II item 6, III item 5.
 """
 from __future__ import annotations
 
-import shutil
 import subprocess
 
 import pytest
-from harness import REPO
+from harness import REPO, tool
 
 
 def test_the_tofu_lock_refuses_a_second_holder_and_releases_on_any_exit(tmp_path):
@@ -49,9 +48,7 @@ def test_the_lock_creates_the_cache_directory_and_no_recipe_has_to(tmp_path):
         assert cache.is_dir()
     finally:
         release()
-    just = shutil.which("just")
-    if just is None:
-        pytest.skip("`just` is not on PATH")
+    just = tool("just")
     recipes = subprocess.run([just, "--summary"], cwd=REPO, capture_output=True, text=True, check=True).stdout.split()
     assert "tofu-cache-dir" not in recipes, "the recipe is gone; `--locked` creates the cache directory"
     exported = subprocess.run([just, "--evaluate", "TF_PLUGIN_CACHE_DIR"], cwd=REPO, capture_output=True, text=True, check=True).stdout

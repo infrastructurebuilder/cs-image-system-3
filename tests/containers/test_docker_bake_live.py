@@ -11,8 +11,8 @@ instance image with a bash and an ansible modification are baked by
 labels and the tags are read back from the daemon; the strict state query
 finds no drift; the three builds are disposed through the runtime.
 
-A leg of ``just full-test`` (``just test-docker-bake``); under ``just test``
-the file is skipped. Needs docker (a daemon that answers), packer with the
+A leg of ``just full-test`` (``just test-docker-bake``). Run by path from its leg's recipe under the strict session (tests/containers is not in the default
+collection), so a test that skips, for want of docker among others, fails the leg. Needs docker (a daemon that answers), packer with the
 docker and ansible plugins, and ansible-playbook. Several minutes: the
 pulls, a package update per family, the modifications."""
 from __future__ import annotations
@@ -57,12 +57,10 @@ def require_engine_for_leg() -> None:
 
 
 
-_WANTED = os.environ.get("CSIS_DOCKER_BAKE") == "1"
 pytestmark = [
-    pytest.mark.skipif(not _WANTED, reason="docker bake leg: run by `just test-docker-bake` (a leg of `just full-test`)"),
-    pytest.mark.skipif(_WANTED and not _docker_answers(), reason="docker is not answering (is its daemon running?)"),
-    pytest.mark.skipif(_WANTED and not PACKER, reason="packer is not on PATH"),
-    pytest.mark.skipif(_WANTED and not ANSIBLE, reason="ansible-playbook is not on PATH"),
+    pytest.mark.skipif(not _docker_answers(), reason="docker is not answering (is its daemon running?)"),
+    pytest.mark.skipif(not PACKER, reason="packer is not on PATH"),
+    pytest.mark.skipif(not ANSIBLE, reason="ansible-playbook is not on PATH"),
 ]
 
 

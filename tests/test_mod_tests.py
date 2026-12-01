@@ -139,6 +139,11 @@ def test_failing_mod_is_reported_and_cached_results_are_reused(fixture_run):
 
 
 def test_without_a_daemon_results_are_skipped_not_failed(fixture_run, monkeypatch):
+    """The modification tests' own `skipped` status, for a target whose daemon does not answer, is a
+    result the harness records, not a pytest skip: this test runs and passes. The command reads that
+    result as a test that did not run and exits 1 (`test-mods`, and so the `test-mods --strict` leg of
+    `full-test`), unless `--allow-not-run` excludes it: packages/system/tests/test_stand_in_command.py,
+    `test_a_stand_in_whose_daemon_does_not_answer_did_not_run_either`."""
     from cs_image_system.docker_runtime import local_target
     from cs_image_system.engine import mod_tests
     monkeypatch.setattr(local_target, "docker_available", lambda docker="docker": False)

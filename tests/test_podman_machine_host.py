@@ -5,24 +5,23 @@
 """The resolver behind ``just test-podman-desktop-cycle``.
 
 ``scripts/podman-machine-host`` turns ``podman machine`` into the DOCKER_HOST URL of
-Podman Desktop's machine, or into one sentence saying why the leg is skipped. Here
+Podman Desktop's machine, or into one sentence saying why the leg fails. Here
 the ``podman`` binary is a stub that answers from files, so no machine is needed:
 running, stopped, none, two machines (with and without a default), a named machine,
-a machine with no socket, and no binary at all. The leg's recipe and its place in
-``full-test`` are checked against the Justfile text.
+a machine with no socket, and no binary at all. The two Podman recipes are run under
+stand-ins for what they call.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-import pytest
+from harness import tool
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "podman-machine-host"
@@ -104,20 +103,28 @@ def test_no_podman_binary_is_exit_3(tmp_path: Path):
     assert done.returncode == 3 and "no podman binary" in done.stderr
 
 
-def test_the_recipe_skips_loudly_and_full_test_names_the_leg():
-    """The recipe is named by `just --summary`; its printed plan (`just -n`) asks the host
-    script, skips loudly, drives test-podman-cycle through CSIS_PODMAN_HOST and never
-    touches the machine's power state; full-test's legs run it and name it when skipped."""
-    if not shutil.which("just"):
-        pytest.skip("needs just")
+def test_the_podman_recipes_fail_without_a_podman_and_never_change_its_power_state(tmp_path: Path):
+    """Run directly, each Podman recipe fails without its Podman, running no test (D1: an exclusion is
+    `just test-podman without=<name>`'s, tests/test_full_test_legs.py); with Podman Desktop's machine found,
+    the desktop recipe runs test-podman-cycle with CSIS_PODMAN_HOST at it. Stand-ins for `uv` (the host
+    script, pytest) and `just` (the inner recipe) record what runs; the plan never starts or stops a machine."""
+    ran = tmp_path / "ran"
+    for name, body in (("uv", 'echo "uv $*" >> "$RAN"\ncase "$*" in *podman-machine-host*) [ -n "${HOST:-}" ] '
+                              '&& { echo "$HOST"; exit 0; }; echo "no podman machine exists" >&2; exit 4;; esac\n'),
+                       ("just", 'echo "just $CSIS_PODMAN_HOST $*" >> "$RAN"\n')):
+        (tmp_path / name).write_text("#!/bin/sh\n" + body)
+        (tmp_path / name).chmod(0o755)
+    real = tool("just")
+    env = {k: v for k, v in os.environ.items() if k not in ("CSIS_PODMAN_HOST", "CSIS_PODMAN_MACHINE", "HOST")}
+    env.update(PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}", RAN=str(ran))
 
-    def just(*args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(["just", *args], cwd=REPO, capture_output=True, text=True, check=True)
-    assert "test-podman-desktop-cycle" in just("--summary").stdout.split()
-    plan = just("-n", "test-podman-desktop-cycle").stderr
-    assert "scripts/podman-machine-host" in plan and "SKIPPED" in plan
-    assert "CSIS_PODMAN_HOST" in plan and "just test-podman-cycle" in plan   # test-podman-cycle stays the one knob
+    def recipe(*args: str, **extra: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([real, *args], cwd=REPO, capture_output=True, text=True, env={**env, **extra}, timeout=60)
+    assert recipe("test-podman-cycle").returncode == 1 and not ran.exists()
+    assert recipe("test-podman-desktop-cycle").returncode == 1
+    assert [line.split()[-1] for line in ran.read_text().splitlines()] == ["scripts/podman-machine-host"]
+    ran.unlink()
+    assert recipe("test-podman-desktop-cycle", HOST="unix:///podman.sock").returncode == 0
+    assert ran.read_text().splitlines()[-1] == "just unix:///podman.sock test-podman-cycle"
+    plan = recipe("-n", "test-podman-desktop-cycle").stderr
     assert not re.search(r"podman machine (start|stop|init|rm)", plan)       # the leg never changes the machine's power state
-    legs = just("-n", "full-test-legs").stderr
-    assert "just test-podman-desktop-cycle" in legs
-    assert re.search(r"SKIPPED .*test-podman-desktop-cycle", legs)           # the docker-less run names the leg it skipped

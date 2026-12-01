@@ -39,9 +39,9 @@ names are reserved, in lifecycle order:
 |-------------|----------------------------------------------------------------------------------------|
 | `init`      | Toolchain and every workspace package (`uv sync`), the pre-commit hook; idempotent     |
 | `build`     | Every workspace member as sdist + wheel under `dist/`; no tests                        |
-| `test`      | The fast suite, all blocking: ruff, pyright, the unit tests (the golden included)      |
-| `full-test` | `test` plus the quickstart page's run, the docker-backed modification tests and, when the runtime sessions are present, a headless dry `run --all` with `state query --strict`; an absent prerequisite reports SKIPPED |
-| `release`   | `just release <part\|version> [--full]`: probe TestPyPI and the container daemon, say when a full proof is probably needed, then the lighter check (`test` and the [quickstart page](docs/QUICKSTART.md)'s own commands, `test-quickstart`) or, with `--full`, `full-test`, bump every version line and pin, lock, commit, tag `v<version>` and push; the tag's push publishes to TestPyPI, the one index until 1.0 ([docs/OPERATIONS.md](docs/OPERATIONS.md#releasing-until-10)) |
+| `test`      | The acceptance tests, all blocking: ruff, pyright, the unit tests (the golden included), then the core, the kit, the terraform libraries and the docker family each alone |
+| `full-test` | `test`, then the slow legs (`just full-test-legs list` prints them): the quickstart page's run, the docker-backed tests and the modification tests, and a headless dry `run --all` with `state query --strict` over a copy of the reference configuration; a missing prerequisite fails the legs that need it unless excluded by name (`without=<leg or prerequisite>`, and the last line then says `passed WITH EXCLUSIONS`); no leg is skipped |
+| `release`   | `just release <part\|version> [--full]`: probe TestPyPI and the container daemon, say when a full proof is probably needed, then the lighter check (`test` and the [quickstart page](docs/QUICKSTART.md)'s own commands, `test-quickstart`) or, with `--full`, `full-test` with nothing excluded, bump every version line and pin, lock, commit, tag `v<version>` (its message names the gate) and push; the tag's push publishes to TestPyPI, the one index until 1.0; a push after the tag that fails is finished by `just release-finish <version>` ([docs/OPERATIONS.md](docs/OPERATIONS.md#releasing-until-10)) |
 
 `just` alone lists every recipe, the contract first. Nothing is
 uploaded from your local machine: a pushed `v*` tag runs the publish

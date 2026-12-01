@@ -78,7 +78,7 @@ def test_an_sso_session_profile_without_a_refresh_token_is_still_read_literally(
 
 def test_a_refreshable_token_counts_as_present_for_readiness(tmp_path):
     """The reader said 'refreshes itself' and readiness still called it
-    absent, skipping the live legs. Presence must follow
+    absent, failing the live legs. Presence must follow
     the plugin's answer."""
     info = _info(_aws_dir(tmp_path, session=True, refresh=True, minutes=5))
     assert info.present and info.minutes_left(datetime.now(timezone.utc)) is None

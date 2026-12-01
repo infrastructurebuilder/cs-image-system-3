@@ -22,10 +22,17 @@ commit (``just take <version> main``), on ``main``.
 
 Every run is waited on until it completes or ``--timeout`` minutes pass
 (sixty by default; the runs take twenty to thirty), asked every
-``--interval`` seconds. A look ``gh`` does not answer (a network timeout, a
+``--interval`` seconds. The run judged is the newest of its workflow on its
+branch or tag for the commit, pushed or dispatched. A run not found is settled
+as never started five minutes after another run of the release in its
+repository started (its ``createdAt``; when it carries none, when the watch
+first saw it), at the timeout when none did, said at once, as its one line,
+with the command that starts it (``gh workflow run <file> --ref <ref>``, with
+``-f mode=record`` for the configuration's ``main``, whose dispatch is
+otherwise dry); it is still looked for while the others run. A look ``gh`` does not answer (a network timeout, a
 binary being replaced) is no news: one line says so, and the next interval
 looks again; only when no look is answered until the timeout does the watch
-end on the reason. Then one line each: passed, failed (its conclusion),
+end on the reason. Then one line each for the rest: passed, failed (its conclusion),
 never started (no run of that workflow on that branch for the commit), or
 still running. A green job is not proof that its steps ran, so two runs are
 read further when green: the tag's Publish run, for which TestPyPI (every
@@ -33,7 +40,8 @@ release goes there, and only there, until 1.0) must list ``cs-image-system
 <version>`` (scripts/index-knows) for every release and, for a final version
 (a ``.dev`` release pushes none), every template repository
 (scripts/starter-tree --list) must hold the tag ``v<version>`` (``git
-ls-remote --tags``, as ``just publish-starters`` asks);
+ls-remote --tags`` at ``$STARTER_REMOTE_BASE``, ``https://github.com/`` by
+default, as ``just publish-starters`` asks);
 and the configuration's ``main``, whose ``perform`` job's log must carry the
 guard's verdict (its ``runtime-unchanged:`` lines, none CHANGED, or the line
 that no runtime is guarded) and whose bake plan (``bake plan: <key>: bake:
@@ -69,6 +77,7 @@ import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import NoReturn
 
@@ -90,7 +99,12 @@ GUARD_NONE = "no runtime is guarded"
 BAKE = re.compile(r"bake plan: (\S+): bake: ")
 #: the exit code ``run`` gives a command that could not be started (no such file), as a shell does
 NOT_RUN = 127
-JSON_FIELDS = "databaseId,workflowName,headBranch,event,status,conclusion,url"
+#: the events whose runs count as the expected run; the workflow file each name is started by
+EVENTS = ("push", "workflow_dispatch")
+FILES = {CI: "ci.yml", FROM_SCRATCH: "ci-from-scratch.yml", PUBLISH: "publish.yml"}
+#: a run not found is settled this long after another run of the release in its repository started
+SETTLE_MINUTES = 5
+JSON_FIELDS = "databaseId,workflowName,headBranch,event,status,conclusion,url,createdAt"
 #: the local check that gh holds a token (it prints the token: never said), and the error of a gh too old
 #: for the flag
 TOKEN_ASK = ("auth", "token", "--no-refresh")
@@ -103,7 +117,7 @@ NOT_LOGGED_IN = ("gh auth login", "not logged in", "no oauth token")
 #: each verdict, after "release-watch: <label>: "
 PASSED = "passed ({url})"
 FAILED = "FAILED -- {conclusion} ({url})"
-NEVER = "NEVER STARTED -- no run of {workflow} on {branch} for {commit} within {minutes} minutes"
+NEVER = "NEVER STARTED -- no run of {workflow} on {branch} for {commit} within {minutes} minutes; start it: {remedy}"
 RUNNING = "STILL RUNNING after {minutes} minutes ({url})"
 INDEX_HOLDS = "{index} lists {project} {version}"
 INDEX_LACKS = "BUT {index} does not list {project} {version} (scripts/index-knows, above)"
@@ -199,6 +213,7 @@ class Expected:
     branch: str
     kind: str = ""                      #: "publish" or "config-main": the runs read beyond their colour
     found: dict = field(default_factory=dict)
+    settled: bool = False               #: not found five minutes after a sibling: never started
 
 
 def bake_keys(log: str) -> list[str]:
@@ -237,7 +252,7 @@ class Watch:
     run: Run = run
     gh: str = field(default_factory=gh_binary)
     sleep: Callable[[float], None] = time.sleep
-    clock: Callable[[], float] = time.monotonic
+    clock: Callable[[], float] = time.time          #: seconds since the epoch, as a run's ``createdAt``
     say: Callable[[str], None] = print
     timeout_minutes: int = 60
     interval: float = 30.0
@@ -352,7 +367,8 @@ class Watch:
     # --- the wait
 
     def poll(self, pending: list[Expected]) -> None:
-        """One look at every commit still pending: each run found takes the newest of its workflow on its branch."""
+        """One look at every commit still pending: each run found takes the newest of its workflow on its
+        branch, pushed or dispatched."""
         listed: dict[tuple[Path, str], list[dict]] = {}
         for exp in pending:
             key = (exp.cwd, exp.commit)
@@ -361,27 +377,46 @@ class Watch:
                                       "--json", JSON_FIELDS)
                 listed[key] = [r for r in answer if isinstance(r, dict)] if isinstance(answer, list) else []
             mine = [r for r in listed[key] if r.get("workflowName") == exp.workflow
-                    and r.get("headBranch") == exp.branch]
-            pushed = [r for r in mine if r.get("event") == "push"] or mine
-            if pushed:
-                exp.found = max(pushed, key=lambda r: int(r.get("databaseId") or 0))
+                    and r.get("headBranch") == exp.branch and r.get("event") in EVENTS]
+            if mine:
+                exp.found = max(mine, key=lambda r: int(r.get("databaseId") or 0))
+
+    def settle(self, runs: list[Expected], seen: dict[Path, float]) -> None:
+        """After an answered look: a run not found five minutes after another run of the release in its
+        repository started (its ``createdAt``, else when first seen) never started, said at once. The
+        repository, not the commit: the release's ``after release`` commit puts main's and develop's runs
+        on another commit than the tag's."""
+        now = self.clock()
+        for exp in runs:
+            if exp.found:
+                try:
+                    started = min(now, datetime.fromisoformat(str(exp.found["createdAt"])).timestamp())
+                except (KeyError, ValueError):
+                    started = now
+                seen[exp.cwd] = min(seen.get(exp.cwd, started), started)
+        for exp in runs:
+            since = seen.get(exp.cwd)
+            if not exp.found and not exp.settled and since is not None and now - since >= SETTLE_MINUTES * 60:
+                exp.settled = True
+                self.say(f"release-watch: {exp.label}: {self.verdict(exp)[1]}")
 
     def wait(self, runs: list[Expected]) -> None:
         """Look every interval until every run completed or the timeout passed. A look ``gh`` does not
         answer is no news; when none was answered by the timeout, the reason ends the watch."""
         deadline = self.clock() + self.timeout_minutes * 60
-        answered = False
+        answered, seen = False, {}
+
+        def done() -> bool:
+            return all(e.found.get("status") == "completed" or (e.settled and not e.found) for e in runs)
         while True:
-            pending = [e for e in runs if e.found.get("status") != "completed"]
-            if not pending:
-                return
             failed = ""
             try:
-                self.poll(pending)
+                self.poll([e for e in runs if e.found.get("status") != "completed"])
                 answered = True
+                self.settle(runs, seen)
             except Unanswered as e:
                 failed = e.reason
-            if all(e.found.get("status") == "completed" for e in runs):
+            if done():
                 return
             if self.clock() >= deadline:
                 if not answered:
@@ -411,8 +446,9 @@ class Watch:
         repos = [line.split()[1] for line in listed.out.splitlines() if len(line.split()) == 2]
         if listed.rc != 0 or not repos:
             return False, TEMPLATES_UNLISTED
+        base = os.environ.get("STARTER_REMOTE_BASE") or "https://github.com/"     # as `just publish-starters`
         for repo in repos:
-            held = self.run(["git", "ls-remote", "--tags", f"https://github.com/{repo}.git",
+            held = self.run(["git", "ls-remote", "--tags", f"{base}{repo}.git",
                              f"refs/tags/v{self.version}"], cwd=self.root)
             if held.rc != 0 or not held.out.strip():
                 return False, TEMPLATE_LACKS.format(repo=repo, version=self.version)
@@ -439,8 +475,12 @@ class Watch:
     def verdict(self, exp: Expected) -> tuple[bool, str]:
         found, minutes = exp.found, self.timeout_minutes
         if not found:
+            remedy = f"gh workflow run {FILES[exp.workflow]} --ref {exp.branch}"
+            if exp.kind == "config-main":       # its dispatch is dry unless asked to record (the `mode` input)
+                remedy += " -f mode=record"
             return False, NEVER.format(workflow=exp.workflow, branch=exp.branch, commit=exp.commit[:7],
-                                       minutes=minutes)
+                                       minutes=SETTLE_MINUTES if exp.settled else minutes,
+                                       remedy=remedy if exp.cwd == self.root else f"cd {exp.cwd} && {remedy}")
         url = found.get("url", "")
         if found.get("status") != "completed":
             return False, RUNNING.format(minutes=minutes, url=url)
@@ -474,7 +514,8 @@ class Watch:
             ok, text = self.verdict(exp)
             bad += not ok
             main_passed = main_passed or (ok and exp.kind == "config-main")
-            self.say(f"release-watch: {exp.label}: {text}")
+            if not (exp.settled and not exp.found):         # a run settled as never started was said then
+                self.say(f"release-watch: {exp.label}: {text}")
         if main_passed:
             self.say(f"release-watch: {self.develop_closing()}")
         total = len(runs) + (0 if config else 1)

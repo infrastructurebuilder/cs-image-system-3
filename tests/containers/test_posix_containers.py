@@ -5,16 +5,14 @@
 """The posix accounts script on real systems -- AlmaLinux 10
 (the AWS chain's family) and Debian 12 -- under docker.
 
-Runs only from `just test-posix-accounts` (a leg of `just full-test`), which
-sets CSIS_CONTAINER_TESTS=1; under `just test` every test here is skipped,
-and so is every test when docker is not there. Each test is one throwaway
+A leg of `just full-test` (`just test-posix-accounts`). Run by path from its leg's recipe under the strict session (tests/containers is not in the default
+collection), so a test that skips, for want of docker among others, fails the leg. Each test is one throwaway
 container: the scenario's setup, then the script, then what the test reads
 back. The script is the plugin's own (`accounts.accounts_script`), the text
 a machine receives.
 """
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 
@@ -35,11 +33,7 @@ def _docker_answers() -> bool:
     return subprocess.run([DOCKER, "info"], capture_output=True, timeout=30).returncode == 0
 
 
-_WANTED = os.environ.get("CSIS_CONTAINER_TESTS") == "1"
-pytestmark = [
-    pytest.mark.skipif(not _WANTED, reason="container leg: run by `just test-posix-accounts` (a leg of `just full-test`)"),
-    pytest.mark.skipif(_WANTED and not _docker_answers(), reason="docker is not answering (is its daemon running?)"),
-]
+pytestmark = pytest.mark.skipif(not _docker_answers(), reason="docker is not answering (is its daemon running?)")
 
 KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITangoTangoTangoTangoTangoTangoTangoTango taylor_tango@example.invalid"
 

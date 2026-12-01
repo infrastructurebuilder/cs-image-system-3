@@ -114,6 +114,13 @@ included, name the local annotated tags origin lacks as staying behind,
 so the operator sees them before the cut. A checkout of this repository
 from 0.1.11 on carries both.
 
+**Since specification 003 (2026-12-01).** The watch no longer waits its
+hour for a run that is not there: it says `NEVER STARTED` five minutes
+after another of the release's runs in the same repository started,
+once, with the command that starts the missing run (`gh workflow run
+ci.yml --ref v<version>`, or `publish.yml`, which now takes a manual
+start on a `v*` tag), and judges the newest run, pushed or dispatched.
+
 **Date.** 2026-11-16.
 
 **Where it was told.** [DAILY_DRIVER.md](DAILY_DRIVER.md) section 6 (the
@@ -1140,6 +1147,13 @@ that lapses mid-run is environmental: `aws sso login --profile <p>`, then
 `just full-test-legs`. `full-test: passed` above `SKIPPED the
 credential-gated legs` is not a pass.
 
+**Since specification 003 (2026-12-01).** No leg skips and passes: a
+missing session fails every leg that needs the reference configuration,
+naming the session, and the run ends `full-test: FAILED`; a run that
+leaves the reference out on purpose (`without=reference`) ends `passed
+WITH EXCLUSIONS`, naming what it left out, and a release accepts no
+exclusion.
+
 **Date.** 2026-09-21.
 
 **Where it was told.** [DAILY_DRIVER.md](DAILY_DRIVER.md) section 6 (the
@@ -1399,6 +1413,12 @@ never proof its steps ran.
 credential that exists with no value is a failure, not an absence`) and
 exits 2. The `live` or `perform` job green with `SKIPPED` in its summary
 is not a pass either: set the secrets the workflow names.
+
+**Since specification 003 (2026-12-01).** This repository's own `live`
+jobs (CI and CI from scratch) no longer pass with `SKIPPED`: a missing
+or empty `AWS_ROLE_ARN` fails the job, naming it, and in a fork the job
+does not run. A configuration repository's workflow, from its starter,
+still gates as above.
 
 **Date.** 2026-09-16 (the okta-opa README's date; the system README
 says 2026-09-17).
