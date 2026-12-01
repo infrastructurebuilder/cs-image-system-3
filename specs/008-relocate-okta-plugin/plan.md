@@ -24,7 +24,11 @@ It follows spec 005 and runs before spec 007's phase 3 (research R2).
 **Language/Version**: Python 3.13
 
 **Primary Dependencies**: as spec 005; for the instance suite there, the
-AWS family from PyPI (`>=0.1.11,<0.3`)
+AWS family from TestPyPI (`>=0.1.13.dev1,<0.3`; the manifest's TestPyPI
+source names it, and every release after 0.1.12 is there alone,
+specification 013, so the floor is a `.dev` one that admits them;
+corrected 2026-12-01, it said PyPI and `>=0.1.11`, the floor T061
+raised)
 
 **Storage**: N/A
 
