@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """Pins the run-scoped TerraformCollector: registration, conflicts, generation."""
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -316,3 +317,25 @@ def test_a_registration_without_a_kind_cannot_render(col):
     col.set_backend("ws", "x")
     with pytest.raises(BackendWithoutKind, match="without a kind"):
         col.state_locations()
+
+
+def test_the_backend_label_and_a_consumers_backend_are_the_kinds_type_and_the_record_keeps_the_registered_word(
+        col, monkeypatch):
+    """Specification 009, research R9: where two plugins share a bare word a
+    registration's `type` is qualified (`twin/local`); what OpenTofu reads,
+    a root's backend label and a consumer's remote-state `backend`, is the
+    kind's own type (`local`), while the backend file's comment and the
+    state-location record keep the registered word."""
+    from cs_image_system.local_state_plugin.local_state_models import LOCAL_KIND
+    monkeypatch.setattr(col, "backends_enabled", lambda: True)
+    col.register_backend(BackendRegistration(name="local-dev", type="twin/local", kind=LOCAL_KIND,
+                                             is_default=True, settings={"path": "state"}))
+    col.set_backend("producer", "local-dev")
+    col.set_backend("consumer", "local-dev")
+    col.reference_remote_state("consumer", producer_workspace="producer")
+    labels = re.findall(r'backend "([^"]+)"', "\n".join(col.generate_terraform_block("producer")))
+    assert labels == [LOCAL_KIND.type]
+    assert re.findall(r'backend\s*=\s*"([^"]+)"', "\n".join(col.generate_remote_state_datasources("consumer"))) \
+        == [LOCAL_KIND.type]
+    assert "twin/local" in "\n".join(col.generate_backend_config("producer"))
+    assert (col.backend_record("producer") or {})["type"] == "twin/local"

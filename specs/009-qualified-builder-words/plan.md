@@ -36,7 +36,12 @@ The approach, decided in [research.md](research.md):
    (R6, R7). Every reader after the load, in the core and in every
    plugin, then reads that word; no provider plugin changes.
 2. The loader finds a model's builder class by the model class's own
-   registration key (R8).
+   registration key (R8). *(Note, 2026-11-30, as built: by
+   `reg.builders[model class]`, the plugin's own `builders_for_models`
+   pairing, which is exact and reads no word; it replaced spec 006's
+   fallback. A plugin that paired a model and builder only through its
+   services would now be refused at the load; none of this
+   repository's plugins does. R8's note.)*
 3. The Terraform collector labels a backend, and a consumer's
    remote-state `backend`, with the backend kind's own type, OpenTofu's
    word (R9).
@@ -118,14 +123,14 @@ method of spec 004's T002: lines of `*.py` under `packages/*/src` and `src`; tra
 `*.py` under `tests` and `packages/*/tests`, fixtures left out; tests as
 `just test-one --collect-only -q` counts them.
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Workspace packages | 19 | 19 | none added or removed by this work (specs 007 and 008 remove theirs) |
-| Source lines | 54,249 | +10 to +30 | the registered word found at dispatch (about 8, replacing the namespace-keeping rewrite and the dead alias branch); the builder lookup by key (about 2); the label from the kind (about 6); the bootstrap matcher (about 4, reusing spec 006's) |
-| Test lines | 46,069 | +170 to +260 | the story 3 twin plugin and its whole runs in both orders (about 90); the per-kind converter cases (about 25); the real `tofu init` (about 20); the rewrite extended to builder collections (about 20); the qualified core fixture case (about 20); the collector and bootstrap cases (about 25) |
-| Tests | 2,610 | +7 to +11 | one or more per scenario of stories 1 to 3 and per edge case with behaviour |
-| Contract protocol members | 0 | 0 | the contract does not change |
-| Golden files | 117 shared, 32 core | 117, 32 | nothing moves |
+| Measure | Today | Expected | Actual | Reason for any growth |
+| --- | --- | --- | --- | --- |
+| Workspace packages | 18 | 18 | 18 | none added or removed by this work (spec 008 removed its plugin before it; 007 will remove the AWS family) |
+| Source lines | 51,396 | +10 to +30 | 51,405 (+9) | the registered word found at dispatch (about 8, replacing the namespace-keeping rewrite and the dead alias branch); the builder lookup by key (about 2); the label from the kind (about 6); the bootstrap matcher (about 4, reusing spec 006's). *One under the range*: the builder lookup by the model class (`reg.builders`) also removed spec 006's fallback, and the two unused imports went with the rewrite |
+| Test lines | 46,464 | +170 to +260 | 46,960 (+496) | the story 3 twin plugin and its whole runs in both orders (about 90); the per-kind converter cases (about 25); the real `tofu init` (about 20); the rewrite extended to builder collections (about 20); the qualified core fixture case (about 20); the collector and bootstrap cases (about 25). *Over the range*: story 3 runs each qualified word in both discovery orders against the bare emission file for file, the fingerprint case compares a whole run, and the core fixture case qualifies every builder collection; the first convergence run added the real `tofu init` in the core's isolated run and the label rule in the Terraform library's own suite (about 160) |
+| Tests | 2,626 | +7 to +11 | 2,653 (+27) | one or more per scenario of stories 1 to 3 and per edge case with behaviour. *Over the range*: the per-kind case is parametrized over the eight builder collections, and story 3 over two words and two discovery orders, with the bare word's refusal in both orders; the convergence run added 7 (two `tofu init` words, five label cases) |
+| Contract protocol members | 0 | 0 | 0 | the contract does not change |
+| Golden files | 101 shared, 32 core | 101, 32 | unchanged | nothing moves |
 
 ### Statements this change makes false (Principle X)
 
@@ -282,7 +287,9 @@ record of what was done and its evidence:
 - R7: the word is read once, at the load, in the converter's dispatch,
   not mended reader by reader and not stripped in the plugins.
 - R8: the loader finds a model's builder class by the model class's own
-  registration key.
+  registration key. *(Note, 2026-11-30, as built: by
+  `reg.builders[model class]`, the plugin's `builders_for_models`
+  pairing; see R8's note.)*
 - R9: a backend's OpenTofu label and a consumer's remote-state
   `backend` come from the backend kind's `type`; the record and the
   backend file's comment keep the registered word.

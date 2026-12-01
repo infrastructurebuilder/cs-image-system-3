@@ -52,8 +52,16 @@ ITEM_TYPE: dict[str, VCT] = {
     "groups": VCT.GROUP_BUILDER_MODEL, "users": VCT.USER_BUILDER_MODEL,
     "modifications": VCT.MOD_BUILDER_MODEL,
 }
-#: a declaration whose ``type`` is its class's word, written ``<namespace>/<word>`` (specification 006)
-CLASS_TYPE = ("runtime_builders",)
+#: a declaration whose ``type`` is its class's word, written ``<namespace>/<word>``: the runtimes
+#: (specification 006) and every other builder collection (specification 009), with the
+#: classification each word names
+CLASS_TYPE: dict[str, VCT | None] = {
+    "runtime_builders": None,
+    "state_backends": VCT.STATE_BACKEND_MODEL, "os_builders": VCT.OS_BUILDER_MODEL,
+    "storage_builders": VCT.STORAGE_BUILDER_MODEL, "instance_builders": VCT.INSTANCE_BUILDER_MODEL,
+    "image_builders": VCT.IMAGE_BUILDER_MODEL, "group_builders": VCT.GROUP_BUILDER_MODEL,
+    "user_builders": VCT.USER_BUILDER_MODEL, "mod_builders": VCT.MOD_BUILDER_MODEL,
+}
 #: not read by a load: output, records, overlays a test applies, playbooks, and the
 #: base-image declarations (the loader reads that kind in no flow today)
 NOT_A_TREE = ("generated", "meta-state", "overlays", "playbooks", "base_images")
@@ -70,11 +78,12 @@ def _qualified(reg: Any, targets: tuple[VCT, ...], word: Any) -> str | None:
     return None
 
 
-def _qualified_class(reg: Any, word: Any) -> str | None:
-    """A runtime's class word in its plugin's qualified form, from the registry that lists it."""
+def _qualified_class(reg: Any, word: Any, vct: VCT | None = None) -> str | None:
+    """A builder's class word in its plugin's qualified form, from the registry that lists it:
+    a runtime's among the runtime classes, any other's under its collection's classification."""
     if not isinstance(word, str) or "/" in word:
         return None
-    cls = reg.runtime_builder_classes().get(word)
+    cls = reg.runtime_builder_classes().get(word) if vct is None else reg.get_model(vct, word)
     return f"{reg.namespace_of_class(cls)}/{word}" if cls is not None else None
 
 
@@ -87,7 +96,7 @@ def _rewrite(reg: Any, node: Any, collection: str | None, written: set[str]) -> 
         return
     for key, val in list(node.items()):
         if key == "type" and collection in CLASS_TYPE:
-            qualified = _qualified_class(reg, val)
+            qualified = _qualified_class(reg, val, CLASS_TYPE[collection])
             if qualified:
                 node[key] = qualified
                 written.add(f"{collection}.{key}")
@@ -160,7 +169,9 @@ def test_the_rewrite_reaches_every_kind_of_reference(emissions):
     assert written == {"admins", "default_image_builder", "group", "groups", "image", "image_builder",
                        "members", "runtime", "source_image", "state_configuration",
                        "groups.type", "images.type", "instances.type",
-                       "modifications.type", "storages.type", "users.type", "runtime_builders.type"}
+                       "modifications.type", "storages.type", "users.type", "runtime_builders.type",
+                       "state_backends.type", "os_builders.type", "storage_builders.type", "instance_builders.type",
+                       "image_builders.type", "group_builders.type", "user_builders.type", "mod_builders.type"}
 
 
 def test_a_qualified_tree_emits_what_the_bare_tree_emits(emissions):

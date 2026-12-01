@@ -15,9 +15,23 @@ after the load sees, and where each word lands. The terms extend
 | **Written word** | the `type:` a builder entry carries, as the tree wrote it | `s3` or `tf-s3-state/s3` | the configuration file only, after this change |
 | **Bare word** | the class's own name, `csis_name()` | `s3` | the class; the name part of every key it is registered under |
 | **Namespace** | what qualifies the class's words: from its distribution, or its metadata | `tf-s3-state`, `local-state`, `default-os` | `Registry.namespace_of_class(cls)` |
-| **Registered word** | the word the registry lists the class by under its classification: the bare word while the class is the one that answers to it, else `<namespace>/<bare word>` | `s3`; `local-state/local` and `twin/local` for two classes of `local` | a key of `Registry.models_under(vct)`; after this change, the model's `type_` (`get_type()`), and so the builder's |
-| **Own key** | the class's own registration key, read directly | `tf-s3-state/s3` | `<namespace_of_class(cls)>/<csis_name>` |
+| **Registered word** | the word the registry lists the class by under its classification: the bare word while the class is the one that answers to it, else `<namespace>/<bare word>` (*2026-11-30*: which namespace, the note below the table) | `s3`; `local-state/local` and `twin/local` for two classes of `local` | a key of `Registry.models_under(vct)`; after this change, the model's `type_` (`get_type()`), and so the builder's |
+| **Own key** | the class's own registration key, read directly | `tf-s3-state/s3` | `<namespace_of_class(cls)>/<csis_name>` (*2026-11-30*: the loader does not read it; it finds a builder by `reg.builders[model class]`, step 4's note) |
 | **Tool word** | the word an external tool reads for the class | OpenTofu's backend type `s3` | a state backend's kind: `BackendKindProtocol.type` |
+
+*Note, 2026-11-30, as built (T043):* the converter takes the registered
+word as the first word, in sort order, that `models_under(vct)` lists
+the class by. For a class one plugin carries, or several carry while no
+other class shares its bare word, that is the one word above. For a
+class several plugins carry beside a different class of the same bare
+word, the class is listed by each of its qualified words, and the one
+taken is the smallest whole qualified word. That is not always
+`<namespace_of_class(cls)>/<bare word>`, which takes the smallest
+namespace: where the namespaces are prefix-related the two differ
+(namespaces `aa` and `aa-b` carrying one class of `x`: the smallest
+namespace is `aa`, the smallest word `aa-b/x`, since `-` sorts before
+`/`). Either word names the class, and neither depends on the load
+order.
 
 The registered word always resolves to its class, by construction of
 `models_under`, in a tree and in any later lookup. With one class per
@@ -43,6 +57,14 @@ model classification; the runtime's only by D1's other answer):
 Steps 2 and 3 replace today's "keep a written namespace" rewrite; step
 4 replaces the lookup by the bare `csis_name`.
 
+*Note, 2026-11-30, as built (T007):* step 4 reads
+`reg.builders[model class]`, the map the plugin's
+`builders_for_models` fills, not the model class's own key: the
+plugin's own pairing, exact and reading no word. It replaced spec 006's
+fallback. A plugin that paired a model and builder only through its
+services would now be refused at the load; none of this repository's
+plugins does ([research.md](research.md) R8's note gives the scope).
+
 ## Where each word lands, before and after
 
 | Reader | Reads | Before | After |
@@ -53,7 +75,7 @@ Steps 2 and 3 replace today's "keep a written namespace" rewrite; step
 | The OS builder's update comment in the Packer build | `get_type()` | written | registered |
 | `meta-state/storage.yaml`'s `plugin` | the storage builder's `get_type()` | written | registered |
 | `meta-state/identity.yaml`'s `user_builders` | each user builder's `get_type()` | written | registered |
-| The loader's builder class for a model | the model class | its bare `csis_name` (ambiguous in story 3) | its own key |
+| The loader's builder class for a model | the model class | its bare `csis_name` (ambiguous in story 3) | its own key (*2026-11-30*, as built: `reg.builders[model class]`, the plugin's `builders_for_models` pairing) |
 | The class of a builder's deferred items (`mod_builder_item_model` in the shared fixture) | the builder's `get_type()` | written | registered |
 | The fingerprint, lineage | modification items' builder instance names | unchanged | unchanged |
 | A message after the load | `get_type()` | written | registered |

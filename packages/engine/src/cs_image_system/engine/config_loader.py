@@ -990,13 +990,10 @@ def process_and_register_builders(
         builder_models[name] = model
 
         model_type = type(model)
-        model_name_type = model_type.csis_name()
-        try:
-            bc: type[BuilderBase] = reg.get_builder_for_model(model_name_type, classification) # type: ignore
-        except registry.AmbiguousTypeError:
-            # two plugins register the bare word: the model's class names its builder by its own namespace
-            bc = reg.get_builder_for_model(  # type: ignore
-                f"{reg.namespace_of_class(model_type)}{registry.NAMESPACE_SEPARATOR}{model_name_type}", classification)
+        # the builder class the model's own plugin pairs with the model class
+        # (specification 009, research R8): found by the class, never by a word,
+        # so two plugins that register one bare word each get their own
+        bc: type[BuilderBase] = reg.builders.get(model_type)  # type: ignore
         assert (
             bc is not None
         ), f"No builder class registered for model class {model.__class__}"

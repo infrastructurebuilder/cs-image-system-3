@@ -342,11 +342,15 @@ bare word the lookup raises `AmbiguousTypeError`, which names every
 qualified form (`type 'x' is ambiguous under instance_builder_model: 2
 plugins register it; write one of one/x, two/x`), and `validate` prints
 it as one configuration error. A word nobody registered is `None`, as
-before. What a tree wrote is what is recorded: the converter
-canonicalises an alias to the class's `csis_name` but never rewrites a
-bare word to its qualified form (the mod fingerprint hashes the type word,
-so the golden and every emission are unchanged) nor a qualified one to
-the bare word, and the registry answers either.
+before. What a run emits and records holds a builder's **registered
+word**, whatever form the tree wrote: the converter reads the entry's
+`type` as the word `models_under` lists its class by, the bare word
+while one class answers to it and `<namespace>/<word>` where different
+classes do (specification 009). So a tree that writes
+`tf-s3-state/s3` emits and records what a tree writing `s3` does, and
+the written word stays in the configuration file. A runtime keeps its
+written word: the image-source catalog resolves it where it reads it
+(specification 006).
 
 **Instances.** A word a tree writes for an instance (a foreign key, a
 `type:` that names a builder) is read against `instances` under one

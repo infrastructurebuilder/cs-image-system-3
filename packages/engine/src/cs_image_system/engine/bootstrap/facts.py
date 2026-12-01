@@ -221,7 +221,7 @@ def runtime_of_type(facts: Facts, kind: str) -> dict[str, Any] | None:
 
 def default_state_backend(facts: Facts, kind: str) -> dict[str, Any] | None:
     """The tree's declared state backend of a type: the default, else the first."""
-    mine = [b for b in facts.state_backends if str(b.get("type", "")).lower() == kind]
+    mine = [b for b in facts.state_backends if kind.lower() in _type_words(b.get("type"))]
     return next((b for b in mine if b.get("is_default")), mine[0] if mine else None)
 
 
@@ -229,7 +229,7 @@ def other_state_backends(facts: Facts, kind: str) -> list[dict[str, Any]]:
     """The tree's OTHER declared backends of a type: every one but the
     default, in declaration order."""
     default = default_state_backend(facts, kind)
-    return [b for b in facts.state_backends if str(b.get("type", "")).lower() == kind and b is not default]
+    return [b for b in facts.state_backends if kind.lower() in _type_words(b.get("type")) and b is not default]
 
 
 def bound_backend_names(facts: Facts) -> set[str]:

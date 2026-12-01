@@ -30,8 +30,13 @@ Python `3.13`).
 |---|---|---|---|
 | `s3` | `TofuS3StateBuilderModel` | `TofuS3StateBuilder` | `STATE_BACKEND_MODEL`, `STATE_BACKEND` |
 
-A backend entry selects this plugin with `type: s3`. The same value is the
-terraform backend type written into the consumers' `backend "s3" {}` block.
+A backend entry selects this plugin with `type: s3`. The terraform
+backend type written into the consumers' `backend "s3" {}` block and
+their remote-state `backend = "s3"` is not read from the entry: it is
+the backend kind's own `type` (`S3_KIND`), the same word as the entry's
+while this plugin is the one that registers `s3`. Where another
+plugin's class registers `s3` too, the entry writes `tf-s3-state/s3`
+and the label is still `s3`.
 An entry's `name:` (`s3-east2` in the fixture) is what a consumer's
 `state_configuration:` field names; `default` (the field's default) resolves
 to the entry with `is_default: true`. The entry's `aliases:` are names it
@@ -164,7 +169,10 @@ A backend type is a model plus one kind; the next one is a day's work:
    the collector, so the model imports `BackendRegistration` and
    `StateLocation` from the contract (`cs_image_system.contract.state`)
    and nothing from hashicorp-utils.
-2. A kind with three methods: `location(settings, workspace)` returning a
+2. A kind with a `type` and three methods. `type` is OpenTofu's word
+   for the backend: the collector writes it as the root's `backend`
+   label and a consumer's remote-state `backend`, whatever word the
+   entry wrote. The methods: `location(settings, workspace)` returning a
    `StateLocation` (`<type>://<container>/<key>`, the key normalised; for an
    object store `StateLocation.of(type, bucket, prefix, workspace)`),
    `backend_settings(settings, workspace)` (the `.tfbackend.hcl` keys, in
@@ -474,7 +482,7 @@ and nothing else ever looks at it -- a typo in such a field is refused
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `name` | str | required | The backend's name; what `state_configuration:` names. Trimmed, lowercased, spaces and `:` to `_`; `/` and `\` refused; `default`, `self`, `none`, `""` and null refused. Read by the collector (registration key), the `.tfbackend.hcl` header comment and the location record. |
-| `type` | str | required | `s3`. Read by the loader (selects this model) and written as the terraform backend type in `backend "s3" {}` and every remote-state `backend = "s3"`. |
+| `type` | str | required | `s3` (`tf-s3-state/s3` where another plugin's class registers `s3` too). Selects this model at load. The terraform backend type in `backend "s3" {}` and every remote-state `backend = "s3"` is not read from it: it is the backend kind's own `type` (`S3_KIND`). |
 | `description` | str or null | null | Accepted, not read. |
 | `aliases` | list[str] | `[]` | Extra names the backend answers to: `state_configuration: <alias>` binds to it. An alias equal to another entry's name or alias is refused at load. |
 | `is_default` | bool | `false` | The entry `state_configuration: default` (and an omitted value, when the runtime names nothing) resolves to. At most one per class; a second is refused at load. Read by the collector's `resolve_backend`. |

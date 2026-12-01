@@ -113,6 +113,10 @@ says; it is the same promise broken, and it reaches FR-008 (R11): the
 Google Cloud family's test of qualified words writes its storage and
 state words qualified too.
 
+*Note, 2026-11-30 (specification 009):* that fix touched no state
+plugin: the converter records each class's registered word and the
+collector labels a backend by its kind's type.
+
 **YOUR DECISION D1**: the class words of state backends, OS builders
 and storage builders. **Default: a specification of its own**, written
 next, and this one stays on the runtime word as the spec says. Its fix
