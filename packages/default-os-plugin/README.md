@@ -190,11 +190,48 @@ family overrides it. The apt and dnf families override
 - `commands_for_policy(policy)`: `apt-get update`; `apt-mark hold` for every `exclude`; `security` upgrades only packages whose candidate comes from a `security` suite (via a simulated `dist-upgrade` piped through `awk`), plus `--only-upgrade` of any named `packages`; `packages` upgrades only the named ones; `full` runs `upgrade`, `full-upgrade`, `autoremove` and `autoclean`, one `sudo` line each; every `pin` is installed as `package=version` with `--allow-downgrades` and held; the excludes are unheld at the end. Every `apt-get` command it emits carries `-o DPkg::Lock::Timeout=600`, so a bake waits up to ten minutes for a concurrent `unattended-upgrades` on a freshly booted machine instead of failing on the lock.
 
 `DebianOsBuilderModel` (`type: debian`) and `UbuntuOsBuilderModel`
-(`type: ubuntu`) extend it and add nothing but their name. They do not
-support subscription management or dnf-style version locks.
-`DebianOsBuilderModel` is keyword-only (`kw_only`) like every other family
-model, and the `ubuntu` registration in `main.py` lists the model before
-the builder like the others.
+(`type: ubuntu`) extend it and add no fields. Ubuntu adds nothing but
+its name. Debian adds one answer, for a version Debian has retired (next
+paragraphs). They do not support subscription management or dnf-style
+version locks. `DebianOsBuilderModel` is keyword-only (`kw_only`) like
+every other family model, and the `ubuntu` registration in `main.py`
+lists the model before the builder like the others.
+
+**A retired Debian version.** When Debian retires a release, its
+packages move from `deb.debian.org` and `security.debian.org` to
+`archive.debian.org`, and a target that still names the regular hosts
+fails at its first install. `DebianOsBuilderModel.package_sources_commands()`
+answers that hook (declared on the contract's `OsBuilderModelProtocol`;
+the kit's `OsBuilderModel` answers `[]`, and so does every other type
+here, Ubuntu included). For a `family_version` whose major is in the
+record of retired versions,
+[data/debian-retired.yml](src/cs_image_system/default_os_plugin/data/debian-retired.yml)
+(the versions it holds, and what each row holds, are in the file
+itself), it answers three lines,
+each safe to run again: `/etc/apt/sources.list` written whole with the
+archive's main, updates (when the row has one) and security suites; every
+`/etc/apt/sources.list.d/` file that names a regular Debian host renamed
+aside to `<file>.csis-retired`; and
+`/etc/apt/apt.conf.d/99csis-archive` accepting the archive's expired
+release dates (`Acquire::Check-Valid-Until "false"`). For any other
+version it answers `[]`. The record is the one place that says which
+versions are retired, and it is read once per process; a row without a
+`codename` or a `security` suite is a `ValueError` at that read. A
+version whose archive apt refuses with its own image's keys is left out
+of it (the file's header names it, and why). Retiring a version is one
+row added there; no document lists the versions.
+
+The first answer for a retired version in a process logs one INFO line,
+`Debian <version> (<codename>) is retired: its packages come from
+archive.debian.org and receive no further security fixes`; it is never a
+refusal, since keeping an image on a retired version is the
+configuration's choice. The callers are elsewhere: the packer plugin puts
+the lines in every bake's settle step, base and instance image alike,
+from the image's chain root, after the wait for the machine's own first
+boot and before the runtime's settle commands and every later package
+command, and the engine's modification tests
+run them in the stand-in container before the preparation for ansible
+([CONFIGURATION 5.6](../../docs/CONFIGURATION.md#56-a-retired-debian-version)).
 
 ### `DnfOsBuilderModel` (not registered) and the `rhel` and `fedora` families
 
@@ -627,6 +664,7 @@ below links its entry where one exists.
 | `Timeout waiting for SSH` on a Debian-derived bake ([the entry](../../docs/INCIDENTS.md#a-debian-chain-baked-as-ec2-user-never-authenticated)) | The bake ran as a user the Debian AMI does not have; only the vendor user's `authorized_keys` receives packer's key. The bake user falls back by the chain root's `family` (`admin`, `ubuntu`, else `ec2-user`, the AWS runtime's family default). | The bake. | A timeout on a family outside that map means the entry needs `ssh_username`. |
 | A baked AMI carries two root-slot volumes and its instances never boot ([the entry](../../docs/INCIDENTS.md#a-baked-ami-carried-two-root-slot-volumes)) | On HVM `/dev/sda1` and `/dev/xvda` alias one slot. The AWS runtime takes the vendor query's `RootDeviceName`, else `/dev/xvda` for `debian`/`amazon` and `/dev/sda1` otherwise; a family the map does not know and a query without `RootDeviceName` still gets `/dev/sda1`. | The bake; the instance. | Resolve the vendor query, or use a family the map knows. |
 | `E: Could not get lock /var/lib/dpkg/lock-frontend` ([the entry](../../docs/INCIDENTS.md#apt-could-not-get-the-lock-on-a-freshly-booted-debian)) | A concurrent `unattended-upgrades` on a freshly booted Debian held the lock for longer than the 600-second `DPkg::Lock::Timeout` every emitted `apt-get` carries, so the bake waited ten minutes before failing. | The bake. | Re-run; if it recurs, find what runs apt at boot on that vendor image. |
+| `404 Not Found` from `apt-get install` on a Debian target, after an `apt-get update` that passed ([the entry](../../docs/INCIDENTS.md#debian-11s-security-pool-emptied-and-the-release-refused-at-test-mods)) | Debian has retired that version and moved its packages to `archive.debian.org`, perhaps only part way (Debian 11's indexes stayed on `deb.debian.org` after its security pool was emptied). A version in [the record](src/cs_image_system/default_os_plugin/data/debian-retired.yml) is pointed at the archive before any package command of a bake or a modification test; so this version is not in it (Debian retired it after this release), or the target is an instance of an image baked before the rule, which keeps the sources it was baked with. | The bake; `just test-mods`; a launched instance. | For a version not in the record, add its row in a release of this plugin. For an image baked before the rule, bake it again: its next bake mends it. |
 | `exit "$rc"` from the targeted update block with a code other than 0 or 100 ([the entry](../../docs/INCIDENTS.md#dnf-5-exited-1-on-a-package-that-was-already-current)) | dnf 5 exits 1 on `dnf update <pkg>` when the package is already current (`No packages marked for upgrade`) where dnf 4 exited 0, so targeted updates run only behind `dnf -q check-update <pkgs>` (100 = updates exist, 0 = none, anything else re-raised). Another code is dnf's own error. | The bake. | Look at the packer output just above the exit. |
 | SSH authentication fails at the instance bake on GCE ([the entry](../../docs/INCIDENTS.md#one-gce-chain-baked-its-images-as-two-different-users)) | The base and the instance baked as different users, and the guest agent aborts its whole metadata-ssh-key setup when removing the stale other-name user fails (`not a member of google-sudoers`). The GCE family default is `packer`, and `validate` refuses a GCE chain whose images would bake as different users. | The bake; the build VM's serial console. | One declared `ssh_username: packer` on the GCE entry covers the chain. |
 | A GCE bake disk of 200 GB ([the entry](../../docs/INCIDENTS.md#the-gce-bake-and-boot-disks-were-200-gb)) | The image inherited the OS builder's `default_primary_disk_size`; the GCE runtime's `default_disk_size` wins when declared, and every instance launched from the image has exactly that boot disk. | Generation. | Declare `default_disk_size` on the GCE runtime. |

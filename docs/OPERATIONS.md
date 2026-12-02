@@ -540,6 +540,21 @@ session agent, the in-bake tests and the modification tests' stand-in
 container read: `alma-linux` is baked as `rhel` and tested on
 `almalinux:<version>`.
 
+The vendor image's own package sources are kept, with one exception: a
+Debian version that Debian has retired (one in the record the default
+OS plugin ships,
+[`debian-retired.yml`](../packages/default-os-plugin/src/cs_image_system/default_os_plugin/data/debian-retired.yml),
+which alone says which versions those are) has moved its packages to
+`archive.debian.org`, so every bake whose chain root is such a version
+points the build machine at the archive in the settle step, after the
+wait for the machine's own first boot and before the runtime's settle
+commands and every later package command, and the modification tests'
+stand-in does the same before its preparation for ansible. An image
+baked before that rule is mended at its next bake; one INFO line per
+version says the version is retired and receives no further security
+fixes. What is written, and why each line is there:
+[CONFIGURATION 5.6](CONFIGURATION.md#56-a-retired-debian-version).
+
 ### When a bake fails
 
 A packer build that fails stops its lifecycle: the run ends `Apply
@@ -3390,6 +3405,21 @@ image follows the instance image's OS family and version (`almalinux:<v>`
 for the EL images). `--force` re-tests mods that already passed. It needs
 the live configuration and no cloud credentials.
 
+Before a modification runs, its container is readied in this order: a
+stand-in `sudo` (the images ship none, and the container is root); the
+package-sources lines of the image's chain root OS builder, which for a
+retired Debian version (one in the record,
+[CONFIGURATION 5.6](CONFIGURATION.md#56-a-retired-debian-version)) point
+apt at `archive.debian.org` and for every other version are none; then,
+for a modification with playbooks, `python3` for ansible. Either of the
+last two ends the test when it fails, before the modification runs: a
+package-sources line that fails stops there, so neither the later lines
+nor the preparation for ansible run, and the result reads `target
+preparation failed: ...`; a preparation for ansible that fails reads
+`target preparation for ansible failed: ...`. Each carries the end of
+the failing command's own output, and the test counts as failed, so
+nothing about the modification was tested.
+
 The container is supplied by the local stand-in: the installed runtime
 plugin that declares it can supply one (the docker plugin does). The
 command prints which it used.
@@ -3465,7 +3495,7 @@ repository's, which the release ships.
 | `test-one *ARGS` | one pytest expression, each word passed to pytest whole (`-k "a or b"` is one expression) | nothing |
 | `test-mods *ARGS` | the modification tests in a container over the reference configuration | docker, reference configuration |
 | `test-posix-accounts *ARGS` | the posix accounts script on AlmaLinux 10 and Debian 12 under docker, run twice: against an equal and a differing pre-existing group, a member with no account yet, sudo through visudo; a leg of `full-test` (its file is under `tests/containers/`, which `just test` does not collect), strict: a test that skips fails it | docker |
-| `test-bake-steps *ARGS` | a bake's settle step and step runner on AlmaLinux 10 and Debian 12 under docker, with the package database REALLY held by another process (rpm's transaction lock, dpkg's frontend lock); a leg of `full-test` (its file is under `tests/containers/`, which `just test` does not collect), strict: a test that skips fails it | docker |
+| `test-bake-steps *ARGS` | a bake's settle step and step runner on AlmaLinux 10 and Debian 12 under docker, with the package database REALLY held by another process (rpm's transaction lock, dpkg's frontend lock); and, in a `debian:11` container, a retired Debian version's package-sources lines: `python3` installs from Debian's real archive and the lines run again change nothing; a leg of `full-test` (its file is under `tests/containers/`, which `just test` does not collect), strict: a test that skips fails it | docker; the network to `archive.debian.org` |
 | `runner-image [tag]` | build the CI runner image (`ci/runner-image/`: AlmaLinux 10, every tool pinned) for amd64 and run its probe, which asks every tool its version from where `cfg/executables.yml` pins it; a leg of `full-test`; the Runner image workflow builds and publishes the same | docker |
 | `test-docker-bake *ARGS` | the docker runtime's cycle on the local daemon: a tree of nothing but a docker runtime is written from the fixture's pieces, its AlmaLinux 10 and Debian 12 base images and a posix-owned instance image are BAKED (packer's docker plugin, ansible through the daemon), the lineage and the tags are checked, the images disposed; several minutes; a leg of `full-test` | docker, packer with the docker and ansible plugins, `ansible-playbook` |
 | `test-docker-cycle *ARGS` | the docker runtime's CHANGE CYCLE on the local daemon, from nothing to nothing: the bake above, then two containers launched on one volume through tofu, verified, their accounts reconciled; one stopped and left stopped by the next apply, then started; one upgraded to a new build (a new generation); both decommissioned, the volume destroyed, the images disposed; several minutes more; a leg of `full-test` | what `test-docker-bake` needs, plus tofu |

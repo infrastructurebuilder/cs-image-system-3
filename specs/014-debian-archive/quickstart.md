@@ -51,11 +51,15 @@ Expect every test to pass, the Debian 11 archive case among them.
 
 ## Step 4: the reference's modification tests
 
-About fifteen minutes; needs docker and the reference configuration.
+About fifteen minutes; needs docker and the reference configuration. It
+runs from this repository's root, so this checkout's code tests the
+reference configuration (the reference's own recipes run its pinned
+release instead); this repository's `.envrc` gives it the configuration's
+identity.
 
 ```sh
-# step 4 -- box 1 of 1 -- v1
-(cd ../cs-image-system-testconfig && just test-mods --strict --force)
+# step 4 -- box 1 of 1 -- v2
+(set -a; . ./.envrc; set +a; export AWS_PROFILE=noaa; just test-mods --strict --force)
 ```
 
 Expect `imgfile-data-science/data-science-setup` to pass on Debian 11,

@@ -1344,6 +1344,7 @@ cs_image_system.base.models.os_builder_model:OsBuilderModel.on_bound = method (s
 cs_image_system.base.models.os_builder_model:OsBuilderModel.package_format = classmethod () -> 'str'
 cs_image_system.base.models.os_builder_model:OsBuilderModel.package_install_command = classmethod (packages: 'Sequence[str]', *, lock_timeout: 'int | None' = None) -> 'str'
 cs_image_system.base.models.os_builder_model:OsBuilderModel.package_present_check = classmethod (package: 'str') -> 'str'
+cs_image_system.base.models.os_builder_model:OsBuilderModel.package_sources_commands = method (self) -> 'list[str]'
 cs_image_system.base.models.os_builder_model:OsBuilderModel.package_update_command = classmethod (*, lock_timeout: 'int | None' = None) -> 'str'
 cs_image_system.base.models.os_builder_model:OsBuilderModel.process_extracted_item = method (self, key: 'str', value: 'Any', original_value: 'Any', reloaded_dict: 'dict[str, Any]', classification: 'VCT | None', addl_config: 'dict[str, Any]', addl_this: 'dict[str, Any]') -> 'Any'
 cs_image_system.base.models.os_builder_model:OsBuilderModel.process_modifications = method (self, value: 'Any', original_value: 'Any', reloaded_dict: 'dict[str, Any]', classification: 'VCT | None', addl_config: 'dict[str, Any]', addl_this: 'dict[str, Any]') -> 'Any'

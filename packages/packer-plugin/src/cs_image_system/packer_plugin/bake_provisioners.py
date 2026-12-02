@@ -56,15 +56,30 @@ def shell_provisioner(ctx: "RunContextProtocol", source_label: str, comment: str
     return lines
 
 
+#: Around the package sources' lines in the settle step: a build machine
+#: that runs the bake as root with no sudo yet (a bare container, whose
+#: settle installs sudo after these lines) runs them without it. The
+#: stand-in is a function of this one script, gone before the next line.
+SOURCES_WITHOUT_SUDO = 'if ! command -v sudo >/dev/null 2>&1 && [ "$(id -u)" = 0 ]; then sudo() { "$@"; }; fi'
+SOURCES_SUDO_RESTORED = "unset -f sudo 2>/dev/null || true"
+
+
 def settle_provisioner(ctx: "RunContextProtocol", source_label: str, runtime_name: str,
-                       os_family: str | None = None) -> list[str]:
+                       os_family: str | None = None, package_sources: Iterable[str] = ()) -> list[str]:
     """The FIRST provisioner of every bake, base and instance image alike:
-    the machine's own first-boot script has ended, whatever the
-    runtime says acts on a new machine has gone quiet, and the step runner
-    is written. A build machine is not the bake's alone: the account's fleet
-    management may be using the package database the next step needs."""
+    the machine's own first-boot script has ended, the chain root's
+    package sources are in place (``package_sources``: a retired Debian
+    version's archive) before the runtime's own settle, which may install
+    packages (a container's sudo and python3), whatever the runtime says
+    acts on a new machine has gone quiet, and the step runner is written. A
+    build machine is not the bake's alone: the account's fleet management
+    may be using the package database the next step needs."""
     rtb = ctx.runtime_builders.get(runtime_name)
     runtime_cmds = rtb.bake_settle_commands(os_family) if rtb is not None else []
+    sources = list(package_sources)
+    if sources:
+        runtime_cmds = (["# before any package command: where this version's packages are",
+                         SOURCES_WITHOUT_SUDO] + sources + [SOURCES_SUDO_RESTORED] + list(runtime_cmds))
     return shell_provisioner(ctx, source_label, f"before anything else: the build machine settles ({runtime_name})",
                              ctx.services.commands.settle_commands(runtime_cmds), runner=False)
 

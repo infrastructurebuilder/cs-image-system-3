@@ -18,7 +18,9 @@ the one source (Principle VIII; D1):
 | `updates` | the updates suite (`bullseye-updates`), or absent | optional |
 | `security` | the security suite (`bullseye-security`; `buster/updates` before 11) | required |
 
-Rows today: 8 (jessie), 9 (stretch), 10 (buster), 11 (bullseye).
+Rows today: 9 (stretch), 10 (buster), 11 (bullseye). Debian 8 (jessie)
+is left out: its archive's keys have expired in its own image (research
+R2).
 Retiring 12 is one row added.
 
 ## Package sources (for a retired version)

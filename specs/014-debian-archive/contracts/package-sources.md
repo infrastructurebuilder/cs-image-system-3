@@ -15,7 +15,7 @@ packages are, or `[]` when the target's own sources are right.
 
 | OS type, version | Answer |
 | --- | --- |
-| Debian, a version in the record (8 to 11) | the archive's sources, the expired-date acceptance (data-model) |
+| Debian, a version in the record (9 to 11) | the archive's sources, the expired-date acceptance (data-model) |
 | Debian, any other version (12 and later) | `[]` |
 | Ubuntu, RHEL, Fedora, Alpine, any other | `[]` (the kit's default) |
 
@@ -27,8 +27,7 @@ it).
 
 | Caller | When |
 | --- | --- |
-| A base image's bake (`generate_items_for_os_update`) | first, before the update policy's lines; emitted even when the policy is a no-op |
-| An instance image's bake (the packer image builder) | after the settle step, before the first modification, from the image's chain root |
+| Every bake, base and instance image alike (the settle step, `settle_provisioner`) | after the first-boot wait, before the runtime's own settle commands (the docker runtime's installs `sudo` and `python3`), from the image's chain root; through a passing `sudo` function when the bake is root with no `sudo` yet |
 | The modification tests' stand-in (`mod_tests.test_mod`) | after the sudo shim, before the preparation for ansible |
 
 ## What does not change

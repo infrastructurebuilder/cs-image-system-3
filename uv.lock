@@ -641,7 +641,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-contract"
-version = "0.5.3"
+version = "0.5.4"
 source = { editable = "packages/contract" }
 dependencies = [
     { name = "packaging" },
@@ -677,6 +677,7 @@ dependencies = [
     { name = "cs-image-system-base" },
     { name = "cs-image-system-contract" },
     { name = "pydantic" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -684,6 +685,7 @@ requires-dist = [
     { name = "cs-image-system-base", editable = "packages/base" },
     { name = "cs-image-system-contract", editable = "packages/contract" },
     { name = "pydantic", specifier = ">=2.13" },
+    { name = "pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]

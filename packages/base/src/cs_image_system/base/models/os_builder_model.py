@@ -226,6 +226,11 @@ class OsBuilderModel(BuilderModel, OsBuilderModelProtocol):
     def ansible_python_install_command(cls) -> str:
         raise cls._no_package_manager("ansible_python_install_command")
 
+    def package_sources_commands(self) -> list[str]:
+        """No lines: a target's own package sources are right unless the
+        type says otherwise (a retired Debian version says so)."""
+        return []
+
     def get_identity_types(self) -> list[str]:
         return [str(t).strip().lower() for t in (self.identity_types or []) if str(t).strip()]
     def get_storage_types(self) -> list[str]:

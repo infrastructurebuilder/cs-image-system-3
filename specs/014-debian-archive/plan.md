@@ -18,6 +18,13 @@ next bake), and the modification tests' stand-in container, before the
 preparation for ansible. Every other OS type answers nothing, so their
 emission, and Debian 12's, does not move (research R1 to R6).
 
+*(2026-12-02, at implementation, research R4's amendment: the bake's
+lines run in every bake's settle step (`bake_provisioners.py`), base and
+instance alike, from the image's chain root, because the docker
+runtime's settle step itself runs apt; `builder_base_os.py` is
+unchanged. The record holds 9, 10 and 11: Debian 8's archive does not
+verify with its own keys, research R2.)*
+
 ## Technical Context
 
 **Language/Version**: Python 3.13 (the workspace's)
@@ -64,12 +71,12 @@ that name Debian versions
 
 Measured on `develop` at `7c251187`, 2026-12-02 (spec 003's method).
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Source lines (`packages/*/src`, `src`) | 51,432 | +40 to +80 | the hook on the protocol and the base model (+10), the Debian type's answer and its data reader (+30), the two call sites (+15), the once-only note (+5) |
-| Data | 0 | +15 lines | the retired versions and their suites |
-| Test lines | 48,138 | +80 to +160 | the hook per version, the record extended in a test (SC-003), the bake's first step for a retired and a current builder, the stand-in's order, the container case against the archive |
-| Tests | 2,735 | +6 to +12 | the same cases |
+| Measure | Today | Expected | Actual (T023, 2026-12-02) | Reason for any growth |
+| --- | --- | --- | --- | --- |
+| Source lines (`packages/*/src`, `src`) | 51,432 | +40 to +80 | 51,546 (+114) | outside the range: the Debian type +62 (the record read and checked, a refusal for a row without its codename or security suite, the three lines, the once-only note), the settle step +15 (the lines inside it, a `sudo` function for a bare root container and its removal, found at review: the docker settle itself runs apt), the stand-in +16 (a failing sources line ends the test as a failed preparation), the protocol and the kit's default +13, the chain root's lines handed to every bake's settle step (`packer_image_builder.py`) +8 |
+| Data | 0 | +15 lines | 33 | outside the range: the SPDX header and a comment saying why Debian 8 is absent and when a row belongs |
+| Test lines | 48,162 (re-measured at `7c251187`; 48,138 was misread) | +80 to +160 | 48,697 (+535) | outside the range: the lines run for real against a scratch `/etc/apt` per version (202, `test_debian_retired.py`), the bake's settle step compared line for line with Debian 12's for amazon-ebs and docker, base and instance, and a whole dry run (275, `test_package_sources.py`), the real archive in a container (+58; the control run without the lines was done by hand, T011-T018's record) |
+| Tests | 2,735 | +6 to +12 | 2,767 (+32): `just test` 2,743, the container legs 24 | outside the range: the per-version parametrization (9, 10, 11; 8, 12, 13 answering nothing; Ubuntu) |
 
 ### Statements this change makes false (Principle X)
 
@@ -88,7 +95,9 @@ Measured on `develop` at `7c251187`, 2026-12-02 (spec 003's method).
 
 Each is the operator's to change; the default is taken unless said.
 
-- **D1. The record's rows** (research R2). **Default: 8, 9, 10 and 11**,
+- **D1. The record's rows** (research R2). *(2026-12-02, at
+  implementation: **9, 10 and 11**; 8 left out, its archive's keys
+  having expired in its own image, research R2.)* **Default: 8, 9, 10 and 11**,
   each with its suite names (jessie, stretch, buster, bullseye), all on
   `archive.debian.org` today, which makes FR-003's "Debian 11 and every
   earlier version" true for every version a configuration could
@@ -132,12 +141,13 @@ specs/014-debian-archive/
 packages/contract/src/cs_image_system/contract/operating_system.py   # OsBuilderModelProtocol.package_sources_commands
 packages/contract/pyproject.toml                                     # 0.5.4 (D3)
 packages/base/src/cs_image_system/base/models/os_builder_model.py    # the default: no lines
-packages/base/src/cs_image_system/base/basic/builder_base_os.py      # the first OS step of a bake
+packages/base/src/cs_image_system/base/basic/builder_base_os.py      # planned here; unchanged at implementation (R4)
+packages/packer-plugin/src/cs_image_system/packer_plugin/bake_provisioners.py     # the settle step: the lines, base and instance (R4)
 packages/base/surface-baseline.txt                                   # `just surface-record`
 packages/default-os-plugin/src/cs_image_system/default_os_plugin/
 ├── debian_type.py                                                   # the Debian type's answer
 └── data/debian-retired.yml                                          # the record (D1)
-packages/packer-plugin/src/cs_image_system/packer_plugin/packer_image_builder.py  # instance images call it too
+packages/packer-plugin/src/cs_image_system/packer_plugin/packer_image_builder.py  # hands the chain root's lines to every settle step
 packages/engine/src/cs_image_system/engine/mod_tests.py              # the stand-in, before the preparation
 tests/ and packages/*/tests/                                         # below (quickstart)
 tests/containers/test_bake_steps_containers.py                       # D2's container case
@@ -161,8 +171,8 @@ ships with the plugin that owns the Debian type.
    recorded.
 5. The documents (FR-009).
 6. `just test`; `just full-test-legs`' container legs on the operator's
-   machine; the reference's `just test-mods --strict --force` (SC-001's
-   first half).
+   machine; `just test-mods --strict --force` from this repository's
+   root against the reference configuration (SC-001's first half).
 7. Converge; merge; then the release (D4).
 
 ## Complexity Tracking

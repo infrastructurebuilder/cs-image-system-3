@@ -90,6 +90,14 @@ class OsBuilderModelProtocol(BuilderModelProtocol, Protocol):
         the interpreter is then found by a generic lookup."""
         ...
 
+    def package_sources_commands(self) -> list[str]:
+        """The shell lines that make a target's package manager fetch from
+        where this version's packages are, or ``[]`` when the target's own
+        sources are right (a retired version's packages may have moved to
+        an archive). Every caller runs them before any package command on
+        the target; each line is safe to repeat and uses ``sudo``."""
+        ...
+
     def get_owners(self) -> Sequence[str]: ...
 
     def get_vendor_family(self) -> str: ...

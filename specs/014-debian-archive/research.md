@@ -48,6 +48,13 @@ that field is optional. An archived suite's `Release` carries a
 **Chosen (D1)**: the record holds 8 to 11, each with its codename and
 its three suites. A version not in the record is left as today.
 
+**Amended at implementation (2026-12-02)**: 9, 10 and 11. In a
+`debian:8` container, apt reports `KEYEXPIRED` on jessie's `Release` and
+on `jessie/updates`' `InRelease`, and `apt-get install -y python3` exits
+100; the same lines on `debian:9` exit 0. Admitting 8 would take
+`[trusted=yes]`, signature checking off, a trade this feature does not
+make. A test holds the shipped record to exactly 9, 10 and 11.
+
 ## R3. The lines that point a target at the archive
 
 **Chosen**: for a retired version, in order, each safe to repeat:
@@ -96,7 +103,18 @@ sudo shim; (b) at the head of the base image's OS step, emitted even
 when the update policy is a no-op; (c) at the head of an instance
 image's steps, after the settle step, so an image whose base was baked
 before this feature is mended at its next bake (FR-006 makes the repeat
-harmless). Images baked before this feature keep their old sources until
+harmless).
+
+**Amended at implementation (2026-12-02)**: (b) and (c) became one
+place. The docker runtime's settle step itself installs `sudo`,
+`python3` and `procps` with apt when they are missing, so "the settle
+step does no package install" (above) is false on docker, and lines at
+the head of the OS step ran too late. The lines now run inside the
+settle step of every bake, base and instance alike, from the image's
+chain root: after the first-boot wait and before the runtime's own
+settle commands. A bake running as root with no `sudo` yet (a bare
+container) runs them through a `sudo` function defined for that script
+and removed right after. `generate_items_for_os_update` is unchanged. Images baked before this feature keep their old sources until
 they are baked again; the documents say so.
 
 ## R5. The hook's place in the layers, and versions

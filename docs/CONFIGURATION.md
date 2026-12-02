@@ -644,7 +644,7 @@ type that does.
 | Field | Type | Default | Meaning and allowed values |
 | --- | --- | --- | --- |
 | `family` | str | required | what the vendor image IS: the image-source catalog's key (5a; `alma-linux`, `rhel`, `debian`, ... or a family of the tree's own). What the token IS, as the catalog says (`is:`), is what everything that branches on a family reads: the bake user, the session agent, the in-bake tests, the mod tests' stand-in. The plugins branch on `debian`/`ubuntu` for apt. |
-| `family_version` | str | required | major version (a number is coerced); `rhel` accepts 8, 9 or 10; the catalog's `{version}` |
+| `family_version` | str | required | major version (a number is coerced); `rhel` accepts 8, 9 or 10; the catalog's `{version}`. A `debian` version that Debian has retired (one in the record of retired versions, 5.6) installs its packages from `archive.debian.org` |
 | `architecture` | str | `default` | passed to images that leave `architecture` at its default; otherwise `x86_64` |
 | `default_primary_disk_size` | str or int | `default` (= 200) | GB; the default for images built from this base |
 | `tags` | mapping[str, str] | `{}` | tags on the baked image |
@@ -870,6 +870,98 @@ no old build under the new prefix and binds after the first bake under
 it. On a runtime CI guards (`runtime-unchanged`, OPERATIONS), the packer
 source moves, so the record that lands the declaration needs the
 operator's own `just record` first.
+
+### 5.6 A retired Debian version
+
+When Debian retires a release, its packages leave the regular
+repositories (`deb.debian.org` and `security.debian.org`) for Debian's
+archive, `archive.debian.org`. A target that still names the regular
+repositories then fails at its first package command, sometimes only
+part way: Debian 11's package indexes stayed on `deb.debian.org` after
+its security pool was emptied, so `apt-get update` passed and the
+install that followed answered `404 Not Found`. Nothing in the tree
+changes for this. An OS builder still declares `type: debian`,
+`family: debian` and its `family_version`, and the system installs from
+wherever that version's packages are.
+
+**The record of retired versions** is one data file shipped with the
+default OS plugin,
+[`debian-retired.yml`](../packages/default-os-plugin/src/cs_image_system/default_os_plugin/data/debian-retired.yml),
+and the only place that says which versions are retired and what their
+suites in the archive are called: read the file itself for the versions
+it holds. It has one row per major version, keyed by that major
+(`"11"`; a `family_version` of `11.9` reads the row `"11"`), and its own
+header says what each row holds and which parts are required. Each row carries its own suite
+names, because Debian has not named them the same way in every release
+(the security suite, for one, and not every archived release has an
+updates suite). A row without a part the header marks required is
+refused, with a `ValueError` naming the version, when a run first reads
+the record.
+
+A version belongs in the record only when an image of that version,
+given the archive lines below, installs from the archive with its own
+keys. A version whose archive is signed by keys that have expired in its
+own image's keyring is left out, since apt refuses that archive and only
+turning signature checks off would let it; a builder of such a version
+is left as it was. The file's header names the version this keeps out,
+and why. A version not in the record keeps its regular repositories.
+Retiring another version is one row added to the file, in a release of
+the plugin; nothing else changes, and no document lists the versions.
+
+**What a retired version's target receives.** The Debian type answers
+the hook `package_sources_commands()` (declared on the contract's OS
+model protocol; every other type, Ubuntu included, answers nothing) with
+three lines, each safe to run again:
+
+1. `/etc/apt/sources.list` is written whole: the archive's main suite
+   (`deb http://archive.debian.org/debian <codename> main`), its updates
+   suite when the row has one, and its security suite
+   (`deb http://archive.debian.org/debian-security <security suite> main`).
+2. Every file under `/etc/apt/sources.list.d/` that names
+   `deb.debian.org` or `security.debian.org` is renamed aside to
+   `<file>.csis-retired`, so a cloud image's own mirror list cannot
+   answer first; a file already renamed is left.
+3. `/etc/apt/apt.conf.d/99csis-archive` holds
+   `Acquire::Check-Valid-Until "false";`. An archived suite's release
+   file carries a `Valid-Until` date that has passed, which apt otherwise
+   refuses; the setting is written on that target only. Signature checks
+   stay on.
+
+**Where the lines run.** Before any package command the bake or the
+test runs on the target:
+
+- **A bake**, base and instance image alike: in the bake's first step
+  (the settle step), after the wait for the machine's own first boot
+  (cloud-init, which runs against the vendor's sources) and before the
+  runtime's own settle commands, which may install packages themselves
+  (a container's `sudo` and `python3`), and before every later package
+  command. The version is the chain root OS builder's. A build
+  machine that runs as root with no `sudo` yet (a bare container) runs
+  the lines without it. Because an instance image's bake runs them too,
+  an image whose base was baked before this rule is mended at its next
+  bake.
+- **The modification tests' stand-in** (`just test-mods`, OPERATIONS
+  "The modification tests"): right after the container's `sudo`
+  stand-in, before the preparation for ansible (`python3`) and before
+  the modification itself. A line that fails ends that test with
+  `target preparation failed: <the line's output>`.
+
+Every later package command (an update policy, a plugin's prerequisite,
+a bash modification's own `apt-get`, an ansible playbook's `apt` module)
+reads the same sources. For a version not in the record, nothing is
+emitted, so its bake is byte for byte what it was before the record
+existed.
+
+**What the operator sees, and what it means.** The first time a run
+meets a retired version, it logs one INFO line per version, never a
+refusal:
+`Debian <version> (<codename>) is retired: its packages come from
+archive.debian.org and receive no further security fixes`. Keeping an
+image on a retired version is the configuration's choice to make; what
+it costs is in the last part of that line, since Debian publishes no
+further fixes for an archived release. An image baked before this rule
+keeps its old sources until it is baked again; a launched instance of it
+reads the sources its image was baked with.
 
 ## 5a. `cfg/image-sources*.yml`
 

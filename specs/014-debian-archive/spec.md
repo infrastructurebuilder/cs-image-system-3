@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Tasks ready, 2026-12-02 ([tasks.md](tasks.md), 27 tasks); planned the same day ([plan](plan.md)), D1 to D4 taken at their defaults
+**Status**: Implemented, 2026-12-02, on `feature/014-debian-archive` ([tasks.md](tasks.md), 30 of 31 tasks): `just test` 2,743 passed with none skipped; this code's `test-mods --strict --force` passed every reference modification, Debian 11's among them; one converge run, its four tasks done; Debian 8 left out of the record (its archive does not verify with its own keys). Not yet committed or merged; the release (T027, D4) waits for the merge
 
 **Input**: User description: "For any retired family version in debian, the system needs to point to the archive.debian.org repo. For anything not retired, which in this case is anything after family version 11, the regular repos are still the correct answer." (the operator, 2026-12-02, after the release of 0.1.15.dev1 was refused at its gate; "specify 014 for the Debian archive")
 
@@ -65,8 +65,8 @@ current version.
 **Why this priority**: the release of 0.1.15.dev1 (specification 003's
 T046) waits for it; nothing else here unblocks it.
 
-**Independent Test**: the reference configuration's
-`just test-mods --strict --force` passes
+**Independent Test**: `just test-mods --strict --force` from this
+repository's root, against the reference configuration, passes
 `imgfile-data-science/data-science-setup` on Debian 11.
 
 **Acceptance Scenarios**:
@@ -169,8 +169,13 @@ sees that version's lines name the archive, with no other change.
   leave the target's package sources as they are today.
 - **FR-003**: The retired versions MUST be recorded as data in one place
   that belongs to the Debian OS type; today the record holds Debian 11
-  and every earlier version. Retiring another version MUST be a change
-  to that record alone.
+  and every earlier version whose archive still verifies with the
+  image's own keys (9, 10 and 11). Retiring another version MUST be a
+  change to that record alone.
+  *(2026-12-02, at implementation: Debian 8's archive is signed by keys
+  that have expired in a Debian 8 image's keyring, so apt refuses it;
+  covering 8 would mean turning signature checking off, which this
+  feature does not do. Debian 8 behaves as before.)*
 - **FR-004**: The rule MUST apply wherever the system installs or
   updates packages on a Debian target: the modification tests' stand-in
   containers (the preparation for ansible and every later step), docker
@@ -194,6 +199,8 @@ sees that version's lines name the archive, with no other change.
 - **Retired Debian version**: a Debian family version whose packages
   Debian has moved to its archive. Recorded once, as data, by the
   Debian OS type; read wherever the system prepares a Debian target.
+  *(2026-12-02, at implementation: a version is recorded only when its
+  archive verifies with the image's own keys; Debian 8 does not.)*
 - **Package sources**: where a target's package manager fetches
   packages, the main suite and the security suite; for a retired
   version, the archive's.
@@ -220,7 +227,9 @@ sees that version's lines name the archive, with no other change.
 - `archive.debian.org` holds every retired Debian version's main and
   security suites whole (read for 10 and 11 on 2026-12-02).
 - A retired Debian image still carries the keys that signed its suites,
-  so the archive's packages verify without new keys.
+  so the archive's packages verify without new keys. *(2026-12-02, at
+  implementation: true of 9, 10 and 11; false of 8, whose keys have
+  expired in its own image, so 8 is not in the record.)*
 - "Retired" means Debian has moved the version to its archive; the
   record is kept by hand when Debian announces a retirement, not
   computed from dates.
