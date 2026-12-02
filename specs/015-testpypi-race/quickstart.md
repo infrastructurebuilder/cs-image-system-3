@@ -36,7 +36,9 @@ Expect no `skipped`, the type check at zero errors.
 
 ## Step 3: the mode, for real
 
-Under a minute; needs the network.
+Under a minute; needs the network. A direct ask by hand (no recipe
+runs the mode alone; the release-take and CI's isolated runs call it):
+it reads TestPyPI and changes nothing.
 
 ```sh
 # step 3 -- box 1 of 1 -- v1

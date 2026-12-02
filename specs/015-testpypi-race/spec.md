@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Planned, 2026-12-02 ([plan](plan.md)); drafted the same day; decisions D1 to D4 open with their defaults
+**Status**: Tasks ready, 2026-12-02 ([tasks.md](tasks.md), 24 tasks); planned the same day ([plan](plan.md)), D1 to D4 taken at their defaults
 
 **Input**: User description: "specify 015 for the TestPyPI race" (the operator, 2026-12-02, after the release of 0.1.15.dev1). After a release's tag push, Publish uploads every package to TestPyPI, but the release-take waits only for the umbrella to be listed, then the reference's take installs and fails while the other packages are not yet installable; and CI on the tag and on `main` (the isolated run that installs the SDK libraries from TestPyPI, "copy outside the workspace") starts at the same moment as Publish and fails when it asks before TestPyPI has caught up. On 0.1.15.dev1 the take failed twice and one job each of the tag's and `main`'s CI failed, all retried by hand, so specification 003's SC-008 was not met. Whatever asks TestPyPI for what a release just published waits until every package that release published (and pins) is installable, within a bound, and says what it waited for; a release's walk then needs no step by hand.
 
@@ -109,9 +109,11 @@ listed version as published; with it installable, it does.
    uploading, **Then** CI passes without a rerun, and its log says
    whether it waited for, or built instead of, each package it did not
    find installable.
-3. **Given** a package that never becomes installable within the bound,
-   **When** CI gives up waiting, **Then** it fails naming the package,
-   as it would for any missing dependency.
+3. **Given** a package TestPyPI lists but cannot yet install, **When**
+   the isolated run chooses, **Then** it tests this checkout's build and
+   says so; CI fails only for a real fault, never for the race.
+   *(2026-12-02, after analysis: D2 chose the build over a wait, so CI
+   has no bound to give up at; the first wording assumed a wait.)*
 
 ---
 
