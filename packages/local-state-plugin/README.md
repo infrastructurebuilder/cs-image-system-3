@@ -371,8 +371,11 @@ for the chain and the collision rule in full.
 - **In the suite.** [test_local_backend.py](tests/test_local_backend.py)
   pins the three renderings (relative, absolute, normalised spelling),
   the collision rule across types, and a real `tofu init` plus
-  `state pull` with an empty environment (skipped when `tofu` is not on
-  the PATH). [tests/test_state_locations.py](../../tests/test_state_locations.py)
+  `state pull` with an empty environment. When `tofu` is not on the
+  PATH that test fails, naming `tofu` and the line that installs it
+  (`brew install opentofu`, or OpenTofu's install page on other
+  systems), rather than skipping: a skipped test is a test that did not
+  run. [tests/test_state_locations.py](../../tests/test_state_locations.py)
   and [tests/test_storage_state_machine.py](../../tests/test_storage_state_machine.py)
   pin the golden's record, header line and cross-type data source.
 

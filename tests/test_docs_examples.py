@@ -40,7 +40,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from harness import load_context, record_network_facts, stub_environment
+from harness import load_context, record_network_facts, stub_environment, tool
 from starter_support import RENDERED, starters_this_workspace_renders
 
 from cs_image_system.system.starters import STARTERS, render
@@ -316,11 +316,8 @@ def test_every_example_is_a_whole_repository_a_team_can_copy(rendered_starters):
 
 
 def test_the_starter_justfile_parses_and_leads_with_the_contract(rendered_starters):
-    import shutil
     import subprocess
-    just = shutil.which("just")
-    if not just:
-        pytest.skip("just is not on PATH")
+    just = tool("just")
     for name in TREES:
         out = subprocess.run([just, "--justfile", str(rendered_starters / name / "Justfile"), "--list", "--unsorted"],
                              capture_output=True, text=True, check=True).stdout
@@ -497,12 +494,9 @@ def test_the_built_release_carries_the_starters_byte_for_byte(tmp_path):
     but the release can write one out. The wheel is built here and read;
     every file is in it, unchanged, and nothing else is (the terraform
     modules are the plugins' package data, not the starters')."""
-    import shutil
     import subprocess
     import zipfile
-    uv = shutil.which("uv")
-    if not uv:
-        pytest.skip("uv is not on PATH")
+    uv = tool("uv")
     out = tmp_path / "dist"
     subprocess.run([uv, "build", "--package", "cs-image-system-system", "-o", str(out)],
                    cwd=REPO, capture_output=True, text=True, check=True)

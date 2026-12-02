@@ -59,10 +59,10 @@ jobs:
     # with the read-only AWS identity `just fixture-live` validates it, dry-runs
     # every lifecycle over a private copy (state query off: the fixture's
     # declarations are synthetic) and runs its modification tests under docker.
-    # Reads only; never --no-dry-run. Pushes and the nightly schedule, never
-    # pull requests (forks carry no secrets).
+    # Reads only; never --no-dry-run. Its triggers in this repository, never
+    # pull requests and never a fork (forks carry no secrets): there it shows skipped, not green.
     needs: verify
-    if: github.event_name != 'pull_request'
+    if: github.repository == 'infrastructurebuilder/cs-image-system-3' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       id-token: write          # OIDC federation for the read-only cloud roles
@@ -70,46 +70,64 @@ jobs:
     env:
       AWS_REGION: us-east-2
     steps:
+      - name: Check out the system
+        uses: actions/checkout@v5
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install OpenTofu
+        uses: opentofu/setup-opentofu@v2
+
+      - name: Install Packer
+        uses: hashicorp/setup-packer@v3
+
+      - name: Place the tools where the fixture's executables.yml pins them
+        # cfg/executables.yml names /usr/local/bin/{tofu,packer,ansible-playbook,bash,docker};
+        # a tool not on PATH fails here, by name, rather than being linked as nothing
+        env:
+          TOOLS_DIR: /usr/local/bin
+        run: |
+          for tool in tofu packer ansible-playbook bash docker; do
+            [ -x "$TOOLS_DIR/$tool" ] && continue
+            src="$(command -v "$tool")" || { echo "Place the tools: FAILED -- $tool is not on PATH"; exit 1; }
+            sudo ln -sf "$src" "$TOOLS_DIR/$tool"
+          done
+
+      - name: Install dependencies
+        run: just init
+
+      - name: The starters that need every provider
+        # needs no secret, so it runs before the gate. The Google Cloud family is released from its own
+        # repository and is not in this venv: the recipe layers it in from the index; the starters'
+        # clouds are stubbed (spec 005, R11)
+        run: just test-cloud-starters
+
       - name: Gate on the live secrets
         id: gate
         env:
           HAVE_AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN != '' }}
         run: |
-          # A secret that is MISSING and one that is EMPTY read the same here ('' either
-          # way), so the distinction is made on the SET: none configured is an
-          # unconfigured repository -- SKIPPED, and said so in the job summary, because a
-          # green conclusion is not proof that a step ran; some configured and some not
-          # is configured-and-broken -- a FAILURE that names them. The fixture's age
-          # identity is committed beside it, so no identity secret is needed here.
-          missing=""; present=0
-          for name in AWS_ROLE_ARN; do
-            have="HAVE_$name"
-            if [ "${!have}" = true ]; then present=$((present + 1)); else missing="$missing $name"; fi
-          done
-          if [ "$present" -eq 0 ]; then
-            echo "live: SKIPPED -- no live secret is configured, so no step runs (AWS_ROLE_ARN: a federated READ-ONLY AWS role (EC2 describe for validate --online); the fixture's identity is POSIX and needs no credential)"
-            { echo "## live: SKIPPED"; echo "No live secret is configured; no step ran. A green conclusion here is not proof that anything ran."; } >> "$GITHUB_STEP_SUMMARY"
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          elif [ -n "$missing" ]; then
-            echo "live: FAILED -- secrets are configured but these are missing or EMPTY:$missing (a secret that exists with no value is a failure, not an absence)"
+          # A secret that is missing and one that is empty read the same here (''): either fails the
+          # job, naming it, and the steps below do not run. The fixture's age identity is committed
+          # beside it, so no identity secret is needed here.
+          if [ "$HAVE_AWS_ROLE_ARN" != true ]; then
+            echo "live: FAILED -- AWS_ROLE_ARN is missing or empty (a federated READ-ONLY AWS role: EC2 describe for validate --online)"
             exit 1
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Check out the system
-        if: steps.gate.outputs.ready == 'true'
-        uses: actions/checkout@v5
-
       - name: Federated AWS credentials
-        if: steps.gate.outputs.ready == 'true'
         uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Name the federated credentials as the configuration's profile
-        if: steps.gate.outputs.ready == 'true'
         # The fixture's runtimes declare `credentials.profile_name: noaa`. botocore
         # drops the environment credential provider whenever a profile is named
         # explicitly, so the profile itself must carry the federated keys the
@@ -121,43 +139,5 @@ jobs:
             "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" "$AWS_SESSION_TOKEN" > ~/.aws/credentials
           chmod 600 ~/.aws/credentials
 
-      - name: Install just
-        if: steps.gate.outputs.ready == 'true'
-        uses: extractions/setup-just@v4
-
-      - name: Install uv
-        if: steps.gate.outputs.ready == 'true'
-        uses: astral-sh/setup-uv@v7
-        with:
-          python-version: "3.13"
-
-      - name: Install OpenTofu
-        if: steps.gate.outputs.ready == 'true'
-        uses: opentofu/setup-opentofu@v2
-
-      - name: Install Packer
-        if: steps.gate.outputs.ready == 'true'
-        uses: hashicorp/setup-packer@v3
-
-      - name: Place the tools where the fixture's executables.yml pins them
-        if: steps.gate.outputs.ready == 'true'
-        # cfg/executables.yml names /usr/local/bin/{tofu,packer,ansible-playbook,bash,docker}
-        run: |
-          for tool in tofu packer ansible-playbook bash docker; do
-            [ -x "/usr/local/bin/$tool" ] || { src="$(command -v "$tool" || true)"; [ -n "$src" ] && sudo ln -sf "$src" "/usr/local/bin/$tool"; }
-          done
-
-      - name: Install dependencies
-        if: steps.gate.outputs.ready == 'true'
-        run: just init
-
       - name: The fixture against the clouds
-        if: steps.gate.outputs.ready == 'true'
         run: just fixture-live
-
-      - name: The starters that need every provider
-        # the Google Cloud family is released from its own repository and is not in this venv:
-        # the recipe layers it in from the index; the starters' clouds are stubbed (spec 005, R11)
-        if: steps.gate.outputs.ready == 'true'
-        run: just test-cloud-starters
-

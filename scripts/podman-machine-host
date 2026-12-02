@@ -8,7 +8,8 @@
 
 Prints `unix://<socket>` on stdout and exits 0 when exactly one machine is
 chosen and it is running. Otherwise prints one sentence on stderr saying why
-and exits non-zero, so a recipe can skip, loudly, and say what to do:
+and exits non-zero, so the `podman-desktop` prerequisite of `just test-podman`
+(and `just test-podman-desktop-cycle` itself) fails, saying why and what to do:
 
     3  no `podman` binary (PATH, then /opt/podman/bin, where Podman Desktop
        puts its own; `--podman` or $PODMAN names one)

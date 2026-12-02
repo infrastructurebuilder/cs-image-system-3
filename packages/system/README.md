@@ -388,16 +388,24 @@ exit 1 with findings (`public-safe: REFUSED -- N finding(s) in M file(s)
 never by silence`); exit 2 when `--staged` is used outside a git
 repository.
 
-### `test-mods [--image NAME ...] [--force] [--strict]`
+### `test-mods [--image NAME ...] [--force] [--strict] [--stand-in RT] [--allow-not-run]`
 
 Run every modification of the instance images against a throwaway local
 container, twice (apply, then idempotence), and record the results in
-`meta-state/mod-tests.yaml`. `--image` restricts to named images;
-`--force` re-tests mods that already passed; `--strict` fails when tests
-are skipped (no docker). Results are printed as JSON, one `FAIL
-<image>/<mod>: rc=<a>/<b> idempotent=<bool> <detail>` line per failure on
-standard error. Exit 1 on a failed or non-idempotent mod, or on skips
-with `--strict`.
+`meta-state/mod-tests.yaml`. The container comes from the local
+stand-in: the one installed runtime that can supply one, or the one
+`--stand-in` names when several can. `--image` restricts to named
+images; `--force` re-tests mods that already passed. With no stand-in
+installed, or a stand-in whose daemon does not answer, the run fails
+and says on standard error that the modification tests did not run,
+because a test that did not run is not a pass; `--allow-not-run`
+records them as excluded on purpose and exits 0. `--strict` also fails
+on any other skip, such as an OS family with no local test image.
+Results are printed as JSON, one `FAIL <image>/<mod>: rc=<a>/<b>
+idempotent=<bool> <detail>` line per failure on standard error. Exit 1
+on a failed or non-idempotent mod, a container that could not start,
+tests that did not run (without `--allow-not-run`), or any skip with
+`--strict`.
 
 ### `release [IMAGE] [--build ID] [--model NAME] [--note TEXT] [--runtime RT] [--declared]`
 

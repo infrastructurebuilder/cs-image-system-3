@@ -15,11 +15,9 @@ image, and the image's own workflow that builds it.
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
 import yaml
 
 from cs_image_system.system.starters import STARTERS
@@ -155,14 +153,12 @@ def test_the_image_workflow_builds_probes_and_publishes_a_dated_tag():
 
 def test_the_justfile_builds_and_probes_the_image_as_a_leg_of_full_test():
     """`just --summary` names runner-image; its printed plan (`just -n`) builds for linux/amd64 and
-    runs the probe; full-test's legs run it and name it in their SKIPPED line without docker."""
-    if not shutil.which("just"):
-        pytest.skip("needs just")
+    runs the probe. Its run as a full-test leg that needs docker: tests/test_full_test_legs.py."""
+    from harness import tool
+    tool("just")
 
     def just(*args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(["just", *args], cwd=REPO, capture_output=True, text=True, check=True)
     assert "runner-image" in just("--summary").stdout.split()
     plan = just("-n", "runner-image").stderr
     assert "docker build --platform linux/amd64" in plan and "csis-ci-probe" in plan
-    legs = just("-n", "full-test-legs").stderr
-    assert "just runner-image" in legs and re.search(r"SKIPPED .*runner-image", legs)

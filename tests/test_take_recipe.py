@@ -24,11 +24,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from harness import tool
 
 REPO = Path(__file__).resolve().parents[1]
 JUSTFILE = REPO / "docs" / "examples" / "_skeleton" / "Justfile"      # the skeleton: every starter carries it
 
-pytestmark = pytest.mark.skipif(shutil.which("just") is None or shutil.which("git") is None, reason="needs just and git")
+tool("just")                                   # every case runs the skeleton's recipe in a git repository
+tool("git")
 
 CSIS_STUB = """#!/bin/sh
 echo "csis $*" >> "$STUB_LOG"

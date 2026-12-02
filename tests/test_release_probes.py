@@ -24,13 +24,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from harness import FAMILY_STATES, NEVER_INSIDE, family_manifest, held_around
+from harness import FAMILY_STATES, NEVER_INSIDE, family_manifest, held_around, tool
 
 REPO = Path(__file__).resolve().parents[1]
 OWN = "own-versions-current"
 ELSEWHERE = "with-released-families"
 
-pytestmark = pytest.mark.skipif(shutil.which("just") is None, reason="needs just")
+tool("just")                                   # every case runs a recipe through `just`
 
 
 def _plan(*args: str) -> str:
@@ -50,14 +50,22 @@ def _uv_cache_dir() -> str:
 
 
 def _probes(tmp_path: Path, proof: str, *, docker_ok: bool = True, synced: bool = True, config: Path | None = None,
-            own: int = 0, elsewhere: int = 0, pinned: str = "") -> subprocess.CompletedProcess:
+            own: int = 0, elsewhere: int = 0, pinned: str = "",
+            preflight: tuple[int, str] | None = None) -> subprocess.CompletedProcess:
     """The recipe with docker, `uv sync`, scripts/own-versions-current (which would build and ask the
     index) and scripts/with-released-families (which would ask TestPyPI, and says the words it was
     given; its `--pinned` answers ``pinned``, never this tree's own pins, which a release's tag holds)
-    stubbed; every other `uv` call is the real one."""
+    stubbed; every other `uv` call is the real one. ``preflight`` (exit, output) stubs `just preflight`
+    alone, every other `just` call being the real one: what a session's verdict is does not depend on
+    the credentials of the machine the suite runs on."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     _stub(bin_dir, "docker", f"exit {0 if docker_ok else 1}\n")
+    if preflight is not None:
+        _stub(bin_dir, "just", f'[ "$1" = preflight ] && {{ printf "%s" "{preflight[1]}"; exit {preflight[0]}; }}\n'
+                               f'exec "{shutil.which("just")}" "$@"\n')
+    else:
+        (bin_dir / "just").unlink(missing_ok=True)
     real_uv = shutil.which("uv")
     _stub(bin_dir, "uv", f'case "$*" in *{OWN}*) echo "{OWN}: stubbed"; exit {own};; '
                          f'*"{ELSEWHERE} --pinned"*) printf "%s" "{pinned}"; exit 0;; '
@@ -132,11 +140,25 @@ def test_a_full_proof_without_docker_is_refused_first(tmp_path: Path):
 
 
 def test_a_full_proof_without_a_live_configuration_or_a_session_is_refused_by_name(tmp_path: Path):
+    """The reference's three causes reach the recipe's last line told apart, after docker answered:
+    no configuration (its root named), one that does not load, and a session absent or expired (the
+    session named)."""
     none = _probes(tmp_path, "full", config=tmp_path / "no-such-config")
-    assert none.returncode == 1 and "no live configuration" in none.stdout and "docker answers" in none.stdout
-    fixture = _probes(tmp_path, "full")                                # the fixture's runtimes, a home with no AWS session
-    assert fixture.returncode == 1
-    assert "absent or expired" in fixture.stdout
+    broken = tmp_path / "broken-config"
+    (broken / "cfg").mkdir(parents=True)
+    (broken / "cfg" / "_config.yml").write_text("{ not: [ yaml\n")
+    unloaded = _probes(tmp_path, "full", config=broken)
+    session = _probes(tmp_path, "full",
+                      preflight=(2, "session: aws-main (aws, profile p): EXPIRED at 2001-02-03T00:00:00+00:00"))
+    for done in (none, unloaded, session):
+        assert done.returncode == 1 and "docker answers" in done.stdout, done.stdout
+        assert done.stdout.splitlines()[-1].endswith("nothing was changed")
+    assert str(tmp_path / "no-such-config") in none.stdout.splitlines()[-1]
+    assert "aws-main" in session.stdout.splitlines()[-1]
+    last = [done.stdout.splitlines()[-1].replace(str(tmp_path / "no-such-config"), "<root>")
+            .replace(str(broken), "<root>").replace(str(REPO / "tests" / "fixtures" / "config"), "<root>")
+            for done in (none, unloaded, session)]
+    assert len(set(last)) == 3, last                                       # three causes, three different lines
 
 
 def test_pypi_is_refused_naming_the_standing_decision_before_anything_is_asked(tmp_path: Path):
@@ -144,6 +166,27 @@ def test_pypi_is_refused_naming_the_standing_decision_before_anything_is_asked(t
     done = _probes(tmp_path, "pypi")
     assert done.returncode == 2 and "TestPyPI until 1.0" in done.stdout
     assert OWN not in done.stdout and ELSEWHERE not in done.stdout and "docker" not in done.stdout
+
+
+@pytest.mark.parametrize("recipe", [("release", "patch", "--full"), ("release-take", "patch"), ("_release-probes",)])
+@pytest.mark.parametrize("word", ["without=docker", "nope"])
+def test_no_release_recipe_takes_an_exclusion_or_a_word_it_does_not_know(tmp_path: Path, recipe: tuple[str, ...],
+                                                                         word: str):
+    """FR-006: `release`, `release-take` and the probes refuse a word they do not know, an exclusion among
+    them, by name, exit 2, before anything is asked: docker and the probe scripts never run."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    asked = tmp_path / "asked"
+    _stub(bin_dir, "docker", f'echo "docker $*" >> "{asked}"\n')
+    real_uv = shutil.which("uv")
+    _stub(bin_dir, "uv", f'case "$*" in *{OWN}*|*{ELSEWHERE}*|*"sync --all-extras"*) echo "uv $*" >> "{asked}";; esac\n'
+                         f'exec "{real_uv}" "$@"\n')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CSIS_CONFIG_ROOT", "VIRTUAL_ENV"))}
+    env.update({"PATH": f"{bin_dir}:{os.environ['PATH']}", "CSIS_CONFIG_ROOT": str(tmp_path / "no-config")})
+    done = subprocess.run(["just", *recipe, word], cwd=REPO, capture_output=True, text=True, env=env, timeout=300)
+    lines = done.stdout.strip().splitlines()
+    assert done.returncode == 2 and len(lines) == 1 and f"'{word}'" in lines[0], done.stdout + done.stderr
+    assert not asked.exists(), asked.read_text()
 
 
 @pytest.mark.parametrize("state", FAMILY_STATES)

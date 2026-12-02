@@ -318,9 +318,9 @@ def test_the_actions_variables_are_the_union_of_the_wanted_sections_variables():
         assert [(v.name, v.answer) for v in installed["aws"].variables] == [("AWS_REGION", "region")]
 
 
-@pytest.mark.skipif(shutil.which("tofu") is None, reason="tofu not installed")
 def test_the_generated_root_validates_with_tofu(tmp_path: Path):
-    from tests.harness import private_plugin_cache
+    from tests.harness import private_plugin_cache, tool
+    tool("tofu")
     root = _starter_copy(tmp_path)
     bs.write_answers(root / bs.ANSWERS_FILE, GITHUB_ANSWERS)
     bs.regenerate(root)

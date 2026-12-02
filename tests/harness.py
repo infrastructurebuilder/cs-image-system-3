@@ -78,6 +78,7 @@ __all__ = [
     "plain",
     "record_network_facts",
     "stub_environment",
+    "tool",
     "tree",
 ]
 
@@ -162,6 +163,23 @@ def docker_binary() -> str:
     except (OSError, yaml.YAMLError):
         pass
     return "docker"
+
+
+#: the tools the default run needs, each with the line that installs it (`cs-image-system` is the workspace's own)
+TOOLS = {
+    "just": "brew install just (other systems: https://just.systems/man/en/packages.html)",
+    "tofu": "brew install opentofu (other systems: https://opentofu.org/docs/intro/install/)",
+    "uv": "curl -LsSf https://astral.sh/uv/install.sh | sh",
+    "git": "brew install git (other systems: https://git-scm.com/downloads)",
+    "cs-image-system": "just init (the workspace's venv carries the command; run the tests through `uv run`)",
+}
+
+
+def tool(name: str) -> str:
+    """The path of a tool the default run needs. Absent, the test fails naming the tool and the line that
+    installs it: a skipped test is a test that did not run (specification 003, research R4)."""
+    from cs_image_system.system.testing.strict import tool as needs
+    return needs(name, TOOLS[name])
 
 
 def plain(value: Any) -> Any:

@@ -607,6 +607,15 @@ pass they did not earn. This plan changes only the modification
 tests' stand-in path. The container-gated legs of `just full-test`
 are 003's.
 
+**Note (2026-12-01)**: specification 003 took the legs, as this
+boundary said. They are now one table in `scripts/release.py` (`just
+full-test-legs list` prints it), each prerequisite (`docker`, the
+reference configuration) asked once before the first leg; one that is
+missing fails every leg that needs it unless excluded by name
+(`without=<leg or prerequisite>`, the last line then `passed WITH
+EXCLUSIONS`). The `SKIPPED` path this plan left in the legs is gone; the
+stand-in's own failure without a daemon (this decision) is unchanged.
+
 ### R18. The install check
 
 **Decision**: `just test-docker-install` builds the wheels, installs

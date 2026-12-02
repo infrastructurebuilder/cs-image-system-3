@@ -16,8 +16,8 @@ line is run here in uv's offline mode, over a stand-in file: uv refuses to
 publish offline only after it has parsed its arguments, so that refusal is the
 proof the line parses, and nothing reaches an index.
 
-The shape: a pushed `v*` tag alone starts it; every job is guarded to the
-repository the index trusts; the upload job alone holds `id-token: write`, in
+The shape (its trigger and job conditions are run by
+tests/test_ci_workflow.py): the upload job alone holds `id-token: write`, in
 the `testpypi` environment the publisher names; no token is named anywhere and
 nothing goes to PyPI; the tag is checked against the tree before the build;
 the template repositories are pushed after the upload, on their own token.
@@ -37,7 +37,6 @@ REPO = Path(__file__).resolve().parents[1]
 WORKFLOW = REPO / ".github" / "workflows" / "publish.yml"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 OFFLINE_REFUSAL = "Unable to publish files in offline mode"
-GUARD = "github.repository == 'infrastructurebuilder/cs-image-system-3'"
 
 
 def _workflow() -> dict:
@@ -80,17 +79,6 @@ def test_each_publish_line_is_trusted_publishing_to_testpypi(line: str):
     assert "--check-url" not in args and "--publish-url" not in args and "--token" not in args
 
 
-def test_a_pushed_v_tag_alone_starts_it_and_every_job_is_guarded_to_this_repository():
-    wf = _workflow()
-    on = wf.get("on") or wf.get(True) or {}                               # YAML 1.1 reads `on:` as True
-    assert on == {"push": {"tags": ["v*"]}}
-    assert set(wf["jobs"]) == {"build", "quickstart", "testpypi", "starters"}
-    for name, job in wf["jobs"].items():
-        assert str(job.get("if", "")).startswith(GUARD), name
-    # the starters take a final release only (specification 013, trimmed: T030 dropped)
-    assert wf["jobs"]["starters"]["if"] == f"{GUARD} && !contains(github.ref_name, '.dev')"
-
-
 def test_the_upload_job_alone_holds_the_oidc_token_in_the_testpypi_environment():
     jobs = _workflow()["jobs"]
     upload = jobs["testpypi"]
@@ -126,14 +114,11 @@ def test_the_tag_is_checked_against_the_tree_before_the_build_and_only_public_pr
 
 
 def test_the_template_repositories_follow_the_upload_on_their_own_token():
+    """Its gate (a final tag without the token fails, naming it) is run by tests/test_ci_workflow.py."""
     starters = _workflow()["jobs"]["starters"]
     assert set(starters["needs"]) == {"build", "testpypi"}
     step = next(s for s in starters["steps"] if str(s.get("run", "")).strip() == "just publish-starters")
     assert step["env"] == {"STARTER_PUSH_TOKEN": "${{ secrets.STARTER_PUSH_TOKEN }}"}
-    assert step["if"] == "steps.gate.outputs.ready == 'true'"
-    gate = next(s for s in starters["steps"] if s.get("id") == "gate")
-    assert "HAVE_STARTER_PUSH_TOKEN" in gate["env"]
-    assert "SKIPPED" in gate["run"] and "GITHUB_STEP_SUMMARY" in gate["run"]
 
 
 def test_the_container_jobs_run_in_ci_s_runner_image():

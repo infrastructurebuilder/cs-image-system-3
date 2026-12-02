@@ -65,17 +65,15 @@ build:
 [doc("The fast suite, all blocking: lint (ruff), type-check (pyright), the unit tests, then the core, the kit, the terraform libraries and the docker family each alone; `verify` is its alias")]
 test: lint typecheck pytest test-core test-kit-alone test-terraform-alone test-docker-alone
 
-# Everything `test` does plus the slow and external legs: the
-# modification tests under docker (`test-mods --strict`), and -- only when
-# `just preflight` finds every runtime session present -- a headless dry
-# `run --all` over a private copy of the fixture followed by
-# `state query --strict`. A leg whose prerequisite is absent reports SKIPPED
-# loudly with its reason and does not fail the run; a leg that runs and fails
-# does. Two legs are never skipped: `test-quickstart` and
-# `test-docker-live`, which fail when the container daemon does not answer.
-[doc("`test` plus the docker-backed modification tests and, when the runtime sessions are present, a headless dry run --all with state query --strict")]
-full-test: test
-	@just full-test-legs
+# Everything `test` does, then full-test's legs, in one run of the leg runner (`release.py legs --bar`):
+# the words are checked first, so an unknown one (`list` too) is refused (exit 2) before `test` runs; a
+# failing `test` fails the run before any leg. WORDS: `without=<leg or prerequisite>`, repeatable;
+# `just full-test-legs list` prints the legs and what each needs. The last line is the verdict:
+# `passed (N legs ran)`, `passed WITH EXCLUSIONS (...)` (exit 0) or `FAILED (...)` (exit 1).
+[doc("`test`, then the legs (`just full-test-legs list` names them); `without=<leg or prerequisite>` excludes by name; the last line is the verdict")]
+[positional-arguments]
+full-test *WORDS:
+	@uv run --no-sync --project "{{justfile_directory()}}" python "{{justfile_directory()}}/scripts/release.py" legs --bar "$@" --config-root {{quote(config_root)}}
 
 # Cut a release, run from develop. Until the operator declares 1.0 a release goes to TestPyPI
 # alone (the standing decision): `pypi` is refused, naming it, before anything is asked, and
@@ -90,7 +88,10 @@ full-test: test
 # Then from develop the checkout of `release_branch` and its fast-forward to develop,
 # `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all`, the venv's probes
 # (the own versions and the families released elsewhere asked of TestPyPI, the surfaces,
-# docker), the gate, TestPyPI asked AGAIN, the bump, the lock, the families released elsewhere
+# docker), the gate; then what can change while the gate runs is asked AGAIN, in this order:
+# origin fetched (a commit pushed there meanwhile refuses), the live configuration's preflight (with
+# `--full`, or under `release-take`, whose take needs its sessions), the soonest-expiring session's
+# minutes (with `--full`), then TestPyPI; then the bump, the lock, the families released elsewhere
 # pinned exactly, the release's row in docs/CHANGES.md, the commit and the tag. TARGET is a
 # part for bump-my-version (`patch`, `minor` and `major` open the next version as its first
 # development release, 0.1.0 -> 0.1.1.dev1; `dev` is the next development release of the same
@@ -105,8 +106,8 @@ full-test: test
 # origin main v<version>` (main and its own tag by name, so no other local tag travels: GitHub
 # starts no tag run when more than three tags are pushed at once), develop checked out,
 # fast-forwarded to main and pushed, and the venv synced again (a maintenance branch: that
-# branch and its tag pushed, develop untouched). A failed step there names itself and the
-# commands left. The family's logic is scripts/release.py (every step a function, tested with
+# branch and its tag pushed, develop untouched). A failed step there names itself, whether the
+# tag is up, and `just release-finish <version>`. The family's logic is scripts/release.py (every step a function, tested with
 # a stubbed shell); the recipes here hand it the branch and the live configuration's root.
 [doc("From develop: probe, advise, gate (the lighter check, or `--full`'s full proof), bump, commit, tag v<version>, push main and develop; the tag's push publishes to TestPyPI; `yes` = dry")]
 release target *words:
@@ -128,14 +129,25 @@ release-take target *words:
 	@uv run --no-sync --project "{{justfile_directory()}}" python "{{justfile_directory()}}/scripts/release.py" release-take "{{target}}" {{words}} \
 		--release-branch "{{release_branch}}" --config-root {{quote(config_root)}}
 
+# The ending of a release tagged v<version> here whose push after the tag failed (the release names
+# this command): its branch and tag pushed by name, develop moved and pushed, the venv synced, each
+# step skipped when already done, so it is safe to run again. Refused when there is no such tag.
+[doc("Finish a release whose push after its tag failed: the pushes and the sync left, each skipped when done")]
+release-finish version:
+	@uv run --no-sync --project "{{justfile_directory()}}" python "{{justfile_directory()}}/scripts/release.py" finish "{{version}}" \
+		--release-branch "{{release_branch}}" --config-root {{quote(config_root)}}
+
 # Wait on the runs a release walk started and say one verdict line each, found by commit: here the
 # tag's runs of CI and of Publish, main's, develop's and develop's "CI from scratch"; in the live
 # configuration the take's develop and, when main was pushed, main. A green job is not proof its
 # steps ran: for the tag's Publish run TestPyPI (every release goes there, and only there, until
 # 1.0) must list the version and, for a final version, every template repository must hold its
 # tag (a `.dev` release pushes none); for the configuration's main the perform job's guard verdict
-# is read, and what it baked. Exit 0 only when every verdict is good; sixty minutes at most
-# (scripts/release-watch --timeout). The logic is scripts/release-watch.
+# is read, and what it baked. A run that never started is said five minutes after another of the
+# release's runs in its repository started, with the `gh workflow run` command that starts it (Publish
+# takes a dispatch on its tag); the newest run, pushed or dispatched, is the one judged. Exit 0 only
+# when every verdict is good; sixty minutes at most (scripts/release-watch --timeout). The logic is
+# scripts/release-watch.
 [doc("Wait on the runs a release walk started (here and in the live configuration) and say one verdict each; exit 0 only when all are good")]
 release-watch version:
 	@uv run --no-sync --project "{{justfile_directory()}}" python "{{justfile_directory()}}/scripts/release-watch" "{{version}}" \
@@ -153,9 +165,10 @@ release-watch version:
 # a TestPyPI release inside that range (scripts/with-released-families --check test); the SDK's surfaces;
 # docker answers (the quickstart page's run and full-test's legs run in it). PROOF `full` (a release's
 # `--full`) also asks that every runtime session of the live configuration is present (`just
-# preflight`, the gate full-test itself uses: without it the live legs would be SKIPPED, which a
-# release cannot accept) and how many minutes the soonest-expiring session has left
-# (scripts/session-minutes-left; refused only when a token has already lapsed, otherwise said).
+# preflight`, the gate full-test itself uses: without it full-test's reference legs fail unless it is
+# run `without=reference`, which a release cannot accept) and how many minutes the soonest-expiring session has left
+# (scripts/session-minutes-left; refused when a token has already lapsed or when the probe's answer
+# cannot be read, naming the probe and what it said; otherwise the minutes are said).
 # `pypi` is refused (TestPyPI until 1.0). The dry form of `release` prints the same verdicts.
 [private]
 _release-probes proof="light":
@@ -172,66 +185,17 @@ index-ready index="test" wait="no":
 
 # ------------------------------------------------------------ development
 
-# So a session that lapsed after the bar costs the legs again, not the bar; the
-# session is checked once up front, and a leg that finds it gone mid-way still fails loudly.
-# The live legs of full-test alone: test-mods under docker, a dry run --all and a state query --strict over a private copy of the live configuration
-full-test-legs:
-	#!/usr/bin/env bash
-	set -uo pipefail
-	status=0
-	# the starters' own install line resolves the newest development tag -- ours from
-	# TestPyPI, nothing else from it (read-only; needs the network, not a session)
-	echo "full-test: a development pin resolves with the starters' install line (dev-pin-resolves)"
-	uv run --no-sync python scripts/dev-pin-resolves || { echo "full-test: FAILED dev-pin-resolves"; status=1; }
-	# the starters that declare the Google Cloud family, with it layered in from the index (needs the network)
-	echo "full-test: the starters that need every provider, the Google Cloud family from the index (test-cloud-starters)"
-	just test-cloud-starters || { echo "full-test: FAILED test-cloud-starters"; status=1; }
-	# not gated on the daemon: the usual install must deliver a docker provider that runs, so a daemon
-	# that does not answer FAILS this leg (it and test-docker-live, below, are the legs here that never report SKIPPED)
-	echo "full-test: the quickstart page's own commands reach a dry run against this tree's wheels (test-quickstart)"
-	just test-quickstart || { echo "full-test: FAILED test-quickstart"; status=1; }
-	# the same rule: the docker family's own live tests fail, and never skip, without a daemon
-	echo "full-test: the docker family's live tests, its stand-in on the local daemon (test-docker-live)"
-	just test-docker-live -q || { echo "full-test: FAILED test-docker-live"; status=1; }
-	if docker info >/dev/null 2>&1; then
-		echo "full-test: modification tests under docker (test-mods --strict)"
-		just test-mods --strict || { echo "full-test: FAILED test-mods"; status=1; }
-		echo "full-test: the posix accounts script under docker (test-posix-accounts)"
-		just test-posix-accounts -q || { echo "full-test: FAILED test-posix-accounts"; status=1; }
-		echo "full-test: a bake's step runner against a held package database, under docker (test-bake-steps)"
-		just test-bake-steps -q || { echo "full-test: FAILED test-bake-steps"; status=1; }
-		echo "full-test: the CI runner image builds and every tool in it answers (runner-image)"
-		just runner-image || { echo "full-test: FAILED runner-image"; status=1; }
-		echo "full-test: the docker runtime bakes a base image and an instance image on the local daemon, from nothing to nothing (test-docker-bake)"
-		just test-docker-bake -q || { echo "full-test: FAILED test-docker-bake"; status=1; }
-		echo "full-test: the docker runtime's change cycle on the local daemon, from nothing to nothing (test-docker-cycle)"
-		just test-docker-cycle -q || { echo "full-test: FAILED test-docker-cycle"; status=1; }
-		echo "full-test: the same cycle against Podman's API service, when one is named (test-podman-cycle)"
-		just test-podman-cycle -q || { echo "full-test: FAILED test-podman-cycle"; status=1; }
-		echo "full-test: the same cycle against Podman Desktop's machine, when one is running (test-podman-desktop-cycle)"
-		just test-podman-desktop-cycle -q || { echo "full-test: FAILED test-podman-desktop-cycle"; status=1; }
-	else
-		echo "full-test: SKIPPED test-mods, test-posix-accounts, test-bake-steps, runner-image, test-docker-bake, test-docker-cycle, test-podman-cycle and test-podman-desktop-cycle -- docker is not available"
-	fi
-	if [ ! -f "{{config_root}}/cfg/_config.yml" ]; then
-		echo "full-test: SKIPPED the live-configuration legs (dry run --all, state query --strict) -- no live configuration at {{config_root}} (see: just config-guard)"
-	elif just preflight; then
-		copy=$(mktemp -d "${TMPDIR:-/tmp}/csis-full-test.XXXXXX")
-		# The reference configuration carries its own tfmodules, so the copy needs nothing beside
-		# it. Never carry its .git (a copy must not commit into the live repo), its generated trees, its mirror
-		# or its provider cache (gigabytes, and the copy's inits use this Justfile's own).
-		mkdir -p "$copy/cs-image-system-testconfig"
-		(cd "{{config_root}}" && tar --exclude=./.git --exclude=./generated --exclude=./_private --exclude=./.tofu-plugin-cache -cf - .) | tar -xf - -C "$copy/cs-image-system-testconfig"
-		echo "full-test: headless dry run --all over a private copy of the reference configuration ($copy)"
-		uv run --no-sync python scripts/with-released-families cs-image-system --root-dir "$copy/cs-image-system-testconfig" run --all || { echo "full-test: FAILED dry run --all"; status=1; }
-		echo "full-test: state query --strict over the copy"
-		uv run --no-sync python scripts/with-released-families cs-image-system --root-dir "$copy/cs-image-system-testconfig" state query --strict || { echo "full-test: FAILED state query --strict"; status=1; }
-		rm -rf "$copy"
-	else
-		echo "full-test: SKIPPED the credential-gated legs (dry run --all, state query --strict) -- a runtime session is absent or expired (see above)"
-	fi
-	if [ "$status" -eq 0 ]; then echo "full-test: passed"; else echo "full-test: FAILED"; fi
-	exit $status
+# full-test's legs alone, re-runnable after a session renewal without the acceptance tests again: one table in
+# scripts/release.py (`LEGS`), run by `release.py legs`. `list` prints it: each leg's name, what it needs
+# and its command. docker (`docker info`) and the reference configuration (configured at config_root,
+# loading, every session present: `just preflight`) are asked once, before the first leg; one missing
+# fails every leg that needs it, named, unless excluded by name: `without=<leg or prerequisite>`,
+# repeatable. Nothing in the environment excludes a leg. The reference legs run over a private copy of
+# the reference (never its .git, generated trees, _private or provider cache). No leg is skipped.
+[doc("full-test's legs alone: `list` prints them; `without=<leg or prerequisite>` excludes by name; the last line is the verdict (exit 0 passed, 1 FAILED)")]
+[positional-arguments]
+full-test-legs *WORDS:
+	@uv run --no-sync --project "{{justfile_directory()}}" python "{{justfile_directory()}}/scripts/release.py" legs "$@" --config-root {{quote(config_root)}}
 
 # Format code with ruff
 format:
@@ -423,11 +387,12 @@ quickstart-table mode="":
 # container on the local daemon (packages/docker-plugin/tests/live). In no
 # default path and no isolated run. Without a daemon that answers it FAILS,
 # it never skips: where it is required (a leg of `full-test`), a missing
-# daemon is a failure.
+# daemon is a failure. Its pytest reads the package's own pyproject, not the
+# root's, so the recipe names the strict session itself.
 [doc("The docker family's tests that need a container daemon (packages/docker-plugin/tests/live): the modification tests on its own stand-in; fails, never skips, without a daemon")]
 [positional-arguments]
 test-docker-live *ARGS:
-	@uv run pytest packages/docker-plugin/tests/live -p no:cacheprovider "$@"
+	@uv run pytest packages/docker-plugin/tests/live -p no:cacheprovider -p cs_image_system.system.testing.strict "$@"
 
 # One file, or any pytest expression, for iterating on a single change.
 # NOT the acceptance bar -- `just test` is, and a change is not done until
@@ -447,21 +412,21 @@ test-mods *ARGS: config-guard
 
 # The posix accounts script on AlmaLinux 10 and Debian 12, under
 # docker -- run twice, against an equal and a differing pre-existing group, a
-# member with no account yet, sudo through visudo. A leg of `full-test`; under
-# `just test` the same file is skipped.
+# member with no account yet, sudo through visudo. A leg of `full-test`. Its file is run by path (tests/containers is
+# not in `just test`'s collection) under the strict session: a test that skips fails the leg.
 [doc("The posix accounts script on AlmaLinux 10 and Debian 12 under docker, run twice, with pre-existing groups and sudo; a leg of full-test")]
 [positional-arguments]
 test-posix-accounts *ARGS:
-	@CSIS_CONTAINER_TESTS=1 uv run pytest tests/test_posix_containers.py "$@"
+	@uv run pytest tests/containers/test_posix_containers.py "$@"
 
 # A bake's settle step and step runner on AlmaLinux 10 and Debian 12,
 # under docker, with the package database REALLY held by another process (rpm's
-# transaction lock, dpkg's frontend lock). A leg of `full-test`; under `just
-# test` the same file is skipped.
+# transaction lock, dpkg's frontend lock). A leg of `full-test`. Its file is run by path (tests/containers is
+# not in `just test`'s collection) under the strict session: a test that skips fails the leg.
 [doc("A bake's settle step and step runner on AlmaLinux 10 and Debian 12 under docker, the package database held by another process; a leg of full-test")]
 [positional-arguments]
 test-bake-steps *ARGS:
-	@CSIS_CONTAINER_TESTS=1 uv run pytest tests/test_bake_steps_containers.py "$@"
+	@uv run pytest tests/containers/test_bake_steps_containers.py "$@"
 
 # The docker runtime's cycle on the local daemon -- a tree of nothing
 # but a docker runtime is written from the frozen fixture's pieces, its AlmaLinux
@@ -469,12 +434,12 @@ test-bake-steps *ARGS:
 # (packer's docker plugin, ansible through the daemon), the lineage and the
 # tags are checked, and the images are disposed. Needs docker, packer with the
 # docker and ansible plugins, and ansible-playbook; several minutes (pulls,
-# two package updates, the mods). A leg of `full-test`; under `just test` the
-# same file is skipped.
+# two package updates, the mods). A leg of `full-test`. Its file is run by path (tests/containers is
+# not in `just test`'s collection) under the strict session: a test that skips fails the leg.
 [doc("The docker runtime bakes two base images and an instance image on the local daemon, from nothing to nothing; needs docker, packer and ansible; a leg of full-test")]
 [positional-arguments]
 test-docker-bake *ARGS:
-	@DOCKER_HOST="$(just docker-host)" CSIS_DOCKER_KEEP_HOST=1 CSIS_DOCKER_BAKE=1 uv run pytest tests/test_docker_bake_live.py "$@"
+	@DOCKER_HOST="$(just docker-host)" CSIS_DOCKER_KEEP_HOST=1 uv run pytest tests/containers/test_docker_bake_live.py "$@"
 
 # The docker runtime's CHANGE CYCLE on the local daemon, from
 # nothing to nothing -- the bake above, then two containers launched on one
@@ -482,11 +447,12 @@ test-docker-bake *ARGS:
 # one stopped and left stopped by the next apply, then started; one upgraded to
 # a new build (a new generation); both decommissioned, the volume destroyed, the
 # images disposed. Needs what test-docker-bake needs plus tofu; several minutes
-# more. A leg of `full-test`; under `just test` the same file is skipped.
+# more. A leg of `full-test`. Its file is run by path (tests/containers is
+# not in `just test`'s collection) under the strict session: a test that skips fails the leg.
 [doc("The docker runtime's change cycle on the local daemon: the bake, two containers launched through tofu, stopped, upgraded, decommissioned; a leg of full-test")]
 [positional-arguments]
 test-docker-cycle *ARGS:
-	@DOCKER_HOST="$(just docker-host)" CSIS_DOCKER_KEEP_HOST=1 CSIS_DOCKER_CYCLE=1 uv run pytest tests/test_docker_cycle_live.py tests/test_docker_starter_live.py "$@"
+	@DOCKER_HOST="$(just docker-host)" CSIS_DOCKER_KEEP_HOST=1 uv run pytest tests/containers/test_docker_cycle_live.py tests/containers/test_docker_starter_live.py "$@"
 
 # The daemon the docker legs run against: DOCKER_HOST when the shell sets it, else the endpoint of
 # the docker command's ACTIVE CONTEXT (`docker context inspect`), so packer, the tofu provider and
@@ -501,30 +467,31 @@ docker-host:
 # The cycle above against PODMAN'S API SERVICE instead of the
 # environment's docker daemon. CSIS_PODMAN_HOST is the DOCKER_HOST URL of a running
 # service (`podman system service`, a `podman machine`, or an ssh:// URL to a host
-# that has one); unset, the leg is SKIPPED, said so, and exits 0. The leg refuses to
+# that has one); unset, the recipe fails, said so (`just test-podman without=podman-service` excludes
+# it). The leg refuses to
 # pass on a daemon that does not say it is Podman. What differs from docker is what
 # it fails on, and is recorded in docs/OPERATIONS.md, "Container hosts".
-[doc("test-docker-cycle against Podman's API service at CSIS_PODMAN_HOST; unset, SKIPPED with exit 0; refuses a daemon that is not Podman")]
+[doc("test-docker-cycle against Podman's API service at CSIS_PODMAN_HOST; unset, it fails; refuses a daemon that is not Podman")]
 [positional-arguments]
 test-podman-cycle *ARGS:
 	#!/usr/bin/env bash
 	set -euo pipefail
 	if [ -z "${CSIS_PODMAN_HOST:-}" ]; then
-		echo "test-podman-cycle: SKIPPED -- CSIS_PODMAN_HOST is not set (the DOCKER_HOST URL of a Podman API service, e.g. unix://\$XDG_RUNTIME_DIR/podman/podman.sock)"
-		exit 0
+		echo "test-podman-cycle: FAILED -- CSIS_PODMAN_HOST is not set (the DOCKER_HOST URL of a Podman API service, e.g. unix://\$XDG_RUNTIME_DIR/podman/podman.sock)"
+		exit 1
 	fi
-	DOCKER_HOST="$CSIS_PODMAN_HOST" CSIS_DOCKER_KEEP_HOST=1 CSIS_PODMAN_CYCLE=1 CSIS_DOCKER_CYCLE=1 \
-		uv run pytest tests/test_docker_cycle_live.py tests/test_docker_starter_live.py "$@"
+	DOCKER_HOST="$CSIS_PODMAN_HOST" CSIS_DOCKER_KEEP_HOST=1 CSIS_PODMAN_CYCLE=1 \
+		uv run pytest tests/containers/test_docker_cycle_live.py tests/containers/test_docker_starter_live.py "$@"
 
 # test-podman-cycle against PODMAN DESKTOP's machine on macOS. The address is
 # not typed: scripts/podman-machine-host reads it from `podman machine` (the one machine,
 # or the default of several; CSIS_PODMAN_MACHINE names one) and CSIS_PODMAN_HOST is set
 # to it for the run. The leg never creates, starts or stops the machine (the power state
-# is the operator's): with no podman, no machine, a stopped or an ambiguous one it is
-# SKIPPED, said so with the reason, and exits 0. A bare `docker` keeps answering from
+# is the operator's): with no podman, no machine, a stopped or an ambiguous one it
+# fails, said so with the reason (`just test-podman without=podman-desktop` excludes it). A bare `docker` keeps answering from
 # whatever else is running (OrbStack): only the leg's own calls are aimed at Podman.
 # Podman 6 dropped Intel Macs: this leg proves Podman 5.8 there until June 2027.
-[doc("test-podman-cycle against Podman Desktop's machine on macOS (its address read from `podman machine`); no machine, or a stopped one, is SKIPPED")]
+[doc("test-podman-cycle against Podman Desktop's machine on macOS (its address read from `podman machine`); no machine, or a stopped one, fails")]
 [positional-arguments]
 test-podman-desktop-cycle *ARGS:
 	#!/usr/bin/env bash
@@ -535,9 +502,19 @@ test-podman-desktop-cycle *ARGS:
 		echo "test-podman-desktop-cycle: Podman Desktop's machine at $host"
 		CSIS_PODMAN_HOST="$host" just test-podman-cycle "$@"
 	else
-		echo "test-podman-desktop-cycle: SKIPPED -- $(cat "$why")"
+		echo "test-podman-desktop-cycle: FAILED -- $(cat "$why")"
 		rm -f "$why"
+		exit 1
 	fi
+
+# The two Podman legs, test-podman-cycle and test-podman-desktop-cycle, in no gate (decision D1): run by
+# `release.py legs --podman` with full-test's verdict and exclusions (`list`, `without=<name>`). Each
+# leg's Podman is a prerequisite asked first: `podman-service` (CSIS_PODMAN_HOST set) and `podman-desktop`
+# (scripts/podman-machine-host finds a running machine); one not there fails its leg unless excluded.
+[doc("The two Podman legs (test-podman-cycle, test-podman-desktop-cycle), in no gate; a Podman not there fails its leg unless `without=podman-service`/`without=podman-desktop`; the last line is the verdict")]
+[positional-arguments]
+test-podman *WORDS:
+	@uv run --no-sync --project "{{justfile_directory()}}" python "{{justfile_directory()}}/scripts/release.py" legs --podman "$@"
 
 # Build the CI runner image (ci/runner-image: AlmaLinux 10, every tool pinned) for
 # amd64 and run its probe, which asks every tool its version from where cfg/executables.yml
@@ -615,7 +592,11 @@ publish-tree root dest:
 # `.csis-version`, the generated README header, links out of the tree pointed at the tag -- as ONE
 # commit `cs-image-system <version>` on main and the tag `v<version>`, after the public-safe gate with
 # the starter's own allow list. A final version only (a template takes final releases alone, the
-# ones a team starts from), from a clean checkout of its tag, never twice. `yes` is the dry form: it
+# ones a team starts from), from a clean checkout of its tag. Run again, it finishes a part-way publish:
+# a repository already holding the tag on this release's tree is `done` and left alone; one holding it
+# on another tree is refused by name before any push. The remotes are `$STARTER_REMOTE_BASE<repo>.git`
+# (default `https://github.com/`; a rehearsal points it at scratch remotes; the token's header goes to
+# GitHub alone). `yes` is the dry form: it
 # builds every tree and shows what would change, and pushes nothing. The starters are every tree of
 # docs/examples/ with a cfg/ (the one list, read by `scripts/starter-tree --list`); the push needs
 # STARTER_PUSH_TOKEN (Contents and Workflows read/write on every template repository); the publish
@@ -636,39 +617,50 @@ publish-starters dry="no":
 	# family is not in this workspace's venv (spec 005), so it is layered in from the index for the
 	# writing alone (`gcloud-with`)
 	read -r -a with <<< "$(just gcloud-with)"
-	# every repository is checked before any is pushed: one that holds the version refuses them all
+	# every repository is read, and its tree built, gated and staged, before any is pushed: one that
+	# already holds v<version> on this release's tree, with main at or past it, is done (its main behind the
+	# tag -- a publish from before `--atomic` -- is moved there); one holding it on another tree refuses them all
+	base="${STARTER_REMOTE_BASE:-https://github.com/}"; todo=()
 	while read -r name repo; do
-		if ! git clone -q --depth 1 "https://github.com/$repo.git" "$work/$name.git" 2>/dev/null; then
+		clone="$work/$name.git"; held=""
+		if ! git clone -q "$base$repo.git" "$clone" 2>/dev/null; then
 			[ "{{dry}}" = "yes" ] || { echo "publish-starters: $repo cannot be read -- does it exist, public? nothing was published"; exit 1; }
 			echo "publish-starters: dry -- $repo cannot be read yet (it does not exist, or is not public); showing its first commit"
-			git init -q "$work/$name.git"
-		elif [ -n "$(git -C "$work/$name.git" ls-remote --tags origin "refs/tags/v$version")" ]; then
-			echo "publish-starters: $repo already holds v$version -- a version is published once; nothing was published"; exit 1
+			git init -q "$clone"
+		else
+			held=$(git -C "$clone" ls-remote --tags origin "refs/tags/v$version")
 		fi
 		uv run --no-sync "${with[@]}" python scripts/starter-tree "$name" "$version" "$work/$name.tree"
 		uv run --no-sync cs-image-system public-safe --tree "$work/$name.tree" --config "$work/$name.tree/cfg/_config.yml"
+		find "$clone" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+		cp -a "$work/$name.tree/." "$clone/"
+		git -C "$clone" checkout -q -B main
+		git -C "$clone" add -A
+		if [ -z "$held" ]; then todo+=("$name $repo"); continue; fi
+		git -C "$clone" fetch -q origin "refs/tags/v$version:refs/tags/v$version"
+		[ "$(git -C "$clone" write-tree)" = "$(git -C "$clone" rev-parse "v$version^{tree}")" ] || { echo "publish-starters: $repo holds v$version on another tree -- a version is published once; nothing was published"; exit 1; }
+		git -C "$clone" merge-base --is-ancestor "v$version" HEAD 2>/dev/null || { todo+=("$name $repo main"); continue; }
+		echo "publish-starters: $repo done (v$version on this release's tree)"
 	done < <(uv run --no-sync python scripts/starter-tree --list)
 	# the commit's identity: this checkout's (the operator's), or GitHub Actions' bot in CI
 	name_id=$(git config user.name || true); email_id=$(git config user.email || true)
 	if [ -n "${GITHUB_ACTIONS:-}" ] && [ -z "$email_id" ]; then
 		name_id="github-actions[bot]"; email_id="41898282+github-actions[bot]@users.noreply.github.com"
 	fi
-	while read -r name repo; do
-		clone="$work/$name.git"
-		find "$clone" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-		cp -a "$work/$name.tree/." "$clone/"
-		git -C "$clone" checkout -q -B main
-		git -C "$clone" add -A
+	for entry in ${todo[@]+"${todo[@]}"}; do
+		read -r name repo moved <<< "$entry"; clone="$work/$name.git"
 		if [ "{{dry}}" = "yes" ]; then
 			echo "publish-starters: dry -- $repo would take v$version: $(git -C "$clone" diff --cached --shortstat HEAD 2>/dev/null || echo "$(git -C "$clone" ls-files | wc -l | tr -d ' ') files, its first commit")"
 			continue
 		fi
-		git -C "$clone" -c user.name="$name_id" -c user.email="$email_id" commit -q -m "cs-image-system $version" -m "Generated from docs/examples/$name of infrastructurebuilder/cs-image-system-3 at v$version; this repository takes no pull requests."
-		git -C "$clone" -c user.name="$name_id" -c user.email="$email_id" tag -a "v$version" -m "cs-image-system $version"
+		if [ -z "$moved" ]; then
+			git -C "$clone" -c user.name="$name_id" -c user.email="$email_id" commit -q -m "cs-image-system $version" -m "Generated from docs/examples/$name of infrastructurebuilder/cs-image-system-3 at v$version; this repository takes no pull requests."
+			git -C "$clone" -c user.name="$name_id" -c user.email="$email_id" tag -a "v$version" -m "cs-image-system $version"
+		fi
 		auth=$(printf 'x-access-token:%s' "$STARTER_PUSH_TOKEN" | base64 | tr -d '\n')
-		git -C "$clone" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin main "refs/tags/v$version"
+		git -C "$clone" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin "v$version^{commit}:refs/heads/main" "refs/tags/v$version" --atomic
 		echo "publish-starters: $repo holds cs-image-system $version (main and v$version)"
-	done < <(uv run --no-sync python scripts/starter-tree --list)
+	done
 	rm -rf "$work"
 
 # Install the plain pre-commit hook (.githooks/pre-commit) for this checkout; `init` does this.
@@ -710,11 +702,18 @@ clean-all: clean clean-venv
 # no meta-state), then a headless dry run --all over a private copy (the record copied along; the installed
 # modules written beside it, as the fixture's module_source_base expects) with the state query off (the
 # fixture's declarations are synthetic; reality would read as drift), then the modification tests under
-# docker over the copy. Exit 0 when every leg passed.
-[doc("The live proof over the frozen fixture (CI's live job): validate --online, a headless dry run --all over a copy, the modification tests under docker")]
-fixture-live:
+# docker over the copy. Without docker the modification tests fail the run unless `without=docker` (the
+# leg runner's word) excludes them, which the last line says. Exit 0 when every leg that ran passed.
+[doc("The live proof over the frozen fixture (CI's live job): validate --online, a headless dry run --all over a copy, the modification tests under docker (`without=docker` excludes them)")]
+[positional-arguments]
+fixture-live *WORDS:
 	#!/usr/bin/env bash
 	set -uo pipefail
+	excluded=0
+	for word in "$@"; do
+		[ "$word" = without=docker ] && { excluded=1; continue; }
+		echo "fixture-live: '$word' is not an argument of fixture-live: 'without=docker' -- nothing ran"; exit 2
+	done
 	export CSIS_CONFIG_IDENTITY="{{justfile_directory()}}/tests/fixtures/config/.age-identity"
 	status=0
 	had_meta_state=0; [ -d tests/fixtures/config/meta-state ] && had_meta_state=1
@@ -735,17 +734,21 @@ fixture-live:
 	fi
 	echo "fixture-live: headless dry run --all over a private copy ($copy), state query off"
 	uv run cs-image-system --root-dir "$copy/x/config" run --all --no-state-query || { echo "fixture-live: FAILED dry run --all"; status=1; }
-	if docker info >/dev/null 2>&1; then
+	if [ "$excluded" -eq 1 ]; then
+		echo "fixture-live: test-mods excluded (without=docker)"
+	elif docker info >/dev/null 2>&1; then
 		echo "fixture-live: modification tests under docker over the copy (test-mods --strict)"
 		uv run cs-image-system --root-dir "$copy/x/config" test-mods --strict || { echo "fixture-live: FAILED test-mods"; status=1; }
 	else
-		echo "fixture-live: SKIPPED test-mods -- docker is not available"
+		echo "fixture-live: FAILED test-mods -- docker is not answering (docker info); \`without=docker\` excludes it"; status=1
 	fi
 	[ "$made_context" -eq 1 ] && docker context rm -f csis-fixture-daemon >/dev/null
 	rm -rf "$copy"
 	# the frozen fixture carries no meta-state: the record validate --online wrote goes again
 	[ "$had_meta_state" -eq 0 ] && rm -rf tests/fixtures/config/meta-state
-	if [ "$status" -eq 0 ]; then echo "fixture-live: passed"; else echo "fixture-live: FAILED"; fi
+	if [ "$status" -ne 0 ]; then echo "fixture-live: FAILED"
+	elif [ "$excluded" -eq 1 ]; then echo "fixture-live: passed WITH EXCLUSIONS (excluded: test-mods)"
+	else echo "fixture-live: passed"; fi
 	exit $status
 
 # The `uv run` options that layer the families released from their own repositories (the Google
@@ -758,7 +761,7 @@ gcloud-with:
 # left out of the default collection; a `full-test` leg and a step of CI's `live` job, never `test`, whose
 # runs hold no Google Cloud package): the family is released from its own repository
 # and this workspace's venv does not hold it, so it is layered in from the index for this run alone
-# (scripts/with-released-families), under the strict session, so a family that is absent fails instead
+# (scripts/with-released-families), under the strict session (pyproject.toml's pytest settings), so a family that is absent fails instead
 # of skipping (spec 005, research R11). The index (or uv's cache); no cloud session: the starters'
 # clouds are stubbed, as every starter test's are. A starter's runtimes name placeholder accounts,
 # so an installed command could not validate one without a real account's `validate --online`.
@@ -767,7 +770,7 @@ test-cloud-starters:
 	#!/usr/bin/env bash
 	set -euo pipefail
 	read -r -a with <<< "$(just gcloud-with)"
-	uv run --no-sync "${with[@]}" pytest tests/cloud_starters -p cs_image_system.system.testing.strict -q
+	uv run --no-sync "${with[@]}" pytest tests/cloud_starters -q
 
 # Run the CLI against the reference configuration, e.g. `just cli validate`, `just cli config-drift`,
 # `just cli state query --strict`: the system's own live proofs. Its cycles run from ITS Justfile.

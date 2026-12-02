@@ -112,6 +112,13 @@ class FakeShell:
         return sum(needle in t for t in self.texts())
 
 
+def _identity(repo: Path) -> None:
+    """The scratch repository's own author: the release's real commits there (the bump, the evidence)
+    must not lean on the machine's identity, which a CI runner does not have."""
+    _git(repo, "config", "user.name", "t")
+    _git(repo, "config", "user.email", "t@example.invalid")
+
+
 def _system_repo(tmp_path: Path, *, branch: str = "main", develop_ahead: bool = False, remote: bool = True) -> Path:
     """A system checkout: pyproject, two members (one private), the lock and the CHANGES page,
     committed on develop, with ``main`` and ``branch`` cut at that commit (``develop_ahead``: develop
@@ -131,6 +138,7 @@ def _system_repo(tmp_path: Path, *, branch: str = "main", develop_ahead: bool = 
         + '| <a id="r0-1-0"></a>release 0.1.0 | 2000-01-01 | 0.1.0 | release 0.1.0 |\n'
         + '| <a id="s1"></a>§1 | 2000-01-01 | 0.1.0 | Stage 1: one |\n')
     _git(root, "init", "-q", "-b", "develop")
+    _identity(root)
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "one")
     for name in sorted({"main", branch} - {"develop"}):
@@ -179,6 +187,7 @@ def _sibling_repo(tmp_path: Path, *, configured: bool = True, evidence: bool = T
         (root / "cfg" / "_config.yml").write_text("name: x\n")
     (root / "meta-state" / "lineage.yaml").write_text("{}\n")
     _git(root, "init", "-q", "-b", "develop")
+    _identity(root)
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "one")
     _git(root, "tag", "-a", "v0.1.0-before", "-m", "before")
@@ -418,20 +427,35 @@ def test_a_full_proof_without_docker_is_refused_first(tmp_path: Path):
 
 
 def test_a_full_proof_without_a_live_configuration_or_a_session_is_refused_by_name(tmp_path: Path):
+    """The reference's three causes (no configuration; it does not load; a session absent or expired) reach
+    the probes' refusal told apart, each exactly as full-test's prerequisite line tells it (`missing`),
+    inside the probes' own refusal: a release accepts no without= word, and nothing was changed."""
     root = _system_repo(tmp_path)
-    said: list[str] = []
-    with pytest.raises(R.Refused, match="no live configuration"):
-        _family(root, FakeShell(), said=said).probes(True)
-    assert said[-1] == "release: docker answers"
     sibling = _sibling_repo(tmp_path)
-    with pytest.raises(R.Refused, match="absent or expired"):
-        _family(root, FakeShell([("just preflight", R.Done(2))]), sibling).probes(True)
+    session = "session: aws-main (aws, profile noaa): EXPIRED at 2001-02-03T00:00:00+00:00\n"
+    causes = [(None, []), (sibling, [("just preflight", R.Done(1, "", "could not load cfg/_config.yml\n"))]),
+              (sibling, [("just preflight", R.Done(2, session))])]
+    refusals: list[str] = []
+    for where, answers in causes:
+        said: list[str] = []
+        shell = FakeShell(answers)
+        with pytest.raises(R.Refused) as e:
+            _family(root, shell, where, said=said).probes(True)
+        assert said[-1] == "release: docker answers" and shell.count("session-minutes-left") == 0
+        why = _family(root, FakeShell(answers), where).missing("reference")
+        assert why and e.value.code == 1 and e.value.message.startswith(f"release: {why} -- ")
+        assert e.value.message.endswith("nothing was changed") and "without=" in e.value.message
+        refusals.append(e.value.message)
+    assert str(root / "no-config") in refusals[0]
+    assert "could not load" in refusals[1] and "aws-main" in refusals[2]               # each cause, named
+    assert len({line.replace(str(root / "no-config"), "<root>").replace(str(sibling), "<root>")
+                for line in refusals}) == 3
 
 
-def test_the_session_line_says_the_minutes_left_and_refuses_only_a_lapsed_token(tmp_path: Path):
+def test_the_session_line_says_the_minutes_left_and_refuses_a_lapsed_token(tmp_path: Path):
     """Three branches of the one line (lapsed, under an hour, enough); the operator's decision is to
     SAY the minutes. A token already lapsed is a fact, not a margin -- preflight judges it too -- so that
-    branch alone refuses. The full proof alone asks them."""
+    branch refuses (as an answer that cannot be read does: the test below). The full proof alone asks them."""
     root = _system_repo(tmp_path)
     sibling = _sibling_repo(tmp_path)
 
@@ -444,7 +468,6 @@ def test_the_session_line_says_the_minutes_left_and_refuses_only_a_lapsed_token(
 
     assert line("120\n").endswith("the soonest-expiring session has 120 minutes left")
     assert "halfway" in line("30\n") and "30 minutes left" in line("30\n")
-    assert line("", rc=1) == f"release: {R.SESSIONS_OK}"
     with pytest.raises(R.Refused, match="lapsed 5 minutes ago"):
         line("-5\n")
 
@@ -555,10 +578,11 @@ def test_the_dry_form_of_a_full_release_names_full_test_and_its_record(tmp_path:
     root = _system_repo(tmp_path)
     sibling = _sibling_repo(tmp_path)
     said: list[str] = []
-    fam = _family(root, FakeShell(_answers(root)), sibling, said=said)
+    fam = _family(root, FakeShell([MINUTES, *_answers(root)]), sibling, said=said)
     assert fam.release("stage", "--full", "yes") == 0
     plan = _dry_plan(said)
-    assert "just full-test, the index again" in plan and R.FULLY_PROVEN in plan and "just publish" not in plan
+    assert "just full-test" in plan and "the index again" in plan and R.FULLY_PROVEN in plan
+    assert "just publish" not in plan
 
 
 # ---------------------------------------------------------- the real form
@@ -598,24 +622,24 @@ def test_the_real_form_runs_the_lighter_check_bumps_commits_tags_and_uploads_not
 
 
 def test_a_full_release_runs_full_test_the_session_probes_and_the_evidence_and_records_it(tmp_path: Path):
-    """`--full` is what a PyPI release ran, against TestPyPI: the session probes, `just full-test`, the
-    modification-test evidence (present, the live checkout otherwise clean, committed there), and the
-    annotated tag's message carries the line the advisory measures from."""
+    """`--full` is what a PyPI release ran, against TestPyPI: the session probes, full-test through the leg
+    runner (`just test`, then each leg once; the reference's prerequisite asked again by it), the
+    modification-test evidence (written by test-mods, the live checkout otherwise clean, committed there),
+    and the annotated tag's message carries the line the advisory measures from."""
     root = _system_repo(tmp_path)
     sibling = _sibling_repo(tmp_path, evidence=False)
-    shell = FakeShell(_answers(root))
-    with pytest.raises(R.Refused, match="no modification-test evidence"):
-        _family(root, shell, sibling).release("stage", "--full")
-    assert shell.count("just full-test") == 1 and shell.count("just preflight") == 1
-    assert shell.count("session-minutes-left") == 1 and shell.texts().count("just test") == 0
-    assert shell.count("just test-quickstart") == 0 and shell.count("bump-my-version bump") == 0
+    refused, shell = _refused_full(root, sibling, target="stage")           # test-mods ran and wrote nothing
+    assert refused.code == 1 and "test-mods" in refused.message
+    assert shell.texts().count("just test") == 1 and shell.count("just preflight") == 2
+    assert shell.count("just test-mods --strict --force") == 1 and shell.count("just test-quickstart") == 1
+    assert shell.count("session-minutes-left") == 1
     (sibling / "meta-state" / "mod-tests.yaml").write_text("results: {}\n")
     (sibling / "cfg" / "other.yml").write_text("x\n")
-    with pytest.raises(R.Refused, match="clean apart from its mod-test evidence"):
-        _family(root, FakeShell(_answers(root)), sibling).release("stage", "--full")
+    refused, _ = _refused_full(root, sibling, target="stage")
+    assert refused.code == 1 and "cfg/other.yml" in refused.message
     (sibling / "cfg" / "other.yml").unlink()
     said: list[str] = []
-    shell = FakeShell(_answers(root, new="0.1.1"))
+    shell = FakeShell([MINUTES, *_answers(root, new="0.1.1")])
     assert _family(root, shell, sibling, said=said).release("stage", "--full") == 0
     assert _git(sibling, "log", "-1", "--format=%s") == "release 0.1.1: modification-test evidence"
     assert _git(root, "tag", "-l") == "v0.1.1"
@@ -641,6 +665,219 @@ def test_a_failed_bar_stops_the_release_with_its_own_exit_code(tmp_path: Path):
     with pytest.raises(R.Refused) as e:
         _family(root, shell).release("patch")
     assert e.value.code == 3 and e.value.message == "" and shell.count("publish-target-ready") == 1
+
+
+# ------------------------------------------- the gate cannot pass unrun (specification 003, US1)
+
+#: the soonest-expiring session's minutes, read: what a full proof's probes need to go on
+MINUTES = ("session-minutes-left", R.Done(0, "120\n"))
+
+
+def _then(*codes: int) -> Callable[[list[str]], object]:
+    """An answer that changes between asks: the first ask gets ``codes[0]``, and so on; the last code stays."""
+    asked: list[int] = []
+
+    def answer(cmd: list[str]):
+        asked.append(1)
+        return R.Done(codes[min(len(asked), len(codes)) - 1])
+    return answer
+
+
+def _tagged_nothing(shell: FakeShell) -> None:
+    for never in ("git tag -a", "git push", "bump-my-version bump", "uv lock", *NEVER_UPLOADS):
+        assert shell.count(never) == 0, never
+
+
+def _refused_full(root: Path, sibling: Path, *answers: tuple[str, object], target: str = "patch"):
+    """A full release that its gate stops: the refusal, and the shell, which tagged and pushed nothing."""
+    shell = FakeShell([*answers, MINUTES, *_answers(root)])
+    with pytest.raises(R.Refused) as e:
+        _family(root, shell, sibling).release(target, "--full")
+    _tagged_nothing(shell)
+    return e.value, shell
+
+
+def _gate_line(root: Path, tag: str) -> list[str]:
+    """The names the tag message's `gate:` line carries."""
+    lines = [ln for ln in _git(root, "tag", "-l", "--format=%(contents)", tag).splitlines() if ln.startswith("gate:")]
+    assert len(lines) == 1, lines
+    return re.findall(r"[\w.-]+", lines[0])
+
+
+def test_a_full_release_whose_leg_runner_finds_docker_gone_stops_at_the_gate(tmp_path: Path):
+    """SC-001's first half, US1 scenario 1: docker answered the probes and has stopped by the gate. The leg
+    runner fails every leg docker stops, so the release stops at its gate naming them: nothing tagged,
+    pushed or uploaded, and the checkout back on develop with main where it was."""
+    root = _system_repo(tmp_path, branch="develop", develop_ahead=True)
+    sibling = _sibling_repo(tmp_path)
+    refs, remote, files = _refs(root), _refs(_remote(root)), _files(root)
+    refused, shell = _refused_full(root, sibling, ("docker info", _then(0, 1)))
+    stopped = [leg.name for leg in R.LEGS if "docker" in leg.needs]
+    assert refused.code == 1 and all(name in refused.message for name in stopped), refused.message
+    for name in stopped:                                                     # none of them ran
+        assert shell.count(f"just {name}") == 0, name
+    assert _head(root) == "develop" and _refs(root) == refs and _refs(_remote(root)) == remote and _files(root) == files
+
+
+def test_the_full_gate_takes_its_evidence_from_test_mods_running_in_it_not_from_a_file(tmp_path: Path, monkeypatch):
+    """Research R8 (R1 item 12): the reference holds `meta-state/mod-tests.yaml`, committed; that passes
+    nothing. The gate passes only when the leg runner says test-mods ran in it; then the evidence that run
+    wrote is the one committed there."""
+    root = _system_repo(tmp_path)
+    sibling = _sibling_repo(tmp_path)
+    _git(sibling, "add", "meta-state/mod-tests.yaml")
+    _git(sibling, "commit", "-q", "-m", "the evidence of an earlier run")
+    # test-mods fails: the file's presence passes nothing
+    refused, shell = _refused_full(root, sibling, ("just test-mods", R.Done(1)))
+    assert refused.code == 1 and "test-mods" in refused.message and shell.count("just test-mods") == 1
+    # a run in which test-mods is not among the legs that ran: refused, naming it, though the file is there
+    monkeypatch.setattr(R, "LEGS", tuple(leg for leg in R.LEGS if leg.name != "test-mods"))
+    refused, shell = _refused_full(root, sibling)
+    assert refused.code == 1 and "test-mods" in refused.message
+    monkeypatch.undo()
+    assert _git(sibling, "rev-list", "--count", "HEAD") == "2"               # nothing committed there either
+
+    def mods(cmd: list[str]):                      # test-mods keeps an earlier pass unless told to re-test
+        if "--force" in cmd:
+            (sibling / "meta-state" / "mod-tests.yaml").write_text("results: {this: run}\n")
+        return R.Done(0)
+    shell = FakeShell([("just test-mods", mods), MINUTES, *_answers(root, new="0.1.1")])
+    assert _family(root, shell, sibling).release("stage", "--full") == 0
+    assert shell.count("just test-mods --strict --force") == 1
+    assert _git(sibling, "log", "-1", "--format=%s") == "release 0.1.1: modification-test evidence"
+    assert _git(sibling, "show", "HEAD:meta-state/mod-tests.yaml") == "results: {this: run}"
+
+
+@pytest.mark.parametrize("word", ["without=docker", "without=reference", "without=test-mods", "nope", "--bar",
+                                  "--podman"])
+def test_no_release_command_takes_an_exclusion_or_a_word_it_does_not_know(tmp_path: Path, word: str):
+    """FR-006: a release accepts no exclusion. `release`, `release-take` and the probes each refuse a word
+    they do not know, by name, exit 2, before anything is asked or changed."""
+    root = _system_repo(tmp_path, branch="develop", develop_ahead=True)
+    sibling = _sibling_repo(tmp_path)
+    refs, files = _refs(root), _files(root)
+    shell = FakeShell([TAKE_TREE, MINUTES, *_answers(root)])
+    family = _family(root, shell, sibling)
+    read = len(shell.calls)
+    for who, refusal, call in (("release", R.NOT_A_RELEASE_WORD, lambda: family.release("patch", "--full", word)),
+                               ("release-take", R.NOT_A_TAKE_WORD, lambda: family.release_take("patch", "--full", word)),
+                               ("release", R.NOT_A_PROBE_WORD, lambda: family.probes("full", word))):
+        with pytest.raises(R.Refused) as e:
+            call()
+        assert e.value.code == 2 and e.value.message == f"{who}: " + refusal.format(word=word), who
+    assert shell.calls[read:] == []
+    assert _head(root) == "develop" and _refs(root) == refs and _files(root) == files
+    assert R.main(["release", "patch", "--full", word, "--root", str(root), "--config-root", str(sibling)]) == 2
+    assert R.main(["probes", "full", word, "--root", str(root), "--config-root", str(sibling)]) == 2
+
+
+@pytest.mark.parametrize(("out", "rc"), [("", 1), ("", 0), ("soon\n", 0)])
+def test_full_minutes_that_cannot_be_read_are_a_refusal_naming_the_probe(tmp_path: Path, out: str, rc: int):
+    """Research R8 (R1 item 11): under the full proof, `session-minutes-left` failing or printing nothing
+    it can read refuses, naming the probe, and never says SESSIONS_OK."""
+    root = _system_repo(tmp_path)
+    sibling = _sibling_repo(tmp_path)
+    said: list[str] = []
+    with pytest.raises(R.Refused) as e:
+        _family(root, FakeShell([("session-minutes-left", R.Done(rc, out))]), sibling, said=said).probes(True)
+    assert e.value.code != 0 and "session-minutes-left" in e.value.message
+    assert not any(R.SESSIONS_OK in line for line in said)
+
+
+def test_the_tag_names_the_gate_that_ran(tmp_path: Path):
+    """FR-008, research R9: the tag's message carries a `gate:` line naming the gate; the lighter check's
+    two checks, or the full proof's full-test, its legs, none excluded and the evidence; under `--full`,
+    `fully proven: full-test` as before."""
+    root = _system_repo(tmp_path / "light")
+    assert _family(root, FakeShell(_answers(root))).release("patch") == 0
+    light = _gate_line(root, "v0.1.1.dev1")
+    assert {"test", "test-quickstart"} <= set(light) and "full-test" not in light
+    root = _system_repo(tmp_path / "full")
+    sibling = _sibling_repo(tmp_path / "full")
+    assert _family(root, FakeShell([MINUTES, *_answers(root, new="0.1.1")]), sibling).release("stage", "--full") == 0
+    full = _gate_line(root, "v0.1.1")
+    assert {"full-test", str(len(R.LEGS)), "none", "excluded", "mod-tests"} <= set(full), full
+    assert {leg.name for leg in R.LEGS} <= set(full), full
+    assert R.FULLY_PROVEN in _git(root, "tag", "-l", "--format=%(contents)", "v0.1.1").splitlines()
+
+
+# ------------------- what can change in an hour, asked again after the gate (specification 003, US4)
+
+SESSION_OUT = "session: aws-main (aws, profile noaa): EXPIRED at 2001-02-03T00:00:00+00:00\n"
+
+
+def _on_ask(n: int, then: object) -> Callable[[list[str]], object]:
+    """An answer that is ``Done(0)`` (with "120" for the minutes) until its ``n``th ask, then ``then``."""
+    asked: list[int] = []
+
+    def answer(cmd: list[str]):
+        asked.append(1)
+        return then if len(asked) >= n else R.Done(0, "120\n")
+    return answer
+
+
+def _stopped_after_the_gate(root: Path, shell: FakeShell, refused, refs: str, files: dict) -> None:
+    """Stopped after the gate ran and before the bump: the checkout back on develop with main where it was,
+    nothing bumped, tagged or pushed."""
+    assert refused.code != 0 and refused.message.endswith("\n" + BACK), refused.message
+    _tagged_nothing(shell)
+    assert _head(root) == "develop" and _refs(root) == refs and _files(root) == files
+    assert _git(_remote(root), "tag", "-l") == ""
+
+
+def test_a_remote_that_moved_during_the_gate_stops_the_release_before_the_bump(tmp_path: Path):
+    """US4 scenario 1, SC-005: a commit pushed to origin while the gate runs is found by the fetch after it."""
+    root = _system_repo(tmp_path, branch="develop", develop_ahead=True)
+    refs, files = _refs(root), _files(root)
+
+    def gate(cmd: list[str]):                                    # someone else pushes develop during the gate
+        _origin_ahead(root, "develop")
+        return R.Done(0)
+    shell = FakeShell([("just test-quickstart", gate), *_answers(root)])
+    with pytest.raises(R.Refused) as e:
+        _family(root, shell).release("patch")
+    fetches = [i for i, t in enumerate(shell.texts()) if t == "git fetch -q origin"]
+    assert len(fetches) == 2 and fetches[1] > shell.first("just test-quickstart")
+    assert e.value.message.startswith(f"release: {R.BEHIND_ORIGIN.format(remote='origin', branch='develop', count='1')}")
+    _stopped_after_the_gate(root, shell, e.value, refs, files)
+
+
+def test_a_full_release_asks_the_sessions_and_the_minutes_again_after_the_gate(tmp_path: Path):
+    """US4 scenario 2, SC-001's second half: under `--full` the reference's preflight and the minutes are
+    asked again between the gate and the bump; a session expired by then (preflight exit 2, naming it), or a
+    token lapsed, stops the release there."""
+    root = _system_repo(tmp_path / "ok")
+    shell = FakeShell([MINUTES, *_answers(root, new="0.1.1")])
+    assert _family(root, shell, _sibling_repo(tmp_path / "ok")).release("stage", "--full") == 0
+    last_leg = max(i for i, t in enumerate(shell.texts()) if t.startswith("just test-mods"))
+    for probe, asks in (("just preflight", 3), ("session-minutes-left", 2)):
+        at = [i for i, t in enumerate(shell.texts()) if probe in t]
+        assert len(at) == asks and last_leg < at[-1] < shell.first("bump-my-version bump"), probe
+    for at, (answer, named) in enumerate(((("just preflight", _on_ask(3, R.Done(2, SESSION_OUT))), "aws-main"),
+                                          (("session-minutes-left", _on_ask(2, R.Done(0, "-5\n"))), ""))):
+        root = _system_repo(tmp_path / str(at), branch="develop", develop_ahead=True)
+        sibling = _sibling_repo(tmp_path / str(at))
+        refs, files = _refs(root), _files(root)
+        refused, shell = _refused_full(root, sibling, answer)
+        assert shell.count("just test-mods") == 1 and shell.count(answer[0]) == 3 - at       # stopped at that ask
+        assert shell.count("publish-target-ready") == 1 and named in refused.message, refused.message
+        _stopped_after_the_gate(root, shell, refused, refs, files)
+
+
+def test_release_take_asks_the_references_preflight_before_the_bump_in_the_light_form(tmp_path: Path):
+    """Research R8: the take needs the reference's sessions, so `release-take` asks its preflight after the
+    gate and before the bump, light or full; a plain light release does not (the test of its real form)."""
+    _, _, shell, _, fam = _take_world(tmp_path / "ok")
+    assert fam.release_take("patch") == 0
+    asks = [i for i, t in enumerate(shell.texts()) if t == "just preflight"]
+    assert len(asks) == 1 and shell.first("just test-quickstart") < asks[0] < shell.first("bump-my-version bump")
+    assert shell.count("session-minutes-left") == 0
+    root, _, shell, _, fam = _take_world(tmp_path / "lapsed", ("just preflight", R.Done(2, SESSION_OUT)))
+    refs, files = _refs(root), _files(root)
+    with pytest.raises(R.Refused) as e:
+        fam.release_take("patch")
+    assert "aws-main" in e.value.message and shell.count("just take") == 0
+    _stopped_after_the_gate(root, shell, e.value, refs, files)
 
 
 # --------------------------------------------------------- the advisory
@@ -717,7 +954,8 @@ def test_the_advisory_is_silent_when_nothing_listed_changed_and_under_full(tmp_p
     _git(root, "branch", "-f", "develop", "main")
     _git(root, "push", "-q", "origin", "develop")
     said = []
-    assert _family(root, FakeShell(_answers(root)), _sibling_repo(tmp_path), said=said).release("patch", "--full", "yes") == 0
+    assert _family(root, FakeShell([MINUTES, *_answers(root)]), _sibling_repo(tmp_path),
+                   said=said).release("patch", "--full", "yes") == 0
     assert _advice(said) == []                                               # the full proof is what it would advise
 
 
@@ -725,7 +963,11 @@ def test_the_advisory_without_a_fully_proven_tag_measures_from_the_first_and_say
     root = _system_repo(tmp_path)
     said: list[str] = []
     assert _family(root, FakeShell(_answers(root)), said=said).release("patch", "yes") == 0
-    assert len(_advice(said)) == 1 and R.NO_TAG in _advice(said)[0]          # no tag at all: no measure, so advised
+    advice = _advice(said)
+    assert len(advice) == 1 and advice[0].endswith("; run with --full")      # no tag at all: no measure, so advised
+    assert R.NO_TAG in advice[0]
+    # the advisory is never a refusal, and every placeholder in it is filled: not release-finish's refusal
+    assert "{" not in advice[0] and "nothing was changed" not in advice[0] and "to finish" not in advice[0]
     _git(root, "tag", "-a", "v0.0.1", "-m", "release 0.0.1")
     _change(root, "packages/base/x.py")
     _git(root, "branch", "-f", "develop", "main")
@@ -880,22 +1122,89 @@ def test_main_that_cannot_fast_forward_to_develop_is_refused_on_develop(tmp_path
 
 
 @pytest.mark.parametrize(("ref", "at"), [("refs/heads/main", 0), ("refs/heads/develop", 3)])
-def test_a_failed_push_names_itself_and_what_is_left_and_exits_non_zero(tmp_path: Path, ref: str, at: int):
-    """The version is committed and tagged here, and reaches the index only by its tag's push (the release
-    uploads nothing); the failed push is named with the commands that are left, and nothing after it runs."""
+def test_a_failed_push_names_release_finish_which_finishes_the_rest_once(tmp_path: Path, ref: str, at: int):
+    """The version is committed and tagged here, and reaches the index only by its tag's push. A push after
+    the tag refused: nothing after it runs, and the refusal names the failed push, `just release-finish
+    <version>` and whether the tag is up. `finish` then runs only the steps not yet done, and run again,
+    none; it refuses a version with no local tag."""
     root = _system_repo(tmp_path, branch="develop", develop_ahead=True)
     _refuse_pushes_to(root, ref)
     shell = FakeShell(_answers(root))
     with pytest.raises(R.Refused) as e:
         _family(root, shell).release("patch")
-    rest = ENDING_MAIN[at:]
-    assert e.value.code != 0
-    assert e.value.message == "release: " + R.ENDING_FAILED.format(
-        version="0.1.1.dev1", failed=" ".join(rest[0]), rest=" && ".join(" ".join(c) for c in rest))
+    version, remote = "0.1.1.dev1", _remote(root)
+    assert e.value.code != 0 and " ".join(ENDING_MAIN[at]) in e.value.message
+    assert R.FINISH.format(version=version) in e.value.message
+    assert (R.TAG_UP in e.value.message, R.TAG_DOWN in e.value.message) == (at > 0, at == 0)
     assert _moves(shell) == [*MOVE, SYNC, *ENDING_MAIN[:at + 1]]
-    assert _git(root, "tag", "-l") == "v0.1.1.dev1" and _git(root, "log", "-1", "--format=%s") == "release 0.1.1.dev1"
+    assert _git(root, "tag", "-l") == f"v{version}" and _git(root, "log", "-1", "--format=%s") == f"release {version}"
     assert _head(root) == ("main" if at == 0 else "develop")
-    assert (_git(_remote(root), "tag", "-l") == "v0.1.1.dev1") == (at > 0)        # main and its tag went up first
+    assert (_git(remote, "tag", "-l") == f"v{version}") == (at > 0)                 # main and its tag went up first
+
+    (remote / "hooks" / "pre-receive").unlink()                                      # the remote takes pushes again
+    behind = FakeShell([("--check", R.Done(1))])                                     # and the venv is behind
+    assert _family(root, behind).finish(version) == 0
+    assert _moves(behind) == ENDING_MAIN[at:]                                        # the steps done are skipped
+    head = _git(root, "rev-parse", "HEAD")
+    assert _head(root) == "develop"
+    for repo in (root, remote):
+        assert _git(repo, "rev-parse", "main") == head == _git(repo, "rev-parse", "develop"), repo
+        assert _git(repo, "tag", "-l") == f"v{version}", repo
+    refs = _refs(remote)
+    again = FakeShell()
+    assert _family(root, again).finish(version) == 0
+    assert _moves(again) == [] and _refs(remote) == refs                             # safe to run again
+
+    untagged = FakeShell()
+    with pytest.raises(R.Refused) as e:
+        _family(root, untagged).finish("0.1.2.dev1")
+    assert e.value.code != 0 and not any(c[:2] == ["git", "push"] for c in untagged.calls)
+    assert "v0.1.2.dev1" in str(e.value) and "{" not in str(e.value)              # its own refusal, filled
+    assert _moves(untagged) == [] and _refs(remote) == refs
+
+
+def test_a_failed_push_with_an_unasked_origin_says_so_and_names_release_finish(tmp_path: Path):
+    """The push after the tag refused, and origin then not answering `git ls-remote`: the refusal says
+    whether the tag is up cannot be told, neither up nor down, and still names `just release-finish`."""
+    root = _system_repo(tmp_path, branch="develop", develop_ahead=True)
+    _refuse_pushes_to(root, "refs/heads/main")
+    shell = _NoLsRemote(_answers(root))
+    with pytest.raises(R.Refused) as e:
+        _family(root, shell).release("patch")
+    assert e.value.code != 0 and R.TAG_UNKNOWN in e.value.message
+    assert R.TAG_UP not in e.value.message and R.TAG_DOWN not in e.value.message
+    assert R.FINISH.format(version="0.1.1.dev1") in e.value.message
+    assert _moves(shell) == [*MOVE, SYNC, ENDING_MAIN[0]]
+
+
+@pytest.mark.parametrize("branch", ["develop", "main"])
+def test_a_failure_between_the_bump_and_the_tag_names_the_way_back_and_runs_none_of_it(tmp_path: Path, branch: str):
+    """The bump wrote its files and failed: the refusal names the commands that return the checkout (the
+    tree reset to the commit the bump started from; from develop, develop checked out and main put back),
+    and runs none of them; run by hand, they return every ref and every file."""
+    root = _system_repo(tmp_path, branch=branch, develop_ahead=branch == "develop")
+    refs, files = _refs(root), _files(root)
+    old = _git(root, "rev-parse", "main")
+    base = _git(root, "rev-parse", "develop" if branch == "develop" else "HEAD")
+
+    def bump(cmd: list[str]):
+        _bump_writer(root, "0.1.1.dev1")(cmd)
+        return R.Done(3)
+    shell = FakeShell([("bump-my-version bump", bump), *_answers(root)])
+    with pytest.raises(R.Refused) as e:
+        _family(root, shell).release("patch")
+    back = [["git", "reset", "--hard", base]]
+    if branch == "develop":
+        back += [["git", "checkout", "develop"], ["git", "branch", "-f", "main", old]]
+    assert e.value.code == 3 and _git(root, "tag", "-l") == ""
+    for cmd in back:
+        assert shlex.join(cmd) in e.value.message, cmd
+        assert cmd not in shell.calls, cmd
+    assert shell.count("git reset") == 0 and shell.count("git branch -f") == 0
+    for cmd in back:
+        _git(root, *cmd[1:])
+    assert _head(root) == branch and _refs(root) == refs and _files(root) == files
+    assert _git(root, "status", "--porcelain") == ""
 
 
 @pytest.mark.parametrize(("branch", "lines"), [("develop", [*MOVE, SYNC, *ENDING_MAIN]), ("main", [SYNC, *ENDING_MAIN]),
@@ -1182,8 +1491,14 @@ def test_main_runs_the_family_from_the_working_directory_and_prints_a_refusal(tm
     assert "nothing was changed" not in capsys.readouterr().out
     assert R.main(["release", "patch", "pypi", "yes"]) == 2                 # the standing decision, before the branch
     assert "TestPyPI until 1.0" in capsys.readouterr().out
-    with pytest.raises(SystemExit):
-        R.main(["release"])
+    for bare in ("release", "finish"):                                      # each needs its version
+        with pytest.raises(SystemExit):
+            R.main([bare])
+    assert R.main(["finish", "9.9.9"]) == 1                                 # no such tag here
+    for flag in ("--full", "--podman", "--bar"):                            # finish takes no flag
+        with pytest.raises(SystemExit) as stop:
+            R.main(["finish", "9.9.9", flag])
+        assert stop.value.code == 2, flag
     for gone in ("push", "publish", "release-finish"):                      # the release uploads nothing itself
         with pytest.raises(SystemExit):
             R.main([gone])
@@ -1197,21 +1512,22 @@ def _plan(*args: str) -> list[str]:
 
 
 def test_the_recipes_are_wrappers_over_the_script():
-    """`just --summary` names the two recipes (and neither `publish` nor
-    `release-finish`: the release uploads nothing, its tag's push publishes),
-    and each one's plan is the one command that runs the script with the
-    recipe's arguments; `release` and `release-take` pass the release branch
+    """`just --summary` names the three recipes (and not `publish`: the
+    release uploads nothing, its tag's push publishes), and each one's plan
+    is the one command that runs the script with the recipe's arguments;
+    `release`, `release-take` and `release-finish` pass the release branch
     and the configuration root, the probes the root alone."""
     if not os.access(SCRIPT, os.X_OK):
         pytest.fail("scripts/release.py is run as a script")
     summary = subprocess.run(["just", "--summary"], cwd=REPO, capture_output=True, text=True).stdout.split()
-    assert {"release", "release-take"} <= set(summary) and not {"publish", "release-finish"} & set(summary)
+    assert {"release", "release-take", "release-finish"} <= set(summary) and "publish" not in summary
     script = f'python "{SCRIPT}" '
     for args, call in ((("release", "patch", "--full", "yes"),
                         'release "patch" --full yes --release-branch "main" --config-root '),
                        (("release", "patch"), 'release "patch" --release-branch "main" --config-root '),
                        (("release-take", "patch", "main"),
                         'release-take "patch" main --release-branch "main" --config-root '),
+                       (("release-finish", "0.1.1"), 'finish "0.1.1" --release-branch "main" --config-root '),
                        (("_release-probes", "full"), 'probes "full" --config-root ')):
         plan = _plan(*args)
         assert len(plan) == 1, (args, plan)                                    # a wrapper, not a program
@@ -1289,8 +1605,8 @@ def _a_family_released_elsewhere(root: Path) -> None:
 
 def test_a_failure_putting_the_ranges_back_names_what_is_left(tmp_path: Path):
     """After the tag and before any push: the lock that follows the ranges fails. The release is committed
-    and tagged here and nothing is pushed, so the refusal says so and names every command that is left,
-    these steps and then the ending's, as a failed push does."""
+    and tagged here and nothing is pushed, so the refusal says so and names the steps of the ranges left by
+    hand, then `just release-finish <version>` for the ending, which finishes it once they are done."""
     root = _system_repo(tmp_path)
     _a_family_released_elsewhere(root)
     locks: list[int] = []
@@ -1304,15 +1620,24 @@ def test_a_failure_putting_the_ranges_back_names_what_is_left(tmp_path: Path):
         _family(root, shell).release("patch")
     version = "0.1.1.dev1"
     left = [["uv", "lock"], ["git", "add", "pyproject.toml", "uv.lock"],
-            ["git", "commit", "-q", "-m", f"after release {version}: the released families back on their ranges"],
-            *_family(root, shell).ending("main", version)]
+            ["git", "commit", "-q", "-m", f"after release {version}: the released families back on their ranges"]]
     assert e.value.code != 0 and e.value.message == "release: " + R.RESTORE_FAILED.format(
-        version=version, failed="uv lock", rest=" && ".join(shlex.join(c) for c in left))
+        version=version, failed="uv lock", rest=" && ".join(shlex.join(c) for c in left),
+        finish=R.FINISH.format(version=version))
+    assert " ".join(ENDING_MAIN[0]) not in e.value.message                       # the ending is release-finish's
     assert _git(root, "tag", "-l") == f"v{version}" and _git(root, "log", "-1", "--format=%s") == f"release {version}"
     assert _git(_remote(root), "tag", "-l") == ""                               # nothing was pushed
     assert (root / "pyproject.toml").read_text().count('"x-fam>=0.2,<0.3"') == 2     # the ranges are written,
     assert "pyproject.toml" in _git(root, "status", "--porcelain")                   # and not yet committed
     assert shell.count("git push") == 0
+
+    for cmd in left[1:]:                                                              # the steps by hand (the
+        _git(root, *cmd[1:])                                                          # lock is the stub's)
+    finishing = FakeShell([("--check", R.Done(1))])                                 # the venv is behind
+    assert _family(root, finishing).finish(version) == 0
+    assert _moves(finishing) == ENDING_MAIN and _head(root) == "develop"
+    assert _git(_remote(root), "tag", "-l") == f"v{version}"
+    assert _git(_remote(root), "rev-parse", "develop") == _git(root, "rev-parse", "HEAD")
 
 
 @pytest.mark.parametrize("dry", ["yes", "no"])
@@ -1358,16 +1683,15 @@ def test_the_newest_releases_that_cannot_be_read_have_their_lines_said_first(tmp
 
 
 def test_release_take_names_the_take_when_a_step_after_the_tag_fails(tmp_path: Path):
-    """The release is committed and tagged and a push is refused: what is left by hand is the ending's rest,
-    and then the take, which `release-take` would have run next. A refusal before the tag adds nothing."""
+    """The release is committed and tagged and a push is refused: what is left is `release-finish`, and
+    then the take, which `release-take` would have run next. A refusal before the tag adds nothing."""
     root, sibling, shell, _said, fam = _take_world(tmp_path)
     _refuse_pushes_to(root, "refs/heads/main")
     with pytest.raises(R.Refused) as e:
         fam.release_take("patch", "main")
     version = "0.1.1.dev1"
     first, _, last = e.value.message.partition("\n")
-    assert first == "release: " + R.ENDING_FAILED.format(                        # the refused push, as `release` says it
-        version=version, failed=" ".join(ENDING_MAIN[0]), rest=" && ".join(" ".join(c) for c in ENDING_MAIN))
+    assert first.startswith("release: ") and R.FINISH.format(version=version) in first   # as `release` says it
     assert last == "release-take: " + R.TAKE_LEFT.format(version=version, root=sibling,
                                                          command=R.take_line(version, True))
     assert not any(c[:2] == ["just", "take"] for c in shell.calls)

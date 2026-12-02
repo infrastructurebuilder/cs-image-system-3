@@ -21,14 +21,13 @@ does (specification 009).
 """
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
-from harness import copy_config, drive_lifecycles, load_context, stub_environment, tree
+from harness import copy_config, drive_lifecycles, load_context, stub_environment, tool, tree
 from pydantic.dataclasses import dataclass  # validation at construction
 
 from cs_image_system.base.basic.abstract_plugin_metadata import AbstractPluginMetadata
@@ -134,8 +133,7 @@ def test_a_builder_written_qualified_records_the_word_its_class_is_listed_by(kin
     reg = _names(tmp_path)
     root = copy_config(tmp_path / "qualified")
     written = _qualify(root, reg, (kind,))
-    if not written:
-        pytest.skip(f"the shared fixture declares no {kind}")
+    assert written, f"the shared fixture declares no {kind}: KINDS names a kind the fixture no longer holds"
     types = _types(load_context(root), kind)
     assert types and not any("/" in t for t in types), types
 
@@ -169,11 +167,11 @@ def test_a_qualified_state_backend_emits_every_root_and_record_as_the_bare_word(
     assert moved == [], moved
 
 
-@pytest.mark.skipif(shutil.which("tofu") is None, reason="tofu not installed")
 def test_a_root_of_a_qualified_local_backend_initialises_under_opentofu(tmp_path, monkeypatch):
     """SC-002: a full `tofu init` (never `-backend=false`, which cannot see a
     wrong backend type) of a root made of the emitted backend block and the
     emitted backend file, offline: a local backend and no provider."""
+    tool("tofu")
     stub_environment(monkeypatch)
     reg = _names(tmp_path)
     root = copy_config(tmp_path / "qualified")

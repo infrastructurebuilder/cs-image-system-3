@@ -20,7 +20,8 @@ Changed:
 | `--full`'s evidence | `meta-state/mod-tests.yaml` exists | the leg runner reports `test-mods` ran in this gate |
 | The minutes left, unreadable | `SESSIONS_OK`, nothing refused | refused under `--full`, naming the probe |
 | The tag's message | `release V` (+ `fully proven: full-test`) | `release V`, a `gate:` line naming the gate and, for `--full`, the legs run and none excluded, then `fully proven: full-test` as before |
-| A push after the tag fails | `ENDING_FAILED` with a `&&` chain "by hand" | `ENDING_FAILED` names `just release-finish V` and says whether the tag is up |
+| A push after the tag fails | `ENDING_FAILED` with a `&&` chain "by hand" | `ENDING_FAILED` names `just release-finish V` and says whether the tag is up (or that origin could not be asked) |
+| Restoring the released families' ranges fails after the tag | the whole ending as a `&&` chain "by hand" | the restore steps left, by hand, then `just release-finish V` |
 | A failure between the bump and the tag | git's error | the commands that return the checkout are named; none is run |
 
 ## `just release-finish <version>`
@@ -34,7 +35,7 @@ again. Refuses when `v<version>` does not exist locally.
 
 | Case | Today | After |
 | --- | --- | --- |
-| An expected run that does not exist | `NEVER STARTED` at the timeout (60 minutes) | `NEVER STARTED` five minutes after another run for the same commit started, with `gh workflow run <file> --ref <ref>` |
+| An expected run that does not exist | `NEVER STARTED` at the timeout (60 minutes) | `NEVER STARTED` five minutes after another of the release's runs in the same repository started (its start time, as `gh` reports it), said once, with `gh workflow run <file> --ref <ref>` (`-f mode=record` for the configuration's `main`); a repository where nothing started still waits for the timeout |
 | A run started by hand on the same commit and ref | taken only when no push run exists | the newest run, pushed or dispatched, is judged |
 | Publish never started | delete and push the tag again | `gh workflow run publish.yml --ref v<version>` (Publish takes a dispatch on a `v*` tag) |
 

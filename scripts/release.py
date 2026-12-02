@@ -7,6 +7,18 @@
     uv run python scripts/release.py release <part|version> [--full] [yes] [--release-branch B] [--config-root DIR]
     uv run python scripts/release.py release-take <part|version> [--full] [main] [yes] [--release-branch B] [--config-root DIR]
     uv run python scripts/release.py probes [light|full] [--config-root DIR]
+    uv run python scripts/release.py legs [list] [without=<leg or prerequisite>]... [--bar|--podman] [--config-root DIR]
+    uv run python scripts/release.py finish <version> [--release-branch B]
+
+``finish`` (``just release-finish``) is the ending of a release tagged here
+whose push after the tag failed, each step skipped when already done.
+
+``legs`` is ``full-test``'s legs (``--podman``: ``test-podman``'s), one table
+(``LEGS``), run in order with its prerequisites asked once before the first
+leg; a missing one fails the legs that need it unless excluded by name.
+``--bar`` (``full-test``) runs ``just test`` first; its failure fails the run
+before any leg. The last line is the verdict: ``passed``, ``passed WITH
+EXCLUSIONS`` (exit 0) or ``FAILED`` (exit 1); ``list`` prints the table.
 
 The recipes are wrappers over this script; the logic is here, as functions,
 so that it can be tested with a stubbed shell and no network. Every command
@@ -45,16 +57,18 @@ released elsewhere is named by a range in the tree, never by an exact pin a
 release left behind, and has a TestPyPI release inside that range;
 the SDK's surfaces; docker; under ``--full`` the live configuration and its
 sessions), the gate (the lighter check -- ``just test`` and the install
-check ``just test-quickstart``, the quickstart page's own commands against this tree's wheels -- by default; ``just full-test`` with the
-modification-test evidence and a clean live checkout under ``--full``) and
-TestPyPI AGAIN after the gate. A refusal or a failure up to here returns the
+check ``just test-quickstart``, the quickstart page's own commands against this tree's wheels -- by default; under
+``--full``, full-test through the leg runner below, which no exclusion reaches, with test-mods run in it as the
+modification-test evidence and a clean live checkout), then, after the gate, origin fetched again,
+under ``--full`` (or for release-take) the reference's preflight, under ``--full`` the minutes, and
+TestPyPI AGAIN. A refusal or a failure up to here returns the
 checkout to the branch it started on, with the release branch where it was,
 and says so. Then the bump and the lock, the released families pinned
 exactly (``pin_released_families``), the evidence commit in the live
 configuration (``--full``), the release's row in ``docs/CHANGES.md``, the
-commit ``release <version>`` and the annotated tag (its message carries
-``fully proven: full-test`` under ``--full``, the line the advisory measures
-from), the families back on their ranges in a commit of their own (a step
+commit ``release <version>`` and the annotated tag (its message carries a
+``gate:`` line naming what the gate ran and, under ``--full``, ``fully proven:
+full-test``, the line the advisory measures from), the families back on their ranges in a commit of their own (a step
 that fails there names what is left, as a failed step of the ending does);
 and last
 the ending: the release branch and the tag ``v<version>`` pushed by name (no
@@ -62,7 +76,9 @@ other tag travels with them: GitHub starts no tag run when more than three
 tags are pushed at once), ``develop`` checked out, fast-forwarded to it and
 pushed (a maintenance branch: that branch and its tag pushed, ``develop``
 untouched), and the venv synced again. A failed step of the ending names
-itself and the commands that are left, and exits non-zero. The dry form
+itself, says whether the tag is up on origin (or that origin could not be
+asked), names ``just release-finish <version>``, which finishes what is left,
+and exits non-zero. The dry form
 (``yes``) asks the cheap probes but the clean tree (it changes nothing, so an
 unclean tree does not stop it) and the venv's, prints every branch move,
 push and resync it would make, read from the refs, and changes nothing.
@@ -104,11 +120,13 @@ import fnmatch
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -174,6 +192,14 @@ SHOWN = 8
 #: the probes' one-line verdicts, after "<who>: "
 VENV_OK = "the venv is in step with the lock"
 SESSIONS_OK = "every runtime session of the live configuration is present"
+#: the full proof's minutes probe when its answer cannot be read, after "<who>: "
+MINUTES_UNREAD = ("scripts/session-minutes-left could not say how long the soonest-expiring session has left (exit "
+                  "{rc}{said}); a full proof takes about an hour -- nothing is guessed -- nothing was changed")
+#: the full proof's refusal, after "release: ": the legs that failed or could not run, or test-mods' missing evidence
+NOT_PROVEN = "the full proof did not pass: {failed}; a release excludes nothing -- nothing was changed"
+#: the tag message's record of its gate (research R9)
+GATE_LIGHT = "gate: the lighter check: just test, just test-quickstart"
+GATE_FULL = "gate: the full proof: just test, full-test ({count} legs ran, none excluded: {legs}), mod-tests evidence"
 #: the own-version probe's refusals, after "<who>: ", below scripts/own-versions-current's own lines
 UNBUMPED = ("a package whose version the release does not move changed since TestPyPI took that version (above), "
             "so the publish workflow's upload would be refused after the tag -- bump that package's own version "
@@ -228,14 +254,24 @@ NOT_BACK = "the checkout could not return to {branch} (git checkout {branch}, ab
 #: the dry form's venv verdict when it is behind: the real form syncs before it asks
 VENV_WILL_SYNC = "the venv is behind the checkout; the real form syncs it (uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all) before it asks"
 #: a failed step of the ending, after "<who>: ": the version is committed and tagged here, and published only
-#: by its tag's push, which may be the step that failed or one that went through before it
-ENDING_FAILED = ("{version} is committed and tagged v{version} here, but `{failed}` failed (above); nothing is on "
-                 "TestPyPI until the tag is pushed; the rest, by hand: {rest}")
+#: by its tag's push, which may be the step that failed or one that went through before it (``tag``, read
+#: from origin); the one command that finishes it skips what is done, so it is safe to run again
+FINISH = "just release-finish {version}"
+ENDING_FAILED = "{version} is committed and tagged v{version} here, but `{failed}` failed (above); {tag}; `{finish}` finishes it"
+TAG_UP = "the tag is up on origin, so Publish has started"
+TAG_DOWN = "the tag is not on origin, so nothing is on TestPyPI yet"
+TAG_UNKNOWN = "origin could not be asked whether the tag is up"
+#: a step between the bump and the tag failed, after "release: ": the commands that return the checkout
+WAY_BACK = "nothing is tagged; to return the checkout (none of this was run): {commands}"
+#: release-finish's refusal and its closing line
+NOT_TAGGED = "there is no tag v{version} here to finish -- nothing was changed"
+FINISHED = "v{version} is finished: {ran} run, {done} already done; the checkout is on {branch}"
 #: a failed step between the tag and the ending, while the released families were put back on their ranges,
 #: after "<who>: ": the same state, with the ranges written to pyproject.toml and not yet committed
 RESTORE_FAILED = ("{version} is committed and tagged v{version} here, but `{failed}` failed (above) while the "
                   "released families were put back on their ranges (pyproject.toml holds the ranges, uncommitted); "
-                  "nothing is pushed, and nothing is on TestPyPI until the tag is pushed; the rest, by hand: {rest}")
+                  "nothing is pushed, and nothing is on TestPyPI until the tag is pushed; by hand: {rest}; then "
+                  "`{finish}` finishes it")
 #: the closing line: what was pushed, the branch the checkout ends on, and the push that publishes
 RELEASED = ("release: {version} is committed, tagged v{version} and pushed: {pushed}; the checkout is on {branch} "
             "with its venv synced (uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all); the tag's "
@@ -262,6 +298,70 @@ TAKE_STOPPED = ("{version} is released and pushed (above), but the take in {root
 TAKEN = ("{version} is released here and taken in {root}{main}; `just release-watch {version}` waits on the runs "
          "they started")
 TAKEN_MAIN = ", main pushed there too (main performs)"
+
+
+# ------------------------------------------------------------------ the legs
+
+@dataclass(frozen=True)
+class Leg:
+    """One check of ``full-test`` (specification 003's data model): its name, the prerequisites it needs,
+    its command (run through ``run`` from the checkout; its exit status is its verdict), and whether that
+    command runs pytest under the strict session, so a leg of skips fails."""
+    name: str
+    needs: tuple[str, ...]
+    command: tuple[str, ...]
+    strict: bool = False
+
+
+#: the reference legs' command runs over a private copy of the live configuration, taken once per run
+COPY = "{copy}"
+OVER_COPY = ("uv", "run", "--no-sync", "python", "scripts/with-released-families", "cs-image-system", "--root-dir", COPY)
+#: what never travels into the copy: the live repository, its generated trees, its private files, its provider cache
+NOT_COPIED = (".git", "generated", "_private", ".tofu-plugin-cache")
+LEGS = (
+    Leg("dev-pin-resolves", (), ("uv", "run", "--no-sync", "python", "scripts/dev-pin-resolves")),
+    Leg("test-cloud-starters", (), ("just", "test-cloud-starters"), strict=True),
+    Leg("test-quickstart", ("docker",), ("just", "test-quickstart")),
+    Leg("test-docker-live", ("docker",), ("just", "test-docker-live", "-q"), strict=True),
+    Leg("test-mods", ("docker", "reference"), ("just", "test-mods", "--strict")),
+    Leg("test-posix-accounts", ("docker",), ("just", "test-posix-accounts", "-q"), strict=True),
+    Leg("test-bake-steps", ("docker",), ("just", "test-bake-steps", "-q"), strict=True),
+    Leg("runner-image", ("docker",), ("just", "runner-image")),
+    Leg("test-docker-bake", ("docker",), ("just", "test-docker-bake", "-q"), strict=True),
+    Leg("test-docker-cycle", ("docker",), ("just", "test-docker-cycle", "-q"), strict=True),
+    Leg("dry-run-all", ("reference",), (*OVER_COPY, "run", "--all")),
+    Leg("state-query-strict", ("reference",), (*OVER_COPY, "state", "query", "--strict")),
+)
+#: `just test-podman`, in no gate (decision D1)
+PODMAN_LEGS = (
+    Leg("test-podman-cycle", ("podman-service",), ("just", "test-podman-cycle", "-q"), strict=True),
+    Leg("test-podman-desktop-cycle", ("podman-desktop",), ("just", "test-podman-desktop-cycle", "-q"), strict=True),
+)
+NOT_A_LEG = "'{word}' is not a leg or a prerequisite of {label} (`list` names them) -- nothing ran"
+NOT_A_LEGS_WORD = "'{word}' is not an argument of {label}: {words}'without=<leg or prerequisite>' -- nothing ran"
+
+
+@dataclass
+class Verdict:
+    """A run of the legs: the exit status of each that ran, the ones that failed (a missing prerequisite's
+    among them), the ones excluded by name, and the last line and exit status of the contract."""
+    label: str
+    ran: dict[str, int] = field(default_factory=dict)
+    failed: list[str] = field(default_factory=list)
+    excluded: list[str] = field(default_factory=list)
+
+    @property
+    def code(self) -> int:
+        return 1 if self.failed else 0
+
+    def line(self) -> str:
+        if self.failed:
+            return (f"{self.label}: FAILED ({len(self.ran)} ran, {len(self.failed)} failed: {', '.join(self.failed)}; "
+                    f"{len(self.excluded)} excluded)")
+        if self.excluded:
+            return (f"{self.label}: passed WITH EXCLUSIONS ({len(self.ran)} ran, {len(self.excluded)} excluded: "
+                    f"{', '.join(self.excluded)})")
+        return f"{self.label}: passed ({len(self.ran)} legs ran)"
 
 
 def take_line(version: str, main: bool) -> str:
@@ -361,7 +461,8 @@ def read_sibling(config_root: Path | str | None = None, *, run: Run = run) -> Si
 
 
 def commit_evidence(tree: SiblingTree, version: str, *, run: Run = run) -> None:
-    """The modification-test evidence, committed in the live configuration when it changed (``--full``)."""
+    """The modification-test evidence, committed in the live configuration when it changed (``--full``). The
+    release calls it only after a gate in which test-mods ran and wrote it, so what it commits is that run's."""
     git = ["git", "-C", str(tree.path)]
     added = run([*git, "add", "meta-state/mod-tests.yaml"])
     if added.rc != 0:
@@ -629,17 +730,59 @@ class Family:
             note = BACK.format(branch=start, cut=cut)
         return Refused((refused.message + "\n" if refused.message else "") + f"release: {note}", refused.code)
 
-    def run_ending(self, who: str, version: str, cut: str) -> str:
-        """The ending's steps, each shown as it runs; the first that fails is refused with the rest named.
-        Returns what was pushed and moved, for the closing line."""
-        steps = self.ending(cut, version)
-        for i, cmd in enumerate(steps):
+    def run_ending(self, who: str, version: str, cut: str, *, finishing: bool = False) -> list[list[str]]:
+        """The ending's steps, each shown as it runs; the first that fails is refused naming `release-finish`
+        and whether the tag is up. ``finishing``: a step already done is skipped. Returns the steps run."""
+        ran = []
+        for cmd in self.ending(cut, version):
+            if finishing and self.step_done(cmd, version):
+                continue
             done = self.run(cmd, cwd=self.root, capture=False)
             if done.rc != 0:
-                rest = " && ".join(" ".join(c) for c in steps[i:])
-                raise Refused(f"{who}: " + ENDING_FAILED.format(version=version, failed=" ".join(cmd), rest=rest),
-                              done.rc or 1)
-        return self.closing_line(cut, version)
+                refs = self.remote_refs()
+                tag = TAG_UNKNOWN if refs is None else TAG_UP if f"refs/tags/v{version}" in refs else TAG_DOWN
+                raise Refused(f"{who}: " + ENDING_FAILED.format(version=version, failed=" ".join(cmd), tag=tag,
+                                                                finish=FINISH.format(version=version)), done.rc or 1)
+            ran.append(cmd)
+        return ran
+
+    def remote_refs(self) -> dict[str, str] | None:
+        """origin's refs and the object each names (`git ls-remote`), or None when origin cannot be asked."""
+        done = self.git("ls-remote", REMOTE)
+        if done.rc != 0:
+            return None
+        return {ref: sha for sha, _, ref in (line.partition("\t") for line in done.out.splitlines())}
+
+    def step_done(self, cmd: list[str], version: str) -> bool:
+        """An ending's step already done: every ref a push names is on origin as it is here; the checkout is
+        on the branch; the branch merged holds the other; the venv is in step with the checkout."""
+        if cmd[:2] == ["git", "push"]:
+            theirs = self.remote_refs() or {}
+            refs = [f"refs/tags/{r}" if r == f"v{version}" else f"refs/heads/{r}" for r in cmd[3:]]
+            return all(theirs.get(r) == self.git("rev-parse", "-q", "--verify", r).out.strip() for r in refs)
+        if cmd[:2] == ["git", "checkout"]:
+            return self.git("rev-parse", "--abbrev-ref", "HEAD").out.strip() == cmd[2]
+        if cmd[:2] == ["git", "merge"]:
+            return self.git("merge-base", "--is-ancestor", cmd[-1], "HEAD").rc == 0
+        return self.run([*SYNC, "--check"], cwd=self.root).rc == 0
+
+    def finish(self, version: str) -> int:
+        """`release-finish`: the ending of the release tagged v<version> here, on the branch that holds the tag
+        (the release branch, else a maintenance branch), each step skipped when done: safe to run again."""
+        who = "release-finish"
+        if not self.tagged(version):
+            raise Refused(f"{who}: {NOT_TAGGED.format(version=version)}")
+        held = self.git("branch", "--contains", f"v{version}", "--format=%(refname:short)").out.split()
+        cut = self.release_branch if self.release_branch in held else next(
+            (b for b in held if MAINTENANCE.match(b)), "")
+        if not cut:
+            raise Refused(f"{who}: neither {self.release_branch} nor a release/<major.minor> branch holds v{version} "
+                          "-- nothing was changed")
+        self.remote_or_refuse(who)
+        ran = self.run_ending(who, version, cut, finishing=True)
+        self.say(f"{who}: " + FINISHED.format(version=version, ran=len(ran), done=len(self.ending(cut, version)) - len(ran),
+                                              branch=self.git("rev-parse", "--abbrev-ref", "HEAD").out.strip()))
+        return 0
 
     def version_plan(self, target: str, current: str) -> tuple[str, list[str]]:
         """(the new version, bump-my-version's arguments for it) from a part or an explicit version."""
@@ -748,10 +891,11 @@ class Family:
         range in the tree, not by an exact pin a release left behind, and is on TestPyPI inside that range
         (`released_elsewhere_or_refuse`); the SDK's surfaces; docker answers (the
         install check of the lighter check and full-test's legs both need it). Under the full proof (``True``,
-        ``full`` or ``--full``) also: the live configuration is present and every runtime session of it is present
-        (`just preflight`, the gate full-test itself uses: without it the live legs would be skipped, which a
-        release cannot accept) and how many minutes the soonest-expiring session has left
-        (scripts/session-minutes-left; refused only when a token has already lapsed, otherwise said). ``pypi`` is
+        ``full`` or ``--full``) also: the live configuration is present, loads, and every runtime session of it is
+        present (`missing("reference")`, its three causes told apart: `just preflight`, the prerequisite full-test's reference legs ask: without it they fail, and a release
+        accepts no `without=reference`) and how many minutes the soonest-expiring session has left
+        (scripts/session-minutes-left; refused when a token has already lapsed or the answer cannot be read,
+        naming the probe, otherwise said). ``pypi`` is
         refused, naming the standing decision, before anything is asked. The real form of `release` syncs the
         venv just before; its dry form (``will_sync``) says a venv behind the checkout rather than refusing it,
         since the real form would sync it first."""
@@ -775,41 +919,151 @@ class Family:
         self.released_elsewhere_or_refuse(who)
         self.surfaces_or_refuse(who)
         # both gates need the daemon: the lighter check's install check, full-test's legs; asked here, before
-        # anything changes, and not found missing after the bar
-        if self.run(["docker", "info"], cwd=self.root).rc != 0:
+        # anything changes, and not found missing after the bar; asked as full-test asks its prerequisites
+        # (`missing`), so each cause is told apart in one place
+        why = self.missing("docker")
+        if why:
             needs = "full-test's legs need it" if full else "the quickstart page's run (test-quickstart) needs it"
-            raise Refused(f"{who}: docker is not answering (docker info) -- {needs}; start the daemon "
-                          "-- nothing was changed")
+            raise Refused(f"{who}: {why} -- {needs}; start the daemon -- nothing was changed")
         self.say(f"{who}: docker answers")
         if not full:
             return
-        root = self.sibling.path
-        if not self.sibling.configured:
-            raise Refused(f"{who}: no live configuration at {root} (`just config-guard` says why) -- full-test's live "
-                          "legs need it -- nothing was changed")
-        if self.run(["just", "preflight"], cwd=self.root).rc != 0:
-            raise Refused(f"{who}: a runtime session of the live configuration is absent or expired (`just preflight` "
-                          "says which) -- full-test's live legs would be skipped; log in -- nothing was changed")
-        # how long the soonest-expiring session has left; a login lasts one hour and a full proof takes nearly
-        # all of it; the tree may declare a family released from its own repository, layered in for the probe
+        # the reference: no configuration, one that does not load, or a session absent or expired (named)
+        why = self.missing("reference")
+        if why:
+            raise Refused(f"{who}: {why} -- full-test's reference legs would fail, and a release accepts no "
+                          "without= word -- nothing was changed")
+        self.minutes_or_refuse(who)
+
+    def minutes_or_refuse(self, who: str, *, gated: bool = False) -> None:
+        """How long the soonest-expiring session has left; a login lasts one hour and a full proof takes nearly
+        all of it; the tree may declare a family released from its own repository, layered in for the probe.
+        ``gated``: asked after the gate, when only minutes of the release remain: a lapsed token still refuses,
+        and the hour's advice is not given."""
         asked = self.run(["uv", "run", "--no-sync", "python", str(HERE / "with-released-families"),
-                          "python", str(HERE / "session-minutes-left"), str(root)],
+                          "python", str(HERE / "session-minutes-left"), str(self.sibling.path)],
                          cwd=self.root)
         left = asked.out.strip() if asked.rc == 0 else ""
-        try:
-            minutes = int(left)
-        except ValueError:
-            self.say(f"{who}: {SESSIONS_OK}")
-            return
+        if not re.fullmatch(r"-?[0-9]+", left):
+            said = "; ".join(ln.strip() for ln in (asked.out + asked.err).splitlines() if ln.strip())
+            raise Refused(f"{who}: {MINUTES_UNREAD.format(rc=asked.rc, said=f': {said}' if said else ', nothing said')}",
+                          2)
+        minutes = int(left)
         if minutes < 0:
-            raise Refused(f"{who}: a session's cached token lapsed {-minutes} minutes ago -- a release takes about an "
-                          "hour; log in again first (`just preflight` names the command) -- nothing was changed")
-        if minutes < 60:
+            hour = "" if gated else " -- a release takes about an hour"
+            raise Refused(f"{who}: a session's cached token lapsed {-minutes} minutes ago{hour}; log in again first "
+                          "(`just preflight` names the command) -- nothing was changed")
+        if minutes < 60 and not gated:
             self.say(f"{who}: {SESSIONS_OK}; the soonest-expiring session has {minutes} minutes left and a release "
                      "takes about an hour -- log in again from a second terminal about halfway: a running run picks "
                      "the new token up")
         else:
             self.say(f"{who}: {SESSIONS_OK}; the soonest-expiring session has {minutes} minutes left")
+
+    # --- the legs
+
+    def legs(self, *words: str, podman: bool = False, bar: bool = False) -> int:
+        """``full-test``'s legs (``podman``: ``test-podman``'s): ``list`` prints the table (not under ``bar``);
+        ``without=<leg or prerequisite>``, repeatable, excludes by name. Any other word, or a name that is no
+        leg or prerequisite of the table, is refused before anything runs, exit 2. ``bar`` (``full-test``) runs
+        ``just test`` first, and its failure fails the run before any leg. Nothing in the environment excludes a
+        leg. The last line and the exit status are the verdict's."""
+        table, label = (PODMAN_LEGS, "test-podman") if podman else (LEGS, "full-test")
+        known = {leg.name for leg in table} | {need for leg in table for need in leg.needs}
+        without: set[str] = set()
+        for word in words:
+            if word.startswith("without="):
+                name = word.removeprefix("without=")
+                if name not in known:
+                    raise Refused(f"{label}: {NOT_A_LEG.format(word=name, label=label)}", 2)
+                without.add(name)
+            elif bar or word != "list":
+                said = "" if bar else "'list' or "
+                raise Refused(f"{label}: {NOT_A_LEGS_WORD.format(word=word, label=label, words=said)}", 2)
+        if "list" in words:
+            for leg in table:
+                self.say(f"{leg.name}: needs {', '.join(leg.needs) or 'nothing'}{'; strict' if leg.strict else ''} "
+                         f"-- {shlex.join(leg.command)}")
+            return 0
+        verdict = self.full_test(table, label, without, bar=bar)
+        self.say(verdict.line())
+        return verdict.code
+
+    def full_test(self, table: Iterable[Leg], label: str, without: set[str], *, bar: bool) -> Verdict:
+        """``bar``: ``just test`` first, whose failure fails the run before any leg; then the legs."""
+        if bar and self.run(["just", "test"], cwd=self.root, capture=False).rc:
+            self.say(f"{label}: FAILED test")
+            return Verdict(label, failed=["test"])
+        return self.run_legs(table, label, without)
+
+    def missing(self, need: str) -> str:
+        """Why a prerequisite is missing, or "" when it is there: ``docker`` answers ``docker info``;
+        ``podman-service`` is named by CSIS_PODMAN_HOST; ``podman-desktop`` is a running machine that
+        scripts/podman-machine-host finds; the ``reference`` is configured at its root, loads, and has every
+        session present (``just preflight``: exit 2 with its session lines, one absent or expired, named;
+        any other failure, it does not load)."""
+        if need == "docker":
+            return "" if self.run(["docker", "info"], cwd=self.root).rc == 0 else "docker is not answering (docker info)"
+        if need == "podman-service":
+            return "" if self.env.get("CSIS_PODMAN_HOST") else "CSIS_PODMAN_HOST names no Podman API service"
+        if need == "podman-desktop":
+            done = self.run(["uv", "run", "--no-sync", "python", "scripts/podman-machine-host"], cwd=self.root)
+            return "" if done.rc == 0 else f"no running Podman Desktop machine (exit {done.rc}): {done.err.strip()}"
+        root = self.sibling.path
+        if not self.sibling.configured:
+            return f"no reference configuration at {root} (cfg/_config.yml; `just config-guard` says how)"
+        done = self.run(["just", "preflight"], cwd=self.root)
+        said = [line for line in (done.out + done.err).splitlines() if line.strip()]
+        if done.rc == 0:
+            return ""
+        named = [line for line in said if line.startswith(("session:", "environment:"))]
+        if done.rc == 2 and named:
+            return (f"a session of the reference configuration at {root} is absent or expired (just preflight, "
+                    f"exit 2): {'; '.join(named)}")
+        return f"the reference configuration at {root} does not load (just preflight, exit {done.rc}): {'; '.join(said)}"
+
+    def run_legs(self, table: Iterable[Leg], label: str, without: set[str]) -> Verdict:
+        """Run the table's legs in order. Each prerequisite a leg that is not excluded needs is asked once,
+        before the first leg; one missing fails every leg that needs it, named before the first leg. A leg
+        whose name, or a prerequisite of which, is in ``without`` is excluded."""
+        table = list(table)
+        verdict = Verdict(label)
+        kept = [leg for leg in table if not (without & {leg.name, *leg.needs})]
+        lacking: dict[str, str] = {}
+        for need in dict.fromkeys(need for leg in kept for need in leg.needs):
+            why = self.missing(need)
+            if why:
+                lacking[need] = why
+                stops = [leg.name for leg in kept if need in leg.needs]
+                self.say(f"{label}: {need} is missing -- {why} -- it stops: {', '.join(stops)}")
+            else:
+                self.say(f"{label}: {need} is there")
+        copy: Path | None = None
+        src = self.sibling.path
+        try:
+            for leg in table:
+                if leg not in kept:
+                    verdict.excluded.append(leg.name)
+                    self.say(f"{label}: {leg.name} excluded")
+                    continue
+                if lacking.keys() & set(leg.needs):
+                    verdict.failed.append(leg.name)
+                    self.say(f"{label}: FAILED {leg.name} -- {', '.join(n for n in leg.needs if n in lacking)} missing")
+                    continue
+                if COPY in leg.command and copy is None:
+                    copy = Path(tempfile.mkdtemp(prefix="csis-full-test.")) / "cs-image-system-testconfig"
+                    shutil.copytree(src, copy, symlinks=True,
+                                    ignore=lambda d, names: [n for n in names if Path(d) == src and n in NOT_COPIED])
+                self.say(f"{label}: {leg.name}")
+                cmd = [str(copy) if part == COPY else part for part in leg.command]
+                verdict.ran[leg.name] = self.run(cmd, cwd=self.root, capture=False).rc
+                if verdict.ran[leg.name]:
+                    verdict.failed.append(leg.name)
+                    self.say(f"{label}: FAILED {leg.name}")
+        finally:
+            if copy is not None:
+                shutil.rmtree(copy.parent, ignore_errors=True)
+        return verdict
 
     # --- the pieces of a release
 
@@ -821,31 +1075,38 @@ class Family:
         starters = sorted(str(p.relative_to(self.root)) for p in self.root.glob("docs/examples/*/README.md"))
         return ["pyproject.toml", *members, *page, *starters, "uv.lock"]
 
-    def gate(self, full: bool) -> None:
+    def gate(self, full: bool) -> str:
         """The lighter check by default: the acceptance tests (`just test`) and the quickstart page's own
         commands against this tree's wheels (`just test-quickstart`: what a newcomer runs must reach a dry run
-        first; specification 002). Under ``full`` the full proof a PyPI release ran: full-test (which holds the
-        page's run among its legs), the modification-test evidence in the live configuration and a clean live
-        checkout. Nothing is tagged past a failed check."""
+        first; specification 002). Under ``full`` the full proof: full-test through the leg runner (`just test`,
+        then every leg, with no exclusion possible: a leg whose prerequisite is missing fails), test-mods run in
+        this gate with `--force` as the modification-test evidence (neither a file already in the live
+        configuration nor an earlier run's cached pass is any), and a clean live checkout. Nothing is tagged past
+        a failed check. Returns the tag message's gate line."""
         if full:
-            done = self.run(["just", "full-test"], cwd=self.root, capture=False)
-            if done.rc != 0:
-                raise Refused("", done.rc)
+            legs = tuple(replace(leg, command=(*leg.command, "--force")) if leg.name == "test-mods" else leg
+                         for leg in LEGS)
+            verdict = self.full_test(legs, "full-test", set(), bar=True)
+            self.say(verdict.line())
+            if verdict.code:
+                raise Refused(f"release: {NOT_PROVEN.format(failed=', '.join(verdict.failed) + ' (above)')}",
+                              verdict.code)
             root = self.sibling.path
-            if not self.sibling.has("meta-state/mod-tests.yaml"):
-                raise Refused(f"release: no modification-test evidence at {root}/meta-state/mod-tests.yaml (run "
-                              "full-test with docker)")
-            # full-test's docker leg wrote the evidence, so the tree is read again
+            if "test-mods" not in verdict.ran or not self.sibling.has("meta-state/mod-tests.yaml"):
+                path = root / "meta-state/mod-tests.yaml"
+                raise Refused(f"release: {NOT_PROVEN.format(failed=f'test-mods wrote no evidence at {path} in it')}")
+            # test-mods wrote the evidence, so the tree is read again
             tree = read_sibling(root, run=self.run)
             others = tree.dirty_apart_from("meta-state/mod-tests.yaml")
             if others:
                 raise Refused("release: the live configuration must be clean apart from its mod-test evidence:\n"
                               + "\n".join(others))
-            return
+            return GATE_FULL.format(count=len(verdict.ran), legs=", ".join(verdict.ran))
         for check in (["just", "test"], ["just", "test-quickstart"]):
             done = self.run(check, cwd=self.root, capture=False)
             if done.rc != 0:
                 raise Refused("", done.rc)
+        return GATE_LIGHT
 
     def bump(self, args: list[str]) -> None:
         for cmd in (["uv", "run", "--no-sync", "bump-my-version", *args], ["uv", "lock"]):
@@ -882,11 +1143,11 @@ class Family:
                  + ", ".join(f"{n}=={v}" for n, v in sorted(pins.items())))
         self.lock_or_refuse(who)
 
-    def restore_released_ranges(self, who: str, version: str, cut: str) -> None:
+    def restore_released_ranges(self, who: str, version: str) -> None:
         """After the tag: the released families back on their ranges, the tree's own between releases, in a
         commit of its own on the release's branch. The release is committed and tagged by now and nothing is
-        pushed, so a step that fails here (the lock, the add, the commit) is refused as a failed push is: with
-        what is left by hand, these steps and then the ending's."""
+        pushed, so a step that fails here (the lock, the add, the commit) is refused naming the steps left by
+        hand and then `release-finish`, which runs the ending."""
         ranges = getattr(self, "released_ranges", {})
         if not ranges:
             return
@@ -903,24 +1164,24 @@ class Family:
                 for line in (done.err + done.out).splitlines():
                     if line.strip():
                         self.say(line)
-                rest = " && ".join(shlex.join(c) for c in [*steps[i:], *self.ending(cut, version)])
-                raise Refused(f"{who}: " + RESTORE_FAILED.format(version=version, failed=shlex.join(cmd), rest=rest),
-                              done.rc or 1)
+                rest = " && ".join(shlex.join(c) for c in steps[i:])
+                raise Refused(f"{who}: " + RESTORE_FAILED.format(version=version, failed=shlex.join(cmd), rest=rest,
+                                                                 finish=FINISH.format(version=version)), done.rc or 1)
 
     def lock_or_refuse(self, who: str) -> None:
         done = self.run(["uv", "lock"], cwd=self.root, capture=False)
         if done.rc != 0:
             raise Refused(f"{who}: `uv lock` failed (above)", done.rc)
 
-    def record_and_tag(self, version: str, *, on_release_branch: bool, full: bool) -> None:
+    def record_and_tag(self, version: str, *, on_release_branch: bool, full: bool, gate: str) -> None:
         """The release's row in docs/CHANGES.md, the commit `release <version>` and the annotated tag, whose
-        message carries ``FULLY_PROVEN`` when the release ran the full proof."""
+        message carries the ``gate`` line (what the gate ran) and ``FULLY_PROVEN`` when it was the full proof."""
         files = self.bumped_files()
         if append_release_row(self.root / CHANGES, version, self.today(), stamp_unreleased=on_release_branch):
             files.append(str(CHANGES))
         else:
             self.say(f"release: no {CHANGES} here to record {version} in")
-        message = ["-m", f"release {version}", *(["-m", FULLY_PROVEN] if full else [])]
+        message = ["-m", f"release {version}", "-m", gate, *(["-m", FULLY_PROVEN] if full else [])]
         for cmd in (["add", *files], ["commit", "-q", "-m", f"release {version}"],
                     ["tag", "-a", f"v{version}", *message]):
             done = self.git(*cmd)
@@ -948,9 +1209,12 @@ class Family:
             self.say(f"release: {WOULD.format(command=' '.join(cmd))}")
         return 0
 
-    def before_bump(self, start: str, cut: str, full: bool, new: str) -> None:
-        """The move from develop, the resync, the venv's probes, the gate and the index again; a refusal or a
-        failure in any of them returns the checkout to ``start`` with the release branch where it was."""
+    def before_bump(self, start: str, cut: str, full: bool, new: str, *, taking: bool = False) -> str:
+        """The move from develop, the resync, the venv's probes, the gate, then what can change while it runs
+        asked again (research R8): origin fetched, and with ``full`` or ``taking`` (release-take: the take needs
+        them) the reference's sessions, with ``full`` their minutes too, and the index. A refusal or a failure
+        in any of them returns the checkout to ``start`` with the release branch where it was. Returns the
+        gate's line for the tag."""
         old = ""
         if start != cut:
             old = self.fast_forward_or_refuse(cut)
@@ -962,18 +1226,28 @@ class Family:
                         raise Refused(f"release: `{' '.join(cmd)}` failed (above)", done.rc)
             self.sync("release")
             self.probes(full)
-            self.gate(full)
-            # the gate takes minutes (full-test nearly an hour); an index that went down meanwhile leaves a clean tree
+            gate = self.gate(full)
+            # the gate takes minutes (full-test nearly an hour): a push to origin, a lapsed session or an index
+            # that went down meanwhile is found here, while a refusal still leaves a clean tree
+            self.fetched_or_refuse("release", cut)
+            if full or taking:
+                why = self.missing("reference")
+                if why:
+                    raise Refused(f"release: {why}")
+                if full:
+                    self.minutes_or_refuse("release", gated=True)
             self.ready_or_refuse(new)
         except Refused as e:
             if old:
                 raise self.go_back(start, cut, old, e) from None
             raise
+        return gate
 
-    def release(self, target: str, *words: str, applying: bool = False) -> int:
+    def release(self, target: str, *words: str, applying: bool = False, taking: bool = False) -> int:
         """The release; ``words`` are ``--full`` (the full proof, recorded in the tag) and ``yes`` (the dry
-        form), in any order; ``pypi`` is refused first. ``applying`` (release-take with ``main``) is a take into
-        an applying cycle, which the advisory names."""
+        form), in any order; ``pypi`` is refused first. ``taking``: release-take's, which asks the reference's
+        sessions again before the bump; ``applying`` (with ``main``) a take into an applying cycle, which the
+        advisory names."""
         said = self.words("release", words, RELEASE_WORDS, NOT_A_RELEASE_WORD)
         full, dry = "--full" in said, "yes" in said
         start = self.branch_guard("release")
@@ -995,23 +1269,33 @@ class Family:
         if dry:
             gate = "just full-test" if full else "just test, just test-quickstart"
             record = f" (its message: '{FULLY_PROVEN}')" if full else ""
+            again = "origin fetched again, " + ("the reference's preflight again, " if full or taking else "") \
+                + ("its sessions' minutes again, " if full else "")
             return self.dry(start, cut, full,
                             f"release: dry -- on {cut}, {current} would become {new}: {NAME} ready and free of it, "
-                            f"untagged, the probes above passed. The real form: {gate}, the index again, "
+                            f"untagged, the probes above passed. The real form: {gate}, {again}the index again, "
                             f"bump-my-version {' '.join(bump_args)}, uv lock, the released families pinned at their "
                             f"newest TestPyPI releases, "
                             f"{'the modification-test evidence committed in the live configuration, ' if full else ''}"
                             f"commit 'release {new}' (with its {CHANGES} row), tag v{new}{record}, the families back "
                             "on their ranges, then the pushes below; the tag's push publishes it to TestPyPI", new)
-        self.before_bump(start, cut, full, new)
-        self.bump(bump_args)
-        self.pin_released_families("release")
-        if full:
-            commit_evidence(read_sibling(self.sibling.path, run=self.run), new, run=self.run)
-        self.record_and_tag(new, on_release_branch=cut == self.release_branch, full=full)
-        self.restore_released_ranges("release", new, cut)
-        pushed = self.run_ending("release", new, cut)
-        self.say(RELEASED.format(version=new, pushed=pushed, branch=self.ends_on(cut)))
+        old = self.git("rev-parse", "-q", "--verify", f"refs/heads/{cut}").out.strip()
+        gate = self.before_bump(start, cut, full, new, taking=taking)
+        base = self.git("rev-parse", "HEAD").out.strip()
+        try:
+            self.bump(bump_args)
+            self.pin_released_families("release")
+            if full:
+                commit_evidence(read_sibling(self.sibling.path, run=self.run), new, run=self.run)
+            self.record_and_tag(new, on_release_branch=cut == self.release_branch, full=full, gate=gate)
+        except Refused as e:                     # before the tag: the way back is named, and run by no one but you
+            back = [["git", "reset", "--hard", base],
+                    *([["git", "checkout", start], ["git", "branch", "-f", cut, old]] if start != cut else [])]
+            way = WAY_BACK.format(commands=" && ".join(shlex.join(c) for c in back))
+            raise Refused((e.message + "\n" if e.message else "") + f"release: {way}", e.code) from None
+        self.restore_released_ranges("release", new)
+        self.run_ending("release", new, cut)
+        self.say(RELEASED.format(version=new, pushed=self.closing_line(cut, new), branch=self.ends_on(cut)))
         return 0
 
     def take_tree_or_refuse(self) -> None:
@@ -1057,7 +1341,7 @@ class Family:
         self.take_tree_or_refuse()
         root = self.sibling.path
         try:
-            self.release(target, *(w for w in ("--full", "yes") if w in said), applying=main)
+            self.release(target, *(w for w in ("--full", "yes") if w in said), applying=main, taking=True)
         except Refused as e:
             if not self.cut_version:
                 raise
@@ -1086,16 +1370,20 @@ class Family:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="release.py", description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("command", choices=["release", "release-take", "probes"])
+    ap.add_argument("command", choices=["release", "release-take", "probes", "legs", "finish"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--full", action="store_true", help="the full proof (full-test, the sessions, the evidence)")
     ap.add_argument("--release-branch", default="main")
     ap.add_argument("--config-root", default=None)
     ap.add_argument("--root", type=Path, default=None, help="the system checkout (default: the working directory)")
+    ap.add_argument("--podman", action="store_true", help="legs: the Podman legs (`just test-podman`) instead")
+    ap.add_argument("--bar", action="store_true", help="legs: `just test` first (`just full-test`)")
     ns = ap.parse_intermixed_args(argv)
     root = (ns.root or Path.cwd()).resolve()
     family = Family(root=root, sibling=read_sibling(ns.config_root), release_branch=ns.release_branch)
     words = [*ns.args, *(["--full"] if ns.full else [])]
+    if ns.command != "legs":                     # legs' own flags are, to any other command, words it refuses
+        words += [flag for flag, on in (("--podman", ns.podman), ("--bar", ns.bar)) if on]
     try:
         if ns.command == "release":
             if not ns.args:
@@ -1105,6 +1393,12 @@ def main(argv: list[str]) -> int:
             if not ns.args:
                 ap.error("release-take needs a version part or a version")
             return family.release_take(*words)
+        if ns.command == "legs":
+            return family.legs(*words, podman=ns.podman, bar=ns.bar)
+        if ns.command == "finish":
+            if len(ns.args) != 1 or len(words) != 1:
+                ap.error("finish takes the one version and no flag")
+            return family.finish(ns.args[0])
         family.probes(*words)
         return 0
     except Refused as e:

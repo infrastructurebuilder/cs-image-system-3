@@ -116,7 +116,9 @@ matches the others' (item 13).
 
 **Decided** 2026-11-21 (D1): they leave `full-test` for a recipe of their
 own, `just test-podman`, which no gate requires; inside it, a Podman that
-is not there fails unless excluded by name, as any leg does.
+is not there fails unless excluded by name, as any leg does. Each leg
+has its own prerequisite (`podman-service`, `podman-desktop`;
+data-model.md).
 
 ## R7. The Okta credentials in the dry run (the old D2)
 
@@ -212,8 +214,13 @@ dispatched run.
 **Chosen**:
 
 - A missing run settles as `NEVER STARTED` five minutes after another run
-  for the same commit has started, and prints the command that starts it:
-  `gh workflow run <file> --ref <ref>`.
+  of the release in the same repository has started, and prints the
+  command that starts it: `gh workflow run <file> --ref <ref>`
+  (`-f mode=record` for the configuration's `main`, whose dispatch is a
+  dry run by default). Implementation note, 2026-12-01: "the same
+  commit" would miss 0.1.10's case, since the release's `after release`
+  commit carries `main`'s and `develop`'s runs and the tag commit only
+  the tag's two.
 - `publish.yml` gains `workflow_dispatch`, its jobs running only when the
   ref is a `v*` tag, so the remedy for a Publish run that never started is
   a dispatch (today it is deleting and pushing the tag again).
@@ -231,7 +238,9 @@ before any push, and one that already holds `v<version>` refuses all
 **Chosen**: a repository that already holds the tag is reported `done`
 and left alone when its tagged tree is the tree this release builds; one
 that holds the tag on another tree is refused by name; the others are
-published. The remote's base is a variable (`STARTER_REMOTE_BASE`,
+published. A repository holding the tag on this tree whose `main` is
+behind it (a push that went up in part) has `main` moved forward to the
+tag; the push is atomic from now on. The remote's base is a variable (`STARTER_REMOTE_BASE`,
 default `https://github.com/`), so a rehearsal and the tests can point it
 at scratch remotes.
 
@@ -289,8 +298,10 @@ Not changed (D3): the starters' own workflows and `_skeleton/`.
 
 **Read** at `d6d99765` (spec 004's method):
 
-- Source lines (`packages/*/src`, `src`): 51,405 (this feature changes
-  none).
+- Source lines (`packages/*/src`, `src`): 51,405 (this feature was to
+  change none; 2026-12-01: it changed the system package's test kit,
+  `testing/strict.py`, +20 lines: a skip at collection counted, and
+  `tool()`, the helper the tool guards became).
 - Test lines 46,960; tests 2,653 (2,630 passed, 23 skipped).
 - Release tooling: the scripts the release uses 3,335 lines (release.py
   1,117, release-watch 504, isolated-run 451, own-versions-current 265,

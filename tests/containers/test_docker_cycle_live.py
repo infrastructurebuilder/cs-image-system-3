@@ -14,8 +14,8 @@ it is started again. One is upgraded to a new build of its image (a new
 container, a new generation). Both are decommissioned, the volume is
 destroyed, the builds are disposed.
 
-A leg of ``just full-test`` (``just test-docker-cycle``); under ``just test``
-the file is skipped. Needs what the bake leg needs plus tofu; several
+A leg of ``just full-test`` (``just test-docker-cycle``). Run by path from its leg's recipe under the strict session (tests/containers is not in the default
+collection), so a test that skips, for want of docker among others, fails the leg. Needs what the bake leg needs plus tofu; several
 minutes more (the bakes, the provider download, the applies)."""
 from __future__ import annotations
 
@@ -29,8 +29,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from harness import copy_config, docker_binary, load_context, modules_beside
-from test_docker_bake_live import (
+from containers.test_docker_bake_live import (
     ALMA,
     DEB,
     IMAGE,
@@ -40,6 +39,7 @@ from test_docker_bake_live import (
     docker_only_tree,
     require_engine_for_leg,
 )
+from harness import copy_config, docker_binary, load_context, modules_beside
 
 INSTANCE_BUILDER = "tofu-leg"
 VOLUME_BUILDER = "leg-volumes"
@@ -50,13 +50,11 @@ PACKER = shutil.which("packer")
 ANSIBLE = shutil.which("ansible-playbook")
 TOFU = shutil.which("tofu")
 
-_WANTED = os.environ.get("CSIS_DOCKER_CYCLE") == "1"
 pytestmark = [
-    pytest.mark.skipif(not _WANTED, reason="docker cycle leg: run by `just test-docker-cycle` (a leg of `just full-test`)"),
-    pytest.mark.skipif(_WANTED and not _docker_answers(), reason="docker is not answering (is its daemon running?)"),
-    pytest.mark.skipif(_WANTED and not PACKER, reason="packer is not on PATH"),
-    pytest.mark.skipif(_WANTED and not ANSIBLE, reason="ansible-playbook is not on PATH"),
-    pytest.mark.skipif(_WANTED and not TOFU, reason="tofu is not on PATH"),
+    pytest.mark.skipif(not _docker_answers(), reason="docker is not answering (is its daemon running?)"),
+    pytest.mark.skipif(not PACKER, reason="packer is not on PATH"),
+    pytest.mark.skipif(not ANSIBLE, reason="ansible-playbook is not on PATH"),
+    pytest.mark.skipif(not TOFU, reason="tofu is not on PATH"),
 ]
 
 

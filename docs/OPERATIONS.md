@@ -65,7 +65,7 @@ Two trees matter everywhere below:
   - [The state query](#the-state-query)
 - [2. The developer workflow](#2-the-developer-workflow)
   - [Setting up](#setting-up)
-  - [The bar: `just test`](#the-bar-just-test)
+  - [The acceptance tests: `just test`](#the-acceptance-tests-just-test)
   - [`just full-test`](#just-full-test)
   - [The golden](#the-golden)
   - [What a run's log shows of the commands it ran](#what-a-runs-log-shows-of-the-commands-it-ran)
@@ -1802,7 +1802,7 @@ changed).
 | `validate --online` | 2 | a runtime's online networking check could not run: a lapsed session (the same one line a load-time failure used to get, with the renew command); 1 when the check itself refuses the declaration (a subnet outside the VPC) or any rule fails afterwards |
 | `preflight --strict` | 1 | a session expires within `config.preflight.expected_run_minutes` (default 30) |
 | `state query` | 1 | hard drift |
-| `state query --strict` | 1 | hard drift; any drift class but `stale`; `unavailable` (a provider that could not answer); a session expiring within the window |
+| `state query --strict` | 1 | hard drift; any drift class but `stale`; a session expiring within the window. An `unavailable:` line (a provider that could not answer) is reported but does not, alone, exit 1: read the report for it |
 | `gate-plan` | 3 | destroy not whitelisted, stale or missing planfile, detach not unmounted; 2 with no plan input |
 | `apply-check` | 3 | the flag is off now, no `cfg/_config.yml` found, or an overlay is gone |
 | `public-safe` | 1 | a finding; 2 when `--staged` is used outside a git repository |
@@ -1947,7 +1947,7 @@ expired and refresh failed` is not one that "refreshes itself", and
 environmental, not a defect: it costs the legs that were running, and
 the repair is the renew command the session line names (for the AWS
 profile, `aws sso login --profile <p>`) then `just full-test-legs`
-(never the whole bar).
+(the legs alone, without the acceptance tests again).
 
 ## 2. The developer workflow
 
@@ -1964,13 +1964,21 @@ configuration repository's own Justfile, which the release ships and
 `cs-image-system init-config` writes; the reference configuration has one
 and its cycles run from there (section 4).
 
-### The bar: `just test`
+### The acceptance tests: `just test`
 
-`just test` is the local acceptance bar, every check blocking: `lint`
+`just test` runs the local acceptance tests, every check blocking: `lint`
 (ruff over `src`, `packages` and `tests`: pyflakes with no rule ignored,
 bugbear, import sorting and a complexity ceiling, the measured maximum,
 which only falls; and the REUSE lint), `typecheck` (pyright, standard
-mode, 0 errors), `pytest` (the unit tests, the golden emission included).
+mode, 0 errors), `pytest` (the unit tests, the golden emission included),
+then four runs that each install one part alone, from the workspace's
+built wheels, in an empty environment outside the workspace, so a
+dependency the workspace happens to supply cannot hide a missing
+declaration: `test-core` (the core's own suite with no provider plugin
+installed), `test-kit-alone` (the kit as a plugin author installs it),
+`test-terraform-alone` (the two shared terraform libraries) and
+`test-docker-alone` (the docker family's own suite). Each of the four
+fails when no test was collected, any was skipped, or any failed.
 `just verify` is its alias. It needs no live configuration and no
 credentials: the tests own the frozen fixture and export its TEST
 identity themselves. There is no looser recipe: the contract test
@@ -1981,44 +1989,84 @@ tool execution stubbed. The fixture's identity is POSIX, so no test here
 loads the Okta plugin or needs its credentials; the Okta plugin's own
 tests run in its repository.
 
+**What it needs on your local machine.** No cloud, no credentials and no
+container daemon, but four tools on the `PATH`, which `just init` does
+not install: `just` (the recipes; some tests run recipes themselves),
+`uv` (the workspace's venv, and every `uv run` the recipes make),
+OpenTofu as `tofu` (a few tests run a real `tofu init`, for example the
+local state backend's) and `git` (tests that read this checkout or make
+throwaway repositories). A test that needs one of them and does not find
+it fails, naming the tool and the line that installs it, rather than
+skipping, because a skipped test is a test that did not run. Those
+install lines live in one place, `TOOLS` in
+[tests/harness.py](../tests/harness.py): on your local machine with
+Homebrew, `brew install just opentofu git`, and
+`curl -LsSf https://astral.sh/uv/install.sh | sh` for `uv`; on other
+systems, the install pages each line names.
+
 ### `just full-test`
 
-Everything `test` does plus the slow and external legs:
+Everything `test` does (the acceptance tests), then the slow and
+external legs, in one run of the leg runner (`scripts/release.py legs
+--bar`). Its words are checked first, so an unknown one is refused
+(exit 2) before anything runs; a failing `just test` fails the run
+before any leg starts. `just full-test-legs` runs the legs alone, for a
+re-run after a session renewal without the acceptance tests again.
 
-1. the [quickstart page](QUICKSTART.md)'s own commands (`just
-   test-quickstart`): `cs-image-system[docker]` installed from the built
-   wheels in a temporary tool directory, the standard-docker starter
-   written, validated and dry-run, and then the docker family's live tests
-   (`just test-docker-live`). These two legs are never skipped: without a
-   container daemon they fail, because the usual install has to deliver a
-   docker provider that runs;
-2. the modification tests under docker (`just test-mods --strict`), when
-   `docker info` succeeds;
-3. only when the reference configuration is present AND `just preflight`
-   finds every runtime session present: a headless dry `run --all` over a
-   private copy of it (its `.git`, `generated/`, `_private/` and
-   `.tofu-plugin-cache/` excluded; the copy's `tofu init`s use this
-   repository's own provider cache, so the gigabytes of the
-   configuration's are never copied; it carries its own `tfmodules/`,
-   so nothing is copied beside it), followed by
-   `state query --strict` over the copy. A configuration repository's
-   own `full-test` copies it the same way.
+The legs are one table in `scripts/release.py` (`LEGS`), and the table
+is the one place they are written down: `just full-test-legs list`
+prints each leg in run order, what it needs and its command, so this
+page does not repeat it; read the list there for which legs run and in
+what order. The legs that read the reference configuration run over a
+private copy of it, never the checkout itself: its `.git`, `generated/`,
+`_private/` and `.tofu-plugin-cache/` are not copied; the copy's
+`tofu init`s use this repository's own provider cache, so the
+gigabytes of the configuration's are never copied; and it carries its
+own `tfmodules/`, so nothing is copied beside it. A configuration repository's own
+`full-test` copies it the same way. The two Podman legs are in no gate:
+`just test-podman` runs them, with the same verdict and exclusions
+([Podman as the daemon](#podman-as-the-daemon)).
 
-A leg whose prerequisite is absent reports `SKIPPED` loudly with its
-reason and does not fail the run (the first leg above excepted); a leg
-that runs and fails does.
-Identity credentials are not a leg's prerequisite, so no leg is skipped
-for want of them; what their absence does is the identity plugin's. When
-the configuration the live legs read declares Okta groups, the Okta
-plugin (layered in from the index for those legs) refuses the load with
-exit 2, naming the remedy, while `TF_VAR_<team>_key` or `_secret` is
-unset, so the leg fails rather than passing on less; without
-`OKTA_API_*` it only warns and skips the plan of its read-only user
-root. Set both in the configuration's `.envrc` before the run. Run it
-before declaring a phase done. A release runs it only when asked with
-`--full`: an interim release is gated by the lighter check, and says
-beforehand when the full proof is probably needed
-([Releasing until 1.0](#releasing-until-10)).
+Each leg needs nothing, or one or both of two prerequisites: `docker`
+(`docker info` answers) and `reference` (the reference configuration is
+configured at `config_root`, it loads, and `just preflight` finds every
+runtime session present). Each prerequisite is asked once, before the
+first leg, and said on its own line. One that is missing fails every
+leg that needs it, and the line names those legs and why: for the
+reference, whether there is no configuration, it does not load, or a
+session is absent or expired (naming the session). No leg is skipped,
+and nothing in the environment excludes one. To run without a leg or a
+prerequisite on purpose, name it: `just full-test without=reference`
+or `just full-test-legs without=test-docker-cycle` (repeatable; an
+unknown name is refused, exit 2, before anything runs). The legs that
+run pytest do so under the strict session, so a test that skips fails
+its leg.
+
+The last line is the verdict, and the exit status follows it:
+
+| Last line | Exit |
+| --- | --- |
+| `full-test: passed (N legs ran)` | 0 |
+| `full-test: passed WITH EXCLUSIONS (N ran, E excluded: <names>)` | 0 |
+| `full-test: FAILED (N ran, F failed: <names>; E excluded)` | 1 |
+
+A pass with exclusions says so on its last line, so it can never be
+read as a full pass; a release refuses any `without=` word, so a
+release's gate never has one.
+
+Identity credentials are not a leg's prerequisite, so no leg fails or is
+excluded for want of them; what their absence does is the identity
+plugin's. When the configuration the live legs read declares Okta
+groups, the Okta plugin (layered in from the index for those legs)
+refuses the load with exit 2, naming the remedy, while
+`TF_VAR_<team>_key` or `_secret` is unset, so the leg fails rather than
+passing on less; without `OKTA_API_*` it only warns and skips the plan
+of its read-only user root (the plugin's own behaviour, noted for its
+repository in specification 008). Set both in the configuration's
+`.envrc` before the run. Run it before declaring a phase done. A
+release runs it only when asked with `--full`: an interim release is
+gated by the lighter check, and says beforehand when the full proof is
+probably needed ([Releasing until 1.0](#releasing-until-10)).
 
 ### The golden
 
@@ -2110,7 +2158,12 @@ dry `run --all --no-state-query` over a private copy with the installed
 modules written beside it (`cs-image-system modules --write`; the state
 query is off because the fixture's declarations are
 synthetic and reality would read as drift), then `test-mods --strict`
-over the copy under docker (skipped loudly without docker).
+over the copy under docker. Without docker the modification tests fail
+the run, said so; `just fixture-live without=docker` (its one word,
+the leg runner's) excludes them on purpose, and the last line then says
+`fixture-live: passed WITH EXCLUSIONS (excluded: test-mods)` rather than
+`fixture-live: passed`. Exit 0 when every part that ran passed, 1
+otherwise; any other word is refused, exit 2, before anything runs.
 
 ### Public-safe and the hook
 
@@ -2375,8 +2428,8 @@ order:
    answers (the quickstart page's run in the lighter check and
    `full-test`'s legs both need it). Under `--full` also every runtime
    session of the live configuration is present (`just preflight`; a
-   `full-test` without them would skip its live legs, which a release
-   cannot accept), said with the minutes the soonest-expiring session has left
+   `full-test` without them fails its reference legs, and a release
+   accepts no `without=` word to exclude them), said with the minutes the soonest-expiring session has left
    (`scripts/session-minutes-left`, which reads each plugin's own expiry
    -- for an SSO profile the cached access token's `expiresAt` -- even
    where the session renews itself, because the CLI's refresh can fail
@@ -2385,17 +2438,26 @@ order:
    lasts one, so under an hour left the line says to log in again from
    a second terminal about halfway (a running run picks the new token
    up). Said, not refused on; a token that has already lapsed (which
-   `preflight` judges too) is refused, naming `aws sso login`. A refusal
+   `preflight` judges too) is refused, naming `aws sso login`, and so is
+   an answer the probe cannot read (named, never guessed). A refusal
    names its remedy and changes nothing;
    then the gate: by default the lighter check, the acceptance tests
    (`just test`) and the quickstart page's own commands (`just
    test-quickstart`, which needs a container daemon); under `--full` the
-   full proof, `just full-test`, whose legs hold the page's run, the modification-test
-   evidence at `<config_root>/meta-state/mod-tests.yaml` (written by
-   `full-test` with docker in the LIVE configuration) and a live checkout
-   clean apart from it; then TestPyPI is asked AGAIN, since the gate
-   takes twenty minutes to an hour and an index that went down meanwhile
-   should leave a clean tree, not a bump to discard;
+   full proof: `full-test` run by the leg runner inside the release
+   (`just test`, then every leg, with no exclusion possible, so a leg
+   whose prerequisite is missing fails the gate), with its `test-mods`
+   leg run with `--force` in this gate, so the modification-test
+   evidence at `<config_root>/meta-state/mod-tests.yaml` (written in the
+   LIVE configuration) is this gate's own and never a file left there
+   or an earlier run's cached pass; and a live checkout clean apart from
+   it. Then, since the gate takes twenty minutes to an hour, what can
+   change meanwhile is asked again while a refusal still leaves a clean
+   tree: origin fetched again (a branch the ending pushes that moved is
+   refused); under `--full`, and for `release-take` in either form, the
+   reference's prerequisite again (`just preflight`); under `--full` the
+   sessions' minutes again; and TestPyPI again. The dry form's plan
+   names each of these steps;
 4. `bump-my-version bump <part>` (or `--new-version`): every `version =`
    line and every `== <version>` pin between the packages, and the
    release named in the first install command of the quickstart page and
@@ -2419,16 +2481,19 @@ order:
    since the tag contains it -- a maintenance branch's release stamps
    none), and `pyproject.toml`, `packages/*/pyproject.toml`, `uv.lock`
    and `docs/CHANGES.md` committed here (`release <v>`) and the
-   annotated tag `v<version>`, whose message carries the line `fully
-   proven: full-test` under `--full` (the line the advisory measures
-   from); then the families' ranges put back in the root's extras, the
+   annotated tag `v<version>`, whose message carries a `gate:` line
+   naming what the gate ran (`gate: the lighter check: just test, just
+   test-quickstart`, or, under `--full`, the full proof with the count
+   and names of the legs that ran and none excluded) and, under
+   `--full`, the line `fully proven: full-test` (the line the advisory
+   measures from); then the families' ranges put back in the root's extras, the
    tree's own between releases, in a commit of their own (`after
    release <v>: the released families back on their ranges`). The
    release is committed and tagged by then and nothing is pushed, so a
    step that fails here (the lock, the commit) stops with what a failed
    push says: the version and its tag stand, nothing is on TestPyPI, and
-   the commands that are left, these and then the ending's, to run by
-   hand;
+   the steps of this restore that are left are named, to run by hand,
+   then `just release-finish <version>`, which does the ending;
 6. the ending, the recipe's own: `git push origin main v<version>`,
    `main` and the release's own tag by name, so no other local tag
    travels with them (GitHub starts no run for tags when more than
@@ -2450,12 +2515,12 @@ was pushed (the commands, in order), the branch the checkout ends on,
 with its venv synced, and that the tag's push publishes it to TestPyPI
 (`just release-watch <version>` waits on that). A failed step of the
 ending -- a push the remote refused, say -- stops there and exits
-non-zero: the version is committed and tagged locally and published
-nowhere until its tag is pushed, and the line names the command that failed
-and every command left, joined with `&&`, to run by hand once its cause
-is fixed. For a refused push of `main` the rest is `git push origin
-main v<version> && git checkout develop && git merge --ff-only main &&
-git push origin develop && uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all`.
+non-zero: the version is committed and tagged locally, and the line names
+the command that failed, says whether the tag is up on origin (so
+Publish has started), not up (so nothing is on TestPyPI yet), or that
+origin could not be asked, and names `just release-finish <version>`.
+Once the cause is fixed, that one command finishes the release
+(**Finishing a release**, below).
 
 **The release branch.** `develop` is where work is done and
 `main` is where releases live. `main` is always `develop` plus release
@@ -2480,13 +2545,28 @@ fix while `develop` is past it); the index refuses a re-cut and
 for it until one is needed. A tree older than 0.1.6 cut its releases on
 `develop` and left `main` unused ([CHANGES.md](CHANGES.md#s107)).
 
-**Nothing is left to finish by hand.** The release uploads nothing, so
-there is no part-way upload for it to resume: `just release-finish` and
-`just publish`, which an earlier release finished a stopped upload
-with, are gone. A publish run that stopped part-way (an outage, a
-limit) is run again (`GH_PAGER=cat gh run rerun <run> --failed`), and
-uploads only what TestPyPI does not hold yet
-([Releasing until 1.0](#releasing-until-10)).
+**Finishing a release: `just release-finish`.** A release whose ending
+failed after its tag (a refused push, a lost network, a failed restore
+of the ranges done by hand) is finished by `just release-finish
+<version>` (`release.py finish`): it pushes the release branch and the
+tag `v<version>` by name, checks out `develop`, fast-forwards it to the
+release branch and pushes it, and syncs the venv again (from a
+maintenance branch: that branch and its tag, `develop` untouched). Each
+step is skipped when it is already done, so it is safe to run again; it
+refuses, changing nothing, when there is no tag `v<version>` here or
+neither `main` nor a `release/<major.minor>` branch holds it, and it
+takes no other word. Its last line says how many steps it ran, how
+many were already done, and the branch the checkout is on.
+
+The release uploads nothing itself, so there is no part-way upload for
+it to resume: `just publish`, which an earlier release finished a
+stopped upload with, is gone. A publish run that stopped part-way (an
+outage, a limit) is run again (`GH_PAGER=cat gh run rerun <run>
+--failed`), and uploads only what TestPyPI does not hold yet; a Publish
+run that never started is started on the tag with `GH_PAGER=cat gh
+workflow run publish.yml --ref v<version>` (Publish takes a dispatch on
+a `v*` tag; `just release-watch` names that command when the run is
+missing) ([Releasing until 1.0](#releasing-until-10)).
 
 **The whole walk: `just release-take` and `just release-watch`.** A
 release is taken by the live configuration (`config_root`: the
@@ -2496,10 +2576,23 @@ after the pushes, so the walk is two commands, and a login halfway
 through a `--full` release:
 
 ```sh
+# release walk -- box 1 of 2 -- v2
+# about an hour with --full, twenty minutes or more without; halfway
+# through a --full release, from a second terminal: aws sso login
 just release-take <part|version>      # [--full] [main] [yes]
-# halfway through a --full release, from a second terminal: aws sso login
+```
+
+```sh
+# release walk -- box 2 of 2 -- v2
+# twenty to thirty minutes: the runs the pushes started, one verdict each
 just release-watch <version>
 ```
+
+If box 1 ends naming `just release-finish <version>` (a push after the
+tag failed), fix the cause the line gives, run that command, and then
+box 2. If box 2 says `NEVER STARTED` for a run, run the `gh workflow
+run ...` command its line ends with (with `GH_PAGER=cat` before it),
+then box 2 again: it judges the newest run.
 
 `just release-take <part|version> [--full] [main] [yes]` is a separate
 recipe, the operator's decision: `release` alone still serves a
@@ -2567,6 +2660,19 @@ every thirty seconds (`gh run list --commit <sha>`, with
 until it completes, sixty minutes at most (`--timeout`), and the
 verdict is `passed`, `FAILED -- <conclusion>`, `NEVER STARTED` (no run
 of that workflow on that branch for the commit) or `STILL RUNNING`.
+The run judged is the newest of its workflow on its branch or tag for
+the commit, whether a push or a manual dispatch started it, so a run
+started by hand after a failure is the one read. A run that is not
+there is settled as `NEVER STARTED` five minutes after another of the
+release's runs in the same repository started (that run's start time,
+as `gh` reports it), not at the timeout; the line is said once, at that
+moment, and ends with the command that starts the missing run,
+`gh workflow run <file> --ref <ref>`, to be run with `GH_PAGER=cat`
+before it (with `-f mode=record` for the configuration's `main`,
+whose dispatch is otherwise dry; for the tag's Publish run, `publish.yml --ref
+v<version>`). It is still looked for while the others run. Only in a
+repository where nothing of the release started does the watch wait
+for its timeout before saying so.
 `gh` is asked first, without the network: when it cannot be started,
 or `gh auth token --no-refresh` (which reads the token `gh` stored at
 its login and asks no server) exits non-zero, the watch refuses at
@@ -2641,22 +2747,26 @@ are said after each. Each has a row in
   1.0, [Releasing until 1.0](#releasing-until-10)), wait a few
   minutes, and take again.
 - **The tag's CI run never starts.** `just release-watch <version>`
-  waits on `system tag v<version> (CI)` and, at its timeout, says
-  `NEVER STARTED -- no run of CI on v<version> for <sha> within 60
-  minutes`; `GH_PAGER=cat gh run list --commit <sha>` shows the runs of
-  `main` and `develop` and none for the tag. The release pushed more
-  than three tags at once (its own and other local annotated tags
-  origin lacked, which `--follow-tags` carried), and for such a push
-  GitHub creates no tag event, so neither CI's tag run nor the publish
-  workflow (TestPyPI, and for a final version the template
+  waits on `system tag v<version> (CI)` and says `NEVER STARTED -- no
+  run of CI on v<version> for <sha> within 5 minutes; start it: ...`
+  five minutes after another of the release's runs here started (a
+  watch from before specification 003 said it only at its sixty-minute
+  timeout, with no command); `GH_PAGER=cat gh run list --commit <sha>`
+  shows the runs of `main` and `develop` and none for the tag. The
+  release pushed more than three tags at once (its own and other local
+  annotated tags origin lacked, which `--follow-tags` carried), and for
+  such a push GitHub creates no tag event, so neither CI's tag run nor
+  the publish workflow (TestPyPI, and for a final version the template
   repositories) ran, and nothing of the version is published. Start
-  CI's tag run by hand from your local machine: `GH_PAGER=cat gh
-  workflow run ci.yml --ref v<version>` (CI takes a manual start). The
-  publish workflow takes none: it runs on a pushed tag alone, so push
-  the tag again on its own, `git push origin :refs/tags/v<version>`
-  and then `git push origin v<version>` (nothing has been published
+  each from your local machine with the command its line names: CI's
+  tag run with `GH_PAGER=cat gh workflow run ci.yml --ref v<version>`,
+  and Publish with `GH_PAGER=cat gh workflow run publish.yml --ref
+  v<version>` (Publish takes a dispatch on a `v*` tag; a tree from
+  before specification 003 takes none, and there the tag is pushed
+  again on its own instead: `git push origin :refs/tags/v<version>`,
+  then `git push origin v<version>`, nothing having been published
   under it yet). Then run the watch again; it finds the new runs by
-  the tag's commit.
+  the tag's commit and judges the newest.
   A checkout of this repository from stage 139 on (released in 0.1.11)
   pushes the release's branch and its own tag by name, so no other tag
   travels with it, and its probes name the local tags that stay behind.
@@ -2782,11 +2892,12 @@ the middle number waits for 1.0 too.
 | Command | What it does |
 | --- | --- |
 | `just release <part\|version>` | the advisory, said first; then the lighter check, the bump, the families pinned, the commit and the tag, the families' ranges back in a commit of their own, then the pushes; uploads nothing |
-| `just release <part\|version> --full` | the same without the advisory, and with the full proof in place of the lighter check; the tag's message carries `fully proven: full-test` |
+| `just release <part\|version> --full` | the same without the advisory, and with the full proof in place of the lighter check (no exclusion possible); the tag's message carries its `gate:` line and `fully proven: full-test` |
 | `just release <part\|version> [--full] yes` | the dry form: the advisory (without `--full`), the probes, the version and every move and push it would make; nothing changes |
 | `just release <...> pypi` | refused (above); nothing changes |
 | `just release-take <part\|version> [--full] [main] [yes]` | the release, a wait until TestPyPI lists it, then `just take <version>` in the reference configuration |
-| `just release-watch <version>` | waits on the tag's CI and Publish runs, TestPyPI, the template repositories (for a final version) and the reference configuration's runs; one verdict each |
+| `just release-finish <version>` | finishes a release whose ending failed after its tag: the pushes, `develop`'s move and the sync that are left, each skipped when done |
+| `just release-watch <version>` | waits on the tag's CI and Publish runs, TestPyPI, the template repositories (for a final version) and the reference configuration's runs; one verdict each; a missing run said five minutes after another of the release's runs started, with the command that starts it |
 
 The steps in order are under
 ["`just build`, `just release`, `just publish-tree`"](#just-build-just-release-just-publish-tree).
@@ -2800,12 +2911,16 @@ the packages the release does not bump fresh on TestPyPI or held there
 as this tree's build, the families released elsewhere on TestPyPI
 inside their extras' ranges, the SDK's surfaces, docker). `--full`, on
 any release, gates on the full proof a PyPI release used to run
-instead: `just full-test`, the reference configuration's session probes
-(`just preflight`, and the minutes the soonest-expiring session has
-left), the modification-test evidence committed in the reference
-configuration and a reference checkout clean apart from it. A `--full`
-release records that it ran in its annotated tag's message, the line
-`fully proven: full-test`.
+instead: `full-test` with no exclusion possible (a leg whose
+prerequisite is missing fails the gate), the reference configuration's
+session probes (`just preflight`, and the minutes the soonest-expiring
+session has left, refused when they cannot be read), the
+modification-test evidence written by this gate's own `test-mods` run
+and committed in the reference configuration, and a reference checkout
+clean apart from it. Every release records its gate in its annotated
+tag's message, a `gate:` line naming what ran (for `--full`, the count
+and names of the legs that ran, none excluded); a `--full` release adds
+the line `fully proven: full-test`.
 
 **The advisory.** Before anything changes, a release without `--full`
 says when it probably needs the full proof, and why. It reads the paths
@@ -3225,14 +3340,32 @@ there. For each starter (`scripts/starter-tree --list`):
   tag `v<version>`, so a repository's history is one line per release.
 
 It refuses a development version (a template takes final releases
-alone, the ones a team starts from), a dirty tree, a checkout that is not the version's
-tag (its links point there), a missing `STARTER_PUSH_TOKEN`, and a
-version any of the four already holds -- every repository is read and
-every tree built and gated before the first push, so one refusal stops
-all four. `yes` is the dry form: it builds and gates every tree and says
-what each repository would take, also before the repositories exist,
-and pushes nothing. The publish workflow's `starters` job runs it
-after the TestPyPI upload, for a final tag alone
+alone, the ones a team starts from), a dirty tree, a checkout that is
+not the version's tag (its links point there) and a missing
+`STARTER_PUSH_TOKEN`. Every repository is read, and its tree built,
+gated and staged, before the first push, and run again it finishes a
+publish that stopped part-way:
+
+- a repository that already holds `v<version>` on this release's tree,
+  with its `main` at or past the tag, is reported `done` and left alone;
+- one that holds `v<version>` on this release's tree but whose `main` is
+  behind the tag (a publish from before the pushes were atomic) has
+  `main` moved forward to the tag;
+- one that holds `v<version>` on ANOTHER tree is refused by name, before
+  any repository is pushed (a version is published once), and nothing is
+  published;
+- the rest each take the one commit and the tag, `main` and
+  `v<version>` pushed together in one atomic push.
+
+The repositories are reached at `${STARTER_REMOTE_BASE}<repo>.git`;
+`STARTER_REMOTE_BASE` defaults to `https://github.com/`, and a rehearsal
+points it at scratch remotes (the token's header is sent to GitHub
+alone). `just release-watch` reads the template repositories' tags at
+the same base. `yes` is the dry form: it builds and gates every tree
+and says what each repository would take, also before the repositories
+exist, and pushes nothing. The publish workflow's `starters` job runs
+it after the TestPyPI upload, for a final tag alone, and fails, naming
+the secret, when `STARTER_PUSH_TOKEN` is missing or empty
 ([This repository: the Publish workflow](#this-repository-the-publish-workflow)).
 
 ### The modification tests
@@ -3293,13 +3426,14 @@ repository's, which the release ships.
 | --- | --- | --- |
 | `init` | `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all`, then `hooks` | nothing |
 | `build` | sdist + wheel of every workspace member under `dist/` (the system package carries the five starter trees) | nothing |
-| `test` | lint → typecheck → pytest → `test-core` → `test-kit-alone` → `test-terraform-alone` → `test-docker-alone`, all blocking (the bar) | nothing |
-| `full-test` | `test`, then `full-test-legs`: the dev-pin resolution check (`scripts/dev-pin-resolves`), the docker legs (`test-mods --strict`, `test-posix-accounts`, `test-bake-steps`, `runner-image`, `test-docker-bake`, `test-docker-cycle`, `test-podman-cycle`, `test-podman-desktop-cycle`) and, gated on `preflight`, a dry `run --all` and `state query --strict` over a copy of the reference configuration | docker, the network, reference configuration, runtime sessions; each leg skips loudly |
-| `release <part\|version> [--full] [yes]` | from `develop`: probe (the words, `pypi` refused; the branch; a clean tree; TestPyPI ready and free of the version; tag; the remote, fetched, holding nothing `main` or `develop` lacks), the advisory, the move to `main` and `uv sync`, the venv's probes, the lighter check (`test`, `test-quickstart`) or, with `--full`, `full-test`, TestPyPI again, `bump-my-version`, `uv lock`, the released families pinned exactly, the `CHANGES.md` row, commit, tag `v<version>`, the families back on their ranges, then the pushes of `main` and `develop` and the resync; uploads nothing: the tag's push publishes ([Releasing until 1.0](#releasing-until-10)); `yes` = dry (the logic is `scripts/release.py`) | docker, the network; for `--full`: clean trees, mod-test evidence, `full-test`'s needs |
+| `test` | lint → typecheck → pytest → `test-core` → `test-kit-alone` → `test-terraform-alone` → `test-docker-alone`, all blocking (the acceptance tests) | nothing |
+| `full-test [without=<name>]...` | `test`, then the legs, in one run of the leg runner (`scripts/release.py legs --bar`): `just full-test-legs list` names them; the words are checked before `test` runs; a missing prerequisite fails every leg that needs it unless excluded by name; the last line is the verdict, `passed (N legs ran)`, `passed WITH EXCLUSIONS (...)` (exit 0) or `FAILED (...)` (exit 1) ([`just full-test`](#just-full-test)) | docker, the network, the reference configuration and its runtime sessions; no leg skips |
+| `release <part\|version> [--full] [yes]` | from `develop`: probe (the words, `pypi` refused; the branch; a clean tree; TestPyPI ready and free of the version; tag; the remote, fetched, holding nothing `main` or `develop` lacks), the advisory, the move to `main` and `uv sync`, the venv's probes, the lighter check (`test`, `test-quickstart`) or, with `--full`, `full-test` with no exclusion possible, then origin fetched again (and under `--full` the sessions and their minutes) and TestPyPI again, `bump-my-version`, `uv lock`, the released families pinned exactly, the `CHANGES.md` row, commit, tag `v<version>` (its message names the gate), the families back on their ranges, then the pushes of `main` and `develop` and the resync (a failed step there names `release-finish`); uploads nothing: the tag's push publishes ([Releasing until 1.0](#releasing-until-10)); `yes` = dry (the logic is `scripts/release.py`) | docker, the network; for `--full`: clean trees, mod-test evidence, `full-test`'s needs |
 | `release-take <part\|version> [--full] [main] [yes]` | the live configuration asked first, then `release`, a wait until TestPyPI lists the version (an hour at most), then `UV_REFRESH=1 just take <version>` there (the version read back; the variable reaches the take alone), `main` passed through; `yes` = dry | `release`'s needs, and the live configuration's sessions for the take |
-| `release-watch <version>` | waits on the runs the walk started, found by commit, here (the tag's CI and Publish runs, `main`'s and `develop`'s) and in the live configuration; one verdict each, TestPyPI and (for a final version) the template repositories read for the tag's Publish run, the guard and the bake plan for the configuration's `main`; exit 0 only when all are good | `gh`, logged in; the network |
+| `release-finish <version>` | the ending of a release tagged `v<version>` here whose push after the tag failed: the release branch and the tag pushed by name, `develop` moved to it and pushed, the venv synced; each step skipped when already done, so safe to run again; refused when there is no such tag ([Releasing until 1.0](#releasing-until-10)) | the network; the tag `v<version>` here |
+| `release-watch <version>` | waits on the runs the walk started, found by commit, here (the tag's CI and Publish runs, `main`'s and `develop`'s) and in the live configuration; one verdict each, the newest run (pushed or dispatched) judged; a run not there is `NEVER STARTED` five minutes after another of the release's runs in its repository started, with the `gh workflow run` command that starts it; TestPyPI and (for a final version) the template repositories read for the tag's Publish run, the guard and the bake plan for the configuration's `main`; exit 0 only when all are good | `gh`, logged in; the network |
 | `index-ready [test\|pypi] [wait]` | can the index take an upload now: the upload endpoint and every project page, one line each; exit 0 ready, 75 not now; `wait` probes every minute, two hours at most | the network |
-| `full-test-legs` | `full-test` without `test`: the dev-pin check, every docker leg above, then a headless dry run `--all` and a `state query --strict` over a private copy of the reference configuration; re-run these after a session renewal instead of the whole `full-test` | `preflight` gates the two copy legs |
+| `full-test-legs [list] [without=<name>]...` | `full-test` without `test`: the legs alone (one table, `LEGS` in `scripts/release.py`); `list` prints each leg, what it needs and its command; re-run these after a session renewal instead of the whole `full-test`; the same verdict and exit | what each leg needs (`list` says): docker, the reference configuration and its sessions |
 | `format` | `ruff format packages tests` | nothing |
 | `lint` / `lint-fix` / `lint-unsafe-fix` | ruff check and the REUSE lint; with safe / unsafe fixes (the safe ones sort the imports) | nothing |
 | `headers` | the SPDX header on every source file that lacks one | nothing |
@@ -3318,13 +3452,14 @@ repository's, which the release ships.
 | `test-docker-live` | the docker family's tests that need a container daemon ([packages/docker-plugin/tests/live](../packages/docker-plugin/tests/live)): the modification tests of the family's fixture on the docker runtime's own stand-in, a throwaway container on the local daemon. In no default path and no isolated run; a leg of `full-test`. Fails, and never skips, without a daemon | a container daemon that answers; the registry (the container's image is pulled) |
 | `test-one *ARGS` | one pytest expression, each word passed to pytest whole (`-k "a or b"` is one expression) | nothing |
 | `test-mods *ARGS` | the modification tests in a container over the reference configuration | docker, reference configuration |
-| `test-posix-accounts *ARGS` | the posix accounts script on AlmaLinux 10 and Debian 12 under docker, run twice: against an equal and a differing pre-existing group, a member with no account yet, sudo through visudo; a leg of `full-test`, skipped under `just test` | docker |
-| `test-bake-steps *ARGS` | a bake's settle step and step runner on AlmaLinux 10 and Debian 12 under docker, with the package database REALLY held by another process (rpm's transaction lock, dpkg's frontend lock); a leg of `full-test`, skipped under `just test` | docker |
+| `test-posix-accounts *ARGS` | the posix accounts script on AlmaLinux 10 and Debian 12 under docker, run twice: against an equal and a differing pre-existing group, a member with no account yet, sudo through visudo; a leg of `full-test` (its file is under `tests/containers/`, which `just test` does not collect), strict: a test that skips fails it | docker |
+| `test-bake-steps *ARGS` | a bake's settle step and step runner on AlmaLinux 10 and Debian 12 under docker, with the package database REALLY held by another process (rpm's transaction lock, dpkg's frontend lock); a leg of `full-test` (its file is under `tests/containers/`, which `just test` does not collect), strict: a test that skips fails it | docker |
 | `runner-image [tag]` | build the CI runner image (`ci/runner-image/`: AlmaLinux 10, every tool pinned) for amd64 and run its probe, which asks every tool its version from where `cfg/executables.yml` pins it; a leg of `full-test`; the Runner image workflow builds and publishes the same | docker |
 | `test-docker-bake *ARGS` | the docker runtime's cycle on the local daemon: a tree of nothing but a docker runtime is written from the fixture's pieces, its AlmaLinux 10 and Debian 12 base images and a posix-owned instance image are BAKED (packer's docker plugin, ansible through the daemon), the lineage and the tags are checked, the images disposed; several minutes; a leg of `full-test` | docker, packer with the docker and ansible plugins, `ansible-playbook` |
 | `test-docker-cycle *ARGS` | the docker runtime's CHANGE CYCLE on the local daemon, from nothing to nothing: the bake above, then two containers launched on one volume through tofu, verified, their accounts reconciled; one stopped and left stopped by the next apply, then started; one upgraded to a new build (a new generation); both decommissioned, the volume destroyed, the images disposed; several minutes more; a leg of `full-test` | what `test-docker-bake` needs, plus tofu |
-| `test-podman-cycle *ARGS` | the cycle above against PODMAN'S API SERVICE instead of the environment's docker daemon; `CSIS_PODMAN_HOST` is the `DOCKER_HOST` URL of a running service (`podman system service`, a `podman machine`, or an `ssh://` URL to a host that has one) -- unset, the leg is SKIPPED, said so, and exits 0; it refuses to pass on a daemon that does not say it is Podman; what differs from docker is recorded under "Container hosts" | `CSIS_PODMAN_HOST` |
-| `test-podman-desktop-cycle *ARGS` | `test-podman-cycle` against Podman Desktop's machine on macOS, its address read from `podman machine` rather than typed (`CSIS_PODMAN_MACHINE` names one of several); the leg never creates, starts or stops the machine -- with no podman, no machine, a stopped or an ambiguous one it is SKIPPED with the reason and exits 0; on an Intel host it proves Podman 5.8 (Podman 6 dropped them) until June 2027 | a running Podman Desktop machine |
+| `test-podman-cycle *ARGS` | the cycle above against PODMAN'S API SERVICE instead of the environment's docker daemon; `CSIS_PODMAN_HOST` is the `DOCKER_HOST` URL of a running service (`podman system service`, a `podman machine`, or an `ssh://` URL to a host that has one) -- unset, it FAILS, said so (`just test-podman without=podman-service` excludes it); it refuses to pass on a daemon that does not say it is Podman; what differs from docker is recorded under "Container hosts" | `CSIS_PODMAN_HOST` |
+| `test-podman-desktop-cycle *ARGS` | `test-podman-cycle` against Podman Desktop's machine on macOS, its address read from `podman machine` rather than typed (`CSIS_PODMAN_MACHINE` names one of several); the leg never creates, starts or stops the machine -- with no podman, no machine, a stopped or an ambiguous one it FAILS with the reason (`just test-podman without=podman-desktop` excludes it); on an Intel host it proves Podman 5.8 (Podman 6 dropped them) until June 2027 | a running Podman Desktop machine |
+| `test-podman [list] [without=<name>]...` | the two Podman legs, `test-podman-cycle` and `test-podman-desktop-cycle`, in no gate (`release.py legs --podman`): each leg's Podman is a prerequisite asked first, `podman-service` (`CSIS_PODMAN_HOST` set) and `podman-desktop` (a running machine `scripts/podman-machine-host` finds); one not there fails its leg unless excluded by name; `full-test`'s verdict and exit | a Podman API service, a running Podman Desktop machine, or a `without=` for each that is not there |
 | `preflight` | the reference configuration's runtime sessions from the caches over the loaded tree -- the load reaches no cloud (0 / 2) | reference configuration, its age identity |
 | `surface-check` | compare each SDK library's surface (every declared name, member, field and hook, with its shape) with the baseline committed beside it; fails naming an entry removed or changed while the library's middle number is unchanged, and an entry added and not yet recorded (`surface-record` records it) | nothing |
 | `surface-record` | rewrite each SDK library's baseline from its code: when its middle number rises, and whenever an entry is added to its surface; refused when an entry would be removed or changed under the same middle number | nothing; read the diff |
@@ -3332,11 +3467,11 @@ repository's, which the release ships.
 | `golden-regen` | rewrite a golden from its fixture: `shared` (`tests/fixtures/golden`, the default), `core` (the core's own, `packages/system/tests/golden`) or `docker` (the docker family's own, `packages/docker-plugin/tests/golden`) | nothing; read the diff file by file |
 | `public-safe *ARGS` | scan this checkout with the fixture's allow list | nothing |
 | `publish-tree <root> <dest>` | a publishable copy: tracked files, gate, one commit on `main` | a clean root |
-| `publish-starters [yes]` | the five template repositories from `docs/examples/` at a final version's tag: the trees, the gate, one commit and the tag each; `yes` = dry | the tag, `STARTER_PUSH_TOKEN` |
+| `publish-starters [yes]` | the five template repositories from `docs/examples/` at a final version's tag: the trees, the gate, one commit and the tag each; run again, a repository already holding the tag on this release's tree is `done` (its `main` moved forward when behind), one holding it on another tree is refused by name before any push; each push atomic; the remotes at `STARTER_REMOTE_BASE` (default `https://github.com/`); `yes` = dry | the tag, `STARTER_PUSH_TOKEN` |
 | `hooks` | `core.hooksPath .githooks` here | nothing |
 | `verify` | alias of `test` | nothing |
 | `clean` / `clean-venv` / `clean-all` | build residue / `.venv` / both plus `uv.lock` | nothing |
-| `fixture-live` | the system's live proof over the frozen fixture: validate, a dry run `--all` with the state query off over a private copy, the modification tests under docker (0 / 1) | real sessions, docker for the last leg |
+| `fixture-live [without=docker]` | the system's live proof over the frozen fixture: validate, a dry run `--all` with the state query off over a private copy, the modification tests under docker, which fail the run without docker unless `without=docker` excludes them (the last line then says `passed WITH EXCLUSIONS`) (0 / 1; another word, 2) | real sessions, docker for the last part |
 | `cli *ARGS` | the CLI against the reference configuration, e.g. `just cli validate`, `just cli config-drift`, `just cli state query --strict` | reference configuration; whatever the command needs |
 
 The configuration repository's Justfile (the starter's, byte for byte,
@@ -3714,8 +3849,10 @@ credentials, inside the runner image.
 
 ### This repository: the `live` job
 
-Runs after `verify` on pushes and the nightly schedule, never on pull
-requests (forks carry no secrets), inside the runner image. It reads only
+Runs after `verify` on pushes and the nightly schedule, in this
+repository alone, never on pull requests and never in a fork (forks
+carry no secrets): there the job does not run, and shows skipped, not
+green. Inside the runner image. It reads only
 and never plans against remote state. The frozen fixture names the real
 AWS account's networks, so with the read-only AWS identity the system is
 proved against reality without touching the reference configuration. It
@@ -3724,11 +3861,12 @@ for no Okta credential.
 
 | Step | What it does |
 | --- | --- |
-| Gate on the live secrets | none configured: `live: SKIPPED`, `ready=false`, a job-summary line (a green conclusion is not proof that anything ran); some configured and some missing or EMPTY: `live: FAILED -- ... missing or EMPTY: <names>`, exit 1 |
 | Check out the system | one checkout; no second repository |
+| `just init` | |
+| The starters that need every provider | `just test-cloud-starters`, which needs no secret, so it runs before the gate |
+| Gate on the live secrets | `AWS_ROLE_ARN` missing or EMPTY (they read the same): `live: FAILED -- AWS_ROLE_ARN is missing or empty (...)`, exit 1, and no step after it runs; a green `live` job means its steps ran |
 | Federated AWS credentials; the `[noaa]` shim | `AWS_ROLE_ARN`, the read-only role, via OIDC; the profile the fixture's runtimes name |
 | No install step: the runner image carries just, uv, OpenTofu, Packer, gcloud, ansible and the docker client under `/usr/local/bin`, the paths the fixture's `executables.yml` pins for every tool it declares (it no longer declares `gcloud`, which the image keeps for the configurations that run the Google Cloud family) | `validate` checks every declared tool at its path and version; the from-scratch workflow installs the same tools by steps and places them there |
-| `just init` | |
 | `just fixture-live` | `validate` over the fixture with its committed TEST identity, a dry `run --all --no-state-query` over a private copy with the installed modules written beside it (`modules --write`), `test-mods --strict` over the copy under docker |
 
 No identity secret: the fixture's age identity is committed beside it. No
@@ -3740,9 +3878,12 @@ removed by the recipe.
 ### This repository: the Publish workflow
 
 [publish.yml](../.github/workflows/publish.yml) runs on a pushed `v*`
-tag and nowhere else, and only in this repository: each of its jobs
-carries `if: github.repository ==
-'infrastructurebuilder/cs-image-system-3'`, so a fork's tag push
+tag, or when started by hand on one (`GH_PAGER=cat gh workflow run
+publish.yml --ref v<version>`, the command `just release-watch` names
+for a Publish run that never started), and only in this repository:
+each of its jobs carries `if: github.repository ==
+'infrastructurebuilder/cs-image-system-3' && startsWith(github.ref,
+'refs/tags/v')`, so a fork's tag push, or a dispatch on a branch,
 publishes nothing ([Releasing until 1.0](#releasing-until-10) says
 what a fork changes). It uploads to TestPyPI alone, for every version,
 until 1.0; nothing in it uploads to PyPI. Four jobs:
@@ -3752,7 +3893,7 @@ until 1.0; nothing in it uploads to PyPI. Four jobs:
 | `build` | inside the runner image: `just init`; the tag must name the version in the tree (`publish: FAILED -- the tag is <tag> but the tree says <version>` otherwise); `just build`; then each public project's sdist and wheel gathered into a folder of its own, numbered in `scripts/publish-dist`'s dependency order (the contract and the SDK's libraries at versions of their own), handed on as the artifact `dist` |
 | `quickstart` | after `build`, on a stock `ubuntu:24.04` container with the host's docker daemon, not the runner image, which holds every tool and so could not show that the page's list is enough ([CI_RUNNER.md](CI_RUNNER.md)): the page's prerequisites placed at the floors it states (`just quickstart-prepare`), then the [quickstart page](QUICKSTART.md)'s own commands, once, against the artifact `dist`, the files this tag built (`just test-quickstart --wheels dist`); a failure names the command that failed, and nothing is uploaded |
 | `testpypi` | after `build` and `quickstart`, so no file reaches the index before the page reached a dry run with the tag's own packages; in the GitHub environment `testpypi`, with `id-token: write` (the short-lived token TestPyPI's trusted publisher checks) and no secret: `uv publish --trusted-publishing always --index testpypi` once per project folder, in that order, `cs-image-system` last; a file TestPyPI already holds is skipped, so a rerun after a partial failure uploads what is missing and nothing twice |
-| `starters` | for a final tag alone (no `.dev` in its name), after `testpypi`: `just publish-starters` with `STARTER_PUSH_TOKEN`, so the template repositories take the release; without that secret the step is SKIPPED, said in the job summary (a green conclusion is not proof that it ran) |
+| `starters` | for a final tag alone (no `.dev` in its name), after `testpypi`: `just publish-starters` with `STARTER_PUSH_TOKEN`, so the template repositories take the release; that secret missing or EMPTY fails the job, naming it, and nothing is pushed (set it and re-run the job); run again, `publish-starters` finishes a part-way publish ([`just build`, `just release`, `just publish-tree`](#just-build-just-release-just-publish-tree)) |
 
 It holds no cloud credential and no upload token. The release ran its
 gate before it tagged, the quickstart page's run among it, against the
@@ -3780,8 +3921,10 @@ install` -- the one thing any job installs -- the `Justfile` parses, and
 
 After `verify`, on pushes and the nightly schedule, never on pull
 requests, inside the runner image. Gated on the repository's secrets
-with the same rule as above (none: SKIPPED and said in the summary;
-some: FAILED by name). Then the release is installed (OpenTofu, Packer,
+by the starter's own rule, which differs from this repository's (none
+configured: SKIPPED, said in the job summary, and the job passes, so
+there a green conclusion is not proof that anything ran; some
+configured and some missing or EMPTY: FAILED by name). Then the release is installed (OpenTofu, Packer,
 gcloud and the rest are the image's, at the paths `cfg/executables.yml`
 pins), the read-only cloud identities are federated (the AWS profile the
 runtimes name is written from them; GCP through the auth action), the
@@ -4590,7 +4733,8 @@ exception is a decision to record, not a bypass.
   branch kept and pushed. Never commit to `develop` or `main` directly;
   never force-push a shared branch. Three recipes push, and only what
   each names: `just release` (the release branch with its tag, then
-  `develop`), `just take` in a configuration repository (the before-tag,
+  `develop`; `just release-take` runs it, and `just release-finish`
+  pushes the same refs to finish an ending that failed), `just take` in a configuration repository (the before-tag,
   `develop`, and `main` when told), and `just publish-starters` from the
   Publish workflow (the template repositories). A configuration
   repository's CI pushes too: its `perform` job, the records it commits,
@@ -4716,9 +4860,19 @@ of its own, running beside OrbStack on the same host.
   `test-podman-cycle` stays the one knob for any other host. The leg never
   creates, starts or stops the machine, because the power state is the
   operator's: with no `podman`, no machine, a stopped machine, or several with
-  no default it is SKIPPED with the reason and exits 0, and `full-test` names
-  it in its legs and in its SKIPPED line. It still refuses a daemon that does
+  no default it FAILS with the reason. It still refuses a daemon that does
   not say it is Podman, and a bare `docker` is never aimed at the machine.
+- **Where the two legs run.** In no gate: neither `full-test` nor a
+  release runs them (decision D1 of specification 003). `just
+  test-podman` runs both through the leg runner, with `full-test`'s
+  verdict and exclusions: each leg's Podman is a prerequisite asked
+  before the first leg, `podman-service` (`CSIS_PODMAN_HOST` set) and
+  `podman-desktop` (a running machine `scripts/podman-machine-host`
+  finds), and one that is not there fails its leg unless excluded by
+  name, `just test-podman without=podman-service` on your local machine
+  with Podman Desktop alone, say. The last line is the verdict:
+  `test-podman: passed (2 legs ran)`, `passed WITH EXCLUSIONS (...)`, or
+  `FAILED (...)`.
 - **What it ran.** The same two legs as above, with OrbStack running, against
   the rootful Desktop machine: the docker cycle and the `standard-docker`
   starter, 384 seconds, both passed.
