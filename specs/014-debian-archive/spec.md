@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Implemented, 2026-12-02, on `feature/014-debian-archive` ([tasks.md](tasks.md), 30 of 31 tasks): `just test` 2,743 passed with none skipped; this code's `test-mods --strict --force` passed every reference modification, Debian 11's among them; one converge run, its four tasks done; Debian 8 left out of the record (its archive does not verify with its own keys). Not yet committed or merged; the release (T027, D4) waits for the merge
+**Status**: Complete, 2026-12-02 ([tasks.md](tasks.md), 31 of 31 tasks): merged (`8e0c9f6a`), released in 0.1.15.dev1, whose full proof passed every modification test, Debian 11's among them (SC-001); one converge run, its four tasks done; Debian 8 left out of the record (the operator, 2026-12-02)
 
 **Input**: User description: "For any retired family version in debian, the system needs to point to the archive.debian.org repo. For anything not retired, which in this case is anything after family version 11, the regular repos are still the correct answer." (the operator, 2026-12-02, after the release of 0.1.15.dev1 was refused at its gate; "specify 014 for the Debian archive")
 
