@@ -2004,6 +2004,18 @@ Homebrew, `brew install just opentofu git`, and
 `curl -LsSf https://astral.sh/uv/install.sh | sh` for `uv`; on other
 systems, the install pages each line names.
 
+**How long it takes, and why it runs in parallel.** The `pytest` step
+spreads the tests over every core of your local machine (pytest-xdist,
+`-n auto`), so the whole of `just test` takes about ten minutes where one
+test at a time took about thirty; the four isolated runs still run one
+after another. The strict session counts a skip from every worker, so a
+parallel run fails on a skip exactly as a serial one does. `just
+test-one` stays serial; add `-n auto` to it for a large selection. The
+tests' own git commands never sign a commit or a tag, whatever your
+global `commit.gpgsign` says: many signing requests at once fail now and
+then, and a scratch repository's history proves nothing about signing
+([tests/conftest.py](../tests/conftest.py)).
+
 ### `just full-test`
 
 Everything `test` does (the acceptance tests), then the slow and

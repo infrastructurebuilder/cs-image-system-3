@@ -245,9 +245,11 @@ typecheck:
 typecheck-path path:
 	@uv run pyright {{quote(path)}}
 
-# The unit tests alone (`test` runs them after lint and typecheck)
+# The unit tests alone (`test` runs them after lint and typecheck), spread over every core
+# (pytest-xdist, `-n auto`): about six minutes where one at a time took twenty. `test-one`
+# stays serial; add `-n auto` to it for a large selection.
 pytest:
-	@uv run pytest
+	@uv run pytest -n auto
 
 # Move one of the SDK's two version lines: LINE is `kit` (cs-image-system-base) or `terraform`
 # (cs-image-system-hashicorp-utils and cs-image-system-tofu-roots together); PART is `last` (any change that
