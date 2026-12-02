@@ -9,9 +9,14 @@
     uv run python scripts/release.py probes [light|full] [--config-root DIR]
     uv run python scripts/release.py legs [list] [without=<leg or prerequisite>]... [--bar|--podman] [--config-root DIR]
     uv run python scripts/release.py finish <version> [--release-branch B]
+    uv run python scripts/release.py wait-installable <version>
 
 ``finish`` (``just release-finish``) is the ending of a release tagged here
 whose push after the tag failed, each step skipped when already done.
+
+``wait-installable`` (``just wait-installable``) is release-take's wait
+alone, for the publish workflow's starters job: the template repositories
+take a final release only once it installs from TestPyPI twice in a row.
 
 ``legs`` is ``full-test``'s legs (``--podman``: ``test-podman``'s), one table
 (``LEGS``), run in order with its prerequisites asked once before the first
@@ -83,20 +88,23 @@ and exits non-zero. The dry form
 unclean tree does not stop it) and the venv's, prints every branch move,
 push and resync it would make, read from the refs, and changes nothing.
 
-``release-take`` is the release, as ``release`` runs it, then a wait for
-TestPyPI to list ``cs-image-system <version>`` (scripts/index-knows, asked
-every ``index_interval`` seconds for ``index_wait_minutes`` at most: the
-umbrella is uploaded last, so its listing means the publish workflow's
-upload is done), and then ``just take <version>`` in the live configuration,
-``main`` passed through when given, with ``UV_REFRESH=1`` in that one
+``release-take`` is the release, as ``release`` runs it, then a wait until
+``cs-image-system[all]==<version>`` is installable from TestPyPI
+(scripts/index-knows --installable, asked every ``index_interval`` seconds
+for ``index_wait_minutes`` at most, until it answers yes twice in a row:
+the umbrella with every extra pins every package the release published and
+every family it pins, and a version is listed before the installer can
+fetch it; each new reason the installer gives is said, and an unanswered
+ask counts as not yet; specification 015), and then ``just take <version>``
+in the live configuration, ``main`` passed through when given, with ``UV_REFRESH=1`` in that one
 command's environment: the take is the tree's own recipe, from the release
 it is on, and uv answers its install from the index page it cached before
 the upload unless told to ask afresh. The configuration is asked first
 (configured, a git checkout, with a ``take`` recipe), before the release
 changes anything. The version is read back from the tree the release left
 (``bump-my-version show current_version``, its tag here), never recomputed.
-A release that refuses or fails runs no take; a version TestPyPI never lists
-in time, or a take that stops (an edited file, a lapsed session), is said
+A release that refuses or fails runs no take; a release TestPyPI cannot install
+in time (or does not answer for), or a take that stops (an edited file, a lapsed session), is said
 with the command that finishes it there, and its exit code. ``yes`` is the
 dry form: the release's dry form, then the wait and the take it would run.
 
@@ -132,12 +140,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 
-#: the one index a release reaches until 1.0: its label for the probe scripts, its name in pyproject.toml's
-#: `[[tool.uv.index]]`, its simple API, and the project whose listing says the publish workflow's upload is done
+#: the one index a release reaches until 1.0: its label for the probe scripts and its name in pyproject.toml's
+#: `[[tool.uv.index]]`; release-take's wait asks scripts/index-knows --installable, which uses
+#: `cs_image_system.extras.INDEX_OPTIONS`, the one owner of the index form
 INDEX = "test"
 NAME = "testpypi"
-INDEX_URL = "https://test.pypi.org/simple/"
-PROJECT = "cs-image-system"
 #: the refusal of PyPI, after "<who>: " (specification 013, FR-001)
 STANDING = ("PyPI is refused by the standing decision, TestPyPI until 1.0 (the operator's to lift): a release "
             "goes to TestPyPI alone, published by its tag's push -- nothing was changed")
@@ -280,18 +287,35 @@ RELEASED = ("release: {version} is committed, tagged v{version} and pushed: {pus
 #: from the index page it cached before the upload unless told to ask afresh; every recipe's install honours it
 TAKE_ENV = {"UV_REFRESH": "1"}
 NO_TAKE_TREE = "no live configuration to take the release in at {root} ({why}) -- nothing was changed"
+#: what release-take waits for: the umbrella with every extra pins every package the release published or pins
+WANTED = "cs-image-system[all]=={version}"
 #: what release-take adds when a step after the release's tag failed, after "release-take: "
-TAKE_LEFT = ("the take did not run either: once the rest above is done and TestPyPI lists cs-image-system {version} "
+TAKE_LEFT = ("the take did not run either: once the rest above is done and " + WANTED + " installs from TestPyPI "
              "(`just release-watch {version}` waits on the tag's runs), take it by hand: cd {root} && {command}")
 NOT_READ_BACK = ("the release ended, but the version it cut could not be read back here (v{version} is not tagged) "
                  "-- the take did not run; run it by hand: cd {root} && {command}")
-#: release-take's wait for the publish workflow's upload, after "release-take: "
-WAITING = ("waiting for TestPyPI to list cs-image-system {version} (scripts/index-knows, every {interval} seconds, "
-           "{minutes} minutes at most): the tag's push publishes it")
-LISTED = "TestPyPI lists cs-image-system {version}"
-NOT_LISTED = ("{version} is released and pushed (above), but TestPyPI did not list it within {minutes} minutes -- the "
-              "take did not run; `just release-watch {version}` says how the publish run went; once TestPyPI lists "
-              "it, finish the take there: cd {root} && {command}")
+#: release-take's wait until the whole release installs from TestPyPI (specification 015), after "release-take: "
+WAITING = ("waiting until " + WANTED + " is installable from TestPyPI, twice in a row (scripts/index-knows "
+           "--installable, every {interval} seconds, {minutes} minutes at most): the tag's push publishes it")
+NOT_YET = "not yet installable: {reason}"
+INSTALLABLE = WANTED + " is installable from TestPyPI (twice in a row)"
+NOT_INSTALLABLE = ("{version} is released and pushed (above), and the release is done (it never runs again), but "
+                   + WANTED + " was not installable from TestPyPI within {minutes} minutes ({reason}) -- the take "
+                   "did not run; `just release-watch {version}` says how the publish run went; once it installs, "
+                   "finish the take there: cd {root} && {command}")
+NOT_ANSWERED = ("{version} is released and pushed (above), and the release is done (it never runs again), but "
+                "whether " + WANTED + " is installable from TestPyPI could not be asked within {minutes} minutes "
+                "({reason}) -- the take did not run; once it can be asked and it installs, finish the take there: "
+                "cd {root} && {command}")
+#: publish.yml's starters job waits as release-take does (`just wait-installable <version>`) before the template
+#: repositories take a final release, since their own CI installs it the moment their push lands (specification
+#: 015, FR-001); past the bound, after "publish-starters: "
+STARTERS_NOT_INSTALLABLE = (WANTED + " was not installable from TestPyPI within {minutes} minutes ({reason}) -- no "
+                            "template repository was pushed; once it installs, re-run the Publish run's starters job "
+                            "for v{version}")
+STARTERS_NOT_ANSWERED = ("whether " + WANTED + " is installable from TestPyPI could not be asked within {minutes} "
+                         "minutes ({reason}) -- no template repository was pushed; once it can be asked and it "
+                         "installs, re-run the Publish run's starters job for v{version}")
 TAKE_STOPPED = ("{version} is released and pushed (above), but the take in {root} stopped (exit {rc}; its own lines "
                 "above say why and what to do). The release is done and never runs again; finish the take there: "
                 "cd {root} && {command} (with `patched` after a refresh by hand, as it said)")
@@ -1312,29 +1336,54 @@ class Family:
             raise Refused(f"release-take: {NO_TAKE_TREE.format(root=root, why=why)}")
 
     def knows_command(self, version: str) -> list[str]:
-        return ["uv", "run", "--no-sync", "python", str(HERE / "index-knows"), INDEX_URL, PROJECT, version]
+        return ["uv", "run", "--no-sync", "python", str(HERE / "index-knows"), "--installable",
+                WANTED.format(version=version)]
 
-    def wait_listed(self, version: str, root: Path, line: str) -> None:
-        """scripts/index-knows, asked every ``index_interval`` seconds until TestPyPI lists the umbrella at
-        ``version`` (the publish workflow uploads it last), ``index_wait_minutes`` at most; then refused, with
-        the take to run by hand once it is listed."""
-        self.say(f"release-take: {WAITING.format(version=version, interval=self.index_interval, minutes=self.index_wait_minutes)}")
+    def wait_installable(self, version: str, who: str = "release-take",
+                         refusals: tuple[str, str] = (NOT_INSTALLABLE, NOT_ANSWERED), **fields: object) -> None:
+        """scripts/index-knows --installable, asked every ``index_interval`` seconds, until the umbrella with
+        every extra (every package the release published or pins) resolves twice in a row, since one cache node
+        can answer ahead of another; ``index_wait_minutes`` at most. Each new reason the installer gives is
+        said once; an ask that could not be put (exit 2: TestPyPI unreachable, or uv refused it) is a no. Past
+        the bound, the first no is refused with the resolver's last reason (exit 1) when there was one
+        (``refusals[0]``), else with index-knows' own error (``refusals[1]``), each formatted with ``fields``
+        too (release-take's: the take to run by hand). ``who`` says each line: release-take's wait, or the
+        starters job's (``wait_starters``); one wait, one bound, one requirement."""
+        self.say(f"{who}: {WAITING.format(version=version, interval=self.index_interval, minutes=self.index_wait_minutes)}")
         deadline = self.clock() + self.index_wait_minutes * 60
+        yes, reason, resolver = 0, "", ""
         while True:
             done = self.run(self.knows_command(version), cwd=self.root)
             if done.rc == 0:
-                self.say(f"release-take: {LISTED.format(version=version)}")
-                return
-            if self.clock() >= deadline:
-                for said in (done.out + done.err).splitlines():
-                    if said.strip():
-                        self.say(said)
-                raise Refused(f"release-take: {NOT_LISTED.format(version=version, minutes=self.index_wait_minutes, root=root, command=line)}")
+                yes += 1
+                if yes == 2:
+                    self.say(f"{who}: {INSTALLABLE.format(version=version)}")
+                    return
+            else:
+                yes, said = 0, " / ".join(s.strip() for s in (done.out + done.err).splitlines() if s.strip())
+                if said != reason:
+                    self.say(f"{who}: {NOT_YET.format(reason=said)}")
+                reason = said
+                if done.rc != 2:
+                    resolver = said
+                if self.clock() >= deadline:
+                    refusal = refusals[0] if resolver else refusals[1]
+                    raise Refused(f"{who}: " + refusal.format(version=version, minutes=self.index_wait_minutes,
+                                                              reason=resolver or reason, **fields))
             self.sleep(self.index_interval)
 
+    def wait_starters(self, version: str) -> int:
+        """``just wait-installable <version>``: publish.yml's starters job, before the template repositories take
+        a final release (their own CI installs it the moment their push lands), waits as release-take does
+        (``wait_installable``: its requirement, its interval, its bound, its reasons); past the bound it is
+        refused (exit 1), so the job stops before any template is pushed."""
+        self.wait_installable(version, "publish-starters", (STARTERS_NOT_INSTALLABLE, STARTERS_NOT_ANSWERED))
+        return 0
+
     def release_take(self, target: str, *words: str) -> int:
-        """The release, then the wait for TestPyPI to list the version, then ``UV_REFRESH=1 just take
-        <version>`` in the live configuration (``main`` passed through); the variable reaches the take alone."""
+        """The release, then the wait until ``cs-image-system[all]==<version>`` installs from TestPyPI twice in a
+        row (scripts/index-knows --installable), then ``UV_REFRESH=1 just take <version>`` in the live
+        configuration (``main`` passed through); the variable reaches the take alone."""
         said = self.words("release-take", words, TAKE_WORDS, NOT_A_TAKE_WORD)
         main = "main" in said
         dry = "yes" in said
@@ -1349,14 +1398,14 @@ class Family:
             left = TAKE_LEFT.format(version=self.cut_version, root=root, command=take_line(self.cut_version, main))
             raise Refused((e.message + "\n" if e.message else "") + f"release-take: {left}", e.code) from None
         if dry:
-            self.say(f"release-take: {WOULD.format(command=' '.join(self.knows_command(self.planned)) + ' (until TestPyPI lists it)')}")
+            self.say(f"release-take: {WOULD.format(command=' '.join(self.knows_command(self.planned)) + ' (until it answers yes twice in a row)')}")
             self.say(f"release-take: {WOULD.format(command=f'cd {root} && {take_line(self.planned, main)}')}")
             return 0
         version = self.current_version("release-take")
         line = take_line(version, main)
         if not self.tagged(version):
             raise Refused(f"release-take: {NOT_READ_BACK.format(version=version, root=root, command=line)}")
-        self.wait_listed(version, root, line)
+        self.wait_installable(version, root=root, command=line)
         done = self.run(["just", "take", version, *(["main"] if main else [])], cwd=root, capture=False,
                         env={**self.env, **TAKE_ENV})
         if done.rc != 0:
@@ -1370,7 +1419,7 @@ class Family:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="release.py", description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("command", choices=["release", "release-take", "probes", "legs", "finish"])
+    ap.add_argument("command", choices=["release", "release-take", "probes", "legs", "finish", "wait-installable"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--full", action="store_true", help="the full proof (full-test, the sessions, the evidence)")
     ap.add_argument("--release-branch", default="main")
@@ -1399,6 +1448,10 @@ def main(argv: list[str]) -> int:
             if len(ns.args) != 1 or len(words) != 1:
                 ap.error("finish takes the one version and no flag")
             return family.finish(ns.args[0])
+        if ns.command == "wait-installable":
+            if len(ns.args) != 1 or len(words) != 1:
+                ap.error("wait-installable takes the one version and no flag")
+            return family.wait_starters(ns.args[0])
         family.probes(*words)
         return 0
     except Refused as e:

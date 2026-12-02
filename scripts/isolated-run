@@ -44,12 +44,26 @@ is never on the import path: a test can import only what is installed.
 ``--sdk-end low|high`` is for a provider that pins the SDK (the kit and the
 two terraform libraries) by a range: the run takes each SDK library at the
 lowest or the highest version of the provider's range, counting both what
-the index has published and what this repository builds. A version the
-index holds is installed FROM the index; one it does not hold is installed
-from this repository's build, and the run says which, by name: a
-development install is never mistaken for a release. The index is asked;
-if it cannot be asked the run fails, since it would otherwise have to
-guess. The index is TestPyPI, where every release goes until 1.0
+the index has published and what this repository builds. A version counts
+as published when the index lists it AND the installer, asked afresh,
+can install it (``index-knows --installable --no-deps``, specification
+015): an index lists a version before its installer can fetch it, and CI
+on a release's own pushes ran in between. A published version is
+installed FROM the index; any other is installed from this repository's
+build, and the run says which, by name: a development install is never
+mistaken for a release. A listed version that does not install (or that
+TestPyPI could not be asked about) is the build, said, only when it is the
+build's version, the race; any other fails the run. The same holds once
+more for the install itself: one yes and then the install leave a window,
+so an install that cannot find a version it was told installs (no such
+version, or its file a 404) is that version listed but not yet
+installable, and the install is made again from this repository's
+build when it is the build's version, said; any other is refused by
+name. The installer names one such version per failure, so this repeats
+while each failure names another pin, once per pin at most. The index form is the one install form's
+(``cs_image_system.extras.INDEX_OPTIONS``, its one owner). The index's list is
+asked; if it cannot be asked the run fails, since it would otherwise have
+to guess. The index is TestPyPI, where every release goes until 1.0
 (specification 013): its versions and its files' digests are read, and a
 published version is installed by the one install form (PyPI first per
 name, TestPyPI for what PyPI cannot satisfy), so a version TestPyPI alone
@@ -61,6 +75,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shlex
 import shutil
 import subprocess
 import sys
@@ -71,7 +86,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from packaging.requirements import Requirement
@@ -90,14 +105,15 @@ OURS = "cs-image-system"
 #: the SDK's libraries: what a provider may pin by a range
 SDK = ("cs-image-system-base", "cs-image-system-hashicorp-utils", "cs-image-system-tofu-roots")
 #: TestPyPI, where every release goes until 1.0 (specification 013), read by its simple API (PEP 691): the
-#: page the installer reads, so a version is counted as published only once the install below can find it
-#: (the JSON API lists an upload before the simple pages do, and CI on a release's own pushes ran in between)
+#: page the installer reads (the JSON API lists an upload before the simple pages do). Listed is not enough:
+#: a listed version is published only once the installer can install it (``installable_now``, spec 015)
 INDEX_SIMPLE = "https://test.pypi.org/simple/{name}/"
 SIMPLE_JSON = "application/vnd.pypi.simple.v1+json"
-INDEX_OPTIONS = ("--index-url", "https://test.pypi.org/simple/", "--extra-index-url", "https://pypi.org/simple/",
-                 "--index-strategy", "unsafe-first-match")
 FROM_INDEX = "from the index"
 FROM_BUILD = "from this repository's build (development install)"
+NOT_YET_INSTALLABLE = "listed but not yet installable"
+INSTALLABLE_UNASKED = "listed, but TestPyPI could not be asked whether it installs"
+INDEX_KNOWS = REPO / "scripts" / "index-knows"
 
 
 class IndexUnasked(RuntimeError):
@@ -107,6 +123,8 @@ class IndexUnasked(RuntimeError):
 Published = Callable[[str], set[Version]]
 #: filename -> sha256 of every file the index holds for one version of a project
 Digests = Callable[[str, Version], dict[str, str]]
+#: (exit, what it said) of `index-knows --installable --no-deps <name>==<version>`: 0 yes, 1 not yet, 2 unasked
+Installable = Callable[[str, Version], tuple[int, str]]
 #: the version line `just sdk-bump` moves for each SDK library
 SDK_LINE = {"cs-image-system-base": "kit", "cs-image-system-hashicorp-utils": "terraform",
             "cs-image-system-tofu-roots": "terraform"}
@@ -141,7 +159,8 @@ def file_version(filename: str) -> Version | None:
 
 def published_versions(name: str) -> set[Version]:
     """The versions of ``name`` the index's simple page lists a file for (none when it has never heard of
-    it); :class:`IndexUnasked` when it cannot be asked."""
+    it); :class:`IndexUnasked` when it cannot be asked. Listed only: a chosen one is published once
+    :func:`installable_now` says so too."""
     return {v for f in _simple_files(name) if (v := file_version(str(f.get("filename", "")))) is not None}
 
 
@@ -150,6 +169,32 @@ def published_digests(name: str, version: Version) -> dict[str, str]:
     :class:`IndexUnasked` when it cannot be asked."""
     return {str(f["filename"]): str((f.get("hashes") or {}).get("sha256", "")) for f in _simple_files(name)
             if f.get("filename") and file_version(str(f["filename"])) == version}
+
+
+def installable_now(name: str, version: Version) -> tuple[int, str]:
+    """Whether the installer, asked afresh, can install ``name==version`` alone from the release's indexes
+    (``index-knows --installable --no-deps``): its exit (0 yes, 1 not yet, 2 not asked) and what it said."""
+    try:
+        done = subprocess.run([sys.executable, str(INDEX_KNOWS), "--installable", "--no-deps", f"{name}=={version}"],
+                              capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL)
+    except OSError as e:
+        return 2, str(e)
+    return done.returncode, ((done.stdout or "") + (done.stderr or "")).strip()
+
+
+def index_options() -> list[str]:
+    """The one install form's index options, a word each (``cs_image_system.extras.INDEX_OPTIONS``, their one
+    owner): PyPI asked first for each name, TestPyPI for a pin PyPI cannot satisfy."""
+    from cs_image_system.extras import INDEX_OPTIONS
+    return shlex.split(INDEX_OPTIONS)
+
+
+def cannot_find(out: str, name: str, version: Version) -> bool:
+    """Whether a failed install's output says it could not find ``name==version``: the index has no such
+    version, or its listed file cannot be fetched yet (a 404). One installable yes, then the install, leaves
+    that window open, and CI on a release's own pushes runs in it (specification 015)."""
+    pin, stem = f"{name}=={version}", f"{name.replace('-', '_')}-{version}"
+    return f"no version of {pin}" in out or ("404" in out and (pin in out or stem in out))
 
 
 def wheel_version(wheel: Path) -> Version:
@@ -163,10 +208,13 @@ class SdkChoice:
     version: Version
     from_index: bool
     own: bool = False
+    #: why a listed version was not taken from the index (spec 015)
+    note: str = ""
 
     def said(self) -> str:
         where = FROM_INDEX if self.from_index else FROM_BUILD
-        return f"{self.name} {self.version} {where}" + (" -- the run's own package, always as built" if self.own else "")
+        return (f"{self.name} {self.version} {where}" + (f" -- {self.note}" if self.note else "")
+                + (" -- the run's own package, always as built" if self.own else ""))
 
 
 def settle(chosen: list[SdkChoice], wheels: dict[str, Path], own: str | None, digests: Digests) -> list[SdkChoice]:
@@ -199,11 +247,15 @@ def own_distribution(root: Path) -> str | None:
         return None
 
 
-def sdk_choices(wanted: Requirement, wheels: dict[str, Path], end: str, published: Published) -> list[SdkChoice]:
+def sdk_choices(wanted: Requirement, wheels: dict[str, Path], end: str, published: Published,
+                installable: Installable, own: str | None = None) -> list[SdkChoice]:
     """Each SDK library the provider declares, at the ``low`` or ``high``
     end of the range it declares it by: the lowest or highest version in
     that range among what the index holds and what this repository builds.
-    ``ValueError`` when a range holds neither."""
+    A listed end is asked ``installable`` once (never for ``own``, the run's
+    own package, always the build): when it is not, or the ask could not be
+    made, it is this repository's build, said, if it is the build's version
+    (the race), else ``ValueError``. ``ValueError`` when a range holds neither."""
     ranges: dict[str, SpecifierSet] = {}
     for dep in wheel_requirements(wheels[canonicalize_name(wanted.name)]):
         if canonicalize_name(dep.name) in SDK and dep.marker is None:
@@ -217,7 +269,17 @@ def sdk_choices(wanted: Requirement, wheels: dict[str, Path], end: str, publishe
             raise ValueError(f"{wanted.name} declares {name}{ranges[name]}, which neither the index nor this "
                              f"repository's build ({built}) satisfies")
         version = min(candidates) if end == "low" else max(candidates)
-        out.append(SdkChoice(name, version, version in held))
+        note = ""
+        if version in held and name != own:
+            rc, why = installable(name, version)
+            if rc != 0:
+                reason = why.strip().splitlines()[-1].strip() if why.strip() else ""
+                note = (f"{version} {NOT_YET_INSTALLABLE if rc == 1 else INSTALLABLE_UNASKED}"
+                        + (f": {reason}" if reason else ""))
+                if version != built:                 # not the race: only the build's version is just published
+                    raise ValueError(f"{name} {version}, the {end} end of {ranges[name]}, is {note.split(' ', 1)[1]}; "
+                                     f"it is not this repository's build ({built}), so that end cannot be tested")
+        out.append(SdkChoice(name, version, version in held and not note, note=note))
     return out
 
 
@@ -332,16 +394,53 @@ def install_lines(found: dict[str, set[str]], wheels: dict[str, Path]) -> list[s
     return out
 
 
+def install_chosen(python: Path, found: dict[str, set[str]], wheels: dict[str, Path], chosen: list[SdkChoice], *,
+                   shell: Shell, work: Path, say: Callable[[str], None], who: str,
+                   sdk_end: str | None) -> tuple[Done, list[SdkChoice], str]:
+    """The package and what it declares into ``python``'s environment, each SDK version ``chosen`` from the index
+    named by its pin (in place of its built wheel, so the install reaches the index that holds it). The race's last
+    window: a pinned version listed and installable when asked that the install cannot find a moment later is listed
+    but not yet installable -- this repository's build when it is that version (said, and the install asked
+    again), otherwise refused by name. The resolver names only the first pin it cannot satisfy, so a release that
+    publishes several SDK libraries at once is met one pin per install: the install is asked again while each
+    failure names a pin still from the index, at most once per pin, since each retry moves
+    one pin to the build. Returns the last install's answer, the choices it installed, and the refusal ("" when
+    none)."""
+    while True:
+        pins = [c for c in chosen if c.from_index]
+        lines = [ln for ln in install_lines(found, wheels)
+                 if not any(ln.startswith((c.name + " @ ", c.name + "[")) for c in pins)]
+        lines += [f"{c.name}=={c.version}" for c in pins]
+        indexes = index_options() if pins else []
+        installed = shell(["uv", "pip", "install", "--quiet", *indexes, "--python", str(python), "pytest>=8.3", *lines],
+                          work)
+        missing = [c for c in pins if cannot_find(installed.out, c.name, c.version)]
+        if installed.rc == 0 or not missing:         # bounded: each pass below moves a pin to the build
+            return installed, chosen, ""
+        for c in missing:
+            built = wheel_version(wheels[c.name])
+            if c.version != built:
+                return installed, chosen, (f"{c.name} {c.version}, the {sdk_end} end, is {NOT_YET_INSTALLABLE} (the "
+                                           f"install could not find it); it is not this repository's build ({built}), "
+                                           "so that end cannot be tested")
+        built_instead = {c.name: replace(c, from_index=False, note=f"{c.version} {NOT_YET_INSTALLABLE}: the "
+                                         "install could not find it") for c in missing}
+        for c in built_instead.values():
+            say(f"{who}:   {c.said()}")
+        chosen = [built_instead.get(c.name, c) for c in chosen]
+
+
 def run(subject: str, requirement: str, root: Path, tests: Sequence[str], *, copy_outside: bool,
         pytest_config: Path | None = None, sdk_end: str | None = None, published: Published = published_versions,
         shell: Shell = real_shell, say: Callable[[str], None] = print, work: Path | None = None,
-        digests: Digests = published_digests) -> int:
+        digests: Digests = published_digests, installable: Installable = installable_now) -> int:
     """The whole isolated run; 0 when it passes. ``work`` is a directory to
     work in (a temporary one is made and removed when none is given)."""
     if work is None:
         with tempfile.TemporaryDirectory(prefix="csis-isolated-") as td:
             return run(subject, requirement, root, tests, copy_outside=copy_outside, pytest_config=pytest_config,
-                       sdk_end=sdk_end, published=published, shell=shell, say=say, work=Path(td), digests=digests)
+                       sdk_end=sdk_end, published=published, shell=shell, say=say, work=Path(td), digests=digests,
+                       installable=installable)
     who = f"isolated-run [{subject}]"
     wheel_dir = work / "wheels"
 
@@ -369,11 +468,11 @@ def run(subject: str, requirement: str, root: Path, tests: Sequence[str], *, cop
         say(f"{who}: FAILED -- {wanted.name} is not a distribution this workspace builds; the tests did not run")
         return 1
     found = closure(wanted, wheels)
-    lines = install_lines(found, wheels)
-    pinned = False                                   # a published version is installed by name
+    chosen: list[SdkChoice] = []
     if sdk_end is not None:
         try:
-            chosen = settle(sdk_choices(wanted, wheels, sdk_end, published), wheels, own_distribution(root), digests)
+            own = own_distribution(root)
+            chosen = settle(sdk_choices(wanted, wheels, sdk_end, published, installable, own), wheels, own, digests)
         except (IndexUnasked, ValueError) as e:
             say(f"{who}: FAILED -- {e}; the tests did not run")
             return 1
@@ -381,12 +480,7 @@ def run(subject: str, requirement: str, root: Path, tests: Sequence[str], *, cop
         say(f"{who}: the {sdk_end} end of the SDK range" + (f" ({', '.join(versions)})" if versions else ""))
         for choice in chosen:
             say(f"{who}:   {choice.said()}")
-            if choice.from_index:                    # the published version, by name, in place of the built wheel
-                pinned = True
-                found.pop(choice.name, None)
-                lines = [ln for ln in lines if not ln.startswith(choice.name + " @ ")
-                         and not ln.startswith(choice.name + "[")] + [f"{choice.name}=={choice.version}"]
-            elif choice.version != wheel_version(wheels[choice.name]):
+            if not choice.from_index and choice.version != wheel_version(wheels[choice.name]):
                 say(f"{who}: FAILED -- {choice.name} {choice.version} is neither on the index nor this "
                     "repository's build; the tests did not run")
                 return 1
@@ -395,11 +489,17 @@ def run(subject: str, requirement: str, root: Path, tests: Sequence[str], *, cop
     if made.rc != 0:
         return fail("creating the empty environment", made)
     python = venv / "bin" / "python"
-    # a published SDK version is named by its pin, so the install reaches the index that holds it
-    indexes = list(INDEX_OPTIONS) if pinned else []
-    installed = shell(["uv", "pip", "install", "--quiet", *indexes, "--python", str(python), "pytest>=8.3", *lines], work)
+    installed, chosen, refused = install_chosen(python, found, wheels, chosen, shell=shell, work=work, say=say,
+                                                who=who, sdk_end=sdk_end)
+    if refused:
+        say(installed.out.strip()[-4000:])
+        say(f"{who}: FAILED -- {refused}; the tests did not run")
+        return 1
     if installed.rc != 0:
         return fail("installing the package and what it declares", installed)
+    for c in chosen:                                # what came from the index is not this repository's build
+        if c.from_index:
+            found.pop(c.name, None)
     ours = sorted(found)
     say(f"{who}: installed from this repository's build ({len(ours)}): {', '.join(ours)}")
     listed = shell(["uv", "pip", "list", "--python", str(python), "--format", "freeze"], work)

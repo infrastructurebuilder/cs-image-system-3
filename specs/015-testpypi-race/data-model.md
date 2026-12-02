@@ -25,5 +25,6 @@ release pinned (D1).
 | Who | Asks | Every | At most | Then |
 | --- | --- | --- | --- | --- |
 | the release-take (D1) | the package set | 30 s | 60 min | two yes answers in a row: the take; the bound: refused, naming the reason, the release done |
-| an isolated run (D2) | one SDK library, `--no-deps` | once | — | yes: from the index; no or unasked: this checkout's build, said |
+| an isolated run (D2) | one SDK library, `--no-deps` | once | — | yes: from the index (an install that then cannot find it is treated as no); no or unasked: this checkout's build, said, when it is the build's version, otherwise that end refused by name |
+| the `starters` job, a final release | the package set | 30 s | 60 min | two yes answers in a row: the starters published; the bound: failed, naming the reason |
 | the take (D3) | its own install | 30 s | 10 min | success: as today; the bound: refused with the installer's last lines, nothing changed |

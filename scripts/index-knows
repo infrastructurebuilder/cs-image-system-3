@@ -2,23 +2,37 @@
 # SPDX-FileCopyrightText: 2026 Mykel Alvis <mykelalvis@infrastructurebuilder.org>
 #
 # SPDX-License-Identifier: Apache-2.0
-"""Does an index already know a version of a project?
+"""Does an index already know a version of a project? Can a release be installed from it now?
 
     uv run python scripts/index-knows <simple-url> <project> <version>
+    uv run python scripts/index-knows --installable [--no-deps] <requirement>...
 
-Exit 0 when the simple index at <simple-url> lists <version> of <project>,
+Listed: exit 0 when the simple index at <simple-url> lists <version> of <project>,
 1 when it does not (a project the index has never seen included), 2 when
 the index could not be read. The JSON simple API (PEP 691) is asked for and
 its `versions` list (PEP 700) read; an HTML answer, or one without the
 list, is read from its file names. The release recipe refuses a version the
 index knows before anything is bumped or tagged, because a version is never
 re-cut: a deleted version's files can never be uploaded again.
+
+Installable: `uv pip install --dry-run`, asked afresh (no cache, a scratch
+target, nothing installed) with the index form every install of a release
+uses; exit 0 when every requirement resolves, 1 with the resolver's reason
+when one does not (an index lists a version before its installer can fetch
+it), 2 when the index could not be reached or uv refused the question (a
+requirement it cannot parse, a flag it lacks), so that no caller reads an
+error as the resolver's no; the release-take still asks again on 2, within
+its bound, and refuses with this error when no resolver's reason came
+(specification 015).
 """
 from __future__ import annotations
 
 import json
 import re
+import shlex
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 
@@ -27,6 +41,9 @@ from packaging.version import Version
 
 ACCEPT = "application/vnd.pypi.simple.v1+json, text/html;q=0.1"
 _FILENAME = re.compile(r">([^<>]+?\.(?:whl|tar\.gz|zip))<")
+UNREACHABLE = ("error sending request", "Request failed after", "dns error", "tcp connect error", "Connection refused")
+# uv exits 1 for the resolver's no and for a listed file it cannot fetch yet (a 404); any other failure is uv's
+NOT_YET = ("No solution found", "Failed to fetch", "404")
 
 
 def versions_in(payload: bytes) -> set[str]:
@@ -64,7 +81,47 @@ def fetch(simple_url: str, project: str) -> bytes | None:
         raise
 
 
+def release_indexes() -> list[str]:
+    """The release's index form, a word each: the one install form's (``cs_image_system.extras.INDEX_OPTIONS``,
+    its one owner), read only when the installer is asked, so the listed form needs no workspace."""
+    from cs_image_system.extras import INDEX_OPTIONS
+    return shlex.split(INDEX_OPTIONS)
+
+
+def installable(no_deps: bool, requirements: list[str]) -> int:
+    """Asks uv, afresh and installing nothing, whether ``requirements`` resolve from the release's indexes."""
+    with tempfile.TemporaryDirectory(prefix="index-knows-") as scratch:
+        cmd = ["uv", "pip", "install", "--dry-run", "--refresh", "--no-cache", "--color", "never",
+               "--python", sys.executable, "--target", scratch, *release_indexes(), *(["--no-deps"] if no_deps else []), *requirements]
+        try:
+            done = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        except OSError as e:
+            print(f"index-knows: cannot ask uv: {e}", file=sys.stderr)
+            return 2
+    if done.returncode == 0:
+        return 0
+    lines = [line.strip() for line in (done.stdout + done.stderr).splitlines() if line.strip()]
+    if any(mark in line for line in lines for mark in UNREACHABLE):
+        print(f"index-knows: cannot reach the index: {' / '.join(lines[-4:])}", file=sys.stderr)
+        return 2
+    causes = [line.removeprefix("cause:").strip() for line in lines if line.startswith("cause:")]
+    reason = " / ".join(causes or lines[-3:])
+    if done.returncode != 1 and not any(mark in line for line in lines for mark in NOT_YET):
+        # a requirement uv cannot parse, a flag it lacks: asking again will not change the answer
+        print(f"index-knows: uv could not ask (exit {done.returncode}): {reason}", file=sys.stderr)
+        return 2
+    print(f"index-knows: not installable: {reason}")
+    return 1
+
+
 def main(argv: list[str]) -> int:
+    if argv[1:2] == ["--installable"]:
+        no_deps = argv[2:3] == ["--no-deps"]
+        requirements = argv[3:] if no_deps else argv[2:]
+        if not requirements:
+            print(__doc__.strip().splitlines()[3].strip(), file=sys.stderr)
+            return 2
+        return installable(no_deps, requirements)
     if len(argv) != 4:
         print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
         return 2

@@ -79,6 +79,16 @@ proof is the same, and CI stays as fast as today.
 **Rejected**: waiting for the published one (minutes on every release's
 push, for a choice the run already makes for unpublished versions).
 
+**Amended at implementation (2026-12-02)**: a listed version that does
+not install and is not this checkout's build (an old end of the range)
+cannot take the build's place, so the run refuses that end by name
+rather than move it silently; and since one yes can come from a cache
+node ahead of the one the install meets, an install from the index that
+cannot find the version is treated as a no (convergence, T027). The
+final release's starters wait the release-take's way before they are
+published (T028), so the template repositories' CI does not race the
+upload either.
+
 ## R5. The take (D3)
 
 **Read**: the take recipe is the skeleton's

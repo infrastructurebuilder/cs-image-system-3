@@ -124,6 +124,10 @@ take version *words:
 			*) echo "take: '$word' is not an argument of take: 'patched' (you refreshed the release-owned files by hand), 'main' (push develop to main at the end), both, or neither"; exit 2 ;;
 		esac
 	done
+	# the install's retry (below): every TAKE_INSTALL_INTERVAL seconds (30) for TAKE_INSTALL_MINUTES (10)
+	install_interval=${TAKE_INSTALL_INTERVAL:-30}; install_minutes=${TAKE_INSTALL_MINUTES:-10}
+	# no leading zero: bash's arithmetic reads 08 as octal and fails, and the wait would never reach its bound
+	[[ "$install_interval" =~ ^(0|[1-9][0-9]*)$ && "$install_minutes" =~ ^(0|[1-9][0-9]*)$ ]] || { echo "take: TAKE_INSTALL_INTERVAL ('$install_interval') and TAKE_INSTALL_MINUTES ('$install_minutes') must be whole numbers, written without a leading zero -- nothing was changed"; exit 2; }
 	again="just take $version"; [ "$patched" = no ] || again="$again patched"; [ "$main" = no ] || again="$again main"
 	after_patch="just take $version patched"; [ "$main" = no ] || after_patch="$after_patch main"
 	branch=$(git rev-parse --abbrev-ref HEAD)
@@ -174,8 +178,31 @@ take version *words:
 	# always the release from the index, as the uv tool: a committing run is held to exactly that, and
 	# every step of the take runs by this binary, whatever CSIS names for the tree's other recipes;
 	# `--refresh` asks the index afresh: a page uv cached before the release's upload does not list it,
-	# and the release is the umbrella and every package it pins, each its own project on the index
-	uv tool install --force --refresh ${index[@]+"${index[@]}"} "cs-image-system${extras:+[$extras]}==$version" >/dev/null 2>&1 || { echo "take: cs-image-system${extras:+[$extras]}==$version could not be installed from the index, asked afresh (no cached page): the version is not on the index asked (every release is on TestPyPI until 1.0), or the index did not answer -- $unchanged"; exit 1; }
+	# and the release is the umbrella and every package it pins, each its own project on the index.
+	# Those packages become installable at different moments (the index can list the umbrella before it
+	# serves a package it pins), so the install is tried again every TAKE_INSTALL_INTERVAL seconds until
+	# TAKE_INSTALL_MINUTES have passed (an install changes nothing until it succeeds); its output is kept
+	# (removed on any exit, Ctrl-C included): each later try names uv's last line, the package still not
+	# served, and a refusal at the bound shows the installer's last lines, its reason
+	want="cs-image-system${extras:+[$extras]}==$version"
+	said=$(mktemp "${TMPDIR:-/tmp}/csis-take-install.XXXXXX")
+	trap 'rm -f "$said"' EXIT
+	started=$SECONDS; waiting=no
+	until uv tool install --force --refresh ${index[@]+"${index[@]}"} "$want" >"$said" 2>&1; do
+		if (( SECONDS - started >= install_minutes * 60 )); then
+			echo "take: $want could not be installed from the index, asked afresh (no cached page) for $install_minutes minutes: the version is not on the index asked (every release is on TestPyPI until 1.0), a package it pins is not installable yet, or the index did not answer -- $unchanged; the installer's last lines:"
+			tail -n 10 "$said" | sed 's/^/take: uv: /'
+			exit 1
+		fi
+		if [ "$waiting" = yes ]; then
+			echo "take: still not installable, $(( install_minutes * 60 - (SECONDS - started) )) s left: $(tail -n 1 "$said" | sed 's/^ *//')"
+		else
+			echo "take: $want is not installable yet; trying again every $install_interval s for up to $install_minutes minutes"
+		fi
+		waiting=yes
+		sleep "$install_interval"
+	done
+	rm -f "$said"; trap - EXIT
 	tool="$(uv tool dir --bin)/cs-image-system"
 	have=$("$tool" --version 2>/dev/null | awk '{print $NF}' || true)
 	[ "$have" = "$version" ] || { echo "take: the installed tool $tool reports '${have:-nothing}', not $version -- $unchanged"; exit 1; }

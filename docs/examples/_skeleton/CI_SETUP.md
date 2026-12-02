@@ -231,7 +231,15 @@ Taking a new release is
 which performs). In order: it fast-forwards `develop` from
 `origin/main`; for a final version it tags `HEAD` `v<version>-before`
 and pushes the tag; it installs the release as the uv tool with the same
-extras and runs every later step by that binary, whatever `CSIS` names;
+extras and runs every later step by that binary, whatever `CSIS` names
+(a release is many packages on the index, and in the minutes after it is
+published the index can list one before it serves another, so an
+install that fails is tried again every thirty seconds for up to ten
+minutes, `TAKE_INSTALL_INTERVAL` seconds and `TAKE_INSTALL_MINUTES`
+minutes, each failed try after the first saying the installer's
+last line; when it gives up, the take refuses with the installer's
+last lines, `take: uv: ...`, which say why, usually naming the
+package, and nothing is changed);
 it checks the sessions (`just preflight`) and refuses, naming the
 login, before anything changes; it lists what the release changed
 (`cs-image-system init-config . --changes-since <previous starters>
@@ -771,6 +779,7 @@ step "Gate on the secrets".
 | `perform: FAILED -- recording was requested on main and these secrets are missing or EMPTY: <names>` on the FIRST push of a new repository, naming every secret | the workflow is from 0.1.2 or before, whose gate asked for the record before it saw that nothing was configured | nothing is wrong with the repository; the run proved nothing. Take a later release (section 3.1), or let the next run, with the secrets set, stand for it |
 | `perform: FAILED -- recording was requested on main ...` naming only the write identity | a push to `main` records, and the record's write role (or GCP identity) is not set | set it (section 3.7); a run dispatched with `mode: dry` does not need it |
 | `Failed to install entrypoints for cs-image-system` in "Install the released system" | `.csis-version` names a release before 0.1.1.dev2, whose whole-system package exposed no command to `uv tool install` | move `.csis-version` to a later release |
+| "Install the released system" fails saying `there is no version of <package>==<version>` (or a 404 for its file), on the push that brought a new final release into a template repository | a release is many packages on TestPyPI, and an index lists a version before every one of its caches serves it. The release's publish workflow pushes the template repositories only after the whole release installed from TestPyPI twice in a row, so this is seldom; this step installs once, with no retry, and the cache your runner asked was still behind | re-run the failed job (Actions, "Re-run failed jobs", or `GH_PAGER=cat gh run rerun <run> --failed`); nothing changed, since an install that fails changes nothing. If it still fails an hour later, the release is not late: TestPyPI does not hold that package, or is not answering |
 | `perform: FAILED -- recording was requested on main ...` naming `DOCKER_HOST_SSH_KEY` or `DOCKER_HOST_KNOWN_HOSTS` | the docker starter records only against the team's host, and a secret that reaches it is not set | set both (section 3.4a); a run dispatched with `mode: dry` does not need them |
 | "Reach the docker host" ends with `Host key verification failed` or `Permission denied (publickey)` | the known-hosts line is not the host's, or the key is not authorized for `DOCKER_HOST_USER` there | re-take the line from the host and check it (section 3.4a, step 3); authorize the public half for that user |
 | "Reach the docker host" ends with `Cannot connect to the Docker daemon` | the user cannot use the daemon, or the daemon is not listening on the host | run `docker version` as that user on the host |

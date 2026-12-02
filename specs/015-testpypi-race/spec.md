@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Tasks ready, 2026-12-02 ([tasks.md](tasks.md), 26 tasks); planned the same day ([plan](plan.md)), D1 to D4 taken at their defaults
+**Status**: Implemented, 2026-12-02, on `feature/015-testpypi-race` ([tasks.md](tasks.md), 26 of 31 tasks): `just test` 2,791 passed with none skipped; TestPyPI asked for real by the new mode; one converge run, its five tasks done. Not yet merged; the next release (T024) is the whole proof (SC-001)
 
 **Input**: User description: "specify 015 for the TestPyPI race" (the operator, 2026-12-02, after the release of 0.1.15.dev1). After a release's tag push, Publish uploads every package to TestPyPI, but the release-take waits only for the umbrella to be listed, then the reference's take installs and fails while the other packages are not yet installable; and CI on the tag and on `main` (the isolated run that installs the SDK libraries from TestPyPI, "copy outside the workspace") starts at the same moment as Publish and fails when it asks before TestPyPI has caught up. On 0.1.15.dev1 the take failed twice and one job each of the tag's and `main`'s CI failed, all retried by hand, so specification 003's SC-008 was not met. Whatever asks TestPyPI for what a release just published waits until every package that release published (and pins) is installable, within a bound, and says what it waited for; a release's walk then needs no step by hand.
 
@@ -183,6 +183,10 @@ non-zero having changed nothing.
   for and then, at intervals, which packages are still not installable,
   and at the bound MUST stop naming each package and the installer's own
   reason.
+  *(2026-12-02, at implementation: one resolve names the package its
+  resolver stops at, so the wait names that package, and a new line
+  names the next one when the reason changes; every package still
+  missing is named in turn, not all at once.)*
 - **FR-004**: A release whose take did not run because of the bound MUST
   stay done (it never runs again), say so, and print the one command
   that finishes the take.

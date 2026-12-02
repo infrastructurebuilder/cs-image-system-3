@@ -19,8 +19,10 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import stat
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -62,8 +64,19 @@ echo "decoy $*" >> "$STUB_LOG"
 [ "$1" = --version ] && echo "cs-image-system 0.0.0"
 exit 3
 """
+# `tool install` fails its first STUB_INSTALL_FAILS tries (a release's packages become installable at
+# different moments), or every try with STUB_INSTALL_RC, saying STUB_INSTALL_ERROR as uv says its reason
 UV_STUB = """#!/bin/sh
-[ "$1" = tool ] && [ "$2" = install ] && { echo "$@" >> "$STUB_LOG"; exit ${STUB_INSTALL_RC:-0}; }
+if [ "$1" = tool ] && [ "$2" = install ]; then
+  echo "$@" >> "$STUB_LOG"
+  tries=$(( $(cat "$STUB_LOG.installs" 2>/dev/null || echo 0) + 1 )); echo "$tries" > "$STUB_LOG.installs"
+  if [ "${STUB_INSTALL_RC:-0}" != 0 ] || [ "$tries" -le "${STUB_INSTALL_FAILS:-0}" ]; then
+    echo "  Resolved 41 packages" >&2
+    echo "  ${STUB_INSTALL_ERROR:-the stand-in could not resolve}" >&2
+    exit ${STUB_INSTALL_RC:-1}
+  fi
+  exit 0
+fi
 [ "$1" = tool ] && [ "$2" = dir ] && [ "$3" = --bin ] && { echo "$STUB_TOOL_BIN"; exit 0; }
 exit 0
 """
@@ -84,6 +97,8 @@ class World:
     def __init__(self, tmp: Path):
         self.origin, self.tree, self.bin = tmp / "origin.git", tmp / "tree", tmp / "bin"
         self.log = tmp / "stub.log"
+        self.scratch = tmp / "tmpdir"                       # the take's TMPDIR: what it leaves there is seen
+        self.scratch.mkdir()
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True)
         self.pushes = tmp / "pushes.log"                    # one line per ref a push updated
         hook = self.origin / "hooks" / "post-receive"
@@ -121,13 +136,19 @@ class World:
         lines = self.log.read_text().splitlines() if self.log.exists() else []
         return [ln[len(who) + 1:] for ln in lines if ln.startswith(who + " ")]
 
-    def take(self, *args: str, **env: str) -> subprocess.CompletedProcess:
+    def environment(self, **env: str) -> dict[str, str]:
         environment = {k: v for k, v in os.environ.items() if k not in ("CSIS", "VIRTUAL_ENV")}
-        environment.update({"PATH": f"{self.bin}:{os.environ['PATH']}", "STUB_LOG": str(self.log),
+        environment.update({"PATH": f"{self.bin}:{os.environ['PATH']}", "STUB_LOG": str(self.log), "TMPDIR": str(self.scratch),
                             "STUB_TOOL_BIN": str(self.toolbin), "LOGIN_LINE": f"session: EXPIRED -- {LOGIN}", "RECORD": RECORD, "CSIS": str(self.bin / "cs-image-system"),
                             "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
-                            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid", **env})
-        return subprocess.run(["just", "take", *args], cwd=self.tree, capture_output=True, text=True, env=environment, timeout=300)
+                            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+                            # the install's retry, shortened: one try, no wait, unless a case says otherwise
+                            "TAKE_INSTALL_INTERVAL": "0", "TAKE_INSTALL_MINUTES": "0", **env})
+        return environment
+
+    def take(self, *args: str, **env: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["just", "take", *args], cwd=self.tree, capture_output=True, text=True,
+                              env=self.environment(**env), timeout=300)
 
 
 @pytest.fixture
@@ -177,6 +198,79 @@ def test_the_install_asks_the_index_afresh_for_a_release_uploaded_minutes_ago(wo
     assert len(installs) == 2 and all("--refresh" in args for args in installs)
     refused = world.take("0.1.8", STUB_INSTALL_RC="1")
     assert refused.returncode == 1 and "afresh" in refused.stdout
+
+
+def _installs(world: World) -> int:
+    return sum(1 for ln in world.log.read_text().splitlines() if ln.startswith("tool install"))
+
+
+def test_an_install_the_index_cannot_give_yet_is_tried_again_and_the_take_goes_on(world: World):
+    """A release's packages become installable at different moments (0.1.15.dev1): the take's
+    install is tried again, every TAKE_INSTALL_INTERVAL seconds within TAKE_INSTALL_MINUTES, and
+    once it succeeds the take goes on as before."""
+    done = world.take("0.1.6", STUB_INSTALL_FAILS="2", TAKE_INSTALL_MINUTES="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _installs(world) == 3
+    assert (world.tree / ".csis-version").read_text() == "0.1.6\n"
+    assert _git(world.tree, "log", "-2", "--format=%s").splitlines() == [RECORD, "Take 0.1.6"]
+    assert world.pushed("refs/heads/develop") == 1
+
+
+def test_an_install_that_never_succeeds_refuses_with_the_installers_reason_and_changes_nothing(world: World):
+    reason = "Because cs-image-system-tofu-roots==0.0.0 was not found in the package registry"
+    done = world.take("0.1.6", STUB_INSTALL_RC="1", STUB_INSTALL_ERROR=reason)
+    assert done.returncode == 1
+    assert reason in done.stdout + done.stderr                      # the installer's own line, kept and shown
+    assert _installs(world) >= 1
+    assert world.calls("csis") == []                                # nothing ran after the install
+    assert (world.tree / ".csis-version").read_text() == "0.1.5\n"
+    assert _git(world.tree, "status", "--porcelain") == ""
+    assert world.pushed("refs/heads/develop") == 0
+    assert list(world.scratch.iterdir()) == []                      # the installer's output was not left behind
+
+
+def test_a_wait_says_once_what_it_waits_for_then_at_each_try_what_is_still_not_installable(world: World):
+    reason = "Because cs-image-system-tofu-roots==0.1.6 was not found in the package registry"
+    done = world.take("0.1.6", STUB_INSTALL_FAILS="3", STUB_INSTALL_ERROR=reason, TAKE_INSTALL_MINUTES="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _installs(world) == 4
+    lines = done.stdout.splitlines()
+    assert sum("cs-image-system==0.1.6" in ln for ln in lines) == 1     # what it waits for, said once
+    assert sum(reason in ln for ln in lines) == 2                        # each later try: uv's own line, what is still missing
+    assert list(world.scratch.iterdir()) == []
+
+
+@pytest.mark.parametrize("setting", ["TAKE_INSTALL_MINUTES", "TAKE_INSTALL_INTERVAL"])
+def test_a_wait_setting_with_a_leading_zero_is_refused_before_anything_changes(world: World, setting: str):
+    """bash reads 08 as octal and fails its arithmetic: the bound would never be reached."""
+    done = world.take("0.1.6", **{setting: "08"})
+    assert done.returncode == 2
+    assert not world.log.exists() or _installs(world) == 0           # refused before the install
+    assert (world.tree / ".csis-version").read_text() == "0.1.5\n"
+    assert world.pushed("refs/heads/develop") == 0
+
+
+def test_a_take_interrupted_while_it_waits_leaves_nothing_in_tmpdir_and_changes_nothing(world: World):
+    take = subprocess.Popen(["just", "take", "0.1.6"], cwd=world.tree, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            env=world.environment(STUB_INSTALL_RC="1", TAKE_INSTALL_INTERVAL="30", TAKE_INSTALL_MINUTES="5"),
+                            start_new_session=True)
+    try:
+        deadline = time.monotonic() + 60
+        while not (world.log.exists() and _installs(world) == 1):           # the first try failed: it waits
+            assert time.monotonic() < deadline and take.poll() is None
+            time.sleep(0.1)
+        time.sleep(0.5)
+        os.killpg(take.pid, signal.SIGINT)                                   # Ctrl-C at the terminal
+        take.wait(timeout=30)
+    finally:
+        if take.poll() is None:
+            os.killpg(take.pid, signal.SIGKILL)
+            take.wait()
+    assert take.returncode != 0
+    assert list(world.scratch.iterdir()) == []
+    assert (world.tree / ".csis-version").read_text() == "0.1.5\n"
+    assert world.pushed("refs/heads/develop") == 0
+
 
 def _stopped_on(done: subprocess.CompletedProcess) -> list[str]:
     """The entries a stopped take names: its indented lines."""

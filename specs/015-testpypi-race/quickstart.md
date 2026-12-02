@@ -7,7 +7,7 @@ Every box runs on your local machine at this repository's root.
 
 | Step | Proves | Spec |
 | --- | --- | --- |
-| 1 | The mode, the release-take's wait, the isolated run's choice, the take's retry | FR-001 to FR-008; SC-002 to SC-004 |
+| 1 | The mode, the release-take's wait, the watcher, the isolated run's choice, the starters' wait, the take's retry | FR-001 to FR-008, FR-010; SC-002 to SC-004 |
 | 2 | The acceptance tests | Principle II |
 | 3 | The mode against TestPyPI, for real | FR-002 |
 | 4 | The next release, no step by hand | SC-001 |
@@ -17,8 +17,8 @@ Every box runs on your local machine at this repository's root.
 Under five minutes (the release family's rehearsals).
 
 ```sh
-# step 1 -- box 1 of 1 -- v1
-just test-one tests/test_index_knows.py tests/test_release_script.py tests/test_isolated_run.py tests/test_take_recipe.py -q -n auto
+# step 1 -- box 1 of 1 -- v2
+just test-one tests/test_index_knows.py tests/test_release_script.py tests/test_release_watch.py tests/test_isolated_run.py tests/test_take_recipe.py tests/test_ci_workflow.py -q -n auto
 ```
 
 Expect every test to pass.

@@ -116,15 +116,17 @@ release target *words:
 
 # The release walk's two repositories in one command: the live configuration (`config_root`) is
 # asked first (configured, a git checkout, with a `take` recipe); then the release, as `release`
-# runs it; then a wait until TestPyPI lists `cs-image-system <version>` (scripts/index-knows,
-# every thirty seconds, an hour at most: the tag's push publishes it, the umbrella last); then
+# runs it; then a wait until `cs-image-system[all]==<version>` installs from TestPyPI twice in a
+# row (scripts/index-knows --installable, every thirty seconds, an hour at most: the tag's push
+# publishes it, and an index lists a version before its installer can fetch it); then
 # `just take <version>` there, the version read back from what the release cut, with `main`
 # passed through when given (the take then pushes develop to main: main performs, an applying
 # cycle, which the advisory names unless `--full`). A release that refuses or fails runs no take;
-# a version TestPyPI does not list in time, or a take that stops, says so with the command that
+# a release that does not install from TestPyPI in time (the installer's reason named), or a
+# take that stops, says so with the command that
 # finishes it there. WORDS, in any order: `--full`, `main`, `yes` (the dry form: the release's,
 # then the wait and the take it would run), any of them, or none.
-[doc("The release (as `release` runs it), a wait for TestPyPI to list it, then `just take <version>` in the live configuration; `main`: the take pushes main too; `yes` = dry")]
+[doc("The release (as `release` runs it), a wait until TestPyPI can install it, then `just take <version>` in the live configuration; `main`: the take pushes main too; `yes` = dry")]
 release-take target *words:
 	@uv run --no-sync --project "{{justfile_directory()}}" python "{{justfile_directory()}}/scripts/release.py" release-take "{{target}}" {{words}} \
 		--release-branch "{{release_branch}}" --config-root {{quote(config_root)}}
@@ -140,8 +142,9 @@ release-finish version:
 # Wait on the runs a release walk started and say one verdict line each, found by commit: here the
 # tag's runs of CI and of Publish, main's, develop's and develop's "CI from scratch"; in the live
 # configuration the take's develop and, when main was pushed, main. A green job is not proof its
-# steps ran: for the tag's Publish run TestPyPI (every release goes there, and only there, until
-# 1.0) must list the version and, for a final version, every template repository must hold its
+# steps ran: for the tag's Publish run `cs-image-system[all]==<version>` must install from TestPyPI
+# (every release goes there, and only there, until 1.0; listed but not yet installable is a verdict
+# of its own, with the installer's reason) and, for a final version, every template repository must hold its
 # tag (a `.dev` release pushes none); for the configuration's main the perform job's guard verdict
 # is read, and what it baked. A run that never started is said five minutes after another of the
 # release's runs in its repository started, with the `gh workflow run` command that starts it (Publish
@@ -182,6 +185,15 @@ _release-probes proof="light":
 [doc("Can INDEX (test or pypi) take an upload now? exit 0 ready, 75 not; `wait` probes every minute, two hours at most")]
 index-ready index="test" wait="no":
 	@uv run --no-sync python scripts/publish-target-ready {{index}} {{ if wait == "wait" { "--wait 7200" } else { "" } }}
+
+# release-take's wait alone (scripts/release.py wait-installable): until `cs-image-system[all]==<version>`
+# installs from TestPyPI twice in a row (scripts/index-knows --installable, every thirty seconds, an
+# hour at most), each new reason the installer gives said once; past the bound it fails (exit 1)
+# naming the installer's last reason. The publish workflow's starters job runs it before the template
+# repositories take a final release, whose own CI installs it the moment their push lands.
+[doc("Wait until `cs-image-system[all]==VERSION` installs from TestPyPI twice in a row (an hour at most); the starters job's guard")]
+wait-installable version:
+	@uv run --no-sync --project "{{justfile_directory()}}" python "{{justfile_directory()}}/scripts/release.py" wait-installable "{{version}}"
 
 # ------------------------------------------------------------ development
 

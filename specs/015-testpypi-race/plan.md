@@ -64,12 +64,12 @@ take; their tests; the documents that advise a rerun by hand
 
 Measured on `develop` at `39996c1a`, 2026-12-02.
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Source lines (`packages/*/src`, `src`) | 51,546 | 0 | no package changes |
-| Release tooling (003's R17 set) | 5,074 | +30 to +60 | `index-knows --installable` (+25), the release-take's wait asks it twice in a row (+10, replacing the listed wait), the isolated run's choice asks it (+10) |
-| The skeleton's take | (its recipe) | +8 to +15 | the bounded retry and the installer's reason |
-| Test lines | 48,697 | +80 to +160 | the mode, the wait (listed but not installable, then installable; the bound), the isolated run's choice, the take's retry and reason |
+| Measure | Today | Expected | Actual (T017, 2026-12-02) | Reason for any growth |
+| --- | --- | --- | --- | --- |
+| Source lines (`packages/*/src`, `src`) | 51,546 | 0 | 51,546 (0) | none |
+| Release tooling (003's R17 set) | 5,076 (re-measured at `39996c1a`; 5,074 was misread) | +30 to +60 | 5,322 (+246), after convergence | outside the range: `isolated-run` +100 (the listed-but-not-installable choice, a refused end named, and, at convergence, the install's own fallback retried until no pin it names is left, so several libraries published at once do not race), `release.py` +53 (the two-in-a-row wait, a line per new reason, the refusal naming the last real reason, and `wait-installable` shared with the starters' job), `index-knows` +57 (the mode, uv's exits and wordings told apart, `--color never`, the index form read from its one owner), `release-watch` +13 (its own verdict), the Justfile +12 (`wait-installable`, the comments), `publish.yml` +11 (the starters wait) |
+| The skeleton's take | (its recipe) | +8 to +15 | +27 | outside the range: the retry, a progress line every interval naming uv's last line, overrides read only as plain numbers, the scratch file removed on an interrupt (review findings) |
+| Test lines | 48,697 | +80 to +160 | 49,445 (+748), after convergence | outside the range: the mode under a stand-in uv with uv's real wordings, the wait's sequences and refusals and the shared wait, the watcher's verdicts, the isolated run's choices, refusals and install fallback with two libraries at once, the starters' wait run from the workflow file, the take's retry, progress, bound and interrupt |
 
 ### Statements this change makes false (Principle X)
 
@@ -80,6 +80,9 @@ Measured on `develop` at `39996c1a`, 2026-12-02.
   explained, if it says "the index did not answer" alone.
 - `scripts/release.py`'s and `scripts/isolated-run`'s docstrings on what
   counts as published.
+- The Justfile's comments and `[doc]` strings for `release-take` and
+  `release-watch` (added at implementation: they said the wait and the
+  watcher check that TestPyPI lists the umbrella).
 
 ## Decisions in this plan
 
@@ -155,6 +158,7 @@ mode of the script the release family already uses to ask the index.
 
 | Cost | Why needed | Simpler alternative rejected because |
 | --- | --- | --- |
+| The release tooling +246 lines and its tests +748, against +30 to +60 and +80 to +160 | Each review and the converge run found a way the race could still need a hand: uv telling a no from an unreachable index from a refusal; an old end of the range that cannot take the build's place; an install meeting a cache node behind the one asked, for several libraries at once; the final release's starters racing their own CI; the index form written three times | Each left out is a rerun by hand on some release, which SC-001 and 003's SC-008 forbid |
 | Two answers in a row before the take | One cache node can answer ahead of another (2026-12-02: the page listed a version the installer, a minute later, could not find) | One answer is what failed |
 
 ## Definition of done (constitution 1.3.0)
