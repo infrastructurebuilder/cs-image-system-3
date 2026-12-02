@@ -25,6 +25,61 @@ can find the current one.
 was written; most of those sections have since become short tables that
 link here, so a title may no longer be found on the page it names.
 
+### Debian 11's security pool emptied and the release refused at test-mods
+
+**Symptom.** The release of 0.1.15.dev1, run with `--full`, refused at
+its gate: the `test-mods` leg failed the modification test
+`imgfile-data-science/data-science-setup` before its playbook ran, with
+`target preparation for ansible failed: ... 404 Not Found`. The image is
+the reference configuration's `my-deb-11` (Debian 11), and the step that
+failed was readying its `debian:11` stand-in container for ansible:
+`apt-get update`, then `apt-get install -y python3`. Nothing about the
+modification was tested. The release did what it is built to do: a
+check that did not pass is not a pass, and a release excludes nothing.
+
+**Cause.** Debian's, not the system's. When Debian retires a release
+its packages move from the regular repositories (`deb.debian.org` and
+its security repository) to `archive.debian.org`. Debian 11 was part
+way through that move: `deb.debian.org` still served its package
+indexes, so `apt-get update` passed without complaint, but its security
+pool had been emptied, so the install of `python3` (Python 3.9, whose
+security update the index named under `pool/updates/main/p/python3.9/`)
+answered 404. Debian 10 had already gone from `deb.debian.org` whole.
+The system installed from whatever sources the target shipped, so a
+retired version failed wherever a package was installed on it: the
+modification tests' stand-in, a docker bake, a cloud bake from a vendor
+image whose sources name the regular hosts. It would not have mended
+itself.
+
+**Fix.** The Debian OS type knows which versions Debian has retired,
+from one record the default OS plugin ships
+([`debian-retired.yml`](../packages/default-os-plugin/src/cs_image_system/default_os_plugin/data/debian-retired.yml)),
+and for the versions it holds answers the lines that
+point apt at `archive.debian.org` (the main, updates and security
+suites written whole into `/etc/apt/sources.list`, any list naming a
+regular Debian host set aside, and the archive's expired release dates
+accepted for that target only). The modification tests' stand-in runs
+them right after its `sudo` stand-in and before the preparation for
+ansible; every bake, base and instance image alike, runs them in its
+settle step, after the wait for the machine's own first boot and before
+the runtime's settle commands and every later package command, so an
+image whose
+base was baked before the fix is mended at its next bake. A version not
+in the record is left as it was, and
+its emission does not move. One INFO line per version says it is
+retired and receives no further security fixes; it is never a refusal.
+Retiring another version is one row added to the record
+([CONFIGURATION 5.6](CONFIGURATION.md#56-a-retired-debian-version)).
+The `test-bake-steps` leg proves it against the real archive: in a
+`debian:11` container the lines make `python3` install from
+`archive.debian.org`, and running them again changes nothing.
+
+**Date.** 2026-12-01 (the refusal); 2026-12-02 (the fix, specification
+014).
+
+**Where it was told.** [specs/014-debian-archive/spec.md](../specs/014-debian-archive/spec.md),
+"Why"; told first here.
+
 ### The release watch ended on one look gh did not answer
 
 **Symptom.** Halfway through the wait of 0.1.10's walk, `just

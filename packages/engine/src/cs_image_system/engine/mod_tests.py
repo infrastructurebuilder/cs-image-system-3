@@ -174,6 +174,15 @@ def ansible_prep_command(ctx: "RunContext", image: Any) -> str:
     return os_type_for_family(family, ctx.reg).ansible_python_install_command()
 
 
+def package_sources_lines(ctx: "RunContext", image: Any) -> list[str]:
+    """The lines that point the instance image's stand-in at where its
+    version's packages are (a retired Debian version: the archive), from
+    the image's root OS builder; ``[]`` when its own sources are right."""
+    _, root = image_chain(ctx, image)
+    osb = ctx.os_builders.get(root) if root else None
+    return list(osb.model.package_sources_commands()) if osb is not None else []
+
+
 def _inline_lines(mod: Any) -> list[str]:
     """ensure-generated guarded lines (bash items) + free-form script lines."""
     out: list[str] = []
@@ -248,6 +257,13 @@ def test_mod(ctx: "RunContext", image: Any, mod: Any, record: dict[str, Any],
     staged = _stage_mod(ctx, mod)
     try:
         target.exec(SUDO_SHIM)
+        # before any package command: the target fetches from where its
+        # version's packages are (a retired Debian version: the archive)
+        for line in package_sources_lines(ctx, image):
+            rc_s, out_s = target.exec(line)
+            if rc_s != 0:
+                result.detail = "target preparation failed: " + out_s[-1500:]
+                return result
         if getattr(mod, "playbooks", None):
             rc0, out0 = target.exec(ansible_prep_command(ctx, image))
             if rc0 != 0:

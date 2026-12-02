@@ -195,11 +195,19 @@ class PackerImageBuilder(PackerImageBuilderBase[PackerImageBuilderModel]):
                             # before anything else the build machine
                             # settles (its own first boot, the account's fleet
                             # management) and gets the step runner.
+                            # Its chain root's package sources (a retired
+                            # Debian version: the archive) come first, before
+                            # any package command, the runtime's own settle
+                            # included; an image whose base was baked before
+                            # that rule is mended here.
                             settle_osb = ctx.os_builders.get(image.get_name(), None)
+                            _, chain_root = ctx.services.images.image_chain(image)
+                            root_osb = ctx.os_builders.get(chain_root) if chain_root else None
                             items.add_list(build_path, settle_provisioner(
                                 ctx, f"{self.get_packer_source_type()}.{image.get_name()}",
                                 self.model.get_runtime_provider(),
-                                settle_osb.get_family() if settle_osb is not None else None))
+                                settle_osb.get_family() if settle_osb is not None else None,
+                                root_osb.model.package_sources_commands() if root_osb is not None else ()))
                             if isinstance(image, BaseImage):
                                 # Base images receive no modification elements —
                                 # at most the OS-provided package-level update.

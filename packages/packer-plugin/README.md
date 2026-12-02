@@ -209,6 +209,14 @@ builder name and `<ph>` is `image-generation`.
      `<ws>-block-NNN` whose `sources` list every image of the block,
      followed by provisioners in this order.
 
+   For a base image and an instance image alike, the first provisioner
+   is the settle step (`settle_provisioner`): the wait for the machine's
+   own first boot, then the chain root's package sources (a retired
+   Debian version's archive,
+   [CONFIGURATION 5.6](../../docs/CONFIGURATION.md#56-a-retired-debian-version);
+   nothing for any other OS), then the runtime's settle commands, then
+   the step runner. After it:
+
    For a base image:
    1. the OS update (from the OS builder of the same name);
    2. the admin user (`admin_user_commands`: create the user, sudoers,

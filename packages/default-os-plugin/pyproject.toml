@@ -15,6 +15,7 @@ dependencies = [
     "cs-image-system-contract>=0.5,<0.6",
     "cs-image-system-base==0.2.5",
     "pydantic>=2.13",
+    "PyYAML>=6.0",
 ]
 
 [project.urls]

@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Mykel Alvis <mykelalvis@infrastructurebuilder.org>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# The Debian versions whose packages have left Debian's regular mirrors for
+# its archive (archive.debian.org), and the archive's suite names for each.
+# The Debian type reads this file, and only this file, to answer
+# package_sources_commands(): a version here fetches from the archive and
+# accepts the archive's expired release dates; a version not here keeps the
+# target's own sources. Retiring a version is one row added here.
+#
+# key:      the Debian major version, as `family_version` reads
+# codename: the release's name (required)
+# updates:  the updates suite in the archive (optional: 9 has none)
+# security: the security suite in the archive (required; `<codename>/updates`
+#           before 11, `<codename>-security` from 11)
+#
+# A row belongs here only when a debian:<version> image, with these lines,
+# installs from the archive with its own keys. Debian 8 (jessie) is not
+# here: its archive is signed by keys that have expired in a jessie image's
+# keyring, so apt refuses to install from it, and only turning signature
+# checking off would let it. Debian 8 is left as before this record.
+"9":
+  codename: stretch
+  security: stretch/updates
+"10":
+  codename: buster
+  updates: buster-updates
+  security: buster/updates
+"11":
+  codename: bullseye
+  updates: bullseye-updates
+  security: bullseye-security
