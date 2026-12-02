@@ -112,6 +112,13 @@ class FakeShell:
         return sum(needle in t for t in self.texts())
 
 
+def _identity(repo: Path) -> None:
+    """The scratch repository's own author: the release's real commits there (the bump, the evidence)
+    must not lean on the machine's identity, which a CI runner does not have."""
+    _git(repo, "config", "user.name", "t")
+    _git(repo, "config", "user.email", "t@example.invalid")
+
+
 def _system_repo(tmp_path: Path, *, branch: str = "main", develop_ahead: bool = False, remote: bool = True) -> Path:
     """A system checkout: pyproject, two members (one private), the lock and the CHANGES page,
     committed on develop, with ``main`` and ``branch`` cut at that commit (``develop_ahead``: develop
@@ -131,6 +138,7 @@ def _system_repo(tmp_path: Path, *, branch: str = "main", develop_ahead: bool = 
         + '| <a id="r0-1-0"></a>release 0.1.0 | 2000-01-01 | 0.1.0 | release 0.1.0 |\n'
         + '| <a id="s1"></a>§1 | 2000-01-01 | 0.1.0 | Stage 1: one |\n')
     _git(root, "init", "-q", "-b", "develop")
+    _identity(root)
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "one")
     for name in sorted({"main", branch} - {"develop"}):
@@ -179,6 +187,7 @@ def _sibling_repo(tmp_path: Path, *, configured: bool = True, evidence: bool = T
         (root / "cfg" / "_config.yml").write_text("name: x\n")
     (root / "meta-state" / "lineage.yaml").write_text("{}\n")
     _git(root, "init", "-q", "-b", "develop")
+    _identity(root)
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "one")
     _git(root, "tag", "-a", "v0.1.0-before", "-m", "before")
