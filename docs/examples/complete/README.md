@@ -120,7 +120,7 @@ narrative, from the first command on.
 
 ```sh
 uv tool install --upgrade --python 3.13 --index-url https://test.pypi.org/simple/ \
-  --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match 'cs-image-system[aws,gcloud,docker,okta]==0.1.15.dev1'
+  --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match 'cs-image-system[aws,gcloud,docker,okta]==0.1.16.dev1'
 cs-image-system init-config my-config --from complete
 ```
 
