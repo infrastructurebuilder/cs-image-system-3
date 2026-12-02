@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Planned, 2026-12-02 ([plan](plan.md)); drafted the same day; decisions D1 to D4 open with their defaults
+**Status**: Tasks ready, 2026-12-02 ([tasks.md](tasks.md), 27 tasks); planned the same day ([plan](plan.md)), D1 to D4 taken at their defaults
 
 **Input**: User description: "For any retired family version in debian, the system needs to point to the archive.debian.org repo. For anything not retired, which in this case is anything after family version 11, the regular repos are still the correct answer." (the operator, 2026-12-02, after the release of 0.1.15.dev1 was refused at its gate; "specify 014 for the Debian archive")
 
