@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Drafted, 2026-12-02
+**Status**: Planned, 2026-12-02 ([plan](plan.md)); drafted the same day; decisions D1 to D4 open with their defaults
 
 **Input**: User description: "specify 015 for the TestPyPI race" (the operator, 2026-12-02, after the release of 0.1.15.dev1). After a release's tag push, Publish uploads every package to TestPyPI, but the release-take waits only for the umbrella to be listed, then the reference's take installs and fails while the other packages are not yet installable; and CI on the tag and on `main` (the isolated run that installs the SDK libraries from TestPyPI, "copy outside the workspace") starts at the same moment as Publish and fails when it asks before TestPyPI has caught up. On 0.1.15.dev1 the take failed twice and one job each of the tag's and `main`'s CI failed, all retried by hand, so specification 003's SC-008 was not met. Whatever asks TestPyPI for what a release just published waits until every package that release published (and pins) is installable, within a bound, and says what it waited for; a release's walk then needs no step by hand.
 
