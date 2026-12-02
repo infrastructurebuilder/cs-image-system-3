@@ -37,6 +37,7 @@ definition of done; the mark says only what the last run found.
 | 11 | [009 Every builder written by its qualified word works as its bare word does](009-qualified-builder-words/spec.md) | ❌ | operators; an adopting team; a plugin author | the shared fixture with every builder word qualified emitting all of its files identical to the bare form's, and every root initialising | merged 2026-11-30 (40 of 43 tasks): `just test` passed; two converge runs appended T033 to T043, all done; open: the release (D2), the reference's take, the Google Cloud family's whole run ([tasks](009-qualified-builder-words/tasks.md)); planned 2026-11-21 | 006 (merged 2026-11-30) | `feature/009-qualified-builder-words` (kept) | 43 | | 2026-11-30 |
 | 12 | [011 The engine declares its own plugin and modules, not the kit](011-engine-owns-its-entry-points/spec.md) | ✅ | a plugin author; operators; an adopting team | the kit installed alone declaring nothing outside itself, and every tree's take refreshing its bootstrap module with no hand edit | **complete 2026-11-29**: merged 2026-11-29 (`be8720a8`), converged the same day after its run's four tasks (T037 to T040) were done, and again on its second run, which appended nothing, released in 0.1.14.dev1 proven in full with every run green, and taken by the reference, three module stamps refreshed and its drift check green; 40 of 40 tasks closed ([tasks](011-engine-owns-its-entry-points/tasks.md)) | nothing | `feature/011-engine-owns-its-entry-points` | 40 | 0.1.14.dev1 | 2026-11-29 |
 | 13 | [012 A provider narrows its own fields with no type-check exception](012-narrowed-fields-without-ignores/spec.md) | ❌ | a plugin author; maintainers | zero variable-override exceptions with the type check at zero errors, and a plugin built against the published kit passing unchanged | merged 2026-11-29 (`70796cd8`, its CI passed), `just test` and the full proof passed, converged the same day after its run's five tasks (T038 to T042) were done; 40 of 42 tasks closed, open: the release and the reference's take ([tasks](012-narrowed-fields-without-ignores/tasks.md)); planned 2026-11-24 | nothing | none yet | 42 | | 2026-11-29 |
+| 14 | [014 A retired Debian version installs from Debian's archive](014-debian-archive/spec.md) | ❌ | the operator who releases; an operator keeping an image on a retired Debian version; a configuration author | the reference configuration's full proof passing with its Debian 11 modification test run, and the release of 0.1.15.dev1 proceeding | drafted 2026-12-02 ([spec](014-debian-archive/spec.md)) | nothing | `feature/014-debian-archive` (not yet created) | | | never |
 
 ## The order, and what stands beside the specifications
 
@@ -46,7 +47,9 @@ then 003, then 007, with 006 and 002 between them; 002 was built first
 among those left once 013 had settled how a release is installed, and
 the rest follow that order. 009 waits for 006,
 whose word handling it extends; 011 and 012 have no place in that order
-yet. The numbers are the order of writing, not of building.
+yet. The numbers are the order of writing, not of building. 014 was written on 2026-12-02 to unblock the release of
+0.1.15.dev1 (003's T046), whose full proof a Debian 11 modification test
+refused; it is built next, before 007.
 
 Two families are released from repositories of their own and carry
 their halves of 005, 008 and 013 there:
