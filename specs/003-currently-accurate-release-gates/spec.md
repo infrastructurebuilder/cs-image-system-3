@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-16
 
-**Status**: Implemented, 2026-12-01 ([tasks.md](tasks.md), 55 of 56 tasks; T046, the release of D6, is the operator's); one converge run, its ten tasks done; SC-007 amended 2026-12-01; planned 2026-12-01 ([plan](plan.md)), redone against specification 013's release (first planned 2026-11-21); D2 and D6 taken
+**Status**: Complete, 2026-12-02 ([tasks.md](tasks.md), 56 of 56 tasks): merged 2026-12-01 (`0022f0d6`), released in 0.1.15.dev1 with `--full` (D6), every run passed, the reference took it; one converge run, its ten tasks done; SC-007 amended 2026-12-01; **SC-008 not met** at that release: the take's install and one job each of the tag's and main's CI raced TestPyPI and were retried by hand
 
 **Input**: User description: "A release that cannot fool you: a skipped gate fails, the tag is pushed by name, the take waits for the index, a missing CI run is reported at once."
 
