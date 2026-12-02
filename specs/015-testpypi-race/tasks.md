@@ -40,6 +40,7 @@ Filled in as tasks complete.
 
 | Task | Record |
 | --- | --- |
+| T026 | 2026-12-02, at clarification: `REMINDERS.md` gains "After specification 015", the installable rule for every other family's code, raised once 015 is merged |
 
 ---
 
@@ -72,7 +73,8 @@ the stubbed shell.
 
 - [ ] T006 [US1] In `tests/test_release_script.py`: under the stubbed shell, the release-take's wait asks `index-knows --installable 'cs-image-system[all]==<version>'`; with answers no, yes, no, yes, yes it runs the take only after the last two consecutive yes answers (counted calls, the take's command after them); at the bound with the last answer no it refuses (exit 1), carries the resolver's reason the stub gave, says the release is done, prints the one command that finishes the take, and runs no take; a waiting line names the package the stub's reason gave, and a new line comes only when that reason changes (FR-003); with every answer exit 2 (TestPyPI unreachable), the wait counts them as not yet and the refusal at the bound says TestPyPI did not answer (the Edge Case); replace the tests that asserted the listed-only wait (`NOT_LISTED`, `LISTED`, the umbrella's `index-knows <url> <project> <version>` command) with these. Run it: record that it fails
 - [ ] T007 [US1] In `scripts/release.py`: `wait_listed` becomes the installable wait (D1): the command from `knows_command` gains the mode and the `[all]` requirement; two consecutive yes answers, `index_interval` apart, within `index_wait_minutes`; the messages (`WAITING`, `LISTED`, `NOT_LISTED`) say "installable"; a line with the resolver's reason (the package it names) each time that reason changes while waiting (FR-003), and the last reason at the bound; an ask that exits 2 counts as not yet, and at the bound the refusal says TestPyPI did not answer; the module docstring (~87-90) says what the release-take waits for now (Constitution X); the refusal of a version the index already knows (before the bump) keeps the listed form
-- [ ] T008 [US1] Checkpoint: `just test-one tests/test_release_script.py -q -k "take or wait or listed or installable"` passes, then the whole file
+- [ ] T025 [US1] In `tests/test_release_watch.py` first (seen to fail), then `scripts/release-watch` (~434, ~123-138): the check after Publish asks `index-knows --installable 'cs-image-system[all]==<version>'` instead of the listed form; `ALL_GOOD` ("what it published is there") is said only on yes; listed but not installable is its own verdict line naming the resolver's reason (FR-010)
+- [ ] T008 [US1] Checkpoint: `just test-one tests/test_release_script.py tests/test_release_watch.py -q -k "take or wait or listed or installable"` passes, then both files whole
 
 ---
 
@@ -113,6 +115,7 @@ and shows the installer's reason when it gives up (D3).
 - [ ] T021 The squash-merge of `feature/015-testpypi-race` into `develop`, the branch kept, once its CI passes (the operator's word)
 - [ ] T022 After the merge, `develop`'s CI and CI from scratch pass on the merge commit
 - [ ] T023 Record, at the merge, whether the reference configuration and the starters carry the skeleton's new `take` yet (they take it at their next refresh, `cs-image-system init-config . --force` when `.csis-version` moves): "not yet" is a complete record, since the release-take's wait (T007) keeps the reference's take from racing; the refresh itself follows the release and does not hold this task
+- [X] T026 Add to `REMINDERS.md` (a section "After specification 015"): apply the installable rule (`index-knows --installable`, or the same `uv` resolve where that script is not reachable) to every other family's code that asks TestPyPI for a just-published release: the Google Cloud and Okta repositories' CI and release recipes; raise it once 015 is merged, and record the outcome there (the operator, 2026-12-02)
 - [ ] T024 **RELEASE** (the operator's; SC-001): the next release, `just release-take patch` (`--full` when asked), then `GH_PAGER=cat just release-watch <version>`; record the take at its first try, every run passing with no rerun, and any step done by hand; 003's SC-008 recorded as met or not
 
 ---

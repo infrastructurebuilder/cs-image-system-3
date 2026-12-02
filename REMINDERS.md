@@ -110,6 +110,25 @@ options, read-only), against contract 0.5.1.
 
 - After the release carrying spec 010: (open)
 
+## After specification 015
+
+### The installable rule in every other family's code
+
+**Raise once specification 015 is merged.** The operator, 2026-12-02,
+clarifying [specification 015](specs/015-testpypi-race/spec.md): 015
+makes this repository's release walk wait until what a release published
+is installable, not merely listed (`scripts/index-knows --installable`),
+and keeps the Google Cloud and Okta repositories out of its scope; "a
+reminder to apply the same rule to all other families of code" stands
+here. Apply it wherever a family's code asks TestPyPI for a release just
+published: its CI, its release recipe, its take of the system, with the
+same `uv` resolve where `index-knows` is not reachable, under that
+family's own specification. Record the outcome below.
+
+**The outcome.**
+
+- (open)
+
 ## Before 1.0
 
 Raised when the first 1.0 release is planned, not on a date.

@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Tasks ready, 2026-12-02 ([tasks.md](tasks.md), 24 tasks); planned the same day ([plan](plan.md)), D1 to D4 taken at their defaults
+**Status**: Tasks ready, 2026-12-02 ([tasks.md](tasks.md), 26 tasks); planned the same day ([plan](plan.md)), D1 to D4 taken at their defaults
 
 **Input**: User description: "specify 015 for the TestPyPI race" (the operator, 2026-12-02, after the release of 0.1.15.dev1). After a release's tag push, Publish uploads every package to TestPyPI, but the release-take waits only for the umbrella to be listed, then the reference's take installs and fails while the other packages are not yet installable; and CI on the tag and on `main` (the isolated run that installs the SDK libraries from TestPyPI, "copy outside the workspace") starts at the same moment as Publish and fails when it asks before TestPyPI has caught up. On 0.1.15.dev1 the take failed twice and one job each of the tag's and `main`'s CI failed, all retried by hand, so specification 003's SC-008 was not met. Whatever asks TestPyPI for what a release just published waits until every package that release published (and pins) is installable, within a bound, and says what it waited for; a release's walk then needs no step by hand.
 
@@ -50,6 +50,13 @@ Specification 003 promised a release walk with no step done by hand
 that the walk did not plan for (SC-008). This feature makes that true by
 asking the one question that matters, "can this be installed now?",
 everywhere a release's walk depends on what it just published.
+
+## Clarifications
+
+### Session 2026-12-02
+
+- Q: Should 015 also cover the Google Cloud and Okta repositories, whose CI installs the system from TestPyPI, or only this repository and the starter skeleton? → A: This repository and the starter skeleton only; the family repositories are out of scope.
+- Q: Should `just release-watch`, when it says a release "is there" on TestPyPI, use the same installable test, rather than only checking that the umbrella is listed? → A: Yes; and a reminder is put in place to apply the same rule to every other family's code (REMINDERS.md, "After specification 015").
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -198,6 +205,10 @@ non-zero having changed nothing.
   what to do when a run fails right after a release MUST say what this
   feature makes true; the advice to rerun by hand MUST go (Constitution
   X).
+- **FR-010**: `just release-watch` MUST say what a release published "is
+  there" only when the release's package set is installable (the same
+  rule as FR-002); a release listed but not yet installable is said so.
+  *(Clarified 2026-12-02.)*
 
 ### Key Entities
 
@@ -240,6 +251,13 @@ non-zero having changed nothing.
   repeat every half minute.
 - PyPI itself, after 1.0, behaves the same way; nothing here is
   TestPyPI's alone, and the rule needs no change then.
+- **Out of scope** (clarified 2026-12-02): the Google Cloud and Okta
+  families' repositories. Their CI runs on their own pushes and nightly,
+  not in the minutes after a system release; if one meets the race, the
+  same rule (`index-knows --installable`) is taken up there under that
+  family's own specification. A reminder to apply the rule to every
+  other family's code stands in `REMINDERS.md` ("After specification
+  015").
 
 ## Depends on, and waits on it
 
