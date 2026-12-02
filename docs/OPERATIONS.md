@@ -2593,7 +2593,34 @@ outage, a limit) is run again (`GH_PAGER=cat gh run rerun <run>
 run that never started is started on the tag with `GH_PAGER=cat gh
 workflow run publish.yml --ref v<version>` (Publish takes a dispatch on
 a `v*` tag; `just release-watch` names that command when the run is
-missing) ([Releasing until 1.0](#releasing-until-10)).
+missing) ([Releasing until 1.0](#releasing-until-10)). A rerun is for
+an outage or a limit, and only seldom for the minutes after an upload:
+what the publish workflow uploads is listed by TestPyPI before the
+installer can fetch it, and each step that installs what a release
+just published deals with that its own way. The release-take asks
+whether the whole release installs (`scripts/index-knows
+--installable`) and waits for two yeses in a row before it runs the
+take. After a final release, the publish workflow's `starters` job
+waits the same way (`just wait-installable <version>`) before `just
+publish-starters` pushes, so the template repositories' CI, whose
+"Install the released system" installs the release the moment that
+push lands, starts only after TestPyPI has served the whole release
+twice. This repository's isolated runs ask once whether a listed SDK
+library installs and, when it is this checkout's own version and does
+not yet, test this checkout's build instead and say so; when the
+install then cannot find a version that yes named (a cache behind the
+one asked), they do the same, said, so CI on a release's own pushes
+needs no rerun for the race. A take on a tree with the take of the
+first release after specification 015 tries its install again until it
+succeeds or ten minutes pass. Two places can still meet the race: a
+take on a tree still on the take before that one, and, seldom, a
+template repository's "Install the released system", which installs
+once with no retry, when its runner asks a TestPyPI cache still behind
+the one the `starters` job asked. That failure names a package not
+found or no version of it; a rerun of the failed job is the answer
+there, as it is for an outage
+([CI_SETUP.md, 3.9](examples/_skeleton/CI_SETUP.md#39-when-it-fails),
+[INCIDENTS.md](INCIDENTS.md#a-release-was-listed-on-testpypi-before-it-could-be-installed)).
 
 **The whole walk: `just release-take` and `just release-watch`.** A
 release is taken by the live configuration (`config_root`: the
@@ -2637,10 +2664,20 @@ configuration that takes a release at its own pace. Its logic is
 3. the version read back from the tree the release left (`bump-my-version
    show current_version`, and the tag `v<version>` here), never
    recomputed from the part;
-4. a wait until TestPyPI lists `cs-image-system <version>`
-   (`scripts/index-knows`, asked every thirty seconds, an hour at
-   most): the tag's push publishes the release, the umbrella last, so
-   its listing means the publish workflow's upload is done;
+4. a wait until the whole release can be installed from TestPyPI:
+   `scripts/index-knows --installable
+   'cs-image-system[all]==<version>'`, asked every thirty seconds, an
+   hour at most, until it answers yes twice in a row. The tag's push
+   publishes the release, many projects uploaded one after another, and
+   TestPyPI lists each new version a little before the installer can
+   fetch it, so a listing proves nothing about the take's install. The
+   umbrella with every extra pins every package the release published
+   and every family it pins, so when the installer, asked afresh with no
+   cache, resolves it, the take's install will too; two answers in a
+   row, because one of TestPyPI's caches can answer ahead of another.
+   While it waits the wait says each new reason the installer gives
+   (the package it cannot fetch yet), and an ask TestPyPI did not answer
+   counts as not yet;
 5. `just take <version>` in the live configuration, with `main` passed
    through when given (the take then pushes `develop` to `main`, and
    `main` performs), and `UV_REFRESH=1` in that one command's
@@ -2656,11 +2693,13 @@ says. When the step that failed came after the release's own commit and
 tag (the commit that puts the families' ranges back, or a push), the
 release's line names the commands that are left, and a second line,
 `release-take: the take did not run either: ...`, names the take to run
-in the configuration once they are done and TestPyPI lists the version.
-A version TestPyPI does not list within the hour runs no take
-either: the release is done and pushed, and the line says to see how
-the publish run went (`just release-watch <version>`) and, once
-TestPyPI lists the version, names the take to run there. A take that
+in the configuration once they are done and the release installs from
+TestPyPI. A release TestPyPI cannot install within the hour runs no
+take either: the release is done and pushed (it never runs again), and
+the line gives the installer's last reason (or, when TestPyPI never
+answered, says so), says to see how the publish run went (`just
+release-watch <version>`) and, once the release installs, names the
+take to run there. A take that
 stops (a file the release changed and you edited, a lapsed session) leaves the release done -- it is never run again -- and
 the closing line names the command that finishes the take there (`cd
 <config_root> && UV_REFRESH=1 just take <version> [main]`, with
@@ -2718,12 +2757,20 @@ A green job is not proof that its steps ran, so two runs are read
 further:
 
 - **the tag's Publish run**: TestPyPI, where every release goes until
-  1.0, must list `cs-image-system <version>` (`scripts/index-knows`),
-  and, for a final version, every template repository
+  1.0, must be able to install the whole release,
+  `cs-image-system[all]==<version>` (`scripts/index-knows
+  --installable`, the release-take's own question, step 4 above), and,
+  for a final version, every template repository
   (`scripts/starter-tree --list`) must hold the tag `v<version>` (`git
   ls-remote --tags`, as `just publish-starters` asks); a development
   release (`.dev`) pushes none, so they are not read for one. A green
-  run whose index does not list the version is not good;
+  run whose release does not install is not good: when the installer
+  says no, the watch asks too whether TestPyPI lists `cs-image-system
+  <version>` at all, and a release that is listed but not yet
+  installable is a verdict of its own (`BUT testpypi lists ... and
+  cannot install ... yet: <reason>`), the installer's reason in it;
+  watched again a few minutes later it is usually good, since TestPyPI
+  catches up within minutes of the upload;
 - **the configuration's `main` run**: the `perform` job's log
   (`gh run view <run> --job <job> --log`) must carry the guard's
   verdict -- its `runtime-unchanged:` lines, none `CHANGED`, or the line
@@ -2747,7 +2794,10 @@ are said after each. Each has a row in
 [INCIDENTS.md](INCIDENTS.md) telling what 0.1.10's walk met:
 [the take](INCIDENTS.md#the-take-could-not-install-a-version-the-index-listed),
 [the tag's run](INCIDENTS.md#the-tags-ci-run-never-started) and
-[the watch](INCIDENTS.md#the-release-watch-ended-on-one-look-gh-did-not-answer).
+[the watch](INCIDENTS.md#the-release-watch-ended-on-one-look-gh-did-not-answer);
+the take met the index again on 0.1.15.dev1's walk, with CI on the
+release's pushes
+([INCIDENTS.md](INCIDENTS.md#a-release-was-listed-on-testpypi-before-it-could-be-installed)).
 
 - **The take cannot install the version it was just given.** Minutes
   after the release, `just take <version>` stops on `take:
@@ -2769,10 +2819,24 @@ are said after each. Each has a row in
   needs it written out, as above. A tree that has taken
   0.1.11 installs with `--refresh` itself, and its line then says
   `asked afresh (no cached page)`: the cache is not the cause, and the
-  version is not on the index asked, or the index did not answer --
-  see that TestPyPI lists the release (every release goes there until
-  1.0, [Releasing until 1.0](#releasing-until-10)), wait a few
-  minutes, and take again.
+  version is not on the index asked, a package it pins could not be
+  fetched yet, or the index did not answer. Its output is thrown away,
+  so ask the installer yourself, from this repository's root, and read
+  its reason: `uv run --no-sync python scripts/index-knows --installable
+  'cs-image-system[all]==<version>'` (exit 0: it installs now, so take
+  again; 1: its line names the package not served yet, so wait a few
+  minutes and ask again; 2: TestPyPI did not answer). `just
+  release-take` from a checkout of this repository from specification
+  015 on runs the take only once that question answers yes twice in a
+  row (step 4 above), so this is met only by a take run by hand in the
+  first minutes after a release. A tree that has taken the first
+  release after specification 015 tries its install again itself,
+  every thirty seconds for up to ten minutes (`TAKE_INSTALL_INTERVAL`
+  and `TAKE_INSTALL_MINUTES`, in seconds and minutes, change both),
+  saying the installer's last line each time, and when it gives up its
+  refusal ends with the installer's last lines, `take: uv: ...`, the
+  reason; nothing was changed, and the same command can be run again
+  ([INCIDENTS.md](INCIDENTS.md#a-release-was-listed-on-testpypi-before-it-could-be-installed)).
 - **The tag's CI run never starts.** `just release-watch <version>`
   waits on `system tag v<version> (CI)` and says `NEVER STARTED -- no
   run of CI on v<version> for <sha> within 5 minutes; start it: ...`
@@ -2922,7 +2986,7 @@ the middle number waits for 1.0 too.
 | `just release <part\|version> --full` | the same without the advisory, and with the full proof in place of the lighter check (no exclusion possible); the tag's message carries its `gate:` line and `fully proven: full-test` |
 | `just release <part\|version> [--full] yes` | the dry form: the advisory (without `--full`), the probes, the version and every move and push it would make; nothing changes |
 | `just release <...> pypi` | refused (above); nothing changes |
-| `just release-take <part\|version> [--full] [main] [yes]` | the release, a wait until TestPyPI lists it, then `just take <version>` in the reference configuration |
+| `just release-take <part\|version> [--full] [main] [yes]` | the release, a wait until the whole release installs from TestPyPI, then `just take <version>` in the reference configuration |
 | `just release-finish <version>` | finishes a release whose ending failed after its tag: the pushes, `develop`'s move and the sync that are left, each skipped when done |
 | `just release-watch <version>` | waits on the tag's CI and Publish runs, TestPyPI, the template repositories (for a final version) and the reference configuration's runs; one verdict each; a missing run said five minutes after another of the release's runs started, with the command that starts it |
 
@@ -3160,14 +3224,14 @@ What it finds, by what each carries until 1.0:
 
 | Where | What it carries |
 | --- | --- |
-| `STANDING`, `INDEX`, `NAME` and `INDEX_URL` in [scripts/release.py](../scripts/release.py) | the refusal of `pypi`, and the one index the release's probes ask, its lines name and `release-take` waits on; `INDEX` is the word it calls `scripts/with-released-families --check` and `--newest` with, so the families' pins follow it |
-| `INDEX` and `INDEX_URL` in [scripts/release-watch](../scripts/release-watch) | the index the verdict on the tag's Publish run is read against |
+| `STANDING`, `INDEX` and `NAME` in [scripts/release.py](../scripts/release.py) | the refusal of `pypi`, and the one index the release's probes ask and its lines name; `INDEX` is the word it calls `scripts/with-released-families --check` and `--newest` with, so the families' pins follow it. `release-take`'s wait asks `scripts/index-knows --installable`, whose index form is `INDEX_OPTIONS` (the extras.py row below) |
+| `INDEX` and `INDEX_URL` in [scripts/release-watch](../scripts/release-watch) | the index the verdict on the tag's Publish run is read against: whether it lists the umbrella, asked when the release does not install (`scripts/index-knows --installable`, with the form of the extras.py row below) |
 | [.github/workflows/publish.yml](../.github/workflows/publish.yml) | the `testpypi` job, its environment and `uv publish --index testpypi`; no PyPI job |
 | the `[[tool.uv.index]]` named `testpypi` and the four `index = "testpypi"` sources in the root [pyproject.toml](../pyproject.toml), with `uv.lock`, which follows them at the next `uv lock` | where the upload goes, and where this tree's lock takes the families released elsewhere from; [tests/test_index_pins.py](../tests/test_index_pins.py) holds the lock to it |
-| `INDEX_OPTIONS` and `INSTALL_OPTIONS` in [src/cs_image_system/extras.py](../src/cs_image_system/extras.py) | the install line the system itself prints when a configuration names a type whose extra is not installed, and the index options the families' overlay runs with (`scripts/with-released-families` reads them from here) |
-| `INDEX_SIMPLE` and `INDEX_OPTIONS` in [scripts/isolated-run](../scripts/isolated-run) | the index the isolated runs read the SDK's published versions and files from, and install a published version with |
+| `INDEX_OPTIONS` and `INSTALL_OPTIONS` in [src/cs_image_system/extras.py](../src/cs_image_system/extras.py) | the one owner of the index form every install of a release uses: the install line the system itself prints when a configuration names a type whose extra is not installed; the index options the families' overlay runs with (`scripts/with-released-families` reads them from here); the form `scripts/index-knows --installable` asks the installer with (what `release-take` and `wait-installable` wait on, what `release-watch` reads, and what the isolated runs ask before they count a listed version as published, specification 015); and the form [scripts/isolated-run](../scripts/isolated-run) installs a published version with |
+| `INDEX_SIMPLE` in [scripts/isolated-run](../scripts/isolated-run) | the index the isolated runs read the SDK's published versions and files from (they install a published version with `INDEX_OPTIONS`, the extras.py row) |
 | [scripts/dev-pin-resolves](../scripts/dev-pin-resolves) | the check that every one of the system's packages resolves from TestPyPI (or from PyPI as the same files) and nothing else does; it reads the install line from a starter's workflow |
-| the probes that take the index as a word: [scripts/own-versions-current](../scripts/own-versions-current), [scripts/publish-target-ready](../scripts/publish-target-ready) (and `just index-ready`, whose default is `test`) and [scripts/with-released-families](../scripts/with-released-families) (`--check`, `--newest`) | nothing of their own: `test` is the word the release passes each (its `INDEX`, the first row), and each still takes `pypi`, for a look at PyPI; the overlay's index options are `INDEX_OPTIONS`, the row above |
+| the probes that take the index as a word: [scripts/own-versions-current](../scripts/own-versions-current), [scripts/publish-target-ready](../scripts/publish-target-ready) (and `just index-ready`, whose default is `test`) and [scripts/with-released-families](../scripts/with-released-families) (`--check`, `--newest`) | nothing of their own: `test` is the word the release passes each (its `INDEX`, the first row), and each still takes `pypi`, for a look at PyPI; the overlay's index options are `INDEX_OPTIONS`, the extras.py row |
 | every other file the search lists: documents, comments and recipe descriptions (today [README.md](../README.md), [DESCRIPTION.md](DESCRIPTION.md), [GLOSSARY.md](GLOSSARY.md), [PLUGINS.md](PLUGINS.md), [CI_RUNNER.md](CI_RUNNER.md), [REMINDERS.md](../REMINDERS.md), the `Justfile`'s comments, the comments of [ci.yml](../.github/workflows/ci.yml) and the docstring of [scripts/publish-dist](../scripts/publish-dist); the search, not this list, says which) | a sentence each on where a release goes, where one is installed from, or which release TestPyPI holds; each is read and reworded in the same change |
 | the install lines: [QUICKSTART.md](QUICKSTART.md)'s first box, the starters' READMEs (`docs/examples/*/README.md`), [DAILY_DRIVER.md](DAILY_DRIVER.md), this guide, the skeleton's `Justfile` (the `take` recipe) and `CI_SETUP.md`, and every starter's workflows (`docs/examples/*/.github/workflows/`) | the one install form; a configuration repository receives the skeleton's `Justfile`, `CI_SETUP.md` and workflows at its next take, and its own README is its own to change |
 | the tests the search lists under `tests/` | the rows above as they stand (the lock's sources, the starters' install line, the release's refusal and index, the isolated runs' index, the install hint), so they change with their rows, in the same change |
@@ -3471,10 +3535,11 @@ repository's, which the release ships.
 | `test` | lint → typecheck → pytest → `test-core` → `test-kit-alone` → `test-terraform-alone` → `test-docker-alone`, all blocking (the acceptance tests) | nothing |
 | `full-test [without=<name>]...` | `test`, then the legs, in one run of the leg runner (`scripts/release.py legs --bar`): `just full-test-legs list` names them; the words are checked before `test` runs; a missing prerequisite fails every leg that needs it unless excluded by name; the last line is the verdict, `passed (N legs ran)`, `passed WITH EXCLUSIONS (...)` (exit 0) or `FAILED (...)` (exit 1) ([`just full-test`](#just-full-test)) | docker, the network, the reference configuration and its runtime sessions; no leg skips |
 | `release <part\|version> [--full] [yes]` | from `develop`: probe (the words, `pypi` refused; the branch; a clean tree; TestPyPI ready and free of the version; tag; the remote, fetched, holding nothing `main` or `develop` lacks), the advisory, the move to `main` and `uv sync`, the venv's probes, the lighter check (`test`, `test-quickstart`) or, with `--full`, `full-test` with no exclusion possible, then origin fetched again (and under `--full` the sessions and their minutes) and TestPyPI again, `bump-my-version`, `uv lock`, the released families pinned exactly, the `CHANGES.md` row, commit, tag `v<version>` (its message names the gate), the families back on their ranges, then the pushes of `main` and `develop` and the resync (a failed step there names `release-finish`); uploads nothing: the tag's push publishes ([Releasing until 1.0](#releasing-until-10)); `yes` = dry (the logic is `scripts/release.py`) | docker, the network; for `--full`: clean trees, mod-test evidence, `full-test`'s needs |
-| `release-take <part\|version> [--full] [main] [yes]` | the live configuration asked first, then `release`, a wait until TestPyPI lists the version (an hour at most), then `UV_REFRESH=1 just take <version>` there (the version read back; the variable reaches the take alone), `main` passed through; `yes` = dry | `release`'s needs, and the live configuration's sessions for the take |
+| `release-take <part\|version> [--full] [main] [yes]` | the live configuration asked first, then `release`, a wait until `cs-image-system[all]==<version>` installs from TestPyPI twice in a row (`scripts/index-knows --installable`, an hour at most), then `UV_REFRESH=1 just take <version>` there (the version read back; the variable reaches the take alone), `main` passed through; `yes` = dry | `release`'s needs, and the live configuration's sessions for the take |
 | `release-finish <version>` | the ending of a release tagged `v<version>` here whose push after the tag failed: the release branch and the tag pushed by name, `develop` moved to it and pushed, the venv synced; each step skipped when already done, so safe to run again; refused when there is no such tag ([Releasing until 1.0](#releasing-until-10)) | the network; the tag `v<version>` here |
-| `release-watch <version>` | waits on the runs the walk started, found by commit, here (the tag's CI and Publish runs, `main`'s and `develop`'s) and in the live configuration; one verdict each, the newest run (pushed or dispatched) judged; a run not there is `NEVER STARTED` five minutes after another of the release's runs in its repository started, with the `gh workflow run` command that starts it; TestPyPI and (for a final version) the template repositories read for the tag's Publish run, the guard and the bake plan for the configuration's `main`; exit 0 only when all are good | `gh`, logged in; the network |
+| `release-watch <version>` | waits on the runs the walk started, found by commit, here (the tag's CI and Publish runs, `main`'s and `develop`'s) and in the live configuration; one verdict each, the newest run (pushed or dispatched) judged; a run not there is `NEVER STARTED` five minutes after another of the release's runs in its repository started, with the `gh workflow run` command that starts it; TestPyPI (can it install the whole release?) and (for a final version) the template repositories read for the tag's Publish run, the guard and the bake plan for the configuration's `main`; exit 0 only when all are good | `gh`, logged in; the network |
 | `index-ready [test\|pypi] [wait]` | can the index take an upload now: the upload endpoint and every project page, one line each; exit 0 ready, 75 not now; `wait` probes every minute, two hours at most | the network |
+| `wait-installable <version>` | `release-take`'s wait alone: until `cs-image-system[all]==<version>` installs from TestPyPI twice in a row (asked every thirty seconds, an hour at most), each new reason the installer gives said once; past the hour it fails (exit 1) naming the installer's last reason. The Publish workflow's `starters` job runs it before the template repositories take a final release | the network |
 | `full-test-legs [list] [without=<name>]...` | `full-test` without `test`: the legs alone (one table, `LEGS` in `scripts/release.py`); `list` prints each leg, what it needs and its command; re-run these after a session renewal instead of the whole `full-test`; the same verdict and exit | what each leg needs (`list` says): docker, the reference configuration and its sessions |
 | `format` | `ruff format packages tests` | nothing |
 | `lint` / `lint-fix` / `lint-unsafe-fix` | ruff check and the REUSE lint; with safe / unsafe fixes (the safe ones sort the imports) | nothing |
@@ -3485,8 +3550,8 @@ repository's, which the release ships.
 | `pytest` | the unit tests alone | nothing |
 | `test-core` | the core's own tests (the contract, the kit, the engine, the command line and the always-installed plugins) in an empty environment that holds a plain `cs-image-system` with no extras, installed from built wheels: no docker, AWS, Google Cloud or Okta plugin. Fails when no test was collected or any was skipped | nothing; the package index for third-party packages |
 | `test-kit-alone` | the kit as a plugin author installs it: an empty environment that holds only `cs-image-system-base` and what it declares, installed from built wheels, where every entry point the kit declares is loaded and held to the kit's own code (specification 011); fails when no test was collected or any was skipped | nothing; the package index, for third-party packages |
-| `test-terraform-alone` | the two shared terraform libraries' own tests (`packages/hashicorp-utils/tests`, `packages/tofu-roots/tests`) in an empty environment that holds only the two libraries and what they declare (the kit and the contract), at both ends of the kit range the roots library declares. Fails when no test was collected or any was skipped | nothing; the package index, for third-party packages and to ask which kit versions it holds |
-| `test-docker-alone` | the docker family's own tests ([packages/docker-plugin/tests](../packages/docker-plugin/tests)) in an empty environment that holds only the docker package and what it declares, installed from built wheels, at both ends of the SDK range it declares: at the high end the whole suite, in place and from a copy of the package's directory outside the workspace; at the low end the unit tests and the surface check with the package and the SDK alone. Says for each SDK library whether it came from the index or from this repository's build. Fails when no test was collected or any was skipped | nothing (no daemon: its runs are stubbed); the package index, for third-party packages and to ask which SDK versions it holds |
+| `test-terraform-alone` | the two shared terraform libraries' own tests (`packages/hashicorp-utils/tests`, `packages/tofu-roots/tests`) in an empty environment that holds only the two libraries and what they declare (the kit and the contract), at both ends of the kit range the roots library declares. Says for each SDK library whether it came from the index or from this repository's build; a version the index lists counts as published only when it also installs (`scripts/index-knows --installable --no-deps`), and this repository's own version, listed but not yet installable in the minutes after a release's upload, is taken from the build, its line saying so. Fails when no test was collected or any was skipped | nothing; the package index, for third-party packages and to ask which kit versions it holds |
+| `test-docker-alone` | the docker family's own tests ([packages/docker-plugin/tests](../packages/docker-plugin/tests)) in an empty environment that holds only the docker package and what it declares, installed from built wheels, at both ends of the SDK range it declares: at the high end the whole suite, in place and from a copy of the package's directory outside the workspace; at the low end the unit tests and the surface check with the package and the SDK alone. Says for each SDK library whether it came from the index or from this repository's build; a version the index lists counts as published only when it also installs (`scripts/index-knows --installable --no-deps`), and this repository's own version, listed but not yet installable in the minutes after a release's upload, is taken from the build, its line saying so. Fails when no test was collected or any was skipped | nothing (no daemon: its runs are stubbed); the package index, for third-party packages and to ask which SDK versions it holds |
 | `test-cloud-starters` | the tests of the starters that need every provider, the Google Cloud family's among them ([tests/cloud_starters](../tests/cloud_starters)): the Google Cloud family is released from its own repository and this workspace's venv does not hold it, so it is layered in from the index for this run alone, by the `gcloud` extra's ranges; the starters' clouds stubbed, under the strict session, so a missing Google Cloud family fails instead of skipping. A `full-test` leg and a step of CI's `live` job, never part of `test`, whose runs hold no Google Cloud package | the package index (or uv's cache), for the Google Cloud family |
 | `test-quickstart [--passes N] [--page PATH] [--wheels DIR] [--keep DIR]` | the [quickstart page](QUICKSTART.md)'s own commands, as a newcomer runs them: every `sh` box in order in one bash session, against this checkout's wheels (or the files in `--wheels`), in a temporary uv tool directory (your own installed command is never touched); names a failing command, fails a page with no box or more than ten commands, an install of any of the system's packages from an index, or a first pass over 900 seconds; `--passes 2` runs it twice in one directory (`scripts/quickstart run`) | what the page's prerequisites name, a daemon that answers, the network |
 | `quickstart-prepare <dir>` | the quickstart's prerequisites at exactly the floors the page states, into `<dir>/bin`, each download checked against its vendor's checksum (`scripts/quickstart prepare`); CI's clean machine | Linux x86_64; the network |
@@ -3935,7 +4000,7 @@ until 1.0; nothing in it uploads to PyPI. Four jobs:
 | `build` | inside the runner image: `just init`; the tag must name the version in the tree (`publish: FAILED -- the tag is <tag> but the tree says <version>` otherwise); `just build`; then each public project's sdist and wheel gathered into a folder of its own, numbered in `scripts/publish-dist`'s dependency order (the contract and the SDK's libraries at versions of their own), handed on as the artifact `dist` |
 | `quickstart` | after `build`, on a stock `ubuntu:24.04` container with the host's docker daemon, not the runner image, which holds every tool and so could not show that the page's list is enough ([CI_RUNNER.md](CI_RUNNER.md)): the page's prerequisites placed at the floors it states (`just quickstart-prepare`), then the [quickstart page](QUICKSTART.md)'s own commands, once, against the artifact `dist`, the files this tag built (`just test-quickstart --wheels dist`); a failure names the command that failed, and nothing is uploaded |
 | `testpypi` | after `build` and `quickstart`, so no file reaches the index before the page reached a dry run with the tag's own packages; in the GitHub environment `testpypi`, with `id-token: write` (the short-lived token TestPyPI's trusted publisher checks) and no secret: `uv publish --trusted-publishing always --index testpypi` once per project folder, in that order, `cs-image-system` last; a file TestPyPI already holds is skipped, so a rerun after a partial failure uploads what is missing and nothing twice |
-| `starters` | for a final tag alone (no `.dev` in its name), after `testpypi`: `just publish-starters` with `STARTER_PUSH_TOKEN`, so the template repositories take the release; that secret missing or EMPTY fails the job, naming it, and nothing is pushed (set it and re-run the job); run again, `publish-starters` finishes a part-way publish ([`just build`, `just release`, `just publish-tree`](#just-build-just-release-just-publish-tree)) |
+| `starters` | for a final tag alone (no `.dev` in its name), after `testpypi`: `STARTER_PUSH_TOKEN` missing or EMPTY fails the job first, naming it, and nothing is pushed (set it and re-run the job); then `just wait-installable <version>`, release-take's own wait (`cs-image-system[all]==<version>` installs from TestPyPI twice in a row, asked every thirty seconds, an hour at most), so the template repositories' CI, which installs the release the moment their push lands, does not race the upload; past the hour the job fails naming the installer's last reason, and nothing is pushed (re-run the job once TestPyPI serves the release); then `just publish-starters` with that token, so the template repositories take the release; run again, `publish-starters` finishes a part-way publish ([`just build`, `just release`, `just publish-tree`](#just-build-just-release-just-publish-tree)) |
 
 It holds no cloud credential and no upload token. The release ran its
 gate before it tagged, the quickstart page's run among it, against the
@@ -3948,7 +4013,20 @@ workflow, and the upload does not wait on that;
 every `uv publish` line in it to one uv accepts. A run that failed
 part-way (an outage, TestPyPI's limit on new projects, a publisher it
 did not recognise) is run again once the cause is gone (`GH_PAGER=cat
-gh run rerun <run> --failed`).
+gh run rerun <run> --failed`). CI on the tag, and on the `main` and
+`develop` the release pushed, needs no rerun for racing this upload:
+its isolated runs ask whether a version TestPyPI lists can be installed
+yet (`scripts/index-knows --installable --no-deps`), and a release's
+own version that cannot is tested from this checkout's build, its line
+saying `listed but not yet installable`; when the answer was yes and
+the install a moment later still cannot find that version (no version
+of it, or its file a 404), the install is made again from this
+checkout's build, its line saying `listed but not yet installable: the
+install could not find it`. A listed version that is not this
+checkout's build and does not install fails the run, named, since that
+end of the range cannot be tested. The template repositories' CI after
+a final release is guarded by the `starters` job's wait above
+([INCIDENTS.md](INCIDENTS.md#a-release-was-listed-on-testpypi-before-it-could-be-installed)).
 
 ### A configuration repository: the `verify` job
 

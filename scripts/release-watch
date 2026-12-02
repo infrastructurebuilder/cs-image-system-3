@@ -36,8 +36,12 @@ end on the reason. Then one line each for the rest: passed, failed (its conclusi
 never started (no run of that workflow on that branch for the commit), or
 still running. A green job is not proof that its steps ran, so two runs are
 read further when green: the tag's Publish run, for which TestPyPI (every
-release goes there, and only there, until 1.0) must list ``cs-image-system
-<version>`` (scripts/index-knows) for every release and, for a final version
+release goes there, and only there, until 1.0) must be able to install
+``cs-image-system[all]==<version>``, every package the release published or
+pins (scripts/index-knows --installable), for every release -- when it cannot,
+the listed form says whether TestPyPI lists ``cs-image-system <version>``
+at all, and listed but not installable is its own verdict, with the
+installer's reason (specification 015) -- and, for a final version
 (a ``.dev`` release pushes none), every template repository
 (scripts/starter-tree --list) must hold the tag ``v<version>`` (``git
 ls-remote --tags`` at ``$STARTER_REMOTE_BASE``, ``https://github.com/`` by
@@ -119,9 +123,13 @@ PASSED = "passed ({url})"
 FAILED = "FAILED -- {conclusion} ({url})"
 NEVER = "NEVER STARTED -- no run of {workflow} on {branch} for {commit} within {minutes} minutes; start it: {remedy}"
 RUNNING = "STILL RUNNING after {minutes} minutes ({url})"
-INDEX_HOLDS = "{index} lists {project} {version}"
+#: what the release published is there when the installer can install it all (specification 015)
+WANTED = "cs-image-system[all]=={version}"
+INDEX_INSTALLABLE = "{index} can install {wanted}"
+LISTED_NOT_INSTALLABLE = "BUT {index} lists {project} {version} and cannot install {wanted} yet: {reason}"
+NOT_INSTALLABLE = "BUT {index} cannot install {wanted}: {reason}"
 INDEX_LACKS = "BUT {index} does not list {project} {version} (scripts/index-knows, above)"
-INDEX_UNASKED = "BUT {index} could not be asked whether it lists {project} {version} (scripts/index-knows, above)"
+INDEX_UNASKED = "BUT {index} could not be asked whether it can install {wanted} (scripts/index-knows, above)"
 TEMPLATES_HOLD = "every template repository holds v{version} ({count})"
 TEMPLATE_LACKS = "BUT {repo} does not hold v{version}"
 TEMPLATES_UNLISTED = "BUT the template repositories could not be listed (scripts/starter-tree --list)"
@@ -431,15 +439,20 @@ class Watch:
     # --- beyond the colour
 
     def index_reads(self) -> tuple[bool, str]:
-        done = self.run(["uv", "run", "--no-sync", "python", str(HERE / "index-knows"), INDEX_URL, PROJECT,
-                         self.version], cwd=self.root)
-        for line in (done.out + done.err).splitlines():
-            if line.strip():
+        def ask(*args: str) -> tuple[int, str]:
+            done = self.run(["uv", "run", "--no-sync", "python", str(HERE / "index-knows"), *args], cwd=self.root)
+            lines = [line.strip() for line in (done.out + done.err).splitlines() if line.strip()]
+            for line in lines:
                 self.say(line)
-        fields = {"index": INDEX, "project": PROJECT, "version": self.version}
-        if done.rc == 0:
-            return True, INDEX_HOLDS.format(**fields)
-        return False, (INDEX_LACKS if done.rc == 1 else INDEX_UNASKED).format(**fields)
+            return done.rc, " / ".join(lines)
+        fields = {"index": INDEX, "project": PROJECT, "version": self.version,
+                  "wanted": WANTED.format(version=self.version)}
+        rc, reason = ask("--installable", fields["wanted"])
+        if rc != 1:
+            return rc == 0, (INDEX_INSTALLABLE if rc == 0 else INDEX_UNASKED).format(**fields)
+        listed, _ = ask(INDEX_URL, PROJECT, self.version)        # not installable: is it listed at all?
+        verdict = {0: LISTED_NOT_INSTALLABLE, 1: INDEX_LACKS}.get(listed, NOT_INSTALLABLE)
+        return False, verdict.format(**fields, reason=reason)
 
     def templates_read(self) -> tuple[bool, str]:
         listed = self.run(["uv", "run", "--no-sync", "python", str(HERE / "starter-tree"), "--list"], cwd=self.root)

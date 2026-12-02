@@ -283,3 +283,117 @@ def test_publish_runs_on_a_pushed_or_dispatched_v_tag_of_this_repository_alone()
     assert runs("refs/heads/develop", "workflow_dispatch") == set()          # a dispatch on a branch publishes nothing
     assert runs("refs/heads/v0.1.9", "workflow_dispatch") == set()           # nor on a branch named like a tag
     assert runs("refs/tags/v0.1.9", repository="someone/fork") == set()
+
+
+def _release_script():
+    """scripts/release.py as a module: the starters' wait is its `wait-installable`, the release-take's own wait."""
+    import importlib.machinery
+    import importlib.util
+    import sys
+    name = "release_script_for_ci_workflow"
+    loader = importlib.machinery.SourceFileLoader(name, str(REPO / "scripts" / "release.py"))
+    spec = importlib.util.spec_from_loader(name, loader)
+    assert spec is not None
+    m = importlib.util.module_from_spec(spec)
+    sys.modules[name] = m                    # dataclasses resolve their annotations through the module
+    loader.exec_module(m)
+    return m
+
+
+def _starters_wait(tmp_path: Path, answers: list[tuple[int, str]]) -> tuple[int, str, list[list[str]], list[float]]:
+    """`release.py wait-installable 0.1.9` (the starters job's wait) with stand-ins: index-knows gives ANSWERS in
+    turn (the last one again once they run out; exit 1 says on stdout, exit 2 on stderr), and each sleep moves a
+    stand-in clock. Its exit, what it said, each ask's words and each sleep's seconds."""
+    R = _release_script()
+    asks: list[list[str]] = []
+    sleeps: list[float] = []
+    said: list[str] = []
+    now = [0.0]
+
+    def run(cmd: list[str], **_: object):
+        asks.append([str(c) for c in cmd])
+        code, text = answers[min(len(asks), len(answers)) - 1]
+        return R.Done(code, f"{text}\n" if code != 2 else "", f"{text}\n" if code == 2 else "")
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        now[0] += seconds
+    family = R.Family(root=tmp_path, sibling=None, run=run, say=said.append, sleep=sleep, clock=lambda: now[0])
+    try:
+        code = family.wait_starters("0.1.9")
+    except R.Refused as e:
+        code = e.code
+        said.append(e.message)
+    return code, "\n".join(said), asks, sleeps
+
+
+def test_the_starters_wait_until_the_release_installs_twice_in_a_row(tmp_path):
+    """Specification 015, FR-001, Clarification Q1: a final release's templates are published only once
+    `cs-image-system[all]==<version>` installs from TestPyPI twice in a row (one cache node can answer ahead of
+    another), asked every 30 seconds, so the templates' own CI does not race the upload. A no between two yeses
+    starts the count again. Nothing lets the publish run past a failed wait."""
+    steps = _jobs("publish.yml")["starters"]["steps"]
+
+    def at(found) -> int:
+        return next(i for i, s in enumerate(steps) if found(s))
+    wait = at(lambda s: str(s.get("run", "")).strip().startswith("just wait-installable"))
+    publish = at(lambda s: str(s.get("run", "")).strip() == "just publish-starters")
+    assert at(lambda s: (s.get("uses") or "").startswith("actions/checkout")) < wait
+    assert at(lambda s: str(s.get("run", "")).strip() == "just init") < wait < publish
+    for step in (steps[wait], steps[publish]):
+        assert not step.get("continue-on-error") and "if" not in step, step
+
+    no = (1, "index-knows: not installable: No solution found when resolving dependencies")
+    code, said, asks, sleeps = _starters_wait(tmp_path, [no, (0, ""), no, (0, ""), (0, "")])
+    assert code == 0, said
+    assert len(asks) == 5 and sleeps == [30] * 4
+    for ask in asks:
+        assert ask[ask.index("--installable") + 1:] == ["cs-image-system[all]==0.1.9"], ask
+        assert Path(ask[ask.index("--installable") - 1]).name == "index-knows", ask
+
+
+def test_the_starters_step_waits_on_its_own_tags_version_through_release_py(tmp_path, monkeypatch):
+    """The step runs the one wait (`just wait-installable`, release.py's, the release-take's own) for the version
+    of the tag the job runs on; release.py's verdict is the step's exit."""
+    job = _jobs("publish.yml")["starters"]
+    step = next(s for s in job["steps"] if str(s.get("run", "")).strip().startswith("just wait-installable"))
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for rc in (0, 1):
+        (bin_dir / "just").write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{tmp_path}/just"\nexit {rc}\n')
+        (bin_dir / "just").chmod(0o755)
+        code, said = _run_step(tmp_path, job, step, {}, path=f"{bin_dir}:/usr/bin:/bin", GITHUB_REF_NAME="v0.1.9")
+        assert code == rc, said
+    assert (tmp_path / "just").read_text().splitlines() == ["wait-installable 0.1.9"] * 2
+    assert re.search(r'scripts/release\.py"? wait-installable "?0\.1\.9"?', _plan("wait-installable", "0.1.9"))
+
+    R = _release_script()
+    waited: list[str] = []
+
+    def refuse(self, version: str) -> int:
+        waited.append(version)
+        raise R.Refused("publish-starters: not yet", 1)
+    monkeypatch.setattr(R.Family, "wait_starters", refuse)
+    assert R.main(["wait-installable", "0.1.9", "--config-root", str(tmp_path / "none")]) == 1
+    assert waited == ["0.1.9"]
+
+
+KIT = "index-knows: not installable: Because there is no version of cs-image-system-kit==0.2.5 and you require it"
+UNREACHABLE = "index-knows: cannot reach the index: error sending request for url (https://test.pypi.org/simple/)"
+
+
+@pytest.mark.parametrize(("answers", "reason"), [([(1, KIT)], KIT),
+                                                 ([(2, UNREACHABLE)], UNREACHABLE),
+                                                 ([(1, KIT), (2, UNREACHABLE)], KIT)],
+                         ids=["never-installs", "never-answers", "resolver-then-unreachable"])
+def test_the_starters_wait_fails_after_an_hour_naming_the_reason(tmp_path, answers, reason):
+    """FR-001, FR-003, the release-take's bound: an index that never installs the release (or cannot be asked)
+    fails the wait after an hour, naming the installer's last reason -- kept over a later ask that could not be
+    put, so the package that does not resolve is still named -- and the job stops before the templates."""
+    code, said, asks, sleeps = _starters_wait(tmp_path, answers)
+    assert code != 0
+    assert reason in said.splitlines()[-1]
+    if reason == KIT:
+        assert "cs-image-system-kit==0.2.5" in said.splitlines()[-1]
+    assert set(sleeps) == {30} and len(asks) == len(sleeps) + 1
+    assert sum(sleeps) == 3600

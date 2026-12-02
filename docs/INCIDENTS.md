@@ -25,6 +25,109 @@ can find the current one.
 was written; most of those sections have since become short tables that
 link here, so a title may no longer be found on the page it names.
 
+### A release was listed on TestPyPI before it could be installed
+
+**Symptom.** On the walk of 0.1.15.dev1, `just release-take` waited
+until TestPyPI listed `cs-image-system 0.1.15.dev1` and then ran the
+reference configuration's take, which stopped on `take:
+cs-image-system[aws,gcloud,docker,okta]==0.1.15.dev1 could not be
+installed from the index, asked afresh (no cached page): the version is
+not on the index asked (every release is on TestPyPI until 1.0), or the
+index did not answer -- nothing was changed`. A second take stopped the
+same way. The same install, run by hand a few minutes later with its
+output shown, resolved seventy packages and installed, and a third take
+went through. On the same walk one job each of the tag's CI and
+`main`'s CI failed in the isolated run that builds a package from a
+copy outside the workspace: TestPyPI's page listed
+`cs-image-system-tofu-roots 0.2.4`, so the run chose the published
+version, and uv then answered `there is no version of
+cs-image-system-tofu-roots==0.2.4`. Both runs passed on a rerun of the
+failed job. That is four steps done by hand, so the walk with none that
+specification 003 promised (its SC-008) was not met.
+
+**Cause.** A release is one tag, but what it publishes is many projects
+on TestPyPI: the umbrella, the engine, the kit, the contract, the
+Terraform libraries and every plugin, each with its own pages. The
+publish workflow uploads them one after another, the umbrella last, and
+TestPyPI then takes from seconds to minutes before each new version can
+be fetched wherever it is asked: a page can list a version before the
+installer, asking its own way, can fetch it. Being listed is not being
+installable. Three things asked too early:
+
+- the release-take waited only for the umbrella to be listed, but the
+  take installs the umbrella with its extras, which needs every package
+  the umbrella pins;
+- CI on the tag and on `main` starts the moment the release pushes,
+  beside the publish workflow, and its isolated run took a version the
+  page listed as published (the fix of 0.1.13.dev1 had already moved it
+  from TestPyPI's JSON API to the simple page, which lists a version
+  later; the simple page was right about the listing, and the
+  installer's view was still behind it);
+- the take threw the installer's output away, so its line could not say
+  which package was missing or why, and finding that out took a second
+  command by hand.
+
+**Fix.** Everything that asks TestPyPI for what a release just published
+asks the installer's own question, "can this be installed now?", in
+one place: `scripts/index-knows --installable <requirement>...` asks
+`uv pip install --dry-run` afresh (no cache, a scratch target, nothing
+installed) with the index form every install of a release uses, and
+exits 0 when it resolves, 1 with the resolver's reason when it does not,
+and 2 when the index could not be asked.
+
+- `just release-take` waits until `cs-image-system[all]==<version>`
+  (the umbrella with every extra, which pins every package the release
+  published and every family it pins) answers yes twice in a row, thirty
+  seconds apart, an hour at most. While it waits it says each new reason
+  the installer gives (the package not yet served); at the bound it
+  refuses with the last reason, the release staying done, and names the
+  command that finishes the take.
+- CI's isolated runs count a listed SDK library as published only when
+  it installs on its own; a listed version that does not install yet,
+  when it is this checkout's own version (the one a release just
+  published), is taken from this checkout's build, and its line says
+  `listed but not yet installable` with the installer's reason. The run
+  so no longer takes a version the installer says it cannot install.
+  It asks once, and a yes from one of TestPyPI's caches ahead of the
+  one its install then asks would leave a short window, so an install
+  that cannot find a version it was told installs (no version of it,
+  or its file a 404) treats it the same way: this checkout's build when
+  it is that version, its line saying `listed but not yet installable:
+  the install could not find it`; any other version is refused by name.
+  CI on a release's own pushes so needs no rerun for the race.
+- After a final release, the publish workflow's `starters` job runs
+  `just wait-installable <version>`, the release-take's own wait (the
+  same umbrella, twice in a row, an hour at most), before `just
+  publish-starters` pushes; past the bound it fails naming the
+  installer's last reason and pushes nothing. The template repositories'
+  CI, whose "Install the released system" installs the release once the
+  moment that push lands, so starts after TestPyPI has served the whole
+  release twice. That step has no retry of its own: a runner that asks
+  a cache still behind the one the job asked can, seldom, still fail
+  there, naming the package, and a rerun of the failed job is the
+  answer, as it is for an outage.
+- `just release-watch` says the tag's Publish run's packages are there
+  only when the same umbrella installs; listed but not yet installable
+  is a verdict of its own, with the installer's reason.
+- The skeleton's `take` tries its install again every thirty seconds
+  for up to ten minutes (`TAKE_INSTALL_INTERVAL` and
+  `TAKE_INSTALL_MINUTES` change both; an install changes nothing until
+  it succeeds), and when it gives up shows the installer's last lines,
+  its reason. A tree runs the recipe of the release it is on, so it has
+  the retry from the take after the one that brings it; until then the
+  release-take's own wait is what keeps the reference's take from
+  racing.
+
+Nothing waits on, or retries, a push, a tag, a commit or an upload: only
+an install, which changes nothing until it succeeds.
+
+**Date.** 2026-12-02 (the race, on 0.1.15.dev1's walk, and the fix,
+specification 015).
+
+**Where it was told.** [specs/015-testpypi-race/spec.md](../specs/015-testpypi-race/spec.md),
+"Why", and its [research](../specs/015-testpypi-race/research.md), R1;
+told first here.
+
 ### Debian 11's security pool emptied and the release refused at test-mods
 
 **Symptom.** The release of 0.1.15.dev1, run with `--full`, refused at

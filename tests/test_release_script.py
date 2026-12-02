@@ -15,7 +15,7 @@ bump, the lock, the commit, the tag, the pushes, develop's fast-forward,
 the resync) and its closing line, from develop, main and a maintenance
 branch; the return to the starting branch on a refusal before the bump; a
 failed push named with what is left; ``release-take``'s release, its wait
-for TestPyPI to list the version, then the take in the live configuration,
+until the whole release installs from TestPyPI, then the take in the live configuration,
 and what it says when any of them stops; the release's row in
 docs/CHANGES.md; the fetch probe, which refuses before anything changes
 when origin holds commits a branch the ending pushes lacks, and the line
@@ -40,6 +40,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -1364,12 +1365,12 @@ def test_no_tag_origin_lacks_says_none_and_an_unasked_origin_is_no_refusal(tmp_p
 TAKE_TREE = ("just --summary", R.Done(0, "init build test take record\n"))
 
 
-def _take_world(tmp_path: Path, *answers):
+def _take_world(tmp_path: Path, *answers, slept: list[float] | None = None):
     root = _system_repo(tmp_path, branch="develop", develop_ahead=True)
     sibling = _sibling_repo(tmp_path)
     shell = FakeShell([*answers, TAKE_TREE, *_answers(root)])
     said: list[str] = []
-    return root, sibling, shell, said, _family(root, shell, sibling, said=said)
+    return root, sibling, shell, said, _family(root, shell, sibling, said=said, slept=slept)
 
 
 @pytest.mark.parametrize("words", [(), ("main",)])
@@ -1393,38 +1394,111 @@ def test_release_take_releases_then_takes_the_version_it_read_back_in_the_live_c
     assert _git(root, "tag", "-l") == "v0.1.1.dev1"
 
 
-def _listed_after(misses: int) -> Callable[[list[str]], object]:
-    """scripts/index-knows: TestPyPI lists the version from the (misses + 1)th ask on."""
+NOT_YET_TOFU = R.Done(1, "index-knows: not installable: Because there is no version of "
+                         "cs-image-system-tofu-roots==0.2.4 and you require it, we can conclude that your "
+                         "requirements are unsatisfiable.\n")
+NOT_YET_KIT = R.Done(1, "index-knows: not installable: Because there is no version of cs-image-system-kit==0.2.5 "
+                        "and you require it, we can conclude that your requirements are unsatisfiable.\n")
+UNANSWERED = R.Done(2, "", "index-knows: cannot reach the index: error sending request for url "
+                           "(https://test.pypi.org/simple/cs-image-system/)\n")
+UV_REFUSED = R.Done(2, "", "index-knows: uv could not ask (exit 2): error: unexpected argument '--refresh' found\n")
+YES = R.Done(0)
+
+
+def _installable(*answers: object, cycle: bool = False) -> Callable[[list[str]], object]:
+    """scripts/index-knows --installable: the answers in turn, then the last one from then on (``cycle``:
+    the answers in turn again)."""
     asked: list[int] = []
 
     def knows(cmd: list[str]):
         asked.append(1)
-        return R.Done(0 if len(asked) > misses else 1)
+        return answers[(len(asked) - 1) % len(answers) if cycle else min(len(asked), len(answers)) - 1]
     return knows
 
 
-def test_release_take_waits_for_testpypi_to_list_the_version_before_it_takes(tmp_path: Path):
-    """The tag's push publishes, in CI; the take installs from TestPyPI, so it waits, through
-    scripts/index-knows, until TestPyPI lists the umbrella (uploaded last), asking once an interval."""
-    root, sibling, shell, said, fam = _take_world(tmp_path, ("index-knows", _listed_after(2)))
+def _asks(shell) -> list[int]:
+    return [i for i, c in enumerate(shell.calls) if "index-knows" in " ".join(c)]
+
+
+def test_release_take_takes_only_after_two_installable_answers_in_a_row(tmp_path: Path):
+    """The tag's push publishes, in CI; the take installs the umbrella with its extras from TestPyPI, so the
+    wait asks scripts/index-knows --installable of the whole release (`cs-image-system[all]`) until it
+    resolves twice in a row, one interval apart, and only then takes."""
     slept: list[float] = []
-    fam.sleep = slept.append
+    root, sibling, shell, said, fam = _take_world(
+        tmp_path, ("index-knows", _installable(NOT_YET_TOFU, YES, NOT_YET_TOFU, YES, YES)), slept=slept)
     assert fam.release_take("patch") == 0
-    asks = [i for i, c in enumerate(shell.calls) if "index-knows" in " ".join(c)]
-    assert len(asks) == 3 and len(slept) == 2 and all(s == fam.index_interval for s in slept)
-    assert shell.calls[asks[0]][-3:] == [R.INDEX_URL, "cs-image-system", "0.1.1.dev1"]
-    assert R.INDEX_URL == "https://test.pypi.org/simple/"
-    assert shell.first("git push origin main") < asks[0] and asks[-1] < shell.calls.index(["just", "take", "0.1.1.dev1"])
+    asks = _asks(shell)
+    assert len(asks) == 5 and slept == [fam.index_interval] * 4
+    for at in asks:
+        cmd = shell.calls[at]
+        assert cmd[cmd.index("--installable") + 1:] == ["cs-image-system[all]==0.1.1.dev1"]
+    take = shell.calls.index(["just", "take", "0.1.1.dev1"])
+    assert shell.first("git push origin main") < asks[0] and asks[-1] < take and shell.count("just take") == 1
 
 
-def test_release_take_that_testpypi_never_lists_runs_no_take_and_says_how_to_finish(tmp_path: Path):
-    root, sibling, shell, said, fam = _take_world(tmp_path, ("index-knows", R.Done(1)))
+def test_release_take_says_each_new_reason_it_waits_on_and_no_other(tmp_path: Path):
+    """A line naming the package the installer's reason names, each time that reason changes (FR-003)."""
+    root, sibling, shell, said, fam = _take_world(
+        tmp_path, ("index-knows", _installable(NOT_YET_TOFU, NOT_YET_TOFU, NOT_YET_KIT, NOT_YET_KIT, YES, YES)))
+    assert fam.release_take("patch") == 0
+    tofu = [i for i, s in enumerate(said) if "cs-image-system-tofu-roots==0.2.4" in s]
+    kit = [i for i, s in enumerate(said) if "cs-image-system-kit==0.2.5" in s]
+    assert len(tofu) == 1 and len(kit) == 1 and tofu[0] < kit[0]
+    assert all(s.startswith("release-take: ") for s in (said[tofu[0]], said[kit[0]]))
+    assert len(_asks(shell)) == 6 and shell.count("just take") == 1
+
+
+@pytest.mark.parametrize("answers", [(NOT_YET_KIT,), (YES, NOT_YET_KIT)], ids=["never", "yes-no-in-turn"])
+def test_release_take_that_never_installs_twice_runs_no_take_and_says_why_and_how_to_finish(
+        tmp_path: Path, answers: tuple[object, ...]):
+    """At the bound, with the last answer no: refused (exit 1) with the installer's reason, the release
+    done, and the one command that finishes the take; no take ran. Yes and no in turn never takes."""
+    slept: list[float] = []
+    root, sibling, shell, said, fam = _take_world(tmp_path, ("index-knows", _installable(*answers, cycle=True)),
+                                                  slept=slept)
     with pytest.raises(R.Refused) as e:
         fam.release_take("patch", "main")
-    assert e.value.code == 1 and e.value.message == "release-take: " + R.NOT_LISTED.format(
+    assert e.value.code == 1 and e.value.message == "release-take: " + R.NOT_INSTALLABLE.format(
         version="0.1.1.dev1", minutes=fam.index_wait_minutes, root=sibling,
-        command="UV_REFRESH=1 just take 0.1.1.dev1 main")
+        command="UV_REFRESH=1 just take 0.1.1.dev1 main", reason=NOT_YET_KIT.out.strip())
+    assert "cs-image-system-kit==0.2.5" in e.value.message
+    assert sum(slept) >= fam.index_wait_minutes * 60 and len(_asks(shell)) == len(slept) + 1
     assert shell.count("just take") == 0 and _git(_remote(root), "tag", "-l") == "v0.1.1.dev1"   # released and pushed
+
+
+@pytest.mark.parametrize("unanswered", [UNANSWERED, UV_REFUSED], ids=["index-unreachable", "uv-refused"])
+def test_release_take_counts_an_unanswered_testpypi_as_not_yet_and_says_so_at_the_bound(tmp_path: Path,
+                                                                                         unanswered: Any):
+    """index-knows exit 2 (the question could not be asked: TestPyPI unreachable, or uv refused it): not yet,
+    within the same bound; the refusal carries index-knows' own error rather than naming a package (the Edge
+    Case)."""
+    slept: list[float] = []
+    root, sibling, shell, said, fam = _take_world(tmp_path, ("index-knows", unanswered), slept=slept)
+    with pytest.raises(R.Refused) as e:
+        fam.release_take("patch")
+    assert e.value.code == 1 and e.value.message == "release-take: " + R.NOT_ANSWERED.format(
+        version="0.1.1.dev1", minutes=fam.index_wait_minutes, root=sibling,
+        command="UV_REFRESH=1 just take 0.1.1.dev1", reason=unanswered.err.strip())
+    assert unanswered.err.strip() in e.value.message
+    assert len(_asks(shell)) > 2 and sum(slept) >= fam.index_wait_minutes * 60
+    assert shell.count("just take") == 0 and _git(_remote(root), "tag", "-l") == "v0.1.1.dev1"
+
+
+def test_release_take_refusing_at_the_bound_keeps_the_resolvers_last_reason_over_a_late_unanswered_ask(
+        tmp_path: Path):
+    """The installer named a package; only the asks at the end go unanswered (exit 2). At the bound the refusal
+    still names that package and the resolver's reason (FR-003), not "did not answer"."""
+    slept: list[float] = []
+    root, sibling, shell, said, fam = _take_world(
+        tmp_path, ("index-knows", _installable(NOT_YET_KIT, NOT_YET_KIT, UNANSWERED)), slept=slept)
+    with pytest.raises(R.Refused) as e:
+        fam.release_take("patch")
+    assert e.value.code == 1 and e.value.message == "release-take: " + R.NOT_INSTALLABLE.format(
+        version="0.1.1.dev1", minutes=fam.index_wait_minutes, root=sibling,
+        command="UV_REFRESH=1 just take 0.1.1.dev1", reason=NOT_YET_KIT.out.strip())
+    assert "cs-image-system-kit==0.2.5" in e.value.message and len(_asks(shell)) > 3
+    assert shell.count("just take") == 0
 
 
 def test_a_release_that_refuses_or_fails_runs_no_take(tmp_path: Path):
@@ -1454,7 +1528,7 @@ def test_the_dry_release_take_is_the_dry_release_then_the_take_it_would_run(tmp_
     assert fam.release_take("patch", "yes", "main") == 0
     assert _dry_plan(said) in said and said[-1] == "release-take: " + R.WOULD.format(
         command=f"cd {sibling} && UV_REFRESH=1 just take 0.1.1.dev1 main")
-    assert "index-knows" in said[-2] and R.INDEX_URL in said[-2]                    # the wait for TestPyPI, first
+    assert "index-knows --installable cs-image-system[all]==0.1.1.dev1" in said[-2]  # the wait for TestPyPI, first
     assert shell.count("just take") == 0 and shell.count("bump-my-version bump") == 0 and _moves(shell) == []
     assert shell.count("index-knows") == 0
     assert _refs(root) == refs and _files(root) == files

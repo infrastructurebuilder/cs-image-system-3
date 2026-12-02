@@ -18,9 +18,9 @@ name: Publish
 # upload cut off leaves only complete projects. A file the index already holds is
 # skipped (`uv publish --index` checks the index it publishes to; `--check-url`
 # cannot be combined with `--index`), so a rerun after a partial failure uploads
-# what is missing and nothing twice. Then, for a final version alone, the template
-# repositories take the release (`just publish-starters`, on its own token; a `.dev`
-# tag pushes none). The release itself ran the
+# what is missing and nothing twice. Then, for a final version alone, once the release
+# installs from TestPyPI twice in a row, the template repositories take it (`just
+# publish-starters`, on its own token; a `.dev` tag pushes none). The release itself ran the
 # acceptance tests and the quickstart page before it tagged; the upload waits on
 # the page run again here against the tag's own files, on a clean machine (the
 # `quickstart` job); ci.yml runs on the same commit beside this.
@@ -173,7 +173,8 @@ jobs:
           done
 
   starters:
-    # the template repositories take a FINAL release, once every project is on the index;
+    # the template repositories take a FINAL release, once every project is on the index and the
+    # release installs from it (the wait below);
     # a development release (`.dev`) leaves them where they are (specification 013, trimmed)
     needs: [build, testpypi]
     if: github.repository == 'infrastructurebuilder/cs-image-system-3' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '.dev')
@@ -205,6 +206,16 @@ jobs:
 
       - name: Install dependencies
         run: just init
+
+      - name: Wait until the release installs from TestPyPI
+        # An upload is listed before every cache node can serve it, and each template repository's CI
+        # installs the release the moment its push lands ("Install the released system"); so the
+        # templates wait until `cs-image-system[all]==<version>` (every package the release published
+        # or pins) installs twice in a row: release-take's own wait (scripts/release.py
+        # wait-installable: every 30 seconds, an hour at most; an ask that could not be put is a no).
+        # Past the bound the job fails naming the installer's last reason, and no template is pushed
+        # (specification 015, FR-001).
+        run: just wait-installable "${GITHUB_REF_NAME#v}"
 
       - name: Publish the template repositories
         env:

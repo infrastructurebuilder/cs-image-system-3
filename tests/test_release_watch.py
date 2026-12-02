@@ -8,7 +8,8 @@ Against a fake shell that answers every command the watch runs -- git, ``gh`` an
 scripts -- and a fake clock that ``sleep`` moves: the runs are found by commit (the tag's in this
 repository, the take's in the configuration), each waited on until it completes, and one line said
 for each; a green Publish run of the tag is read further: for every release, final or development,
-TestPyPI must list the version (PyPI is never asked until 1.0), and for a final one every template
+TestPyPI must be able to install the release, ``cs-image-system[all]==<version>`` (listed alone is
+its own verdict, with the installer's reason; PyPI is never asked until 1.0), and for a final one every template
 repository must hold its tag, else it is not good, nor is a run that failed or never started; the configuration's ``main`` run is read for the guard and the bake plan;
 the exit is 0 only when every verdict is good. A look ``gh`` does not answer while waiting is no news
 and the next interval looks again; ``gh`` absent or holding no token before the first look refuses at
@@ -101,8 +102,12 @@ class FakeShell:
         return sum(needle in " ".join(c) for c in self.calls)
 
 
+KIT_NOT_YET = ("not installable: Because there is no version of cs-image-system-kit==0.2.5 and you require it, "
+               "we can conclude that your requirements are unsatisfiable.")
+
+
 def _answers(system: list[dict] | None = None, config: list[dict] | None = None, *, index_rc: int = 0,
-             main_pushed: bool = True, log: str = PERFORM_LOG, templates: str = "sha\trefs/tags/v0.1.9\n",
+             listed_rc: int = 0, main_pushed: bool = True, log: str = PERFORM_LOG, templates: str = "sha\trefs/tags/v0.1.9\n",
              develop_behind: str = "3\n"):
     taken = f"{RECORD_SHA} cs-image-system dry-run generation x: identity\n{TAKE_SHA} Take {VERSION}\nd first\n"
     return [
@@ -114,7 +119,9 @@ def _answers(system: list[dict] | None = None, config: list[dict] | None = None,
         ("run view 22 --json jobs", W.Done(0, json.dumps({"jobs": [{"name": "verify", "databaseId": 98},
                                                                    {"name": "perform", "databaseId": 99}]}))),
         ("run view 22 --job 99 --log", W.Done(0, log)),
-        ("index-knows", W.Done(index_rc, "index-knows: said\n")),
+        ("index-knows --installable", W.Done(index_rc, "index-knows: " + (
+            "said" if index_rc == 0 else KIT_NOT_YET if index_rc == 1 else "cannot reach the index") + "\n")),
+        ("index-knows", W.Done(listed_rc, "index-knows: said\n")),
         ("starter-tree --list", W.Done(0, STARTERS)),
         ("ls-remote --tags", W.Done(0, templates)),
         ("rev-list --count develop..origin/main", W.Done(0, develop_behind)),
@@ -161,7 +168,7 @@ def test_every_run_green_and_everything_published_is_exit_0_with_one_line_each()
     # the tag's Publish run is read further: TestPyPI for a final version too, and the templates
     assert verdicts["system tag v0.1.9 (Publish)"].split("; ") == [
         W.PASSED.format(url=url.format(15)),
-        W.INDEX_HOLDS.format(index="testpypi", project="cs-image-system", version=VERSION),
+        W.INDEX_INSTALLABLE.format(index="testpypi", wanted=f"cs-image-system[all]=={VERSION}"),
         W.TEMPLATES_HOLD.format(version=VERSION, count=2)]
     # the configuration's main: the guard's verdict and what the performing step baked (not the record's plan)
     assert verdicts["configuration main (CI)"].split("; ") == [
@@ -171,7 +178,8 @@ def test_every_run_green_and_everything_published_is_exit_0_with_one_line_each()
     assert said[-1] == f"release-watch: {W.ALL_GOOD}"
     # found by commit: the tag's here, the record the take pushed there; the index is TestPyPI for every version
     assert shell.count(f"run list --commit {SYSTEM_SHA}") == 1 and shell.count(f"run list --commit {RECORD_SHA}") == 1
-    assert shell.count("https://test.pypi.org/simple/ cs-image-system 0.1.9") == 1 and shell.count("ls-remote") == 2
+    assert shell.count("index-knows --installable cs-image-system[all]==0.1.9") == 1 and shell.count("ls-remote") == 2
+    assert shell.count("https://test.pypi.org/simple/ cs-image-system 0.1.9") == 0     # installable: no listed ask
     assert shell.count("https://pypi.org/") == 0                                 # PyPI is never asked until 1.0
 
 
@@ -280,13 +288,27 @@ def test_a_run_that_completes_while_waited_on_is_read_again():
     assert clock.slept == [60, 60]
 
 
-def test_a_green_publish_run_whose_index_lacks_the_version_is_not_good():
+@pytest.mark.parametrize(("index_rc", "listed_rc", "verdict", "listed_asks"), [
+    (1, 1, "INDEX_LACKS", 1),                     # not installable, not even listed
+    (1, 0, "LISTED_NOT_INSTALLABLE", 1),          # listed, but the installer cannot fetch it yet (FR-010)
+    (1, 2, "NOT_INSTALLABLE", 1),                 # not installable, and whether it is listed could not be read
+    (2, 0, "INDEX_UNASKED", 0),                   # TestPyPI could not be asked: no second ask
+])
+def test_a_green_publish_run_whose_release_is_not_installable_is_not_good(index_rc: int, listed_rc: int,
+                                                                          verdict: str, listed_asks: int):
+    """What the release published "is there" only when cs-image-system[all]==<version> installs; listed but
+    not installable is its own verdict, naming the installer's reason (specification 015, FR-010)."""
     said: list[str] = []
-    assert _watch(FakeShell(_answers(index_rc=1)), said).watch() == 1
+    shell = FakeShell(_answers(index_rc=index_rc, listed_rc=listed_rc))
+    assert _watch(shell, said).watch() == 1 and said[-1] != f"release-watch: {W.ALL_GOOD}"
     tag = _verdicts(said)["system tag v0.1.9 (Publish)"].split("; ")
-    assert tag[0].startswith("passed") and tag[1] == W.INDEX_LACKS.format(index="testpypi", project="cs-image-system",
-                                                                          version=VERSION)
-    assert "index-knows: said" in said
+    reason = "index-knows: " + KIT_NOT_YET
+    assert tag[0].startswith("passed") and tag[1] == getattr(W, verdict).format(
+        index="testpypi", project="cs-image-system", version=VERSION, wanted=f"cs-image-system[all]=={VERSION}",
+        reason=reason)
+    assert ("cs-image-system-kit==0.2.5" in tag[1]) == (verdict in ("LISTED_NOT_INSTALLABLE", "NOT_INSTALLABLE"))
+    assert shell.count("index-knows --installable cs-image-system[all]==0.1.9") == 1
+    assert shell.count("https://test.pypi.org/simple/ cs-image-system 0.1.9") == listed_asks
 
 
 def test_a_template_repository_without_the_tag_is_not_good():
@@ -327,7 +349,7 @@ def test_a_development_version_reads_testpypi_and_leaves_the_templates_alone():
     said: list[str] = []
     w = W.Watch(dev, SYSTEM, CONFIG, run=shell, gh="/bin/gh", sleep=Clock().sleep, say=said.append)
     assert w.watch() == 0
-    assert shell.count(f"https://test.pypi.org/simple/ cs-image-system {dev}") == 1
+    assert shell.count(f"index-knows --installable cs-image-system[all]=={dev}") == 1
     assert shell.count("ls-remote") == 0 and shell.count("starter-tree") == 0      # the templates take a final release alone
     assert _verdicts(said)["configuration develop (CI)"].startswith("passed")      # the Take commit itself was pushed
 
