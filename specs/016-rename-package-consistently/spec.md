@@ -6,9 +6,9 @@
 
 **Created**: 2026-12-03
 
-**Status**: Drafted, 2026-12-03 (widened the same day to the AWS family's two packages)
+**Status**: Drafted, 2026-12-03 (widened the same day to the AWS family's two packages, and to the contract package's two stale statements)
 
-**Input**: User description: "specify 016 to rename tf-gcp and gcs-state to gcloud-terraform and gcloud-state" (the operator, 2026-12-03, after asking how much effort a rename would be and hearing two sizes: the packages alone, or also the type words that configurations write and records keep); then "Also in 016, I would like to rename tf-ebs-instance-plugin and tf-s3-state-plugin to aws-terraform-ebs-instance and aws-s3-state" (the operator, the same day). The S3 state package's new name became `aws-state` ("instead of aws-s3-state just call it aws-state", the operator, the same day). Then `aws-terraform-ebs-instance` became `aws-tofu-ebs-instance` ("This will serve as separation for how opentofu and terraform are diverging", the operator, the same day): the package emits OpenTofu roots, and OpenTofu and Terraform are diverging. And `gcloud-terraform` became `gcloud-tofu` ("gcloud-terraform should be gcloud-tofu", the operator, the same day), for the same reason: it emits OpenTofu roots too (`tofu-gce`).
+**Input**: User description: "specify 016 to rename tf-gcp and gcs-state to gcloud-terraform and gcloud-state" (the operator, 2026-12-03, after asking how much effort a rename would be and hearing two sizes: the packages alone, or also the type words that configurations write and records keep); then "Also in 016, I would like to rename tf-ebs-instance-plugin and tf-s3-state-plugin to aws-terraform-ebs-instance and aws-s3-state" (the operator, the same day). The S3 state package's new name became `aws-state` ("instead of aws-s3-state just call it aws-state", the operator, the same day). Then `aws-terraform-ebs-instance` became `aws-tofu-ebs-instance` ("This will serve as separation for how opentofu and terraform are diverging", the operator, the same day): the package emits OpenTofu roots, and OpenTofu and Terraform are diverging. And `gcloud-terraform` became `gcloud-tofu` ("gcloud-terraform should be gcloud-tofu", the operator, the same day), for the same reason: it emits OpenTofu roots too (`tofu-gce`). Then "Add the contract wording to 016" (the operator, the same day): the two statements of the contract package that the convergence of 2026-12-03 found stale and left alone, because any change to that package needs a version of its own.
 
 **Users served**: a plugin author and an adopting team (who read a
 provider's packages by their names and should see at once whose they
@@ -55,6 +55,21 @@ state words) are not renamed here: configurations write them in `type:`,
 and the system records them as data (`plugin: tf-gcp-pd` in
 `meta-state/storage.yaml`), so renaming them would migrate live records
 and move every golden, a larger change of its own.
+
+This feature also carries a small correction to the contract package
+(`cs-image-system-contract`), left over from the convergence of the
+earlier specifications on 2026-12-03 and kept out of it because any
+change to that package needs a version of its own:
+
+- Its README gives two refusals in their old form,
+  `Plugin <name> is refused: ...`, for `PluginConformanceError` and
+  `PluginNamespaceError`. Since specification 004's convergence the
+  message is the cause alone, and the logged line is
+  `Plugin <name> (<distribution>) is skipped: refused: <cause>`.
+- `SessionInfo.renew`'s description says the command is printed "when
+  it has lapsed". Since specification 003's convergence `just
+  preflight` prints it also when the session is absent or too short for
+  the expected run.
 
 The published names cost the most outside the code: each is a project
 on TestPyPI (and on PyPI at 1.0) with its own trusted publisher, and the
@@ -188,6 +203,15 @@ say where the old names went.
   names, and the system's first release carrying the new names, MUST say
   which packages were renamed and from what.
 
+- **FR-009**: The contract package's README MUST give the conformance
+  and namespace refusals in the form the loader logs them (the cause
+  alone, in `Plugin <name> (<distribution>) is skipped: refused:
+  <cause>`), and `SessionInfo.renew`'s description MUST say every case
+  in which the command is printed (the session absent, lapsed, or too
+  short for the expected run). The contract package takes a version of
+  its own for it (the next patch, 0.5.5), and nothing else of the
+  contract changes.
+
 ### Key Entities
 
 - **A provider's package**: a distribution on TestPyPI (and PyPI at
@@ -212,6 +236,11 @@ say where the old names went.
 - **SC-004**: No current document in the three repositories names an
   old package or namespace outside a dated note.
 
+- **SC-005**: The contract package's README and `SessionInfo`'s
+  description name no refusal form and no case of printing the renew
+  command that the system does not produce, and the contract's version
+  moves by one patch for it.
+
 ## Assumptions
 
 - No one but the operator uses these packages today (the operator,
@@ -224,7 +253,10 @@ say where the old names went.
 - The Google Cloud family's three packages keep releasing together under
   one number; the AWS family's two release with this repository's
   workspace version, as today.
-- The other packages and families are unaffected.
+- The other packages and families are unaffected, apart from the
+  contract package's two statements (FR-009), whose new patch every
+  range in use (`>=0.5,<0.6`, and the Okta plugin's `>=0.5,<0.7`)
+  already admits.
 
 ## Depends on, and waits on it
 
