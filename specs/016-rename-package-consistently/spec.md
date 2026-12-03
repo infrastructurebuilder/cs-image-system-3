@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Drafted, 2026-12-03 (widened the same day to the AWS family's two packages, and to the contract package's two stale statements)
+**Status**: Drafted, 2026-12-03 (widened the same day to the AWS family's two packages, and to the contract package's two stale statements); clarified the same day (four questions)
 
 **Input**: User description: "specify 016 to rename tf-gcp and gcs-state to gcloud-terraform and gcloud-state" (the operator, 2026-12-03, after asking how much effort a rename would be and hearing two sizes: the packages alone, or also the type words that configurations write and records keep); then "Also in 016, I would like to rename tf-ebs-instance-plugin and tf-s3-state-plugin to aws-terraform-ebs-instance and aws-s3-state" (the operator, the same day). The S3 state package's new name became `aws-state` ("instead of aws-s3-state just call it aws-state", the operator, the same day). Then `aws-terraform-ebs-instance` became `aws-tofu-ebs-instance` ("This will serve as separation for how opentofu and terraform are diverging", the operator, the same day): the package emits OpenTofu roots, and OpenTofu and Terraform are diverging. And `gcloud-terraform` became `gcloud-tofu` ("gcloud-terraform should be gcloud-tofu", the operator, the same day), for the same reason: it emits OpenTofu roots too (`tofu-gce`). Then "Add the contract wording to 016" (the operator, the same day): the two statements of the contract package that the convergence of 2026-12-03 found stale and left alone, because any change to that package needs a version of its own.
 
@@ -74,6 +74,15 @@ change to that package needs a version of its own:
 The published names cost the most outside the code: each is a project
 on TestPyPI (and on PyPI at 1.0) with its own trusted publisher, and the
 old projects stay on both indexes at their last versions.
+
+## Clarifications
+
+### Session 2026-12-03
+
+- Q: Should the Google Cloud family's repository also be renamed, from `cs-image-system-google-cloud` to a name matching its new packages? → A: No. The repository keeps its name; 016 renames packages and namespaces only.
+- Q: When a configuration writes an old prefix, such as `tf-gcp/tofu-gce`, how does the system know which new word to suggest? → A: By a general rule, with no list of old names anywhere: a qualified word whose prefix no installed plugin has, but whose bare word an installed plugin registers, is refused naming the qualified forms the installed plugins offer for it (`gcloud-tofu/tofu-gce`). The contract gains no field.
+- Q: Should each of the four old package names get one last release on TestPyPI saying where the package moved? → A: No. The old projects keep their final versions untouched; the release notes and the documents' dated notes say where they moved.
+- Q: If an old package is still installed next to its renamed one, so both offer the same bare words, what should happen? → A: Today's ambiguity refusal stands (using the word is refused, naming both qualified forms), and `just preflight` also warns, before any run, when two installed plugins register the same bare words, naming both distributions; the release notes say to reinstall or uninstall the old names.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -161,9 +170,16 @@ say where the old names went.
 - **A tree that writes no qualified word** (the reference configuration,
   every starter today): unaffected beyond the extras it installs.
 - **An environment holding an old package beside its new one** (an
-  upgrade in place): the two must not both register the same bare words;
-  the install of the new release removes or supersedes the old ones, or
-  the load refuses the clash by name, never silently.
+  upgrade in place), clarified 2026-12-03: using a bare word both
+  register is refused, naming both qualified forms (today's ambiguity
+  refusal), and `just preflight` warns before any run (FR-010); the
+  release notes say to reinstall or to uninstall the old names. Nothing
+  removes a package by itself.
+- **A mistyped prefix** (`gcloud-tof/tofu-gce`): refused by the same
+  rule as an old one, naming the qualified forms that exist for the bare
+  word. A qualified word whose bare word no installed plugin registers
+  keeps today's refusal (the type is unknown, the installed plugins'
+  words listed).
 - **The type words that still begin `tf-gcp-`** (`tf-gcp-pd`,
   `tf-gcp-gcs`, `tf-gcp-filestore`) and the AWS family's type words:
   unchanged, by this feature's scope.
@@ -182,7 +198,10 @@ say where the old names went.
 
 - **FR-001**: The four packages MUST be published under their new names
   (the table above), with their import packages renamed to match, and
-  MUST NOT be published under the old names again.
+  MUST NOT be published under the old names again: no last "moved"
+  release either (clarified 2026-12-03); the old projects keep their
+  final versions untouched, and US3's release notes and dated notes say
+  where they went.
 - **FR-002**: The system's `aws`, `gcloud` and `all` extras, and every
   pin and check of this repository that names the renamed packages, MUST
   name the new ones.
@@ -193,7 +212,13 @@ say where the old names went.
   qualified word under them MUST work as its bare word does.
 - **FR-005**: A qualified word under an old namespace (`tf-gcp/`,
   `gcs-state/`, `tf-ebs-instance/`, `tf-s3-state/`) MUST be refused at
-  validation, naming the word to write under the new namespace.
+  validation, naming the word to write under the new namespace. The
+  rule is general (clarified 2026-12-03): a qualified word whose
+  namespace no installed plugin has, but whose bare word an installed
+  plugin registers under that classification, is refused naming the
+  qualified forms the installed plugins offer for that bare word. No
+  list of former namespaces is kept anywhere, and the contract gains no
+  field for it.
 - **FR-006**: The bare type words MUST NOT change.
 - **FR-007**: The documents of this repository, the Google Cloud
   family's, the Okta plugin's and the starters MUST name the new packages
@@ -201,7 +226,9 @@ say where the old names went.
   rename (Constitution X).
 - **FR-008**: The Google Cloud family's first release under the new
   names, and the system's first release carrying the new names, MUST say
-  which packages were renamed and from what.
+  which packages were renamed and from what, and that an environment
+  upgraded in place should be reinstalled or have the old names
+  uninstalled.
 
 - **FR-009**: The contract package's README MUST give the conformance
   and namespace refusals in the form the loader logs them (the cause
@@ -211,6 +238,20 @@ say where the old names went.
   short for the expected run). The contract package takes a version of
   its own for it (the next patch, 0.5.5), and nothing else of the
   contract changes.
+
+- **FR-010**: `just preflight` MUST warn when two installed plugins
+  register the same bare word under one classification for different
+  classes (the case in which using the word bare is refused as
+  ambiguous), naming both distributions and the words they share, as a
+  line of its report; the warning alone does not stop a run (using such
+  a word is refused already). One class registered by several plugins
+  is not ambiguous and is not warned of. The check is general: it keeps
+  no list of old names, and a normal install (the reference
+  configuration's, the fixtures') prints no such warning.
+- **FR-011**: A test MUST show that, with an old package and its renamed
+  one both installed, a configuration using one of their bare words is
+  refused naming both qualified forms, and `just preflight` warns naming
+  both distributions.
 
 ### Key Entities
 
@@ -253,6 +294,9 @@ say where the old names went.
 - The Google Cloud family's three packages keep releasing together under
   one number; the AWS family's two release with this repository's
   workspace version, as today.
+- The Google Cloud family's repository keeps its name,
+  `cs-image-system-google-cloud` (clarified 2026-12-03); its links and
+  trusted publishers' repository do not change.
 - The other packages and families are unaffected, apart from the
   contract package's two statements (FR-009), whose new patch every
   range in use (`>=0.5,<0.6`, and the Okta plugin's `>=0.5,<0.7`)
