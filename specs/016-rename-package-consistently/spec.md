@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Drafted, 2026-12-03 (widened the same day to the AWS family's two packages, and to the contract package's two stale statements); clarified the same day (four questions)
+**Status**: Drafted, 2026-12-03 (widened the same day to the AWS family's two packages, and to the contract package's two stale statements); clarified the same day (four questions); planned the same day ([plan.md](plan.md))
 
 **Input**: User description: "specify 016 to rename tf-gcp and gcs-state to gcloud-terraform and gcloud-state" (the operator, 2026-12-03, after asking how much effort a rename would be and hearing two sizes: the packages alone, or also the type words that configurations write and records keep); then "Also in 016, I would like to rename tf-ebs-instance-plugin and tf-s3-state-plugin to aws-terraform-ebs-instance and aws-s3-state" (the operator, the same day). The S3 state package's new name became `aws-state` ("instead of aws-s3-state just call it aws-state", the operator, the same day). Then `aws-terraform-ebs-instance` became `aws-tofu-ebs-instance` ("This will serve as separation for how opentofu and terraform are diverging", the operator, the same day): the package emits OpenTofu roots, and OpenTofu and Terraform are diverging. And `gcloud-terraform` became `gcloud-tofu` ("gcloud-terraform should be gcloud-tofu", the operator, the same day), for the same reason: it emits OpenTofu roots too (`tofu-gce`). Then "Add the contract wording to 016" (the operator, the same day): the two statements of the contract package that the convergence of 2026-12-03 found stale and left alone, because any change to that package needs a version of its own.
 
