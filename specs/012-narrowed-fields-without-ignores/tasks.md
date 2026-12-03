@@ -83,6 +83,8 @@ Filled in as tasks complete.
 | T040 | `packages/docker-plugin/README.md` and the `Justfile`'s comment on `test-docker-alone` give the ranges as they are, `>=0.2.4,<0.3` on the kit and `>=0.2.3,<0.3` on the two Terraform libraries |
 | T041 | `plan.md`'s scope names two range edits and D2 both bounds; research R7 has a dated note on the Terraform roots library's bound on the kit and why |
 | T042 | `contracts/narrowed-field-form.md`, the third promise: declare the field again; the type argument alone tells only the type checker, and without the field declared again validation uses the general class and refuses the narrowed class's own keys. Phase 7's checkpoint: pyright 0 errors, lint clean, 150 passed over the affected tests and the documentation tests; then `just test` exit 0: lint clean, REUSE compliant, pyright 0 errors, 2,554 passed, 23 skipped; the isolated runs core 380, the kit alone 2, the Terraform libraries 8, 37 and 8, docker 66, 66 and 41, each `0 skipped` |
+| T036 | 2026-12-02: **0.1.15.dev1** (release commit `410aab5b`, tag `v0.1.15.dev1`, the ranges back in `c016c9df`), cut 2026-12-02 with `just release-take patch --full`: the full proof passed (12 legs ran, none excluded; `test-mods` re-ran every modification, 5 tested, 0 skipped, 0 failed); it carried this specification (squash `70796cd8`), the kit at 0.2.5 and the Terraform line at 0.2.4. Publish passed; `just release-watch 0.1.15.dev1`: every run passed, after one job each of the tag's and `main`'s CI was rerun by hand (the TestPyPI race that specification 015 has since cured) |
+| T037 | 2026-12-02: the reference took it as `Take 0.1.15.dev1` (`2ecc4ad`; its modification-test evidence `243f665`), `develop` pushed, `main` not, on the third try of its install (the same race); `just config-drift` with the installed release (`CSIS=$HOME/.local/bin/cs-image-system`) exit 0, "the committed emission is current with the configuration"; it took 0.1.16.dev1 after, its drift check current again |
 
 ---
 
@@ -191,8 +193,8 @@ the proof.
 - [X] T033 Quickstart step 8: `just full-test` with this repository's `.envrc` loaded and `AWS_PROFILE=noaa`, the session read first (`scripts/session-minutes-left`); record `full-test: passed` and every leg's line. An expired session or an unreachable index is environmental and is reported as that
 - [X] T034 Run `/speckit-converge 012`; complete any task it appends, and record what it found
 - [X] T035 Bring the specification's own files up to date: the status line of `specs/012-narrowed-fields-without-ignores/spec.md` and the row for 012 in `specs/README.md`, with the date
-- [ ] T036 **RELEASE** (the operator's): the release that carries it, the next one after the merge (decision D2, taken 2026-11-29). Record the version, the kit's and the Terraform line's versions it carries, and its runs
-- [ ] T037 In the reference configuration (the operator's): take T036's release and run `just config-drift`; record the take and its exit
+- [X] T036 **RELEASE** (the operator's): the release that carries it, the next one after the merge (decision D2, taken 2026-11-29). Record the version, the kit's and the Terraform line's versions it carries, and its runs
+- [X] T037 In the reference configuration (the operator's): take T036's release and run `just config-drift`; record the take and its exit
 
 ---
 

@@ -97,6 +97,8 @@ Filled in as tasks complete.
 | T058 | The contract §4: a runtime whose `type` is the word, or `<namespace>/<word>` with the name part read by `bare_name` (`one/two/beta` is not of type `beta`). Seen beside it, not this specification's: spec 009's contract (`recorded-builder-words.md`) words a state backend's match as `<anything>/kind`, for 009 to settle. |
 | T056 to T058, the proof | A workflow ran them in two streams, each read by an adversarial reviewer; its findings outside the streams' files (the data model, the contract §2, R7) done by hand. `just test` on 2026-11-30, exit 0: lint clean, REUSE compliant, the type check 0 errors, 2,603 passed and 23 skipped, every isolated run `0 skipped` (core 402, the kit alone 2, the roots high and low 8 each, the collectors 37, docker high 66, high outside the workspace 66, low 41), `tests/fixtures` unchanged. The plan's Actual column at the end: source 51,396 (+244), test lines 46,464 (+841), tests 2,626 (+49). |
 | T028 | 2026-11-30: four convergence runs, each by an independent read-only reviewer, appended 27 tasks (T032 to T058), every one done the same day, which meets the definition of done's convergence condition; the operator chose to merge after the fourth. The status line and row 006 say so; the full proof was not run for the merge (the release can carry it with `--full`). |
+| T029 | 2026-12-02: **0.1.15.dev1** (release commit `410aab5b`, tag `v0.1.15.dev1`, the ranges back in `c016c9df`), cut 2026-12-02 with `just release-take patch --full`: the full proof passed (12 legs ran, none excluded; `test-mods` re-ran every modification, 5 tested, 0 skipped, 0 failed); it carried this specification (squash `0d26aee8`) and the kit at 0.2.5. Publish passed; `just release-watch 0.1.15.dev1`: every run passed, after one job each of the tag's and `main`'s CI was rerun by hand (the TestPyPI race that specification 015 has since cured) |
+| T030 | 2026-12-02: the reference took it as `Take 0.1.15.dev1` (`2ecc4ad`; its modification-test evidence `243f665`), `develop` pushed, `main` not, on the third try of its install (the same race); `just config-drift` with the installed release (`CSIS=$HOME/.local/bin/cs-image-system`) exit 0, "the committed emission is current with the configuration"; it took 0.1.16.dev1 after, its drift check current again |
 
 ---
 
@@ -195,8 +197,8 @@ the records and the proof.
 - [X] T026 Walk quickstart steps 1 to 7 and record each result; step 6 confirms no golden moved, step 7 is `just test` to a log
 - [X] T027 Run `/speckit-converge 006`; complete any task it appends, and record what it found
 - [X] T028 Bring the specification's own files up to date: the status line of `specs/006-qualified-runtime-type/spec.md` and the row for 006 in `specs/README.md`, with the date
-- [ ] T029 **RELEASE** (the operator's; decision D2, taken 2026-11-29: the next release of this repository after the merge, on TestPyPI): the release that carries the fix. Record the version, the kit's version it carries, and its runs
-- [ ] T030 In the reference configuration (the operator's): take T029's release and run `just config-drift`; record the take and its exit
+- [X] T029 **RELEASE** (the operator's; decision D2, taken 2026-11-29: the next release of this repository after the merge, on TestPyPI): the release that carries the fix. Record the version, the kit's version it carries, and its runs
+- [X] T030 In the reference configuration (the operator's): take T029's release and run `just config-drift`; record the take and its exit
 - [ ] T031 In the Google Cloud family's repository (the operator's, after T029; FR-008, R11, D2): its `tests/pipeline/test_qualified_words.py` gains a whole dry run with the runtime and instance words written qualified, emitting its bare emission file for file, its docstring no longer saying it proves only the load; its next release says so. Record the commit and the release
 
 ---
