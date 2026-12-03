@@ -53,7 +53,13 @@ Plugins <a> (<distribution>) and <b> (<distribution>) are both skipped: both reg
 Plugins <a> (<distribution>) and <b> (<distribution>) are both skipped: both register field kind '<name>'
 Plugin <name> (<distribution>) is skipped: refused: field kind '<name>' is the system's own
 Plugin <name> (<distribution>) is skipped: refused: it declares enrollment kind '<name>' twice
+Plugin <name> (<distribution>) is skipped: refused: it declares enrollment kind '': a kind's name may not be empty
 ```
+
+2026-12-03: the last form added (T044): a kind of either sort whose
+name is empty is refused, the field kind's line saying `field kind ''`.
+Each refusal's reason is the cause alone (T045): the line names the
+plugin once, before "is skipped".
 
 The line that called a kind "nobody's" after an earlier collision is
 gone: a third claimant is paired with one that differs, as for any key.

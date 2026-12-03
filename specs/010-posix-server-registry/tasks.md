@@ -111,6 +111,9 @@ Filled in as tasks complete.
 | T048 | 2026-11-23: `spec.md`'s status line and `specs/README.md`'s row say in progress: phases 1 to 11 implemented on `feature/010-posix-server-registry`, not merged; T003, T046 and T047 the operator's |
 | (Phase 10, checkpoint) | 2026-11-23, after T041 to T064: `just test`: lint clean, pyright 0 errors, 2,675 passed, 23 skipped; the isolated runs core 377, the Terraform libraries 6, 37 and 6, docker 62, 62 and 38, each `0 skipped`; `just surface-check` clean; `git status --short tests/fixtures` printed nothing. The contract README's correction (T058) is inside 0.5.2, which no index holds yet |
 | T046 | 2026-12-02: **0.1.13.dev1** carried this specification, not the batched release D5 first named (spec 013's TestPyPI releases came after it): release commit `237ef2e5`, tag `v0.1.13.dev1`, cut 2026-11-24 with `just release patch --full`, its `full-test` passing (2,495 passed, 23 skipped), Publish green (45478039781); the tag's own CI run failed (tests of specifications 005 and 008 refusing the release commit's exact family pins, and the isolated runs racing the upload; cured in `d367a1a2`). The reference took it (`Take 0.1.13.dev1`, `6d50aab`; its record `fb46616`), `config-drift` exit 0, as specification 008's T058 records; later releases 0.1.14.dev1 to 0.1.16.dev1 carry it too |
+| T065 | 2026-12-03: quickstart step 2's box (v3) names `tests/test_login_proof_posix.py`, with a dated note (spec 008's T036 removed `tests/test_login_proof.py`); walked: its test-one command collects and passes. `just test` exit 0 on the branch `feature/converge-2026-12-03`: pyright 0 errors 0 warnings; 2,809 passed, none skipped; every isolated run `0 skipped` (core 439) |
+| T066 | 2026-12-03, quickstart step 3 walked fresh: the Okta plugin is absent (`uv pip list` names no Okta package), and `just test` exit 0 on the branch `feature/converge-2026-12-03`: pyright 0 errors 0 warnings; 2,809 passed, none skipped; every isolated run `0 skipped` (core 439); SC-007 evidenced here |
+| T067 | 2026-12-03: the edge case carries a dated note: T064's outcome stands, a machine whose runtime cannot report its provider id is not registered and the run says so at WARNING; `docs/OPERATIONS.md` says the same |
 
 ---
 
@@ -340,3 +343,11 @@ machine; the state query reports registered and booted names.
 - [X] T062 Say what a recording run newly records (the count and the names), not only the ids drawn from a pool, in `run_lifecycles.py` `settle_ids`, per the first-record edge case (partial)
 - [X] T063 Name the retired entry ids in the retirement line of `packages/base/src/cs_image_system/base/launch_params.py` `_retire_registration`, per FR-012 (partial)
 - [X] T064 Decide for a POSIX-owned launch on a runtime that cannot report a machine: register it under an id the runtime gives, or refuse the launch, in `launch_params.py` `register_launched_servers`, per the runtime-without-identity edge case (partial)
+
+---
+
+## Phase 12: Convergence
+
+- [X] T065 Bring `quickstart.md` step 2 to today's tests: its box (v3) names `tests/test_login_proof_posix.py` in place of `tests/test_login_proof.py`, which specification 008's T036 removed, with a dated note saying so; walk the step again and record the result under T045 per Constitution II, X; T045 (contradicts)
+- [X] T066 Record quickstart step 3 (`just test` with the Okta plugin absent, every isolated run `0 skipped`) under T045 from a fresh run, so SC-007 is evidenced in this specification's own records per FR-021, SC-007 (partial)
+- [X] T067 Add a dated note to the edge case "a runtime that cannot report a machine's provider id still registers the machine" (spec.md ~465): T064's outcome stands, such a machine is not registered and the run says so at WARNING; the operations guide says the same per Constitution X (contradicts)

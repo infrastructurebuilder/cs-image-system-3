@@ -301,7 +301,17 @@ Not changed (D3): the starters' own workflows and `_skeleton/`.
 - Source lines (`packages/*/src`, `src`): 51,405 (this feature was to
   change none; 2026-12-01: it changed the system package's test kit,
   `testing/strict.py`, +20 lines: a skip at collection counted, and
-  `tool()`, the helper the tool guards became).
+  `tool()`, the helper the tool guards became; 2026-12-03: T057
+  changed the engine package too, `SessionInfo.line()` in
+  `packages/engine/src/cs_image_system/engine/commands/preflight.py`,
+  +25 −3 lines, so a lapsed, absent or too-short session's line names
+  the command that renews it (US1/AC2, FR-007), and the docstring of the
+  system CLI's `preflight` command in
+  `packages/system/src/cs_image_system/system/cli.py`, +2 −2; its tests
+  are 112 lines, 9 tests: `tests/test_preflight_renew_line.py`, a new
+  file, 92 lines, 8 tests, and `tests/test_release_script.py` +20 lines,
+  1 test, the release's refusal carrying the renewal command (US1/AC2),
+  so the release tooling's tests grew by that one case after T042).
 - Test lines 46,960; tests 2,653 (2,630 passed, 23 skipped).
 - Release tooling: the scripts the release uses 3,335 lines (release.py
   1,117, release-watch 504, isolated-run 451, own-versions-current 265,

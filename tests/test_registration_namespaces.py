@@ -247,7 +247,7 @@ def test_a_plugin_without_a_distribution_and_without_the_field_is_refused_at_loa
     found, unusable = loader.discover()
     assert found == ()
     [refused] = unusable
-    assert refused.cause == loader.REFUSED and "nameless" in refused.detail and "PluginMetadata.namespace" in refused.detail
+    assert refused.cause == loader.REFUSED and "nameless" in str(refused) and "PluginMetadata.namespace" in refused.detail
 
 
 def test_a_plugin_without_a_distribution_loads_when_its_metadata_names_the_namespace(monkeypatch):

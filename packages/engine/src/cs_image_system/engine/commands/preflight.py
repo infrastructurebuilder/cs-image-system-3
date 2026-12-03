@@ -92,15 +92,37 @@ class SessionInfo:
         return self.expires_at is not None or self.renews
 
     def line(self, now: datetime, expected: int) -> str:
+        """The session's one line. A session that wants renewing
+        (:meth:`wants_renewal`) ends with the command its plugin gave to
+        renew it (``renew``), unless the line says it already, so whatever
+        relays the line -- a release's refusal, a take's -- and every
+        refusal that says the session line names the command is true."""
         left = self.minutes_left(now)
+        head = f"session: {self.runtime} ({self.provider}, {self.source}): "
         if left is None:
             if self.present and not self.judged:
-                return f"session: {self.runtime} ({self.provider}, {self.source}): {NOT_JUDGED} -- {self.note}"
-            return f"session: {self.runtime} ({self.provider}, {self.source}): {self.note}"
+                return f"{head}{NOT_JUDGED} -- {self.note}"
+            return self._with_renew(f"{head}{self.note}", now, expected)
         state = ("EXPIRED" if left <= 0 else f"expires in {left:.0f} min"
                  + (f" -- SHORTER than the expected run ({expected} min)" if left < expected else ""))
         assert self.expires_at is not None
-        return f"session: {self.runtime} ({self.provider}, {self.source}): {state} at {self.expires_at.isoformat()}"
+        return self._with_renew(f"{head}{state} at {self.expires_at.isoformat()}", now, expected)
+
+    def wants_renewal(self, now: datetime, expected: int) -> bool:
+        """Whether renewing the session is what its line asks for: it is
+        absent; the expiry its plugin read has passed, renewing or not
+        (the release's minutes refusal counts a self-renewing token that
+        has lapsed: :func:`session_minutes_left`); or it blocks, shorter
+        than the expected run (``state --strict`` refuses it)."""
+        if not self.present:
+            return True
+        advisory = self.advisory_minutes_left(now)
+        return (advisory is not None and advisory <= 0) or self.blocking(now, expected)
+
+    def _with_renew(self, line: str, now: datetime, expected: int) -> str:
+        if not self.renew or self.renew in line or not self.wants_renewal(now, expected):
+            return line
+        return f"{line} -- renew: {self.renew}"
 
     def blocking(self, now: datetime, expected: int) -> bool:
         left = self.minutes_left(now)

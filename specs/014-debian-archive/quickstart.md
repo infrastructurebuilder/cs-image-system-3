@@ -11,7 +11,7 @@ published or applied until step 5.
 | --- | --- | --- |
 | 1 | The hook per version, the record extended, the bake's lines, the stand-in's order | FR-001 to FR-006, FR-008; SC-002, SC-003, SC-005 |
 | 2 | The acceptance tests, the golden unmoved | Principle IV |
-| 3 | The real archive installs on a Debian 11 container | FR-001, FR-005; SC-004 (D2) |
+| 3 | The real archive installs on a Debian 11 container, which stands for a docker bake of a Debian 11 base image (decision D2; no bake is run) | FR-001, FR-005; SC-004 and User Story 2's first scenario, as noted 2026-12-03 |
 | 4 | The reference's modification tests pass on Debian 11 | SC-001, first half |
 | 5 | The release | SC-001 |
 

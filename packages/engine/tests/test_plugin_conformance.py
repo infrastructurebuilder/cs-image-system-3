@@ -49,7 +49,7 @@ def test_a_plugin_that_does_not_conform_is_refused_at_load():
     with pytest.raises(PluginConformanceError) as refused:
         check_conformance("half-plugin", cast(Any, md))
     message = str(refused.value)
-    assert "Plugin half-plugin is refused" in message
+    assert "half-plugin" not in message, "the cause alone: the skip's line names the plugin before it"
     assert "HalfBuilder does not conform to StorageBuilderProtocol" in message
     assert "launch_mount: lacks parameter 'mapping'" in message
     assert "query_state: the protocol declares a method, the class holds str" in message

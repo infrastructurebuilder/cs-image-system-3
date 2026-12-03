@@ -2,11 +2,11 @@
 
 **Feature Directory**: `specs/012-narrowed-fields-without-ignores`
 
-**Feature Branch**: `feature/012-narrowed-fields-without-ignores` (to be created from `develop` when implementation starts)
+**Feature Branch**: `feature/012-narrowed-fields-without-ignores` (to be created from `develop` when implementation starts; *note, added 2026-12-03:* created from `develop` on 2026-11-29 and kept after the squash-merge (`70796cd8`), on origin)
 
 **Created**: 2026-11-22
 
-**Status**: Complete, 2026-12-02 ([tasks.md](tasks.md), 42 of 42 tasks): merged 2026-11-29 (`70796cd8`), converged the same day after its run's five tasks were done; released in 0.1.15.dev1 and taken by the reference with its drift check current. The description's exception stays deferred (patch-only versions)
+**Status**: Complete, 2026-12-02 ([tasks.md](tasks.md), 44 of 44 tasks): merged 2026-11-29 (`70796cd8`), converged the same day after its run's five tasks were done; two converge runs of 2026-12-03 appended T043 and T044, done, and a third that day appended nothing: converged; released in 0.1.15.dev1 and taken by the reference with its drift check current. The description's exception stays deferred (patch-only versions)
 
 **Input**: User description: "Create a spec to deal with the pyright ignores. Take a new look at the code to see if there is a simple solution, but still move it to a spec. Ask questions where relevant." (REMINDERS.md, Before 1.0, \"The nine variable-override ignores\", the operator 2026-11-12 at hygiene bundle XXV item 5: nine pydantic fields carry `# pyright: ignore[reportIncompatibleVariableOverride]` where a subclass narrows a field's type on purpose; keep them, or make the base models generic over the field's type so that no ignore is needed.)
 

@@ -52,6 +52,8 @@ Filled in as tasks complete.
 | T028-T031 | 2026-12-02: the record's rows no longer copied into CONFIGURATION (the table), the default-OS README, OPERATIONS (twice) or INCIDENTS: each describes the rule and links `data/debian-retired.yml`; the contract README's `OsBuilderModelProtocol` row names `package_sources_commands` and keeps no count; OPERATIONS says a failing sources line ends the modification test as a failed preparation; the spec's files at the built design (quickstart step 4 and US1 name the command run from this repository; the plan's summary, tree and budget; the assumptions on Debian 8; T016 and T017 marked superseded). Documentation tests 137 passed; lint clean |
 | T026 | 2026-12-02: after the convergence tasks, `just test` exit 0: pyright 0 errors; 2,743 passed, none skipped (8 min 29 s); every isolated run `0 skipped`. `spec.md`'s status line and 014's row in `specs/README.md` (❌, the run appended tasks; last check 2026-12-02; 31 tasks) brought up to date |
 | T027 | 2026-12-02: 0.1.15.dev1 (`410aab5b`, tag `v0.1.15.dev1`), cut 2026-12-02 with `just release-take patch --full`: the tag's `gate:` line "the full proof: just test, full-test (12 legs ran, none excluded ...)" and "fully proven: full-test"; `test-mods` re-ran every modification, 5 tested, 0 skipped, 0 failed, the Debian 11 one among them; the reference took it (evidence `243f665`, `Take 0.1.15.dev1` `2ecc4ad`), `config-drift` current; `just release-watch 0.1.15.dev1`: every run passed (the tag's CI and Publish, main's CI, develop's CI and CI from scratch, the reference's CI). **By hand, unplanned**: the take's install failed twice and passed on the third try, and the tag's and main's CI each failed one job (the isolated run installing from TestPyPI, 25 s after Publish ended) and passed on a rerun of the failed job: TestPyPI listed the umbrella before every package it pins was visible. SC-001 met: the full proof passed with every modification test run |
+| T032 | 2026-12-03: SC-004 and User Story 2 carry dated notes: under decision D2 the `debian:11` container case stands for the whole docker bake of a Debian 11 base image, and none is run; `quickstart.md`'s table follows |
+| T033 | 2026-12-03: `spec.md`'s Status line says 33 of 33 tasks and three converge runs, every task they appended done, keeping the completion date, matching row 014 of `specs/README.md` |
 
 ---
 
@@ -171,3 +173,13 @@ not refused.
 - [X] T029 Correct `packages/contract/README.md`'s `OsBuilderModelProtocol` row (~69): it names 22 members and not `package_sources_commands`; name the new hook and drop or correct the hand-kept count per Constitution VIII, X, D3 (contradicts)
 - [X] T030 Correct `docs/OPERATIONS.md`'s test-mods preparation paragraph (~3406): a failing package-sources line, as well as a failing ansible preparation, ends the modification test per FR-009, Constitution X (contradicts)
 - [X] T031 Bring the spec's own files to the built design: quickstart step 4 and spec US1's Independent Test name the command actually run (`just test-mods --strict --force` from this repository's root, with its `.envrc`), as does plan's Delivery order 6; plan's Summary and Source Code tree name the settle step (`bake_provisioners.py`) and `builder_base_os.py` unchanged; the Budget's test-lines row (Today 48,162 by T002's method, the control run done by hand) and its source row's "instance step" relabelled; spec's Assumptions and Key Entity note the record holds a version only when its archive verifies with the image's own keys (Debian 8 out); T016 and T017 marked superseded by research R4's amendment per Constitution X (contradicts)
+
+---
+
+## Phase 8: Convergence
+
+- [X] T032 Add a dated note to SC-004 and User Story 2's Independent Test and first scenario: under decision D2 the `debian:11` container case in `tests/containers/test_bake_steps_containers.py` stands for the whole docker bake of a Debian 11 base image (no bake of one is run); correct `quickstart.md`'s step table (~14) to match per SC-004, US2, plan D2 (partial)
+
+## Phase 9: Convergence
+
+- [X] T033 Bring `spec.md`'s Status line up to date: the task count as it stands after this phase, and three converge runs (the first appended its four tasks, the second on 2026-12-03 appended T032, the third on 2026-12-03 appended T033), all done, keeping the completion date, matching `tasks.md` and row 014 of `specs/README.md` per plan: definition of done item 5, Constitution X (partial)

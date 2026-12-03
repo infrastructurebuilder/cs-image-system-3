@@ -543,8 +543,10 @@ validation).
 The package depends on the contract and on the SDK's three libraries
 (the kit, `hashicorp-utils` and `tofu-roots`), each **by a range**
 (`>=0.2.4,<0.3` on the kit and `>=0.2.3,<0.3` on the two terraform
-libraries, the releases that carry the narrowed-field form), and on
-nothing else of this system; its
+libraries, the versions that carry the narrowed-field form; those two
+were built and never released, so the first releases carrying the form
+are the kit's 0.2.5 and the terraform line's 0.2.4, first released in
+0.1.15.dev1), and on nothing else of this system; its
 `test` extra adds the command line with its test kit and the core
 plugins its fixture declares. What the ranges promise, and how the
 package is held to the SDK's declared surface, is in

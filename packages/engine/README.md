@@ -1171,12 +1171,13 @@ code writes it (values in angle brackets).
   under one name (a cloud and a container runtime, two plugins' groups
   under different builders), or an alias another instance holds as its
   name or alias; the registry is as it was.
-- `Plugin <name> is refused: its entry point has no distribution to
-  derive a namespace from, and its metadata names none; set
-  PluginMetadata.namespace` (`PluginNamespaceError`) -- a plugin
+- `its entry point has no distribution to derive a namespace from, and
+  its metadata names none; set PluginMetadata.namespace`
+  (`PluginNamespaceError`, whose message is the cause alone) -- a plugin
   registered without a distribution behind its entry point and without
   the field; a packaging problem. The plugin is skipped: the line is
-  logged once as `Plugin <name> is skipped: refused: ...`, every other
+  logged once as `Plugin <name> (<distribution>) is skipped: refused:
+  ...`, the plugin and its distribution named before the cause, every other
   plugin loads, and only a configuration that needs this one fails.
 - `<kind> type '<word>' is registered by no installed plugin: install
   the extra: uv tool install ... '<umbrella>[<extra>]==<release>'`, or
