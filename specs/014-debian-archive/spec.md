@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Complete, 2026-12-02 ([tasks.md](tasks.md), 31 of 31 tasks): merged (`8e0c9f6a`), released in 0.1.15.dev1, whose full proof passed every modification test, Debian 11's among them (SC-001); one converge run, its four tasks done; Debian 8 left out of the record (the operator, 2026-12-02)
+**Status**: Complete, 2026-12-02 ([tasks.md](tasks.md), 33 of 33 tasks): merged (`8e0c9f6a`), released in 0.1.15.dev1, whose full proof passed every modification test, Debian 11's among them (SC-001); four converge runs, every task they appended done (the first appended its four tasks; the second, on 2026-12-03, T032; the third, on 2026-12-03, T033), the fourth, on 2026-12-03, appending nothing: converged; Debian 8 left out of the record (the operator, 2026-12-02)
 
 **Input**: User description: "For any retired family version in debian, the system needs to point to the archive.debian.org repo. For anything not retired, which in this case is anything after family version 11, the regular repos are still the correct answer." (the operator, 2026-12-02, after the release of 0.1.15.dev1 was refused at its gate; "specify 014 for the Debian archive")
 
@@ -97,12 +97,22 @@ same failure one step later.
 **Independent Test**: the lines a bake runs on a Debian 11 target name
 the archive before their first package update, and a Debian 12
 target's do not; a docker bake of a Debian 11 base image completes.
+*Note, added 2026-12-03:* under the plan's decision D2 no docker bake
+of a Debian 11 base image is run. The `debian:11` container case in
+`tests/containers/test_bake_steps_containers.py`, which runs a retired
+version's prepared lines in a `debian:11` container and installs
+`python3` from the archive, run by the `test-bake-steps` leg under the
+strict session, stands for the whole bake; D2's alternative, a Debian
+11 base image in `test-docker-bake`, was not taken.
 
 **Acceptance Scenarios**:
 
 1. **Given** a Debian 11 base image on docker, **When** it is baked,
    **Then** its package sources are the archive's before the first
    update, and the bake completes.
+   *Note, added 2026-12-03:* proved by the `debian:11` container case
+   (decision D2), not by a bake; see the note on the Independent Test
+   above.
 2. **Given** a Debian 11 base image on a cloud runtime, **When** its
    bake's lines are emitted, **Then** they point the image's package
    sources at the archive before the first update.
@@ -219,6 +229,11 @@ sees that version's lines name the archive, with no other change.
   and nothing else, shown by a test.
 - **SC-004**: A docker bake of a Debian 11 base image completes on the
   operator's machine.
+  *Note, added 2026-12-03:* under the plan's decision D2 no such bake is
+  run: the `debian:11` container case in
+  `tests/containers/test_bake_steps_containers.py` (the `test-bake-steps`
+  leg, strict) stands for the whole docker bake of a Debian 11 base
+  image.
 - **SC-005**: Every other OS family's and Debian 12's prepared lines are
   identical before and after this feature.
 

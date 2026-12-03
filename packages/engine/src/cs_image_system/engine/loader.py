@@ -42,7 +42,14 @@ def namespace_of_distribution(dist_name: str) -> str:
 class PluginNamespaceError(ValueError):
     """A plugin whose registrations would carry no namespace: its entry
     point has no distribution to derive one from and its metadata names
-    none. Refused when the plugin is discovered, with the field named."""
+    none. Refused when the plugin is discovered, with the field named.
+
+    Each of the discovery checks' errors (this one, a conformance, a
+    group, a kind) says the cause alone: the skip's one line names the
+    plugin and its distribution before it (spec 001's
+    ``Plugin <name> (<distribution>) is skipped: refused: <reason>``), so
+    the checks take the plugin's name (``pname``) for one signature and do
+    not repeat it."""
 
 
 def namespace_for(pname: str, md: PluginMetadataProtocol, derived: str | None) -> str:
@@ -52,11 +59,11 @@ def namespace_for(pname: str, md: PluginMetadataProtocol, derived: str | None) -
     chosen = md.namespace or derived
     if not chosen:
         raise PluginNamespaceError(
-            f"Plugin {pname} is refused: its entry point has no distribution to derive a namespace from, "
-            f"and its metadata names none; set PluginMetadata.namespace")
+            "its entry point has no distribution to derive a namespace from, "
+            "and its metadata names none; set PluginMetadata.namespace")
     if registry.NAMESPACE_SEPARATOR in chosen:
         raise PluginNamespaceError(
-            f"Plugin {pname} is refused: PluginMetadata.namespace {chosen!r} may not contain "
+            f"PluginMetadata.namespace {chosen!r} may not contain "
             f"{registry.NAMESPACE_SEPARATOR!r}")
     return chosen
 
@@ -81,7 +88,7 @@ def check_conformance(pname: str, md: PluginMetadataProtocol) -> None:
         for service in services:
             if not isinstance(service, PluginArtifactProtocol):
                 raise PluginConformanceError(
-                    f"Plugin {pname}: {service!r} names no csis_name/csis_classifier (PluginArtifactProtocol)")
+                    f"{service!r} names no csis_name/csis_classifier (PluginArtifactProtocol)")
             checks.append((service, protocol_for(service.csis_classifier())))
     for model_cls, builder_cls in md.builders_for_models.items():
         if isinstance(model_cls, PluginArtifactProtocol):
@@ -101,7 +108,7 @@ def check_conformance(pname: str, md: PluginMetadataProtocol) -> None:
             problems.append(f"{cls.__module__}.{cls.__qualname__} does not conform to {protocol.__qualname__}: "
                             + "; ".join(shortfalls))
     if problems:
-        raise PluginConformanceError(f"Plugin {pname} is refused: " + "; ".join(problems))
+        raise PluginConformanceError("; ".join(problems))
 
 
 #: What a plugin discovered under an entry-point group registers: at least
@@ -161,7 +168,7 @@ def check_group(pname: str, plugin_type: str, metadata: list[Any]) -> None:
         return
     fitting = sorted(g for g, kinds in GROUP_CLASSIFICATIONS.items() if kinds & registered)
     raise PluginGroupError(
-        f"Plugin {pname} is refused: declared under cs_image_system.plugins.{plugin_type}, it registers no "
+        f"declared under cs_image_system.plugins.{plugin_type}, it registers no "
         f"{plugin_type} class, only {', '.join(sorted(c.value for c in registered)) or 'nothing'}; "
         + (f"the group that fits what it registers: {', '.join(fitting)}" if fitting else
            "a plugin of no named kind declares cs_image_system.plugins.other"))
@@ -173,9 +180,9 @@ FIELD_KIND = "field kind"
 
 
 class PluginKindError(ValueError):
-    """A plugin whose declared kinds cannot be accepted: one of the
-    system's own field kinds, or one kind declared twice. Refused when the
-    plugin is discovered, with the kind named."""
+    """A plugin whose declared kinds cannot be accepted: a kind with an
+    empty name, one of the system's own field kinds, or one kind declared
+    twice. Refused when the plugin is discovered, with the kind named."""
 
 
 def _declared_kinds(metadata: list[Any]) -> list[tuple[tuple[str, str], Any]]:
@@ -194,15 +201,20 @@ def _declared_kinds(metadata: list[Any]) -> list[tuple[tuple[str, str], Any]]:
 
 
 def check_kinds(pname: str, metadata: list[Any]) -> None:
-    """Hold one plugin's declared kinds to what the system accepts: no
-    field kind of the system's own (``field_kinds.SYSTEM_FIELD_KINDS``), and
-    no kind declared twice."""
+    """Hold one plugin's declared kinds to what the system accepts: a
+    non-empty name (data-model.md: "Required, non-empty"), no field kind of
+    the system's own (``field_kinds.SYSTEM_FIELD_KINDS``), and no kind
+    declared twice. The message is the cause alone, as every discovery
+    check's is (:class:`PluginNamespaceError` says why ``pname`` is kept
+    and not repeated)."""
     seen: set[tuple[str, str]] = set()
     for (what, name), _definition in _declared_kinds(metadata):
+        if not name:
+            raise PluginKindError(f"it declares {what} {name!r}: a kind's name may not be empty")
         if what == FIELD_KIND and name in field_kinds.SYSTEM_FIELD_KINDS:
-            raise PluginKindError(f"Plugin {pname} is refused: field kind {name!r} is the system's own")
+            raise PluginKindError(f"field kind {name!r} is the system's own")
         if (what, name) in seen:
-            raise PluginKindError(f"Plugin {pname} is refused: it declares {what} {name!r} twice")
+            raise PluginKindError(f"it declares {what} {name!r} twice")
         seen.add((what, name))
 
 
@@ -423,7 +435,7 @@ class _Discovering:
             _register(registry.Registry(), pname, derived, metadata)
         except Exception as e:
             self.skip(Unusable(pname, dist_name, plugin_type, REFUSED,
-                               f"Plugin {pname} is refused: what it registers cannot be loaded: "
+                               "what it registers cannot be loaded: "
                                f"{type(e).__name__}: {e}", _words_of(metadata)))
             return
         self.blocks[len(self.candidates)] = blocks
@@ -545,8 +557,8 @@ class _Discovering:
             index, error = refused
             found, metadata, dist_name = self.candidates[index]
             self.skip(Unusable(found.name, dist_name, found.plugin_type, REFUSED,
-                               f"Plugin {found.name} is refused: what it registers cannot be loaded beside the "
-                               f"plugins found before it: {type(error).__name__}: {error}", _words_of(metadata)))
+                               "what it registers cannot be loaded beside the plugins found before it: "
+                               f"{type(error).__name__}: {error}", _words_of(metadata)))
             remaining.remove(index)
 
     def settled(self) -> tuple[tuple[DiscoveredPlugin, ...], tuple[Unusable, ...]]:

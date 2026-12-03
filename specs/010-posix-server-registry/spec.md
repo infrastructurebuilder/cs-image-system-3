@@ -465,6 +465,15 @@ repository with the Okta plugin not installed, none of them skipped.
 - A runtime that cannot report a machine's provider id (a local container
   runtime) still registers the machine, under an id the runtime does give,
   so a retirement can find it.
+  *Note, added 2026-12-03:* task T064 decided otherwise, and its outcome
+  stands: a machine whose runtime cannot report which machine it is is
+  **not** registered, and the applying run says so at WARNING, naming the
+  instance and the group and saying that its hostname is not claimed, so
+  a second machine under that name would not be refused. No id is
+  invented for it. Every shipped runtime reports its machines; refusing
+  such a launch at validation is the operator's to ask for.
+  [OPERATIONS.md](../../docs/OPERATIONS.md#a-canonical-hostname-is-claimed-once)
+  says the same.
 - Two groups may register one hostname each; a hostname claim is per
   group, as Okta's is. An id claim is not: it is across every group and
   identity of a kind.

@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-19
 
-**Status**: Complete, 2026-12-03 ([tasks.md](tasks.md), 58 of 58 tasks): merged 2026-11-30 (`0d26aee8`), four converge runs and their tasks done, released in 0.1.15.dev1 and taken by the reference with its drift check current; the Google Cloud family's whole run with the qualified words passes and its 0.2.2 carries it (FR-008)
+**Status**: Complete, 2026-12-03 ([tasks.md](tasks.md), 60 of 60 tasks): merged 2026-11-30 (`0d26aee8`), seven converge runs and their tasks done (the fifth, on 2026-12-03, appended T059; the sixth, on 2026-12-03, T060; the seventh, on 2026-12-03, nothing: converged), released in 0.1.15.dev1 and taken by the reference with its drift check current; the Google Cloud family's whole run with the qualified words passes and its 0.2.2 carries it (FR-008)
 
 **Input**: User description: "A runtime whose type: is written in its qualified form (for example gcloud-runtime/gcloud instead of gcloud) loads, but validation then refuses every OS builder entry on that runtime with 'no image source: the image-source catalog has no `gcloud-runtime/gcloud` block', because the image query asks the image-source catalog for a block under the type word exactly as the configuration wrote it, while the catalog keys its blocks by the bare runtime type. Every other qualified word (instance, storage, state builders) already works. Found by spec 005's test of qualified words (T028) in the Google Cloud family's repository; the cause is in this repository's core, not in any provider. A configuration that writes a qualified runtime type should validate, bake and emit exactly as the bare form does. Serves operators and an adopting team."
 

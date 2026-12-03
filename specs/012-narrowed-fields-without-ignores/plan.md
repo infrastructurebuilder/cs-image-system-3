@@ -1,6 +1,6 @@
 # Implementation Plan: A provider narrows its own fields with no type-check exception
 
-**Branch**: `feature/012-narrowed-fields-without-ignores` (to be created from `develop` when implementation starts) | **Date**: 2026-11-24 | **Spec**: [spec.md](spec.md)
+**Branch**: `feature/012-narrowed-fields-without-ignores` (to be created from `develop` when implementation starts; *note, added 2026-12-03:* created from `develop` on 2026-11-29 and kept after the squash-merge (`70796cd8`), on origin) | **Date**: 2026-11-24 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/012-narrowed-fields-without-ignores/spec.md`
 

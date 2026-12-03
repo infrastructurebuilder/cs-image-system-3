@@ -15,7 +15,8 @@ are estimates.
 
 - `just init` has been run on this branch.
 - For steps 6 and 7: a container daemon is running, and `docker`,
-  `packer`, `ansible-playbook`, `bash` and `tofu` are on the path.
+  `packer`, `ansible-playbook`, `bash` and `tofu` are on the path. Step
+  6 also needs the network, as the quickstart page's run does.
 - For step 7: the reference configuration is checked out beside this
   repository as `cs-image-system-testconfig`, and the cloud sessions
   its dry run needs are live.
@@ -33,10 +34,10 @@ are estimates.
 | 3 | The core alone | Story 2; FR-005, FR-006; SC-002, SC-009 |
 | 4 | The shared Terraform libraries alone | FR-026; SC-011 |
 | 5 | The local bar: every suite, the surface rule, the interference cases | Stories 3 and 4; FR-007 to FR-011, FR-016 to FR-020; SC-006 |
-| 6 | The usual install delivers docker | FR-021; SC-010 |
+| 6 | The usual install delivers docker: the quickstart page's run, which replaced the install check (specification 002) | FR-021; SC-010 (as noted) |
 | 7 | Nothing moved for the reference or the starter | FR-022; SC-007 |
 | 8 | The guide, and the statements corrected | Story 5; FR-023 |
-| 9 | The release bar | all |
+| 9 | The full proof: every leg of `full-test`, the quickstart page's run among them | all |
 
 ## Step 1: the docker family alone
 
@@ -144,21 +145,39 @@ passing. This run includes, by name of what each proves:
 
 ## Step 6: the usual install
 
-About 4 minutes. Needs the container daemon.
+*Note, added 2026-12-03:* [specification 002](../002-first-dry-run/spec.md)
+removed the recipe `test-docker-install` and replaced it with the
+quickstart page's run, `just test-quickstart` (see the dated note on
+FR-021 in [spec.md](spec.md)). Steps 6, 7 and 9 and the table above
+follow it; their earlier records in [tasks.md](tasks.md) name the
+recipe as it was then.
+
+Up to 15 minutes: the wheels are built first, then the page's own
+commands run, which must take 900 seconds or less. Needs the container
+daemon and the network.
 
 ```sh
-# step 6 -- box 1 of 1 -- v1
-just test-docker-install keep="$TMPDIR/after-standard-docker"
+# step 6 -- box 1 of 1 -- v3
+rm -rf "$TMPDIR/after-standard-docker"
+just test-quickstart --keep "$TMPDIR/after-standard-docker"
 ```
 
-Expect three results in order, each saying it ran and succeeded: the
-install of `cs-image-system[docker]` from the built wheels, the
-validation, the dry run.
+Expect the page's own result lines: one line per command, naming its
+box, as it runs, then a line saying the installed `cs-image-system`
+is the build under test, a time line per box and one for the page, and
+last `quickstart: passed`, saying every command ran and succeeded. The
+page installs `cs-image-system[docker]` from this checkout's wheels,
+validates the `standard-docker` starter and completes a dry run of it.
+`--keep` leaves the dry run's `generated` tree's contents in
+`$TMPDIR/after-standard-docker` for step 7. The box's first line
+removes that folder: an earlier walk's copy would merge with the new
+one, and step 7 would report its leftovers as a difference. (v3, added
+2026-12-03: that first line.)
 
-To see that the check bites, the suite holds the cases in which a step
-does not succeed (`tests/test_isolated_run.py`): a failed install
-reports the validation and the dry run as not run, a failed validation
-reports the dry run as not run, and each fails the check.
+To see that the check bites, the suite holds the cases in which a
+command does not succeed (`tests/test_quickstart_script.py`): a failing
+command is named and the commands after it are reported as not run, an
+install that is not the build fails, and each fails the run.
 
 ## Step 7: nothing moved
 
@@ -201,8 +220,8 @@ what `tofu init` left behind, so the two trees are compared as
 normalisation of exactly those things.
 
 ```sh
-# step 7 -- box 3 of 3 -- v2
-uv run python - "$TMPDIR/before-tree/generated" "$TMPDIR/after-standard-docker/generated" <<'PY'
+# step 7 -- box 3 of 3 -- v3
+uv run python - "$TMPDIR/before-tree/generated" "$TMPDIR/after-standard-docker" <<'PY'
 import shutil, sys, tempfile
 from pathlib import Path
 from cs_image_system.engine.commands.emission import diff_trees, normalise_emission
@@ -216,6 +235,9 @@ with tempfile.TemporaryDirectory() as td:
     print("\n".join(diff_trees(*sides)) or "identical")
 PY
 ```
+
+The "after" side is the `--keep` directory itself, which holds the
+`generated` tree's contents (step 6).
 
 Expect `identical`. Afterwards the temporary checkout can be removed
 with `git worktree remove "$TMPDIR/csis-001-before"`.
@@ -245,4 +267,6 @@ About an hour. Needs the container daemon and the live sessions.
 just full-test
 ```
 
-Expect `full-test: passed`, with the docker install leg listed as run.
+Expect a line `full-test: test-quickstart` among the legs named as they
+start, and last `full-test: passed (N legs ran)`, N the number of legs
+that ran.

@@ -97,4 +97,4 @@ def test_discovery_skips_a_mis_grouped_plugin_and_says_why(monkeypatch):
     found, unusable = loader.discover()
     assert found == ()
     [refused] = unusable
-    assert (refused.plugin, refused.cause) == ("misfiled", loader.REFUSED) and "misfiled" in refused.detail
+    assert (refused.plugin, refused.cause) == ("misfiled", loader.REFUSED) and "misfiled" in str(refused)

@@ -14,9 +14,11 @@ requires-python = ">=3.13"
 dependencies = [
     "cs-image-system-contract>=0.5,<0.6",
     # The SDK, by range: this package works with the kit's 0.2 line and the terraform libraries' 0.2 line
-    # from the releases that carry the narrowed-field form (specification 012): the terraform line's 0.2.3,
+    # from the versions that carry the narrowed-field form (specification 012): the terraform line's 0.2.3,
     # whose storage base takes its variables class as a type argument, and the kit's 0.2.4, which that line
-    # needs; a release there adds, and a removal or alteration of their surface starts 0.3.
+    # needs. Those two were built, never released: the first releases carrying the form are the kit's 0.2.5
+    # and the terraform line's 0.2.4, first released in 0.1.15.dev1. A release there adds, and a removal or
+    # alteration of their surface starts 0.3.
     # `just test-docker-alone` tests it at both ends of each range.
     "cs-image-system-base>=0.2.4,<0.3",
     "cs-image-system-hashicorp-utils>=0.2.3,<0.3",
