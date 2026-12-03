@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-16
 
-**Status**: Complete, 2026-12-02 ([tasks.md](tasks.md), 56 of 56 tasks): merged 2026-12-01 (`0022f0d6`), released in 0.1.15.dev1 with `--full` (D6), every run passed, the reference took it; one converge run, its ten tasks done; SC-007 amended 2026-12-01; **SC-008 not met** at that release: the take's install and one job each of the tag's and main's CI raced TestPyPI and were retried by hand
+**Status**: Complete, 2026-12-02 ([tasks.md](tasks.md), 56 of 56 tasks): merged 2026-12-01 (`0022f0d6`), released in 0.1.15.dev1 with `--full` (D6), every run passed, the reference took it; one converge run, its ten tasks done; SC-007 amended 2026-12-01; SC-008 not met at 0.1.15.dev1 (the take and two CI jobs raced TestPyPI, retried by hand) and **met at 0.1.16.dev1**, after specification 015
 
 **Input**: User description: "A release that cannot fool you: a skipped gate fails, the tag is pushed by name, the take waits for the index, a missing CI run is reported at once."
 
@@ -353,6 +353,9 @@ already done, and the release's refusal after the tag names it.)*
   *(2026-11-30: D6 taken: the first release after the merge, on TestPyPI
   with `--full`, its walk `just release-take ... --full` then `just
   release-watch`.)*
+  *(2026-12-02: not met at 0.1.15.dev1 (the take and two CI jobs raced
+  TestPyPI and were retried by hand); met at 0.1.16.dev1, the first
+  release after specification 015, whose walk needed no step by hand.)*
 
 ## Assumptions
 
