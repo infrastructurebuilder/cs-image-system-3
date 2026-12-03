@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Complete, 2026-12-02 ([tasks.md](tasks.md), 31 of 31 tasks): merged (`24e7dc14`), `develop`'s CI and CI from scratch passed; one converge run, its five tasks done; released in 0.1.16.dev1, whose walk needed no step by hand: the take at its first try after the installable wait saw the race and waited it out, every run passed at its first attempt (SC-001; 003's SC-008)
+**Status**: Complete, 2026-12-02 ([tasks.md](tasks.md), 33 of 33 tasks): merged (`24e7dc14`), `develop`'s CI and CI from scratch passed; two converge runs, their seven tasks done; released in 0.1.16.dev1, whose walk needed no step by hand: the take at its first try after the installable wait saw the race and waited it out, every run passed at its first attempt (SC-001; 003's SC-008)
 
 **Input**: User description: "specify 015 for the TestPyPI race" (the operator, 2026-12-02, after the release of 0.1.15.dev1). After a release's tag push, Publish uploads every package to TestPyPI, but the release-take waits only for the umbrella to be listed, then the reference's take installs and fails while the other packages are not yet installable; and CI on the tag and on `main` (the isolated run that installs the SDK libraries from TestPyPI, "copy outside the workspace") starts at the same moment as Publish and fails when it asks before TestPyPI has caught up. On 0.1.15.dev1 the take failed twice and one job each of the tag's and `main`'s CI failed, all retried by hand, so specification 003's SC-008 was not met. Whatever asks TestPyPI for what a release just published waits until every package that release published (and pins) is installable, within a bound, and says what it waited for; a release's walk then needs no step by hand.
 
