@@ -2612,11 +2612,14 @@ install then cannot find a version that yes named (a cache behind the
 one asked), they do the same, said, so CI on a release's own pushes
 needs no rerun for the race. A take on a tree with the take of the
 first release after specification 015 tries its install again until it
-succeeds or ten minutes pass. Two places can still meet the race: a
-take on a tree still on the take before that one, and, seldom, a
-template repository's "Install the released system", which installs
-once with no retry, when its runner asks a TestPyPI cache still behind
-the one the `starters` job asked. That failure names a package not
+succeeds or ten minutes pass. Three places can still meet the race: a
+take on a tree still on the take before that one; seldom, a template
+repository's "Install the released system", which installs once with
+no retry, when its runner asks a TestPyPI cache still behind the one
+the `starters` job asked; and, as seldom, the same step in the CI that
+runs on a take's own push (the reference configuration's, or an
+adopter's right after `just take`), whose runner may ask a cache behind
+the one the take installed from. That failure names a package not
 found or no version of it; a rerun of the failed job is the answer
 there, as it is for an outage
 ([CI_SETUP.md, 3.9](examples/_skeleton/CI_SETUP.md#39-when-it-fails),
