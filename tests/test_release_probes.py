@@ -84,8 +84,8 @@ def _probes(tmp_path: Path, proof: str, *, docker_ok: bool = True, synced: bool 
 
 
 def test_the_lighter_check_asks_the_venv_the_own_versions_testpypi_and_the_daemon(tmp_path: Path):
-    """The lighter check runs the install check, which needs the daemon:
-    it is asked before anything changes, and nothing of the live
+    """The lighter check runs the quickstart page's run (test-quickstart),
+    which needs the daemon: it is asked before anything changes, and nothing of the live
     configuration is; the families released elsewhere are asked of
     TestPyPI."""
     done = _probes(tmp_path, "light")

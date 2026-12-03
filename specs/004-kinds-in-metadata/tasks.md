@@ -67,6 +67,10 @@ Filled in as tasks complete.
 | T041 | The quickstart's preamble says to walk on `develop` or a branch holding it, not the feature branch's pre-merge tree |
 | T042 | Step 4 is "the acceptance tests" (box v2), and so is its row in the table |
 | T043 | 2026-11-21, the quickstart walked on spec 004's branch at `develop`'s tree (`43bc6088`): **step 1** 93 passed (T035 counted 94 before spec 005 and spec 001's convergence; the box asks for no count); **step 2** and **step 3** each printed only `searched`; **step 4** (v2) `just test`: lint clean, 0 type errors, 2,587 passed and 23 skipped, `test-core` 377, `test-terraform-alone` 6, 37 and 6, `test-docker-alone` 62, 62 and 38, each 0 skipped, and `git status --short tests/fixtures` printed nothing. Status lines set to complete |
+| T044 | 2026-12-03: `check_kinds` refuses a declared enrollment or field kind with an empty name, the plugin skipped and named (an empty string; a whitespace-only name is still accepted); the contract and the data model carry a dated line; tests in `packages/engine/tests/test_declared_kinds.py`. `just test` exit 0 on the branch `feature/converge-2026-12-03`: pyright 0 errors 0 warnings; 2,809 passed, none skipped; every isolated run `0 skipped` (core 439) |
+| T045 | 2026-12-03: the doubled "Plugin <name> is refused: " prefix gone from `PluginKindError`, and, at the review's suggestion, from every other refusal on the discovery path (namespace, conformance, group, what it registers), so each line has the contract's single form; `packages/engine/tests/test_refused_line_form.py` checks each line's parts; the tests that read these lines brought along. `just test` exit 0 on the branch `feature/converge-2026-12-03`: pyright 0 errors 0 warnings; 2,809 passed, none skipped; every isolated run `0 skipped` (core 439) |
+| T046 | 2026-12-03: the refusal `_Discovering._loadable_together` builds carries the cause alone, so its logged line has the contract's form (`Plugin <name> (<distribution>) is skipped: refused: what it registers cannot be loaded beside the plugins found before it: ...`); `packages/engine/tests/test_refused_line_form.py` forces it and checks the line's parts (seen to fail first on the doubled prefix); the engine's README gives the namespace refusal's message as its cause alone |
+| T047 | 2026-12-03: `docs/WRITING_A_PROVIDER.md`'s refusal list adds a kind declared with an empty name, and, at the review's suggestion, what a plugin registers that cannot be loaded on its own or beside the plugins found before it; its kinds paragraph says the same |
 
 ---
 
@@ -271,3 +275,15 @@ beside the old one; nothing has been removed yet.
 - [X] T041 Correct `specs/004-kinds-in-metadata/quickstart.md`'s preamble to walk on `develop` (or a branch holding it), not the feature branch's pre-merge tree (MEDIUM) per Constitution: definition of done, item 3, quickstart preamble (partial)
 - [X] T042 Rename "the bar" to "the acceptance tests" in `specs/004-kinds-in-metadata/quickstart.md` step 4 and its table row, as a v2 box (LOW) per quickstart step 4, the operator's term (partial)
 - [X] T043 After T038 to T042, walk `specs/004-kinds-in-metadata/quickstart.md` steps 1 to 4 again (step 4 is `just test`) and record each result (its last walk, T035, was 2026-11-18, before the merge, spec 005 and spec 001's convergence; step 1 now counts 93 where T035 recorded 94), then set `spec.md`'s status line and its row in `specs/README.md` to complete with the date (MEDIUM) per Constitution: definition of done, items 3 and 6 (missing)
+
+---
+
+## Phase 9: Convergence
+
+- [X] T044 Refuse a declared enrollment or field kind with an empty name at discovery, naming the plugin (`check_kinds` in `packages/engine/src/cs_image_system/engine/loader.py`), with its test in `tests/test_declared_kinds.py` (or the kinds' own test file), so data-model.md's "Required, non-empty" holds per data-model.md, T003 (partial)
+- [X] T045 Drop the doubled "Plugin <name> is refused: " prefix from `PluginKindError`'s messages (`loader.py` ~203, ~205), so the logged line has the contract's form, `Plugin <name> (<distribution>) is skipped: refused: field kind '<name>' is the system's own` (and the twice-declared form likewise), checked by a test of the logged line's parts, not its sentence per contracts/plugin-metadata.md, Constitution X (contradicts)
+
+## Phase 10: Convergence
+
+- [X] T046 Drop the "Plugin <name> is refused: " prefix from the refusal `_Discovering._loadable_together` builds (`packages/engine/src/cs_image_system/engine/loader.py` ~559-561), so its logged line has the contract's form like every other refusal on the discovery path, with a test in `packages/engine/tests/test_refused_line_form.py` that forces that refusal and checks the logged line's parts per contracts/plugin-metadata.md, T045 (partial)
+- [X] T047 Add "or it declares a kind with an empty name" to the list of refusals in `docs/WRITING_A_PROVIDER.md` (~340-343), and say the same in its kinds paragraph (~39-56) if that paragraph lists what is refused, so the guide's one place on kinds names T044's refusal per SC-006, T044 (partial)

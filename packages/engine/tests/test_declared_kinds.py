@@ -242,6 +242,35 @@ def test_a_plugin_declaring_one_kind_twice_is_refused_naming_it(monkeypatch, cap
     assert usable == [] and skipped == ["twice"] and len(lines) == 1 and "'k'" in lines[0]
 
 
+@pytest.mark.parametrize("declare", [
+    pytest.param(lambda: {"enrollments": (_enrollment(""),)}, id="enrollment kind"),
+    pytest.param(lambda: {"fields": {"": FieldKindHandler()}}, id="field kind"),
+])
+def test_a_plugin_declaring_a_kind_with_an_empty_name_is_refused_naming_the_plugin(monkeypatch, caplog, kinds,
+                                                                                    declare):
+    """data-model.md: a kind's name is "Required, non-empty" (spec 004, T044). The plugin is skipped, its
+    one line names it and the empty name, and nothing of it is registered; a sound plugin beside it loads."""
+    usable, skipped, lines = _load(monkeypatch, caplog, _plugin("blank", **declare()), _plugin("sound"))
+    assert usable == ["sound"] and skipped == ["blank"] and len(lines) == 1, lines
+    assert "blank (cs-image-system-blank-plugin)" in lines[0] and "empty" in lines[0], lines[0]
+    assert kinds.enrollment.registered_kinds() == []
+    assert set(kinds.field_kinds._HANDLERS) <= set(field_kinds.SYSTEM_FIELD_KINDS)
+
+
+@pytest.mark.parametrize("declare, kind", [
+    pytest.param(lambda: {"fields": {field_kinds.FK: FieldKindHandler()}}, field_kinds.FK, id="the system's own"),
+    pytest.param(lambda: {"enrollments": (_enrollment("k", "a"), _enrollment("k", "b"))}, "k", id="twice"),
+])
+def test_a_refused_kinds_line_has_the_contracts_form(monkeypatch, caplog, kinds, declare, kind):
+    """contracts/plugin-metadata.md (spec 004, T045): `Plugin <name> (<distribution>) is skipped: refused: ...`
+    -- the plugin named once, "is skipped" then the cause, never a second "Plugin <name> is refused"."""
+    _usable, _skipped, lines = _load(monkeypatch, caplog, _plugin("odd", **declare()))
+    assert len(lines) == 1, lines
+    line = lines[0]
+    assert line.startswith("Plugin odd (cs-image-system-odd-plugin) is skipped: refused: "), line
+    assert line.count("odd") == 2 and "is refused" not in line and repr(kind) in line, line
+
+
 # ------------------------------------------------------------ the four cases spec 001 recorded (FR-010)
 
 def test_case_one_a_plugin_that_fails_beside_a_usable_plugin_declaring_its_kind(monkeypatch, caplog, kinds):

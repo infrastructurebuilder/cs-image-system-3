@@ -914,7 +914,7 @@ class Family:
         publish workflow's upload, after the tag); every family released from its own repository is named by a
         range in the tree, not by an exact pin a release left behind, and is on TestPyPI inside that range
         (`released_elsewhere_or_refuse`); the SDK's surfaces; docker answers (the
-        install check of the lighter check and full-test's legs both need it). Under the full proof (``True``,
+        quickstart page's run, `test-quickstart`, of the lighter check and full-test's legs both need it). Under the full proof (``True``,
         ``full`` or ``--full``) also: the live configuration is present, loads, and every runtime session of it is
         present (`missing("reference")`, its three causes told apart: `just preflight`, the prerequisite full-test's reference legs ask: without it they fail, and a release
         accepts no `without=reference`) and how many minutes the soonest-expiring session has left
@@ -942,9 +942,9 @@ class Family:
         self.own_versions_or_refuse(who)
         self.released_elsewhere_or_refuse(who)
         self.surfaces_or_refuse(who)
-        # both gates need the daemon: the lighter check's install check, full-test's legs; asked here, before
-        # anything changes, and not found missing after the bar; asked as full-test asks its prerequisites
-        # (`missing`), so each cause is told apart in one place
+        # both gates need the daemon: the lighter check's quickstart page's run (test-quickstart), full-test's
+        # legs; asked here, before anything changes, and not found missing after the bar; asked as full-test
+        # asks its prerequisites (`missing`), so each cause is told apart in one place
         why = self.missing("docker")
         if why:
             needs = "full-test's legs need it" if full else "the quickstart page's run (test-quickstart) needs it"

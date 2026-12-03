@@ -24,7 +24,7 @@ A handler supplies optional hooks; a plain handler does nothing.
 
 | Field | Meaning | Rule |
 | --- | --- | --- |
-| name | The kind's name, as a field's metadata names it | Required; unique within one plugin's declaration; not one of the system's own names |
+| name | The kind's name, as a field's metadata names it | Required, non-empty (2026-12-03: added; discovery refuses an empty name, as it does an enrollment kind's); unique within one plugin's declaration; not one of the system's own names |
 | handler | The behaviour (`FieldKindHandler`) | Required |
 
 Two field kinds are **equal** when their handlers are the same object.

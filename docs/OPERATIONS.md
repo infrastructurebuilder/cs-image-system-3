@@ -688,7 +688,13 @@ that is depends on the identity that owns the instance's image:
   with. A machine launched before this registry existed is registered by
   the first applying run that finds it launched, with no relaunch; a
   launch that never came up (the runtime reports no machine) registers
-  nothing. The log says each registration
+  nothing. A machine whose runtime cannot say which machine it is (it
+  cannot report a provider id) is not registered either, and no id is
+  invented for it: the run says so at WARNING (`Instance <n>: its
+  runtime cannot say which machine it is, so it is NOT registered ...`),
+  and its hostname is not claimed, so a second machine under that name
+  would not be refused. Every runtime the system ships reports its
+  machines. The log says each registration
   (`Instance <n>: registered as '<h>' (<id>) in group '<g>''s
   registry`), and the record is committed with the rest of meta-state
   ([Ids are recorded once](#ids-are-recorded-once) describes it beside

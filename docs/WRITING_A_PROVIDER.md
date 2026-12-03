@@ -47,7 +47,10 @@ system registers the declared kinds once, after the plugins are
 discovered, and only for a plugin it accepts, so a plugin that is
 skipped leaves no kind behind. A plugin cannot register a kind by a
 call, and the four field kinds of the system's own (`fk`, `templated`,
-`deferred_list`, `deferred_list_fk`) are no plugin's to declare. The
+`deferred_list`, `deferred_list_fk`) are no plugin's to declare. A
+plugin that declares one of those, declares one kind twice, or
+declares a kind (of either sort) with an empty name is refused at
+discovery and skipped, the line naming the plugin and the kind. The
 example is the Okta plugin's `OktaTypes`, which declares the
 `sftd-token` enrollment kind; the plugin is no longer in this
 repository but in its own,
@@ -339,7 +342,10 @@ A plugin is skipped when:
 - it is **refused**: a class it registers does not satisfy the
   contract's protocol for its kind, it sits in an entry-point group
   whose kind it does not register, it has no namespace, it declares a
-  field kind of the system's own, or it declares one kind twice;
+  field kind of the system's own, it declares one kind twice, it
+  declares a kind with an empty name, or what it registers cannot be
+  loaded, on its own or beside the plugins found before it (the
+  registry's own words follow);
 - it **collides** with another plugin. Two plugins that claim one
   thing are both skipped, so the outcome never depends on which was
   found first. The things that can collide are a registered class

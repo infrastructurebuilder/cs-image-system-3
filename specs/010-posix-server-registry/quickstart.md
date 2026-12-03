@@ -26,9 +26,18 @@ away; a dry run shows ids and records none.
 About 3 minutes.
 
 ```sh
-# step 2 -- box 1 of 1 -- v2
-just test-one tests/test_posix_registry.py tests/test_hostname_claims.py tests/test_provider_aliases.py tests/test_login_proof.py tests/test_canonical_names.py tests/test_alias_pool.py tests/test_generations.py tests/test_capabilities.py -q
+# step 2 -- box 1 of 1 -- v3
+just test-one tests/test_posix_registry.py tests/test_hostname_claims.py tests/test_provider_aliases.py tests/test_login_proof_posix.py tests/test_canonical_names.py tests/test_alias_pool.py tests/test_generations.py tests/test_capabilities.py -q
 ```
+
+*Note, added 2026-12-03:* the box is v3, naming
+`tests/test_login_proof_posix.py` in place of `tests/test_login_proof.py`,
+a file whose cases were Okta's and which
+[specification 008](../008-relocate-okta-plugin/spec.md)'s task T036
+removed with the Okta plugin. `tests/test_login_proof_posix.py` was
+added by this specification's own squash (`6bd23ee7`) and has held the
+POSIX login proof's cases since; nothing moved into it. The v2 walk
+recorded under T045 in [tasks.md](tasks.md) ran the Okta file.
 
 Expect every case passing on the POSIX identity's recorded registry,
 none on Okta's.

@@ -116,7 +116,7 @@ def _unknown(word: str):
 def test_a_word_of_an_unusable_plugin_is_said_to_be_installed_but_unusable_with_the_cause():
     from cs_image_system.engine.commands.load_failures import unknown_type_lines
     refused = loader.Unusable("thing", "cs-image-system-thing-plugin", "runtime", loader.REFUSED,
-                              "Plugin thing is refused: it lacks a member", (f"container_builder_model:{WORD}",))
+                              "it lacks a member", (f"container_builder_model:{WORD}",))
     [line] = unknown_type_lines(_unknown(WORD), (refused,))
     assert "thing (cs-image-system-thing-plugin)" in line          # the plugin is named, with its cause,
     assert "it lacks a member" in line and "install the extra" not in line   # and nobody is told to install it

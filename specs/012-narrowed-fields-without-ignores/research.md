@@ -272,6 +272,10 @@ Checked by grep for `pyright: ignore`, `variable-override` and
   exceptions in place), loaded beside this workspace by
   `scripts/with-released-families` in `just full-test`'s
   reference-configuration run.
+  *Note, added 2026-12-03:* the kit 0.2.4 and the Terraform line 0.2.3
+  were never released; the low end has resolved the first releases in
+  the ranges, the kit 0.2.5 and the Terraform line 0.2.4, from the index
+  since 0.1.15.dev1.
 - The contract does not change. `RuntimeBuilderModelProtocol.credentials`
   is `Any`.
 

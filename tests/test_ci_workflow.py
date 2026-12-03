@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """The CI workflow calls only `just` targets and splits into the
-credential-free bar (with the parts proved alone and the install check) and
+credential-free bar (with the parts proved alone and the quickstart page's
+run, test-quickstart) and
 the read-only `live` job that proves the system against real clouds over the
 FROZEN FIXTURE. Nothing here uploads: a pushed `v*` tag is published by its
 own workflow, publish.yml, which tests/test_publish_commands_parse.py holds.

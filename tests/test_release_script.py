@@ -349,8 +349,8 @@ OWN_LINE = f"{OWN}: x-one 0.1.0 is not on testpypi"
 
 
 def test_a_light_release_asks_the_venv_the_own_versions_testpypi_and_the_daemon_alone(tmp_path: Path):
-    """The lighter check runs the install check, which needs the daemon,
-    and nothing of the live configuration; the families released elsewhere
+    """The lighter check runs the quickstart page's run (test-quickstart),
+    which needs the daemon, and nothing of the live configuration; the families released elsewhere
     are asked of TestPyPI."""
     root = _system_repo(tmp_path)
     shell = FakeShell([(OWN, R.Done(0, OWN_LINE + "\n"))])
@@ -601,7 +601,7 @@ def test_the_real_form_runs_the_lighter_check_bumps_commits_tags_and_uploads_not
     order = [shell.first(n) for n in ("publish-target-ready", "uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all --check", OWN, ELSEWHERE,
                                       "just surface-check", "docker info", "just test", "just test-quickstart",
                                       "bump-my-version bump patch", "uv lock", "git tag -a", "git push")]
-    assert order == sorted(order), t                                       # the install check before anything moves
+    assert order == sorted(order), t                                       # the probes and the gate before anything moves
     asks = [i for i, x in enumerate(t) if "publish-target-ready" in x]
     assert len(asks) == 2 and all("--refuse-held" in t[i] for i in asks)  # before anything, and again after the gate
     assert t.count("just test") == 1 and t.count("just test-quickstart") == 1
@@ -863,6 +863,26 @@ def test_a_full_release_asks_the_sessions_and_the_minutes_again_after_the_gate(t
         assert shell.count("just test-mods") == 1 and shell.count(answer[0]) == 3 - at       # stopped at that ask
         assert shell.count("publish-target-ready") == 1 and named in refused.message, refused.message
         _stopped_after_the_gate(root, shell, refused, refs, files)
+
+
+def test_a_session_lapsing_during_the_gate_is_refused_with_its_renew_command(tmp_path: Path):
+    """US1 scenario 2, FR-007 (T057): the refusal for a session that lapses during the gate names the session
+    and how to renew it, because preflight's line for a lapsed session carries the plugin's `renew` and the
+    release relays the `session:` lines; the minutes refusal points at `just preflight`, which then names it."""
+    from datetime import datetime, timedelta, timezone
+
+    from cs_image_system.engine.commands.preflight import SessionInfo
+    renew = "aws sso login --profile noaa"
+    now = datetime.now(timezone.utc)
+    lapsed = SessionInfo("aws-main", "aws", "profile noaa", now - timedelta(minutes=5), renew=renew).line(now, 30)
+    assert renew in lapsed
+    root = _system_repo(tmp_path / "s", branch="develop", develop_ahead=True)
+    refused, _ = _refused_full(root, _sibling_repo(tmp_path / "s"),
+                               ("just preflight", _on_ask(3, R.Done(2, lapsed + "\n"))))
+    assert "aws-main" in refused.message and renew in refused.message, refused.message
+    root = _system_repo(tmp_path / "m", branch="develop", develop_ahead=True)
+    refused, _ = _refused_full(root, _sibling_repo(tmp_path / "m"), ("session-minutes-left", _on_ask(2, R.Done(0, "-5\n"))))
+    assert "just preflight" in refused.message, refused.message
 
 
 def test_release_take_asks_the_references_preflight_before_the_bump_in_the_light_form(tmp_path: Path):
@@ -1632,8 +1652,9 @@ def test_a_surface_changed_without_its_version_number_is_refused_before_the_gate
 
 
 def test_a_release_to_the_test_index_without_docker_is_refused_first(tmp_path: Path):
-    """The test index's gate runs the install check, which needs the
-    daemon: a release finds it missing before the bar, with nothing changed."""
+    """The test index's gate runs the quickstart page's run
+    (test-quickstart), which needs the daemon: a release finds it missing
+    before the bar, with nothing changed."""
     root = _system_repo(tmp_path)
     shell = FakeShell([("docker info", R.Done(1))])
     said: list[str] = []

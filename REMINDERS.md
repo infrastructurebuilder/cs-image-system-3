@@ -149,8 +149,11 @@ type argument. Four are left:
   (the operator, 2026-11-24);
 - the Google Cloud family's three (`tf-gcp`'s storage models): that
   family's to remove in its own repository, in the same form, once it
-  takes the kit 0.2.4 and the Terraform line 0.2.3 (a scratch proof of
-  the rewrite type-checks at zero errors).
+  takes the kit 0.2.5 and the Terraform line 0.2.4, the first releases
+  carrying the form, first released in 0.1.15.dev1 (a scratch proof of
+  the rewrite type-checks at zero errors). *(2026-12-03: this said the
+  kit 0.2.4 and the Terraform line 0.2.3, the versions specification
+  012 built, which were never released.)*
 
 ## GCP account housekeeping (csis-sandbox)
 

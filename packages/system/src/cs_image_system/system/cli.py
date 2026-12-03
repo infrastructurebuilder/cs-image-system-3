@@ -377,8 +377,8 @@ def preflight_command(
     the expected run length. A session whose expiry cannot be read (static
     keys) is present and NOT JUDGED: exit 0, and the closing line says so
     instead of "every session present". Each session line names what was
-    read and, when the session is absent or lapsed, the command that
-    renews it."""
+    read and, when the session is absent, lapsed or shorter than the
+    expected run, the command that renews it."""
     ctx = _loaded(typer_cntx)
     lines, absent, expired, blocking, unjudged = session_readiness(ctx)
     if not lines:

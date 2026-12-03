@@ -98,7 +98,7 @@ Constitution 1.3.0.
 | III. Nothing irreversible by default | The release refuses more and earlier: after the gate, before the bump, it asks the remote and the sessions again and returns the checkout on a refusal; a rehearsal publishes and pushes nothing | Pass |
 | IV. The emission is the contract | No emission changes; no golden moves | Pass |
 | V. Public by construction | No secret is written; a missing secret is named, never printed | Pass |
-| VI. Layers and no interference | One package's code changes: the system package's test kit (`cs_image_system/system/testing/strict.py`) counts a skip at collection and gains `tool(name, install)`, which the 22 tool guards became (T021; the plugins' tests call it, so they import only the published kit); no runtime code changes; the release tooling names no plugin's variables (R7 drops the old D2's Okta names) | Pass |
+| VI. Layers and no interference | One package's code changes: the system package's test kit (`cs_image_system/system/testing/strict.py`) counts a skip at collection and gains `tool(name, install)`, which the 22 tool guards became (T021; the plugins' tests call it, so they import only the published kit); no runtime code changes; the release tooling names no plugin's variables (R7 drops the old D2's Okta names). *(2026-12-03: neither "One package's code changes" nor "no runtime code changes" stands unqualified any more: two packages changed, the system package (its test kit, and its CLI's `preflight` docstring, which is that command's help text) and the engine. T057 changed the engine package: `SessionInfo.line()` in `packages/engine/src/cs_image_system/engine/commands/preflight.py` names the plugin's `renew` command when a session is absent, lapsed or shorter than the expected run, so the release's refusal, which relays the `session:` lines, names the session and how to renew it (US1/AC2, FR-007); the system CLI's `preflight` docstring in `packages/system/src/cs_image_system/system/cli.py` says so. The engine reads only the plugin's own `renew` value, so the layers hold; its cost is under Budget.)* | Pass |
 | VII. Budget, subtraction | Below; 57 lines of bash move into the leg table and text-reading tests go; the growth that remains is named in Complexity Tracking (SC-007 amended 2026-12-01: the release tooling +292 lines, its tests +1,159) | Pass, reasoned |
 | VIII. One source per fact | The leg table is one source, printed by `just full-test-legs list`; the documents link to it | Pass |
 | IX. Tests guard behaviour | The new tests assert exit codes, the commands run or not run, and the counts; the tests that read a recipe's or a workflow's text for `SKIPPED` become tests that run it | Pass |
@@ -135,6 +135,23 @@ parametrized cases included.
 | Tests | 2,653 (2,630 passed, 23 skipped) | +10 to +25 | 2,735 (+82): `just test` 2,712 passed, none skipped; the 23 container tests run in their legs | outside the range: the release tooling's 79 new cases (Complexity Tracking) and three in the system package's strict-session tests |
 | Release tooling (R17) | 4,782 | −80 to 0 | 5,074 (+292): `release.py` 1,411 (+294), `release-watch` 545 (+41), Justfile 786 (−1), ci.yml 259 (−23), ci-from-scratch.yml 143 (−20), publish.yml 212 (−3) | outside the range; each behaviour's cost is in Complexity Tracking (SC-007 as amended) |
 | Release tooling's tests (R17) | 5,114 lines, 316 tests (the eighteen above) | at most 5,114 lines; +5 to +15 tests | 6,273 lines (+1,159), 395 tests (+79): the eighteen 5,737 lines, 359 tests; new `test_full_test_legs.py` 315, `test_starter_publish.py` 199, `test_docker_live_strict.py` 22 (36 tests) | outside the range; each behaviour's cost is in Complexity Tracking (SC-007 as amended); the text assertions of `test_justfile_contract.py`, `test_ci_workflow.py`, `test_ci_runner.py`, `test_podman_machine_host.py`, `test_publish_commands_parse.py` were removed as planned, which did not offset the new cases |
+
+*2026-12-03 (T057, T058)*: after the release, the converge run of
+2026-12-03 found the release's refusal for a session lapsing during the
+gate did not name how to renew it (US1/AC2, FR-007), and T057 changed
+the engine package to make it do so. Its cost, from `git diff --stat`
+against `640fdbd1`: `packages/engine/src/cs_image_system/engine/commands/preflight.py`
++25 −3 source lines (+22: `SessionInfo.line()` appends the plugin's
+`renew` through `_with_renew()`, and `wants_renewal()` says when, each
+with its docstring); `packages/system/src/cs_image_system/system/cli.py`
++2 −2 (0 net, the `preflight` command's docstring only); and its tests,
+112 lines, 9 tests: a new file, `tests/test_preflight_renew_line.py`, 92
+lines, 8 tests, and one case in `tests/test_release_script.py`, +20
+lines, 1 test (`test_a_session_lapsing_during_the_gate_is_refused_with_its_renew_command`,
+the release's refusal carrying the renewal command, US1/AC2). That file
+is one of the eighteen above, so the release tooling's tests grew by
+that one case after T042. The table above stays as measured at T042;
+this is the engine change since.
 
 ### Statements this change makes false (Principle X)
 
@@ -242,7 +259,16 @@ kit (`testing/strict.py`: a skip at collection counted; `tool()`, T021,
 recorded in the module's docstring beside `verdict`);
 no runtime package changes. The release family keeps its
 one script, which gains the leg runner and `finish`; the Justfile keeps
-its recipes as wrappers.
+its recipes as wrappers. *(2026-12-03: runtime code changed after all.
+T057 changed the engine's code, `SessionInfo.line()` in
+`packages/engine/src/cs_image_system/engine/commands/preflight.py`, so a
+lapsed, absent or too-short session's line names the command that
+renews it; and with it the system package's runtime text changed: the
+docstring of the system CLI's `preflight` command in
+`packages/system/src/cs_image_system/system/cli.py`, which is the help
+text users see. So two packages changed in all: the system package (its
+test kit and its CLI's help text) and the engine (its code). The reason is US1/AC2 and
+FR-007, the cost is under Budget.)*
 
 ## Delivery order
 
