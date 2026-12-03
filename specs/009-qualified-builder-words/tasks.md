@@ -85,6 +85,8 @@ Filled in as tasks complete.
 | T043 | Dated notes in research R6 and the data model: the registered word is the first word, in sort order, that `models_under` lists the class by; for a class several plugins carry beside a different class of one bare word, the smallest whole qualified word, which differs from `<namespace_of_class(cls)>/<word>` only when namespaces are prefix-related (`aa`, `aa-b`); either names the class and neither depends on load order. |
 | T040 to T043, the proof | A workflow ran them, read by an adversarial reviewer and its findings fixed. `just test` on 2026-11-30, exit 0: lint clean, REUSE compliant, the type check 0 errors, 2,630 passed and 23 skipped, every isolated run `0 skipped` (core 405, the kit alone 2, the roots high and low 8 each, the collectors 42, docker high 66, high outside the workspace 66, low 41). |
 | T029 | 2026-11-30: two convergence runs, each by an independent read-only reviewer, appended 11 tasks (T033 to T043), every one done the same day, which meets the definition of done's convergence condition; the operator chose to merge after the second. The status line and row 009 say merged; the full proof was not run for the merge (the release can carry it with `--full`). |
+| T030 | 2026-12-02: **0.1.15.dev1** (release commit `410aab5b`, tag `v0.1.15.dev1`, the ranges back in `c016c9df`), cut 2026-12-02 with `just release-take patch --full`: the full proof passed (12 legs ran, none excluded; `test-mods` re-ran every modification, 5 tested, 0 skipped, 0 failed); it carried this specification (squash `d6d99765`) and the Terraform line at 0.2.4 (`cs-image-system-hashicorp-utils` and `cs-image-system-tofu-roots`). Publish passed; `just release-watch 0.1.15.dev1`: every run passed, after one job each of the tag's and `main`'s CI was rerun by hand (the TestPyPI race that specification 015 has since cured) |
+| T031 | 2026-12-02: the reference took it as `Take 0.1.15.dev1` (`2ecc4ad`; its modification-test evidence `243f665`), `develop` pushed, `main` not, on the third try of its install (the same race); `just config-drift` with the installed release (`CSIS=$HOME/.local/bin/cs-image-system`) exit 0, "the committed emission is current with the configuration"; it took 0.1.16.dev1 after, its drift check current again |
 
 ---
 
@@ -188,8 +190,8 @@ the records and the proof.
 - [X] T027 Walk quickstart steps 1 to 7 and record each result; step 5 confirms no golden moved, step 7 is `just test` to a log
 - [X] T028 Run `/speckit-converge 009`; complete any task it appends, and record what it found
 - [X] T029 Bring the specification's own files up to date: the status line of `specs/009-qualified-builder-words/spec.md` and the row for 009 in `specs/README.md`, with the date
-- [ ] T030 **RELEASE** (the operator's; decision D2, taken 2026-11-30: the next release of this repository after the merge, on TestPyPI): the release that carries the fix. Record the version, the Terraform line's version it carries, and its runs
-- [ ] T031 In the reference configuration (the operator's): take T030's release and run `just config-drift`; record the take and its exit
+- [X] T030 **RELEASE** (the operator's; decision D2, taken 2026-11-30: the next release of this repository after the merge, on TestPyPI): the release that carries the fix. Record the version, the Terraform line's version it carries, and its runs
+- [X] T031 In the reference configuration (the operator's): take T030's release and run `just config-drift`; record the take and its exit
 - [ ] T032 In the Google Cloud family's repository (the operator's, after T030; research R15, R16): its `tests/pipeline/test_qualified_words.py` writes all four of its words qualified (`gcloud-runtime/gcloud`, `tf-gcp/tofu-gce`, `tf-gcp/tf-gcp-pd`, `gcs-state/gcs`) in a whole dry run emitting its bare emission file for file, its docstring saying so; its next release says so. Record the commit and the release
 
 ---

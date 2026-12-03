@@ -110,6 +110,7 @@ Filled in as tasks complete.
 | T064 | **The conservative choice**: a POSIX-owned machine on a runtime that cannot report its machine is not registered and is said at WARNING (its hostname is not claimed, so a second machine under that name would not be refused), rather than registered under an invented id or its launch refused; every shipped runtime reports its machines. Refusing such a launch at validation is the operator's to ask for |
 | T048 | 2026-11-23: `spec.md`'s status line and `specs/README.md`'s row say in progress: phases 1 to 11 implemented on `feature/010-posix-server-registry`, not merged; T003, T046 and T047 the operator's |
 | (Phase 10, checkpoint) | 2026-11-23, after T041 to T064: `just test`: lint clean, pyright 0 errors, 2,675 passed, 23 skipped; the isolated runs core 377, the Terraform libraries 6, 37 and 6, docker 62, 62 and 38, each `0 skipped`; `just surface-check` clean; `git status --short tests/fixtures` printed nothing. The contract README's correction (T058) is inside 0.5.2, which no index holds yet |
+| T046 | 2026-12-02: **0.1.13.dev1** carried this specification, not the batched release D5 first named (spec 013's TestPyPI releases came after it): release commit `237ef2e5`, tag `v0.1.13.dev1`, cut 2026-11-24 with `just release patch --full`, its `full-test` passing (2,495 passed, 23 skipped), Publish green (45478039781); the tag's own CI run failed (tests of specifications 005 and 008 refusing the release commit's exact family pins, and the isolated runs racing the upload; cured in `d367a1a2`). The reference took it (`Take 0.1.13.dev1`, `6d50aab`; its record `fb46616`), `config-drift` exit 0, as specification 008's T058 records; later releases 0.1.14.dev1 to 0.1.16.dev1 carry it too |
 
 ---
 
@@ -282,7 +283,7 @@ machine; the state query reports registered and booted names.
 - [X] T043 Measure the budget with T002's method and add a Budget section with the actual figures beside the expected to `specs/010-posix-server-registry/plan.md`, with a reason for any figure outside its range
 - [X] T044 Run `/speckit-converge`; complete any task it appends
 - [X] T045 Walk `specs/010-posix-server-registry/quickstart.md` steps 1 to 3 and record each result
-- [ ] T046 **RELEASE** (the operator's, D5): the batched release for specifications 002, 003 and 006 carries this one; record its version and runs
+- [X] T046 **RELEASE** (the operator's, D5): the batched release for specifications 002, 003 and 006 carries this one; record its version and runs
 - [ ] T047 In REF: take T046's release (`just take`), run an applying run and `just record` (quickstart step 4); expect `meta-state/ids.yaml` with every id unchanged from what the machines hold and `meta-state/servers.yaml` with every launched POSIX-owned machine; `just config-drift` green; record it (SC-004, SC-009)
 - [X] T048 Bring the specification's files up to date: the status line of `spec.md` and the row for 010 in `specs/README.md`, with the date
 
