@@ -27,7 +27,7 @@ executables:
     version: ">1,<2"
     # The former per-runtime state map (bucket/key_root) lived here; state
     # configuration is the state-backends mechanism only
-    # (cfg/state-backends*.yml -> tf-s3-state-plugin -> .tfbackend.hcl).
+    # (cfg/state-backends*.yml -> aws-state-plugin -> .tfbackend.hcl).
   - name: yq
     version: ">=4.5"
   - name: jq

@@ -74,6 +74,7 @@ from cs_image_system.engine.commands.preflight import (
     empty_environment_credentials,
     session_lines,
     session_readiness,
+    shared_bare_words,
 )
 from cs_image_system.engine.commands.relabel import relabel
 from cs_image_system.engine.commands.restamp import restamp
@@ -378,8 +379,15 @@ def preflight_command(
     keys) is present and NOT JUDGED: exit 0, and the closing line says so
     instead of "every session present". Each session line names what was
     read and, when the session is absent, lapsed or shorter than the
-    expected run, the command that renews it."""
+    expected run, the command that renews it. Two installed plugins that
+    register the same bare words with different classes (an old package
+    left beside its renamed one) are warned of first, one line per
+    classification naming both namespaces with their distributions and
+    the words; the warning does not change the exit."""
     ctx = _loaded(typer_cntx)
+    # the installed plugins are the run's registry's: a bare word two of them share is refused at use
+    for shared in shared_bare_words(ctx.reg):
+        typer.secho(shared.line(), fg=typer.colors.YELLOW)
     lines, absent, expired, blocking, unjudged = session_readiness(ctx)
     if not lines:
         typer.secho(f"preflight: no runtimes declared under {ctx.root_dir} (cfg/runtime-builders.yml)",

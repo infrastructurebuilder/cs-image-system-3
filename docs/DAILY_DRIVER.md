@@ -1348,7 +1348,7 @@ and every variation), **What it tests and verifies**, **When it fails**. The
 four links after each paragraph go straight to them. The three core
 packages come first; a plugin is selected by the `type:` a builder entry
 declares. The Google Cloud family's three packages (`gcloud-runtime-plugin`,
-`tf-gcp-plugin`, `gcs-state-plugin`) are released from its own
+`gcloud-tofu-plugin`, `gcloud-state-plugin`) are released from its own
 repository, so their links go to their READMEs there.
 
 - [contract](../packages/contract/README.md): the plugin contract. The
@@ -1472,32 +1472,32 @@ repository, so their links go to their READMEs there.
   [configuration](../packages/posix-identity-plugin/README.md#configuration-reference) ·
   [tests](../packages/posix-identity-plugin/README.md#what-it-tests-and-verifies) ·
   [failures](../packages/posix-identity-plugin/README.md#when-it-fails)
-- [tf-ebs-instance-plugin](../packages/tf-ebs-instance-plugin/README.md):
+- [aws-tofu-ebs-instance-plugin](../packages/aws-tofu-ebs-instance-plugin/README.md):
   terraform/tofu-backed instances and storages on AWS: the instance root, EBS, EFS and S3,
   attachments, detaches, archives, the gate's whitelist, the release
   grace's evidence.
-  [prerequisites](../packages/tf-ebs-instance-plugin/README.md#prerequisites-and-integration) ·
-  [configuration](../packages/tf-ebs-instance-plugin/README.md#configuration-reference) ·
-  [tests](../packages/tf-ebs-instance-plugin/README.md#what-it-tests-and-verifies) ·
-  [failures](../packages/tf-ebs-instance-plugin/README.md#when-it-fails)
-- [tf-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md): the GCE instance and
+  [prerequisites](../packages/aws-tofu-ebs-instance-plugin/README.md#prerequisites-and-integration) ·
+  [configuration](../packages/aws-tofu-ebs-instance-plugin/README.md#configuration-reference) ·
+  [tests](../packages/aws-tofu-ebs-instance-plugin/README.md#what-it-tests-and-verifies) ·
+  [failures](../packages/aws-tofu-ebs-instance-plugin/README.md#when-it-fails)
+- [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md): the GCE instance and
   storage pieces.
-  [prerequisites](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md#prerequisites-and-integration) ·
-  [configuration](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md#configuration-reference) ·
-  [tests](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md#what-it-tests-and-verifies) ·
-  [failures](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md#when-it-fails)
-- [tf-s3-state-plugin](../packages/tf-s3-state-plugin/README.md),
+  [prerequisites](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md#prerequisites-and-integration) ·
+  [configuration](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md#configuration-reference) ·
+  [tests](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md#what-it-tests-and-verifies) ·
+  [failures](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md#when-it-fails)
+- [aws-state-plugin](../packages/aws-state-plugin/README.md),
   [local-state-plugin](../packages/local-state-plugin/README.md),
-  [gcs-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcs-state-plugin/README.md): where a root's
+  [gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md): where a root's
   state lives, and how it moves.
-  [s3: prerequisites](../packages/tf-s3-state-plugin/README.md#prerequisites-and-integration) ·
-  [s3: configuration](../packages/tf-s3-state-plugin/README.md#configuration-reference) ·
-  [s3: tests](../packages/tf-s3-state-plugin/README.md#what-it-tests-and-verifies) ·
-  [s3: failures](../packages/tf-s3-state-plugin/README.md#when-it-fails) ·
+  [s3: prerequisites](../packages/aws-state-plugin/README.md#prerequisites-and-integration) ·
+  [s3: configuration](../packages/aws-state-plugin/README.md#configuration-reference) ·
+  [s3: tests](../packages/aws-state-plugin/README.md#what-it-tests-and-verifies) ·
+  [s3: failures](../packages/aws-state-plugin/README.md#when-it-fails) ·
   [local: configuration](../packages/local-state-plugin/README.md#configuration-reference) ·
   [local: failures](../packages/local-state-plugin/README.md#when-it-fails) ·
-  [gcs: configuration](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcs-state-plugin/README.md#configuration-reference) ·
-  [gcs: failures](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcs-state-plugin/README.md#when-it-fails)
+  [gcs: configuration](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md#configuration-reference) ·
+  [gcs: failures](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md#when-it-fails)
 - [contract-example-plugin](../packages/contract-example-plugin/README.md):
   the proof of the contract: OpenTofu's `inmem` state backend
   as a plugin written against nothing but the contract, subclassing nothing of

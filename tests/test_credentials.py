@@ -139,7 +139,7 @@ def test_the_core_test_double_keeps_the_general_class():
 def test_through_the_loader_an_unknown_key_under_a_storage_roots_variables_names_the_field_and_the_key():
     """The edge case on the loader's field path: the converter a run uses refuses it, naming `variables` and the
     key, as it does under `credentials` (above)."""
-    from cs_image_system.tf_ebs_instance_plugin.tf_storage_models import TofuEbsStorageBuilderModel
+    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_models import TofuEbsStorageBuilderModel
     with pytest.raises(Exception) as exc:
         _converter().structure({"name": "ebs-a", "type": "tf-aws-ebs", "variables": {"volume_typ": "gp3"}},
                                TofuEbsStorageBuilderModel)

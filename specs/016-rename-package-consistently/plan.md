@@ -67,12 +67,14 @@ Measured at `6472abf3` (this repository) and `51fd5e3` (the family's),
 
 | Measure | Today | Expected | Reason for any growth |
 | --- | --- | --- | --- |
-| Source lines here (`packages/*/src`, `src`) | 51,580 | +30 to +70 | the prefix rule (R2) and the preflight check (R3); the renames themselves are 0 |
+| Source lines here (`packages/*/src`, `src`) | 51,580 | +30 to +70 | the prefix rule (R2) and the preflight check (R3); the renames themselves are 0. **Over, 2026-12-04: +105** (`orchestrator.py` +40, `preflight.py` +44, `loader.py` +9, `cli.py` +8, `load_failures.py` +4), after a review's trim (the preflight no longer loads every plugin a second time; discovery keeps each plugin's distribution). Why: the refusal is a class of its own carrying the word, the prefix and the forms (the tests read them, Constitution IX); the warning needs each namespace's distribution, which discovery did not keep; an unusable plugin registering the bare word must not hide the installed form (one more branch) |
 | Source lines, the family's (`packages/*/src`) | 3,161 | 0 | renames only |
 | Workspace packages here | 18 | 18 | renamed, not added |
 | Contract protocol members | unchanged | 0 | FR-009 changes two statements, no member |
-| Test lines here | 49,716 | +120 to +220 | the prefix rule's test (each old prefix, a mistyped one, an unknown bare word) and the shared-words test (two stand-in plugins, refusal and warning, a clean workspace) |
+| Test lines here | 49,716 | +120 to +220 | the prefix rule's test (each old prefix, a mistyped one, an unknown bare word) and the shared-words test (two stand-in plugins, refusal and warning, a clean workspace). **Over, 2026-12-04: 362** (`tests/test_unknown_prefix.py` 158, `tests/test_shared_bare_words.py` 204), after a review's trim. Why: the two stand-in plugins are built and discovered from entry points of the test's own (about 60 lines), and the review asked for two cases the plan did not list (an unusable plugin registering the bare word; two classes, so the bare word is not offered) |
 | Test lines, the family's | 4,723 | 0 to +10 | renames; the qualified-words test writes the new prefixes |
+
+**Actual (T030, 2026-12-04):** source here 51,689 (+109: the two rules +105, the contract's `renew` docstring +4); the Google Cloud family's source 3,161 (0); workspace packages 18 (18); contract protocol members 0; test lines here 50,078 (+362, the two new test files; the renamed tests net 0); the family's tests 4,723 (0). Over its range: the two rules and their tests, with the reasons in their rows.
 
 ### Statements this change makes false (Principle X)
 
@@ -115,6 +117,13 @@ Each is the operator's to change; the default is taken unless said.
 - **D1. Versions** (R4). **Default**: the family's three at 0.2.3; the
   AWS two at the next workspace version; the contract at 0.5.5; the
   kit, `hashicorp-utils` and `tofu-roots` unchanged.
+  *Changed 2026-12-04 (the operator, "A")*: correcting the AWS names in
+  the kit's, `hashicorp-utils`' and `tofu-roots`' READMEs (and one
+  docstring of `hashicorp-utils`) changes what those libraries publish,
+  which the isolated runs refuse under a published version; so the kit
+  moves to **0.2.6** and the Terraform line to **0.2.5** (`just sdk-bump
+  kit last`, `just sdk-bump terraform last`), published with the
+  system's release.
 - **D2. Where the prefix rule lives** (R2). **Default: the engine**,
   where it raises the unknown type; no kit release. Alternative: the
   kit's `UnknownTypeError` (kit 0.2.6).

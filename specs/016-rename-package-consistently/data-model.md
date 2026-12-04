@@ -56,6 +56,6 @@ Unchanged (FR-006): `tofu-gce`, `tf-gcp`, `tf-gcp-pd`, `tf-gcp-gcs`,
 Two statements, no member: `packages/contract/README.md`'s entries for
 `PluginConformanceError` and `PluginNamespaceError` give the message as
 the cause alone and the logged line as `Plugin <name> (<distribution>)
-is skipped: refused: <cause>`; `SessionInfo.renew`'s description says it
+is skipped: refused: <cause>`; `SessionStatus.renew` (the contract's class; the engine's `SessionInfo` copies it)'s description says it
 is printed when the session is absent, has lapsed, or is too short for
 the expected run.

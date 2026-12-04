@@ -194,7 +194,7 @@ does the same from constructor arguments in this order (the plugin's
 | `injected_models`             | `dict[VCT, type]`                     | Item models the plugin injects under a classification. |
 | `is_injected_models_default`  | `bool`                                | Whether injected models become the default for their classification. |
 | `version`                     | `str`                                 | The plugin's own version: the one given, else the version of the distribution that ships the metadata class, else `0`. |
-| `namespace`                   | `str | None`                          | The namespace the registry qualifies the plugin's registrations with (`<namespace>/<name>`). `None` leaves it to the loader, which derives it from the distribution's name (`cs-image-system-` and `-plugin` dropped: `aws-runtime`, `tf-ebs-instance`, `base`); a plugin with no distribution must name one. |
+| `namespace`                   | `str | None`                          | The namespace the registry qualifies the plugin's registrations with (`<namespace>/<name>`). `None` leaves it to the loader, which derives it from the distribution's name (`cs-image-system-` and `-plugin` dropped: `aws-runtime`, `aws-tofu-ebs-instance`, `base`); a plugin with no distribution must name one. |
 
 `PluginArtifactProtocol` is two class methods:
 
@@ -289,7 +289,7 @@ tuple and never a joined string: the classification the class registers
 under, the namespace of the plugin that registered it and the class's
 canonical name (`csis_name`). The namespace comes from the loader, which
 derives it from the plugin's distribution name with the `cs-image-system-`
-prefix and the `-plugin` suffix dropped (`aws-runtime`, `tf-ebs-instance`,
+prefix and the `-plugin` suffix dropped (`aws-runtime`, `aws-tofu-ebs-instance`,
 `okta-opa`, `contract-example`; the plugin the engine loads first,
 declared by the engine, registers the generic version checker and the
 storage mapping under `engine`), unless the plugin's metadata names a `namespace` of its
@@ -347,7 +347,7 @@ word**, whatever form the tree wrote: the converter reads the entry's
 `type` as the word `models_under` lists its class by, the bare word
 while one class answers to it and `<namespace>/<word>` where different
 classes do (specification 009). So a tree that writes
-`tf-s3-state/s3` emits and records what a tree writing `s3` does, and
+`aws-state/s3` emits and records what a tree writing `s3` does, and
 the written word stays in the configuration file. A runtime keeps its
 written word: the image-source catalog resolves it where it reads it
 (specification 006).
@@ -1355,25 +1355,25 @@ itself needs is short.
   builder and no state backend; every one comes from a plugin that
   subclasses a base here and registers through the contract's entry
   points. The plugin READMEs say what each needs (the Google Cloud
-  family's three, `gcloud-runtime-plugin`, `gcs-state-plugin` and
-  `tf-gcp-plugin`, are in its own repository, from which it is
+  family's three, `gcloud-runtime-plugin`, `gcloud-state-plugin` and
+  `gcloud-tofu-plugin`, are in its own repository, from which it is
   released):
   [ansible-plugin](../ansible-plugin/README.md),
   [aws-runtime-plugin](../aws-runtime-plugin/README.md),
+  [aws-state-plugin](../aws-state-plugin/README.md),
+  [aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md),
   [bash-mod-plugin](../bash-mod-plugin/README.md),
   [contract-example-plugin](../contract-example-plugin/README.md),
   [default-os-plugin](../default-os-plugin/README.md),
   [docker-plugin](../docker-plugin/README.md),
   [dummy-plugin](../dummy-plugin/README.md),
   [gcloud-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/README.md),
-  [gcs-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcs-state-plugin/README.md),
+  [gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md),
+  [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md),
   [local-state-plugin](../local-state-plugin/README.md),
   [okta-opa-plugin](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md),
   [packer-plugin](../packer-plugin/README.md),
-  [posix-identity-plugin](../posix-identity-plugin/README.md),
-  [tf-ebs-instance-plugin](../tf-ebs-instance-plugin/README.md),
-  [tf-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md),
-  [tf-s3-state-plugin](../tf-s3-state-plugin/README.md).
+  [posix-identity-plugin](../posix-identity-plugin/README.md).
 
 ## Configuration reference
 

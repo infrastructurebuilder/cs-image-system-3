@@ -64,8 +64,8 @@ def test_every_storage_and_instance_module_call_carries_the_id(run):
 # ------------------------------------------------------------ 2. lookups take ours, never theirs
 
 def test_an_ebs_volume_of_our_name_that_is_theirs_is_absent_and_noted(run, monkeypatch):
+    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuEbsStorageBuilder
     from cs_image_system.engine import state_query as sq
-    from cs_image_system.tf_ebs_instance_plugin.tf_storage_builder import TofuEbsStorageBuilder
 
     class FakeEC2:
         volumes: list[dict[str, Any]] = []
@@ -111,7 +111,7 @@ def test_an_ebs_volume_of_our_name_that_is_theirs_is_absent_and_noted(run, monke
 
 
 def test_an_s3_bucket_of_our_name_that_is_theirs_is_absent(run, monkeypatch):
-    from cs_image_system.tf_ebs_instance_plugin.tf_storage_builder import TofuS3StorageBuilder
+    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuS3StorageBuilder
 
     class FakeS3:
         tags: dict[str, str] = {}
@@ -173,12 +173,12 @@ def test_aws_machine_lookups_skip_another_configurations_machine(run, monkeypatc
 
 def test_relabel_gives_the_id_to_standing_storages_and_machines_that_lack_it(run, monkeypatch):
     from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    from cs_image_system.engine.commands.relabel import relabel, relabel_plan
-    from cs_image_system.tf_ebs_instance_plugin.tf_storage_builder import (
+    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import (
         TofuEbsStorageBuilder,
         TofuEfsStorageBuilder,
         TofuS3StorageBuilder,
     )
+    from cs_image_system.engine.commands.relabel import relabel, relabel_plan
     monkeypatch.setattr(AwsCloudBuilder, "query_images", lambda self, series: [])
     ebs = next(b for b in run.ctx.storage_builders.values() if isinstance(b, TofuEbsStorageBuilder))
     ebs_name = next(s.get_name() for s in ebs.model._storages)

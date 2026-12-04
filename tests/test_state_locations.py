@@ -326,9 +326,9 @@ def test_begin_needs_a_record_and_the_backend_file(migration):
 
 
 def test_the_same_name_under_two_types_is_not_a_collision_but_two_roots_on_one_directory_are():
+    from cs_image_system.aws_state_plugin.tf_s3_state_models import S3_KIND
     from cs_image_system.hashicorp_utils.collector import BackendRegistration, TerraformCollector
     from cs_image_system.local_state_plugin.local_state_models import LOCAL_KIND
-    from cs_image_system.tf_s3_state_plugin.tf_s3_state_models import S3_KIND
     col = TerraformCollector()
     col.reset()
     try:

@@ -147,7 +147,8 @@ type argument. Four are left:
 - the OS builder entry's `description`, here: deferred until the
   patch-only rule ends, since removing it widens a kit surface entry
   (the operator, 2026-11-24);
-- the Google Cloud family's three (`tf-gcp`'s storage models): that
+- the Google Cloud family's three (the storage models of
+  `gcloud-tofu-plugin`, in `tf_gcp_models.py`): the Google Cloud
   family's to remove in its own repository, in the same form, once it
   takes the kit 0.2.5 and the Terraform line 0.2.4, the first releases
   carrying the form, first released in 0.1.15.dev1 (a scratch proof of

@@ -20,7 +20,7 @@ from harness import FixtureRun, command_lines, tree
 
 
 def _aws_instance_builder(ctx):
-    from cs_image_system.tf_ebs_instance_plugin.tf_instance_builder import TofuInstanceBuilder
+    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_instance_builder import TofuInstanceBuilder
     return next(b for b in ctx.instance_builders.values() if isinstance(b, TofuInstanceBuilder))
 
 

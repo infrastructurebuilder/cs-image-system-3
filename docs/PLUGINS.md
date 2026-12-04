@@ -5,7 +5,7 @@ README that describes it on its own terms: what it registers, its models
 and how they extend the base models, its builder's hooks, what it emits,
 and one example configuration. The core and the CLI are packages too.
 The tables below also list the Google Cloud family's three packages
-(`gcloud-runtime-plugin`, `tf-gcp-plugin`, `gcs-state-plugin`), because a
+(`gcloud-runtime-plugin`, `gcloud-tofu-plugin`, `gcloud-state-plugin`), because a
 tree uses them like any other plugin; they are not in `packages/`. They
 live in the Google Cloud family's own repository,
 [cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud),
@@ -89,13 +89,36 @@ declares `other`).
 | [bash-mod-plugin](../packages/bash-mod-plugin/README.md) | modifications | `bash-remote` (script, scripts, ensure) |
 | [okta-opa-plugin](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md), in the Okta identity plugin's repository | groups and users | the OPA group builder, the managed and read-only user builders |
 | [posix-identity-plugin](../packages/posix-identity-plugin/README.md) | groups and users | `posix` (a group and a user builder: POSIX accounts with declared ids) |
-| [tf-ebs-instance-plugin](../packages/tf-ebs-instance-plugin/README.md) | instances and storages | the AWS terraform roots: `tofu` (instances) and `tf-aws-ebs`, `tf-aws-efs`, `tf-aws-s3` (storages); a subclass of tofu-roots' neutral roots with the `aws` provider |
-| [tf-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md), in the Google Cloud family's repository | instances and storages | the GCE terraform roots: `tofu-gce` (instances) and `tf-gcp-pd`, `tf-gcp-filestore`, `tf-gcp-gcs` (storages); a subclass of tofu-roots' neutral roots with the `google` provider, with no dependency on the AWS root |
-| [tf-s3-state-plugin](../packages/tf-s3-state-plugin/README.md) | state backends | `s3` |
+| [aws-tofu-ebs-instance-plugin](../packages/aws-tofu-ebs-instance-plugin/README.md) | instances and storages | the AWS terraform roots: `tofu` (instances) and `tf-aws-ebs`, `tf-aws-efs`, `tf-aws-s3` (storages); a subclass of tofu-roots' neutral roots with the `aws` provider |
+| [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md), in the Google Cloud family's repository | instances and storages | the GCE terraform roots: `tofu-gce` (instances) and `tf-gcp-pd`, `tf-gcp-filestore`, `tf-gcp-gcs` (storages); a subclass of tofu-roots' neutral roots with the `google` provider, with no dependency on the AWS root |
+| [aws-state-plugin](../packages/aws-state-plugin/README.md) | state backends | `s3` |
 | [contract-example-plugin](../packages/contract-example-plugin/README.md) | state backends | `inmem` (OpenTofu's in-memory state; the proof of the contract: written against the contract and nothing else, never a backend for a real tree) |
 | [local-state-plugin](../packages/local-state-plugin/README.md) | state backends | `local` (a state file on disk) |
-| [gcs-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcs-state-plugin/README.md), in the Google Cloud family's repository | state backends | `gcs` (a Google Cloud Storage bucket) |
+| [gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md), in the Google Cloud family's repository | state backends | `gcs` (a Google Cloud Storage bucket) |
 | [dummy-plugin](../packages/dummy-plugin/README.md) | extension template and test double | see its README |
+
+**Renamed, 2026-12-04 (specification 016).** Two of the AWS family's
+packages and two of the Google Cloud family's took their provider's
+name, and their namespaces moved with them. The Google Cloud family's
+two were first released under their new names in its 0.2.3, beside
+`gcloud-runtime-plugin`, which kept its name:
+
+| Before | After | Namespace before | Namespace after |
+| --- | --- | --- | --- |
+| `cs-image-system-tf-ebs-instance-plugin` | `cs-image-system-aws-tofu-ebs-instance-plugin` | `tf-ebs-instance` | `aws-tofu-ebs-instance` |
+| `cs-image-system-tf-s3-state-plugin` | `cs-image-system-aws-state-plugin` | `tf-s3-state` | `aws-state` |
+| `cs-image-system-tf-gcp-plugin` | `cs-image-system-gcloud-tofu-plugin` | `tf-gcp` | `gcloud-tofu` |
+| `cs-image-system-gcs-state-plugin` | `cs-image-system-gcloud-state-plugin` | `gcs-state` | `gcloud-state` |
+
+The bare `type:` words (`tofu`, `tf-aws-ebs`, `tf-aws-efs`, `tf-aws-s3`,
+`s3`; `tofu-gce`, `tf-gcp`, `tf-gcp-pd`, `tf-gcp-filestore`,
+`tf-gcp-gcs`, `gcs`) did not change. The storage word `tf-gcp` is one of
+them and stays; only the namespace of the same spelling went. A tree
+that writes a qualified word writes the new namespace
+(`gcloud-tofu/tofu-gce`, not `tf-gcp/tofu-gce`); an old one is refused,
+naming the qualified form that is installed. The old projects stay on
+the index at their last versions and get no new release: an environment
+upgraded in place is reinstalled, or has the old names uninstalled.
 
 The exact keys, aliases and classifications are in each README's "What it
 registers" section, which is written from the package's `pyproject.toml`
@@ -113,12 +136,12 @@ packages, so a tree that wrote a qualified word still loads. The
 packages above (the Google Cloud family's three and the Okta plugin
 among them, each from its own repository) therefore register as `aws-runtime`, `gcloud-runtime`,
 `docker-runtime`, `tf-docker`, `default-os`, `packer`, `ansible`,
-`bash-mod`, `okta-opa`, `posix-identity`, `tf-ebs-instance`, `tf-gcp`,
-`tf-s3-state`, `contract-example`, `local-state`, `gcs-state` and
+`bash-mod`, `okta-opa`, `posix-identity`, `aws-tofu-ebs-instance`, `gcloud-tofu`,
+`aws-state`, `contract-example`, `local-state`, `gcloud-state` and
 `dummy`, and the plugin the engine loads first as `engine`. Two plugins may
 therefore answer to one `type:` word: a tree writes the bare word while
 one class answers to it, and the qualified form `<namespace>/<name>`
-(`tf-ebs-instance/tofu`) when different classes do, which `validate`
+(`aws-tofu-ebs-instance/tofu`) when different classes do, which `validate`
 says in one line. A plugin whose entry point has no distribution behind
 it must name the namespace, or it is refused at discovery with the field
 named: skipped, with one error line, like any plugin that cannot be used
@@ -145,9 +168,9 @@ plugin's model that names instances is marked with
 `metadata={REFERENCE_TARGET: VCT.<KIND>}` (`cs_image_system.base.models.references`)
 to be read the same way (the okta group builder's `posix` is).
 
-The three terraform root plugins (`tf-ebs-instance-plugin`,
-`tf-gcp-plugin`, `docker-plugin`; the Google Cloud family's
-`tf-gcp-plugin` from its own repository, which depends on the released
+The three terraform root plugins (`aws-tofu-ebs-instance-plugin`,
+`gcloud-tofu-plugin`, `docker-plugin`; the Google Cloud family's
+`gcloud-tofu-plugin` from its own repository, which depends on the released
 `tofu-roots` by a range) share one implementation of the
 root: the provider-neutral bases in
 [tofu-roots](../packages/tofu-roots/README.md#the-terraform-roots)
@@ -155,8 +178,8 @@ own the workspace, the variables, the state binding, the module calls,
 the gated runner lines, the finalization hooks and the state query, and
 each plugin subclasses them and answers the hooks with its provider,
 its modules and its module arguments. No root plugin depends on another
-provider's root plugin: `tf-gcp-plugin` and `docker-plugin` do not
-depend on `tf-ebs-instance-plugin`, so installing either installs
+provider's root plugin: `gcloud-tofu-plugin` and `docker-plugin` do not
+depend on `aws-tofu-ebs-instance-plugin`, so installing either installs
 neither the AWS root nor `aws-runtime-plugin` nor `boto3`. The change is
 recorded in the stage index under
 [a provider-neutral terraform root](CHANGES.md#s120).

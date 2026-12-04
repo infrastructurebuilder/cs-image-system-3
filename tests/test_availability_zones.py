@@ -128,7 +128,7 @@ def test_a_declared_zone_reaches_the_module_call():
     emission ignores -- the module derives one from the subnet otherwise."""
     import inspect
 
-    from cs_image_system.tf_ebs_instance_plugin.tf_storage_builder import TofuEbsStorageBuilder
+    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuEbsStorageBuilder
     src = inspect.getsource(TofuEbsStorageBuilder.module_args)
     assert 'getattr(storage, "availability_zone", None)' in src
     assert src.index('getattr(storage, "availability_zone", None)') < src.index("default_availability_zone")

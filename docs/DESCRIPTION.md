@@ -108,12 +108,12 @@ lifecycles.
   `packer` (the image builders for EBS, GCE and docker images); `ansible`
   and `bash-mod` (modifications); `posix-identity` (POSIX groups and
   users on the machines); the OpenTofu
-  instance and storage builders for AWS (`tf-ebs-instance`) and docker
+  instance and storage builders for AWS (`aws-tofu-ebs-instance`) and docker
   (`tf-docker`); the `s3` and `local` state
   backends; `contract-example` (the `inmem` state backend, the proof that
   a plugin can be written against nothing but the contract); and `dummy`, the
   extension template and test double. The Google Cloud family, the
-  `gcloud` runtime, its OpenTofu instance and storage builders (`tf-gcp`)
+  `gcloud` runtime, its OpenTofu instance and storage builders (`gcloud-tofu`)
   and the `gcs` state backend, is released from its own repository,
   [cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud),
   and installed with the system's `[gcloud]` extra; a tree uses it like

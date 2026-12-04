@@ -6,17 +6,17 @@
 from types import SimpleNamespace
 from typing import Any, cast
 
-from cs_image_system.contract.hcl import render_module_call
-from cs_image_system.tf_ebs_instance_plugin.tf_storage_builder import (
+from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import (
     TofuEfsStorageBuilder,
     TofuS3StorageBuilder,
 )
-from cs_image_system.tf_ebs_instance_plugin.tf_storage_models import (
+from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_models import (
     EbsVariables,
     EfsVariables,
     S3Variables,
     TofuEbsStorageBuilderModel,
 )
+from cs_image_system.contract.hcl import render_module_call
 
 
 def _subnet(name, subnet_id, zone, public=False) -> Any:
@@ -184,7 +184,7 @@ def _hooks(cls) -> Any:
 
 
 def test_the_ebs_builder_owns_the_device_table_and_the_nvme_fallback():
-    from cs_image_system.tf_ebs_instance_plugin.tf_storage_builder import TofuEbsStorageBuilder, ebs_device
+    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuEbsStorageBuilder, ebs_device
     b = _hooks(TofuEbsStorageBuilder)
     assert [ebs_device(i) for i in range(8)] == ["/dev/xvdf", "/dev/xvdg", "/dev/xvdh", "/dev/xvdi",
                                                  "/dev/xvdj", "/dev/xvdk", "/dev/xvdl", "/dev/xvdm"]

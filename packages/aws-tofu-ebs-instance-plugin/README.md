@@ -1,4 +1,4 @@
-# cs-image-system-tf-ebs-instance-plugin
+# cs-image-system-aws-tofu-ebs-instance-plugin
 
 This package is the OpenTofu plugin for AWS. It registers one **instance
 builder** (`tofu`), which turns every declared instance into a `module` call
@@ -28,7 +28,7 @@ the address a detach destroys, the security group as the resource the
 root lets go once no instance is declared, and the module arguments
 tabled below; the storage side adds the boto3 lookups and the AWS CLI
 transition scripts. The GCE root (`tofu-gce`, in
-[cs-image-system-tf-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md),
+[cs-image-system-gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md),
 the Google Cloud family's, released from its own repository) and the
 container root (`tofu-docker`, in
 [cs-image-system-docker-plugin](../docker-plugin/README.md)) are
@@ -41,10 +41,10 @@ The entry point, from [pyproject.toml](pyproject.toml):
 
 ```toml
 [project.entry-points."cs_image_system.plugins.instance"]
-tf-ebs-instance-plugin = "cs_image_system.tf_ebs_instance_plugin.main:initialize"
+aws-tofu-ebs-instance-plugin = "cs_image_system.aws_tofu_ebs_instance_plugin.main:initialize"
 ```
 
-`initialize()` in [main.py](src/cs_image_system/tf_ebs_instance_plugin/main.py)
+`initialize()` in [main.py](src/cs_image_system/aws_tofu_ebs_instance_plugin/main.py)
 returns a `TFEbsTofuTypes` metadata object (plugin metadata version `1`,
 Python `3.13`). The classification of every class comes from its own
 `csis_classifier()`, not from the entry-point group, which is why storage
@@ -119,7 +119,7 @@ The base refuses a `parameters:` key on any builder with a message naming
 ### `TofuInstanceBuilderModel` (`tofu`)
 
 Defined in
-[tf_instance_models.py](src/cs_image_system/tf_ebs_instance_plugin/tf_instance_models.py).
+[tf_instance_models.py](src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_instance_models.py).
 Extends `TofuInstanceBuilderModelBase`
 ([tofu_models.py](../tofu-roots/src/cs_image_system/tofu_roots/tofu_models.py)),
 which declares the three fields below for every terraform instance root
@@ -186,7 +186,7 @@ A per-instance `groups:` key is refused: ownership lives on the image.
 ### `TofuStorageBuilderModel` (`tf-aws`)
 
 Defined in
-[tf_storage_models.py](src/cs_image_system/tf_ebs_instance_plugin/tf_storage_models.py).
+[tf_storage_models.py](src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_storage_models.py).
 Extends `TofuStorageBuilderModelBase`
 ([tofu_models.py](../tofu-roots/src/cs_image_system/tofu_roots/tofu_models.py)),
 which declares `executable`, `required_plugins`, `state_configuration`
@@ -303,7 +303,7 @@ the GCE and container answers beside the AWS ones, is in
 
 ### `TofuInstanceBuilder` (phase `instance-generation`)
 
-Source: [tf_instance_builder.py](src/cs_image_system/tf_ebs_instance_plugin/tf_instance_builder.py).
+Source: [tf_instance_builder.py](src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_instance_builder.py).
 `TofuInstanceBuilder(TofuInstanceBuilderBase)`, `type: tofu`. The hooks
 it answers: `_provider_name()` `aws`, `_provider_source()`
 `hashicorp/aws`, `_provider_config(rtb)` the runtime's `region` and,
@@ -480,7 +480,7 @@ lineage records it.
 
 ### `TofuStorageBuilder` and its subclasses (phase `storage-generation`)
 
-Source: [tf_storage_builder.py](src/cs_image_system/tf_ebs_instance_plugin/tf_storage_builder.py).
+Source: [tf_storage_builder.py](src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_storage_builder.py).
 `TofuStorageBuilder(TofuStorageBuilderBase)`, `type: tf-aws`, answers the
 provider hooks for the three service subclasses: `_provider_name()`
 `aws`, `_provider_source()` `hashicorp/aws`, `_provider_config(rtb)` the
@@ -811,7 +811,7 @@ holds them to.
 | No internet gateway is assumed | instances get no public IP and sftd advertises the private address | `associate_public_ip_address = false` is hard-coded; the launch script writes `AccessAddress` from `hostname -I` when the group enrolls through `sftd-token`. |
 | Session access (SSM) and its instance profile | the runtime's `verify instance`, the unmount before a detach, the post-bake tests and the alias pass all reach the machine over the session mechanism; the instance must be able to reach SSM | the runtime's `session_mechanism: ssm` and `session_instance_profile:`; the profile is passed as `iam_instance_profile` and must exist in the account (operator wiring; the system generates no IAM). |
 | The identity root, applied first | gids and the enrollment token enter by `terraform_remote_state` from the identity workspace's outputs (`group_gids`, and the group builder's token reference) | the group builder of the image's owning group (`group_builder_of`) names the workspace; the storage lifecycle and the instance-image lifecycle run after `identity` in every run, and the reference resolves only when that state has been applied. A group with no identity builder is a generation-time error on a storage root. |
-| The state backend | the workspace's own state, the partial backend file, and the remote-state data sources that read the storage and identity roots | `state_configuration` on the builder, else the runtime's, else the backend marked `is_default` in `cfg/state-backends*.yml` (an S3 backend needs the same AWS session; see [cs-image-system-tf-s3-state-plugin](../tf-s3-state-plugin/README.md)). Everything about state is gated by `config.use_state_backends`; note under "Variations" what happens when it is off. |
+| The state backend | the workspace's own state, the partial backend file, and the remote-state data sources that read the storage and identity roots | `state_configuration` on the builder, else the runtime's, else the backend marked `is_default` in `cfg/state-backends*.yml` (an S3 backend needs the same AWS session; see [cs-image-system-aws-state-plugin](../aws-state-plugin/README.md)). Everything about state is gated by `config.use_state_backends`; note under "Variations" what happens when it is off. |
 | `TF_VAR_enrollment_token` (optional) | an explicit override of the enrollment token, and the only source when the group's identity plugin mints none | read by tofu at plan/apply as `var.enrollment_token`; the variable is sensitive and never recorded. |
 | `TF_PLUGIN_CACHE_DIR` (optional) | provider downloads are reused across roots | exported by the Justfile; a run started outside `just` needs it in the environment to benefit. One tofu process at a time: the recipes take `.tofu-plugin-cache/.lock`. |
 | The alias pool (optional) | a memorable name for every new durable machine | `meta-state/aliases.txt` in the configuration root, hand-appended; absent means no aliases and no error. |
@@ -1343,12 +1343,12 @@ Each with the message or symptom, what it means, where to look, what to do.
   [tofu_storage_builder.py](../tofu-roots/src/cs_image_system/tofu_roots/tofu_storage_builder.py),
   [tofu_models.py](../tofu-roots/src/cs_image_system/tofu_roots/tofu_models.py)),
   what the bases own, the full hook table and the version checker.
-- [cs-image-system-tf-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md) and
+- [cs-image-system-gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) and
   [cs-image-system-docker-plugin](../docker-plugin/README.md): the
   GCE and container roots, sibling subclasses of the same bases; neither
   depends on this package. The GCE root is the Google Cloud family's, in
   its own repository.
-- [cs-image-system-tf-s3-state-plugin](../tf-s3-state-plugin/README.md): the
+- [cs-image-system-aws-state-plugin](../aws-state-plugin/README.md): the
   S3 state backend the `state_configuration` field names.
 - [cs-image-system-aws-runtime-plugin](../aws-runtime-plugin/README.md): the
   runtime whose region, credentials, networking and session mechanism these

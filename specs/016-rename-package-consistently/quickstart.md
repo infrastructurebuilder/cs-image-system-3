@@ -20,13 +20,15 @@ passes, its golden unchanged, the qualified-words test writing
 ## 2. This repository, renamed, passes unchanged (US1, SC-002)
 
 ```sh
-# 2 -- box 2 of 6 -- v1 -- about 10 minutes
-git grep -n -e tf-ebs-instance -e tf_ebs_instance -e tf-s3-state -e tf_s3_state -e tf-gcp-plugin -e 'tf-gcp/' -e tf_gcp_plugin -e gcs-state -e gcs_state -- . ':!ATTIC' ':!uv.lock' ':!specs' ':!docs/INCIDENTS.md'   # only dated notes
+# 2 -- box 2 of 6 -- v2 -- about 10 minutes
+git grep -n -e tf-ebs-instance -e tf_ebs_instance_plugin -e tf-s3-state -e tf_s3_state_plugin -e tf-gcp-plugin -e 'tf-gcp/' -e tf_gcp_plugin -e gcs-state-plugin -e 'gcs-state/' -e gcs_state_plugin -- . ':!ATTIC' ':!uv.lock' ':!specs' ':!docs/INCIDENTS.md'   # only dated notes
 just test
 ```
 
 Expected: only dated notes of the rename; `just test` passes, no golden
-moved, none skipped.
+moved, none skipped. (v2, 2026-12-04: the search names the import
+packages, not their kept module files such as `tf_s3_state_models.py`,
+and the state packages, not the `gcs` backend's heading anchor.)
 
 ## 3. An old prefix is refused, naming the new word (US2, FR-005, SC-003)
 

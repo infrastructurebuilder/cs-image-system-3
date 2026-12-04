@@ -40,6 +40,7 @@ from cs_image_system.base.registry import AmbiguousTypeError, Registry, UnknownT
 from cs_image_system.contract.session import LoadFailureReport
 
 from ..loader import Unusable, installed_registry, unusable_plugins
+from ..orchestrator import UnknownPrefixError
 from ..reserved_names import ReservedNameError
 
 IDENTITY_REMEDY = ("the shell never loaded `.envrc` (a new terminal, a directory direnv has not entered or "
@@ -93,15 +94,18 @@ def unknown_type_lines(e: UnknownTypeError, unusable: tuple[Unusable, ...] | Non
     the unknown word's own (the missing extra named), followed by one line
     for each unusable plugin whose words discovery could not read (its
     module did not import, or its entry point collided), since the word
-    may be one of those."""
+    may be one of those. A prefix no installed plugin has
+    (:class:`UnknownPrefixError`) keeps its own line, which names the
+    installed qualified forms, and an unusable plugin registering its bare
+    word is one more line after it."""
     plugins = unusable_plugins() if unusable is None else unusable
     name = bare_name(e.word)
     owners = [u for u in plugins if any(w.split(":", 1)[1] == name for w in u.words)]
     kind = e.classification.value.removesuffix("_model").removesuffix("_builder").replace("_", " ")
-    if owners:
+    if owners and not isinstance(e, UnknownPrefixError):
         return [f" - {kind} type {e.word!r} is registered by {u.named()}, which is installed but could not be "
                 f"used: {u.said().split(': ', 1)[1]}" for u in owners]
-    unread = [u for u in plugins if not u.words]
+    unread = [u for u in plugins if not u.words or u in owners]
     return [f" - {e}", *(f"   (installed but could not be used: {u.said()})" for u in unread)]
 
 

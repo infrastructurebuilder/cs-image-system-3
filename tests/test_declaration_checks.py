@@ -96,7 +96,7 @@ def test_the_builders_bucket_is_the_default_for_storages_naming_none(tmp_path, m
 
     from harness import load_context, stub_environment
 
-    from cs_image_system.tf_ebs_instance_plugin.tf_storage_builder import TofuS3StorageBuilder
+    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuS3StorageBuilder
     stub_environment(monkeypatch)
     ctx = load_context(copy_config(tmp_path))
     s3b = cast(Any, ctx.storage_builders["aws-s3"])

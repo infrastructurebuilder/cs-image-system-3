@@ -12,7 +12,7 @@ from typing import Any
 import pydantic
 import pytest
 
-from cs_image_system.tf_ebs_instance_plugin.tf_storage_models import (
+from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_models import (
     EbsVariables,
     EfsVariables,
     S3Variables,

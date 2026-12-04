@@ -26,7 +26,7 @@ satisfy too.
 In the workspace, the packages that depend on it directly are
 `tofu-roots`, whose root mixin and neutral roots drive the terraform
 collector; the provider
-root plugins (`tf-ebs-instance-plugin`,
+root plugins (`aws-tofu-ebs-instance-plugin`,
 `docker-plugin`), which reach the collector and the block model beside
 the roots they subclass from tofu-roots; `packer-plugin`, which uses the
 packer collector; and the runtime plugins (`aws-runtime-plugin`,
@@ -34,7 +34,7 @@ packer collector; and the runtime plugins (`aws-runtime-plugin`,
 options for their packer sources. Outside the workspace, the Google Cloud
 family, released from its own repository
 ([cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud)),
-depends on this package by a range in the same two ways: `tf-gcp-plugin`
+depends on this package by a range in the same two ways: `gcloud-tofu-plugin`
 as a provider root plugin and `gcloud-runtime-plugin` as a runtime plugin.
 So does the Okta identity root plugin (`okta-opa-plugin`), released from
 its own repository
@@ -42,8 +42,8 @@ its own repository
 whose identity roots reach the collector and the block model beside the
 root mixin it takes from tofu-roots.
 The state plugins
-(`tf-s3-state-plugin`, `local-state-plugin`, and the Google Cloud family's
-`gcs-state-plugin`) do not
+(`aws-state-plugin`, `local-state-plugin`, and the Google Cloud family's
+`gcloud-state-plugin`) do not
 depend on it: their models answer a registration the collector pulls
 from the run context when it is first asked for, and they import
 nothing but the contract and the kit.
@@ -414,7 +414,7 @@ version helpers. The root mixin and the terraform roots are pinned by
 suite, and the direction of the imports (only the contract; the
 package order is a DAG) by
 [test_contract.py](../../tests/test_contract.py). The package's
-tests borrow the S3 kind from `tf-s3-state-plugin` to build registrations
+tests borrow the S3 kind from `aws-state-plugin` to build registrations
 and the bare run holder from the workspace suite's `harness`, so they
 run from the workspace (which always has both).
 

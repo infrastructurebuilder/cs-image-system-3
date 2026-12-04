@@ -133,8 +133,8 @@ forms, and the preflight lines carry both distributions and the word.
 | --- | --- | --- |
 | The Google Cloud family's three | 0.2.2 (`tf-gcp`, `gcs-state`, `gcloud-runtime`) | **0.2.3**, all three, the two under their new names (they release together under one number) |
 | The AWS two | `0.1.16.dev1` (the workspace version) | the next workspace version (`0.1.17.dev1`), under their new names |
-| The contract | 0.5.4 | **0.5.5**: its README's two refusal forms and `SessionInfo.renew`'s description (FR-009); every range in use (`>=0.5,<0.6`; the Okta plugin's `>=0.5,<0.7`) admits it; the umbrella's `==0.5.4` pin moves |
-| The kit, `hashicorp-utils`, `tofu-roots` | 0.2.5, 0.2.4, 0.2.4 | unchanged: nothing of theirs changes (R2) |
+| The contract | 0.5.4 | **0.5.5**: its README's two refusal forms and `SessionStatus.renew` (the contract's class; the engine's `SessionInfo` copies it)'s description (FR-009); every range in use (`>=0.5,<0.6`; the Okta plugin's `>=0.5,<0.7`) admits it; the umbrella's `==0.5.4` pin moves |
+| The kit, `hashicorp-utils`, `tofu-roots` | 0.2.5, 0.2.4, 0.2.4 | **0.2.6, 0.2.5, 0.2.5** (2026-12-04, the operator): their READMEs (and one docstring) name the AWS two, and what a library publishes cannot change under a published version; the code of none changes (R2) |
 
 The new projects start at these numbers, not at 0.1.0: a reader who
 follows the rename sees one number line across the old and new names.

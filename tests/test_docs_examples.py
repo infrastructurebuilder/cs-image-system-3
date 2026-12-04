@@ -69,8 +69,8 @@ PLUGIN_TYPES: dict[str, set[str]] = {
     "local-state-plugin": {"local"},
     "posix-identity-plugin": {"posix"},
     "packer-plugin": {"packer"},
-    "tf-ebs-instance-plugin": {"tofu", "tf-aws-ebs", "tf-aws-efs", "tf-aws-s3"},
-    "tf-s3-state-plugin": {"s3"},
+    "aws-tofu-ebs-instance-plugin": {"tofu", "tf-aws-ebs", "tf-aws-efs", "tf-aws-s3"},
+    "aws-state-plugin": {"s3"},
 }
 NOT_PLUGINS = {"base", "engine", "contract", "contract-example-plugin", "system", "hashicorp-utils", "tofu-roots",
                "dummy-plugin"}

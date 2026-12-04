@@ -123,7 +123,7 @@ def test_archiving_an_attached_storage_is_refused(tmp_path, monkeypatch):
 def test_archive_and_restore_are_legal_when_unattached(tmp_path, monkeypatch):
     # the state machine is the subject; archiving is realized by the pd builder only,
     # so EFS is stubbed as archive-capable here
-    from cs_image_system.tf_ebs_instance_plugin.tf_storage_builder import TofuEfsStorageBuilder
+    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuEfsStorageBuilder
     monkeypatch.setattr(TofuEfsStorageBuilder, "supports_archive", lambda self: True)
     run = _prepared(tmp_path, monkeypatch, lambda root: (
         _seed_storage_state(root, {"efs-storage": "active"}),
@@ -161,7 +161,7 @@ def test_apply_off_run_records_no_transitions(tmp_path, monkeypatch):
     hook must not write reality-claiming records without a real apply."""
     # the state machine is the subject; archiving is realized by the pd builder only,
     # so EFS is stubbed as archive-capable here
-    from cs_image_system.tf_ebs_instance_plugin.tf_storage_builder import TofuEfsStorageBuilder
+    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuEfsStorageBuilder
     monkeypatch.setattr(TofuEfsStorageBuilder, "supports_archive", lambda self: True)
     run = _prepared(tmp_path, monkeypatch, lambda root: (
         _seed_storage_state(root, {"efs-storage": "active"}),
@@ -324,7 +324,7 @@ def test_gate_plan_whitelists_only_operation_driven_destroys(tmp_path):
 def test_the_s3_lookup_asks_for_the_storages_own_bucket(tmp_path: Path, monkeypatch):
     from types import SimpleNamespace
 
-    from cs_image_system.tf_ebs_instance_plugin.tf_storage_builder import TofuS3StorageBuilder
+    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuS3StorageBuilder
     stub_environment(monkeypatch)
     ctx = load_context(copy_config(tmp_path))
     s3b = ctx.storage_builders["aws-s3"]

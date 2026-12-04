@@ -15,7 +15,7 @@ reached through ``terraform_collector(ctx)`` / ``packer_collector(ctx)``
 (the accessors at the end of this module): made on the first ask, the same
 object for every later ask on that context, and gone when the context is.
 Registrations therefore persist for the duration of a run and can be
-consumed across plugins (e.g. tf-ebs-instance referencing tf-s3-state's
+consumed across plugins (e.g. aws-tofu-ebs-instance referencing aws-state's
 backend registrations) without any process-wide state. ``reset()`` stays
 for a test that reuses one instance.
 

@@ -248,7 +248,7 @@ another's: every class a plugin registers (a builder model a `type:`
 names, a builder, a version checker, an injected item model) is keyed
 in the registry by its classification, the plugin's namespace and the
 class's canonical name, and has a qualified form, `<namespace>/<name>`
-(`tf-ebs-instance/tofu`). A plugin inherits its namespace from its
+(`aws-tofu-ebs-instance/tofu`). A plugin inherits its namespace from its
 distribution name with the `cs-image-system-` prefix and the `-plugin`
 suffix dropped (`aws-runtime`, `okta-opa`, `contract-example`; the
 plugin the engine loads first registers under `engine`), or names one in its metadata; a

@@ -5,6 +5,8 @@
     "${workspaceFolder}/src",
     "${workspaceFolder}/packages/ansible-plugin/src",
     "${workspaceFolder}/packages/aws-runtime-plugin/src",
+    "${workspaceFolder}/packages/aws-state-plugin/src",
+    "${workspaceFolder}/packages/aws-tofu-ebs-instance-plugin/src",
     "${workspaceFolder}/packages/base/src",
     "${workspaceFolder}/packages/bash-mod-plugin/src",
     "${workspaceFolder}/packages/contract/src",
@@ -18,8 +20,6 @@
     "${workspaceFolder}/packages/packer-plugin/src",
     "${workspaceFolder}/packages/posix-identity-plugin/src",
     "${workspaceFolder}/packages/system/src",
-    "${workspaceFolder}/packages/tf-ebs-instance-plugin/src",
-    "${workspaceFolder}/packages/tf-s3-state-plugin/src",
     "${workspaceFolder}/packages/tofu-roots/src"
   ],
   "python.analysis.indexing": true,
