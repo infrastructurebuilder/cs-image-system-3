@@ -37,7 +37,7 @@ rules, and the documents
 **Constraints**: patch-only versions; TestPyPI until 1.0; the type words
 and the goldens do not move; nothing is published under an old name
 again; the reference changes only with the operator's word
-**Scale/Scope**: four packages; about 21 test files and 15 documents
+**Scale/Scope**: four packages; 19 test files and 15 documents
 here, about 10 files in the family's repository, three in the Okta
 plugin's, one comment in the reference
 
@@ -184,7 +184,8 @@ engine already refuses and reports.
    0.5.5; `uv lock`; the documents; `just test` (no golden moved).
 3. Converge; the squash-merge; the operator registers this
    repository's two pending trusted publishers.
-4. **The release** (light, D4) with its `docs/CHANGES.md` row (FR-008);
+4. **The release** (light, D4) with a GitHub release on its tag naming
+   the renames and the reinstall advice (FR-008);
    the reference's take and drift check (SC-001).
 5. **The Okta plugin's repository**: its development dependencies and
    tests, on its `develop`; **the reference's comment**, with the

@@ -52,8 +52,11 @@ configuration's, the fixtures') prints no such line.
 
 ## The release notes (FR-008)
 
-- The Google Cloud family's 0.2.3 GitHub release, and the system's
-  `docs/CHANGES.md` row for the release that first carries the new
+- The Google Cloud family's 0.2.3 GitHub release, and the GitHub
+  release on the system's tag for the release that first carries the new
   names, each say which packages were renamed, from what to what, and
   that an environment upgraded in place is reinstalled or has the old
-  names uninstalled.
+  names uninstalled. (The system's `docs/CHANGES.md` row is written by
+  the release itself as `release <version>` and carries neither.)
+- `docs/OPERATIONS.md`, where it describes taking a release, says the
+  same reinstall advice for an environment upgraded in place.

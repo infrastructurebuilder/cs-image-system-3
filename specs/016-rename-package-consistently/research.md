@@ -160,9 +160,12 @@ follows the rename sees one number line across the old and new names.
    pending trusted publishers (`cs-image-system-aws-tofu-ebs-instance-plugin`,
    `cs-image-system-aws-state-plugin`, this repository's
    `publish.yml` and its environment).
-3. **The system's release** carrying the new names, its
-   `docs/CHANGES.md` row naming the renames and the reinstall advice
-   (FR-008); the reference's take (SC-001).
+3. **The system's release** carrying the new names, and a GitHub
+   release on its tag naming the renames and the reinstall advice
+   (FR-008), as the family's (step 1); the reference's take (SC-001).
+   The release's `docs/CHANGES.md` row is written by `release.py` itself
+   (`release <version>`), so it cannot carry them (analysis I1,
+   2026-12-03).
 4. **The Okta plugin's repository**: its development dependencies and
    test names follow the AWS two (they resolve only after step 3).
 5. **The reference's comment** (`cfg/executables.yml:33`): the reference
