@@ -49,6 +49,8 @@ Filled in as tasks complete.
 | T020-T021 | 2026-12-04: §1's idempotency row reads "Full + lifecycle idempotency; a clean slate each run" and says each requested lifecycle wipes and regenerates its own `generated/<lifecycle>/` from nothing, byte-identically for the frozen fixture, a full run being `GOALS.md`'s step 0 (§2 Q5, §3B, `GOLDEN.md`); `require_released_builds` cites §3F4, and the types row's refusal §3F1, §3F2 (the hard stop). The documentation tests 48 passed, lint clean, §1 still 16 rows |
 | T016 | 2026-12-04: `spec.md`'s status line and row 017 of `specs/README.md` brought up to date: implemented, the converge run of 2026-12-04 appended T020-T021, done (❌ by the index's rule, the condition met); 21 tasks |
 | T018 | 2026-12-04: no release applies: the change is documents and the constitution only; no package, emission or published file changes (the definition of done's item 5, recorded as not applying) |
+| T017 | 2026-12-04, the operator's word ("then update the records then merge"): committed as `96cfec75` and pushed; the branch's CI passed (verify, core-alone, terraform-alone, docker-alone, quickstart, live); squash-merged into `develop` as `d9d37dbe` with git-flow (`--squash --keep --push`), the message the outcome, `---`, the plan verbatim; `git diff develop feature/017-goals-founding-requirements` empty; the branch kept locally and on origin; `develop`'s CI and CI from scratch passed on `d9d37dbe` |
+| T019 | 2026-12-04: every task done and recorded; the converge run's two tasks done (the condition met); the quickstart walked (T014); squash-merged (`d9d37dbe`); no release applies (T018); `spec.md`'s status line and row 017 of `specs/README.md` say **complete**, 2026-12-04 |
 | T010 (accepted) | 2026-12-04, the operator: "The constitution edit in T009 is accepted." The amendment of `contracts/constitution-amendment.md` is made when its task runs, with the Sync Impact Report's header note dropped (analysis D1) |
 
 ---
@@ -105,9 +107,9 @@ carries the line first.
 - [X] T014 Walk the quickstart, steps 1 to 4, and record each result; and `git diff --stat develop` lists only Markdown files and the constitution (FR-006, SC-004; analysis C1)
 - [X] T015 Run `/speckit-converge 017`; complete any task it appends, and record what it found
 - [X] T016 Bring the specification's own files up to date: the status line of `specs/017-goals-founding-requirements/spec.md` and row 017 of `specs/README.md`, with the date
-- [ ] T017 **MERGE (the operator's word)**: commit and push `feature/017-goals-founding-requirements`; once its CI passes, squash-merge it into `develop` with git-flow (`--squash --keep --push`), the message the outcome, `---`, the plan verbatim; `develop`'s CI and CI from scratch pass on the merge commit
+- [X] T017 **MERGE (the operator's word)**: commit and push `feature/017-goals-founding-requirements`; once its CI passes, squash-merge it into `develop` with git-flow (`--squash --keep --push`), the message the outcome, `---`, the plan verbatim; `develop`'s CI and CI from scratch pass on the merge commit
 - [X] T018 Record that no release applies (nothing published changes: documents and the constitution only), as the definition of done's item 5 asks
-- [ ] T019 Mark specification 017 **complete** in `spec.md`'s status line and row 017 of `specs/README.md` once T014 to T018 hold, with the date
+- [X] T019 Mark specification 017 **complete** in `spec.md`'s status line and row 017 of `specs/README.md` once T014 to T018 hold, with the date
 
 ---
 
