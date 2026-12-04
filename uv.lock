@@ -453,7 +453,7 @@ wheels = [
 
 [[package]]
 name = "cs-image-system"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "." }
 dependencies = [
     { name = "cs-image-system-ansible-plugin" },
@@ -527,16 +527,16 @@ requires-dist = [
     { name = "cs-image-system-docker-plugin", marker = "extra == 'all'", editable = "packages/docker-plugin" },
     { name = "cs-image-system-docker-plugin", marker = "extra == 'docker'", editable = "packages/docker-plugin" },
     { name = "cs-image-system-engine", editable = "packages/engine" },
-    { name = "cs-image-system-gcloud-runtime-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
-    { name = "cs-image-system-gcloud-runtime-plugin", marker = "extra == 'gcloud'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
-    { name = "cs-image-system-gcloud-state-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
-    { name = "cs-image-system-gcloud-state-plugin", marker = "extra == 'gcloud'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
-    { name = "cs-image-system-gcloud-tofu-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
-    { name = "cs-image-system-gcloud-tofu-plugin", marker = "extra == 'gcloud'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-gcloud-runtime-plugin", marker = "extra == 'all'", specifier = "==0.2.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-gcloud-runtime-plugin", marker = "extra == 'gcloud'", specifier = "==0.2.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-gcloud-state-plugin", marker = "extra == 'all'", specifier = "==0.2.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-gcloud-state-plugin", marker = "extra == 'gcloud'", specifier = "==0.2.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-gcloud-tofu-plugin", marker = "extra == 'all'", specifier = "==0.2.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-gcloud-tofu-plugin", marker = "extra == 'gcloud'", specifier = "==0.2.3", index = "https://test.pypi.org/simple/" },
     { name = "cs-image-system-hashicorp-utils", editable = "packages/hashicorp-utils" },
     { name = "cs-image-system-local-state-plugin", editable = "packages/local-state-plugin" },
-    { name = "cs-image-system-okta-opa-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
-    { name = "cs-image-system-okta-opa-plugin", marker = "extra == 'okta'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-okta-opa-plugin", marker = "extra == 'all'", specifier = "==0.2.1", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-okta-opa-plugin", marker = "extra == 'okta'", specifier = "==0.2.1", index = "https://test.pypi.org/simple/" },
     { name = "cs-image-system-packer-plugin", editable = "packages/packer-plugin" },
     { name = "cs-image-system-posix-identity-plugin", editable = "packages/posix-identity-plugin" },
     { name = "cs-image-system-system", editable = "packages/system" },
@@ -559,7 +559,7 @@ dev = [
 
 [[package]]
 name = "cs-image-system-ansible-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/ansible-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -576,7 +576,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-aws-runtime-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/aws-runtime-plugin" }
 dependencies = [
     { name = "boto3" },
@@ -601,7 +601,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-aws-state-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/aws-state-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -618,7 +618,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-aws-tofu-ebs-instance-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/aws-tofu-ebs-instance-plugin" }
 dependencies = [
     { name = "cs-image-system-aws-runtime-plugin" },
@@ -664,7 +664,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-bash-mod-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/bash-mod-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -696,7 +696,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-contract-example-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/contract-example-plugin" }
 dependencies = [
     { name = "cs-image-system-contract" },
@@ -711,7 +711,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-default-os-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/default-os-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -730,7 +730,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-docker-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/docker-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -772,7 +772,7 @@ provides-extras = ["test"]
 
 [[package]]
 name = "cs-image-system-dummy-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/dummy-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -789,7 +789,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-engine"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/engine" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -885,7 +885,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-local-state-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/local-state-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -920,7 +920,7 @@ wheels = [
 
 [[package]]
 name = "cs-image-system-packer-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/packer-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -945,7 +945,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-posix-identity-plugin"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/posix-identity-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -962,7 +962,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-system"
-version = "0.1.16.dev1"
+version = "0.1.17.dev1"
 source = { editable = "packages/system" }
 dependencies = [
     { name = "cs-image-system-base" },
