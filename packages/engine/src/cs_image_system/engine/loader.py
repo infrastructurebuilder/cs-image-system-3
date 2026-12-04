@@ -240,13 +240,14 @@ def register_declared_kinds(found: tuple["DiscoveredPlugin", ...]) -> None:
 class DiscoveredPlugin(NamedTuple):
     """One installed plugin as discovery leaves it: its type and entry-point
     name, the namespace derived from its distribution (``None`` when the
-    entry point has none, which only a metadata ``namespace`` cures) and
-    its ``initialize``."""
+    entry point has none, which only a metadata ``namespace`` cures), its
+    ``initialize`` and its distribution (empty when it has none)."""
 
     plugin_type: str
     name: str
     derived_namespace: str | None
     initializer: Callable[[], Any]
+    distribution: str = ""
 
 
 #: why a plugin could not be used
@@ -439,7 +440,7 @@ class _Discovering:
                                f"{type(e).__name__}: {e}", _words_of(metadata)))
             return
         self.blocks[len(self.candidates)] = blocks
-        self.candidates.append((DiscoveredPlugin(plugin_type, pname, derived, initializer), metadata, dist_name))
+        self.candidates.append((DiscoveredPlugin(plugin_type, pname, derived, initializer, dist_name), metadata, dist_name))
 
     def _one_key_two_classes(self) -> dict[frozenset[int], str]:
         """Two candidates that would register DIFFERENT classes under one
@@ -656,6 +657,14 @@ def unusable_plugins() -> tuple[Unusable, ...]:
     return _discovery()[1]
 
 
+def namespace_distributions() -> dict[str, str]:
+    """The distribution behind each usable installed plugin's namespace,
+    as discovery read it (empty for a plugin with none)."""
+    return {namespace_for(found.name, md, found.derived_namespace): found.distribution
+            for found in _discovered_plugins() for md in _metadata_of(found.initializer)
+            if isinstance(md, PluginMetadataProtocol)}
+
+
 def _metadata_of(initializer: Callable[[], Any]) -> list[Any]:
     """What an entry point's ``initialize`` returns, as a list: one
     ``PluginMetadata`` or several."""
@@ -697,7 +706,7 @@ def load_plugins(reg: "registry.Registry", *, announce: bool = True) -> None:
         log.debug("Plugins already loaded; skipping discovery")
         return
     registered_by_namespace: dict[str, list[str]] = {}
-    for _plugin_type, pname, derived, initialized in _discovered_plugins():
+    for _plugin_type, pname, derived, initialized, _dist in _discovered_plugins():
         log.debug(f"Loading plugin: {pname}")
         # an entry point answers one PluginMetadata or a list of them
         for namespace, words in _register(reg, pname, derived, _metadata_of(initialized)).items():

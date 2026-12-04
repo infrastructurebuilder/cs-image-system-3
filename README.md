@@ -120,13 +120,13 @@ The plugins, discovered through Python entry points, one package each:
   OPA groups. `[okta]`, in the Okta identity plugin's own repository
 - [posix-identity-plugin](packages/posix-identity-plugin/README.md) —
   POSIX groups and users on the machines, with declared ids. **bare**
-- [tf-ebs-instance-plugin](packages/tf-ebs-instance-plugin/README.md) —
+- [aws-tofu-ebs-instance-plugin](packages/aws-tofu-ebs-instance-plugin/README.md) —
   the OpenTofu instance and storage builders for AWS. `[aws]`
-- [tf-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md) — the OpenTofu
+- [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) — the OpenTofu
   instance and storage builders for Google Cloud. `[gcloud]`, in the Google Cloud family's own repository
-- [tf-s3-state-plugin](packages/tf-s3-state-plugin/README.md) — the `s3`
+- [aws-state-plugin](packages/aws-state-plugin/README.md) — the `s3`
   state backend. `[aws]`
-- [gcs-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcs-state-plugin/README.md) — the `gcs`
+- [gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md) — the `gcs`
   state backend. `[gcloud]`, in the Google Cloud family's own repository
 - [local-state-plugin](packages/local-state-plugin/README.md) — the
   `local` state backend: a state file on disk. **bare**

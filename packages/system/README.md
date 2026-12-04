@@ -1334,8 +1334,8 @@ warnings and goes on.
 - The plugins whose steps the runner scripts call through this CLI:
   [okta-opa-plugin](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md) (`export-gids`,
   `prune-attachments`, `identity-attributes`),
-  [tf-ebs-instance-plugin](../tf-ebs-instance-plugin/README.md) and
-  [tf-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md) (`verify instance`,
+  [aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md) and
+  [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) (`verify instance`,
   `unmount storage`), [hashicorp-utils](../hashicorp-utils/README.md)
   (the gated sequence, `state-migration`).
 - [The Justfile](../../Justfile): `just cli`, `preflight`, `test-mods`,

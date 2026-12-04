@@ -36,7 +36,7 @@ def _backend(data: dict, name: str) -> dict:
 
 
 def _s3(**kw):
-    from cs_image_system.tf_s3_state_plugin.tf_s3_state_models import TofuS3StateBuilderModel
+    from cs_image_system.aws_state_plugin.tf_s3_state_models import TofuS3StateBuilderModel
     return cast(Any, TofuS3StateBuilderModel)(name="s3-x", type="s3", bucket="b", key="k", **kw)
 
 

@@ -27,7 +27,11 @@ class SessionStatus:
     refreshes itself and only its presence can be judged -- an
     ``expires_at`` given beside it is the current token's own, advisory
     (a long run may want to know it) and never blocks; ``renew`` the
-    command that renews the session, printed when it has lapsed."""
+    command that renews the session, printed at the end of the session's
+    line whenever the line asks for renewal: the session is absent, the
+    expiry read has passed (a self-renewing credential's too), or its
+    fixed expiry (not a self-renewing credential's) comes sooner than the
+    expected run."""
 
     source: str
     expires_at: datetime | None = None

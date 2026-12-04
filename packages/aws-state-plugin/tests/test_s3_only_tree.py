@@ -15,8 +15,8 @@ from pathlib import Path
 import yaml
 from harness import FixtureRun, copy_config
 
+from cs_image_system.aws_state_plugin.tf_s3_state_models import S3_KIND
 from cs_image_system.contract.names import super_safe_name
-from cs_image_system.tf_s3_state_plugin.tf_s3_state_models import S3_KIND
 
 LOCAL = "local-dev"
 

@@ -605,7 +605,7 @@ provider-neutral terraform roots this plugin subclasses, the collector
 and the version checker), the runtime half of this package (the
 names and the runtime's hooks) and `pydantic`
 ([pyproject.toml](pyproject.toml)). It does not depend on the AWS root
-(`cs-image-system-tf-ebs-instance-plugin`) or on `aws-runtime-plugin`:
+(`cs-image-system-aws-tofu-ebs-instance-plugin`) or on `aws-runtime-plugin`:
 installing this plugin installs no AWS package and no `boto3`. The
 proof is the neutral-root test,
 [tests/test_neutral_tofu_root.py](../../tests/test_neutral_tofu_root.py),
@@ -784,7 +784,7 @@ failure's symptom, its meaning and what to do.
 - [cs-image-system-tofu-roots](../tofu-roots/README.md#the-terraform-roots):
   the provider-neutral terraform roots this plugin subclasses, their
   hooks and the version checker.
-- [cs-image-system-tf-ebs-instance-plugin](../tf-ebs-instance-plugin/README.md):
+- [cs-image-system-aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md):
   the AWS root on the same bases, for comparison; not a dependency.
 - `tfmodules/docker_container`, `tfmodules/docker_volume`: the modules.
 - `docs/OPERATIONS.md`: the cycle, power states and generations.

@@ -33,14 +33,17 @@ from __future__ import annotations
 import dataclasses
 import os
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Iterable, Mapping, cast
+from typing import Any, Callable, Iterable, Mapping, NamedTuple, cast
 
 from pydantic.dataclasses import dataclass  # validation at construction
 
 from cs_image_system.base.basic.builder_base_state import StateBuilderBase
+from cs_image_system.base.registry import Registry
 from cs_image_system.contract.constants import VCT
 from cs_image_system.contract.model_config import CSIS_MODEL_CONFIG
 from cs_image_system.contract.session import SessionStatus
+
+from .. import loader
 
 DEFAULT_EXPECTED_RUN_MINUTES = 30
 # the environment names the SYSTEM reads credentials and identities from; each
@@ -296,6 +299,47 @@ def session_lines(ctx: Any, now: datetime | None = None) -> tuple[list[str], lis
     lines = [i.line(now, expected) for i in infos]
     blocking = [i.line(now, expected) for i in infos if i.blocking(now, expected)]
     return lines, blocking
+
+
+class SharedBareWords(NamedTuple):
+    """Bare words that different classes from different namespaces register
+    under one classification: using one bare is refused as ambiguous (an
+    old plugin left installed beside its renamed one, specification 016,
+    FR-010). ``namespaces`` pairs each namespace with the distribution that
+    declares it (empty when none is known)."""
+
+    classification: VCT
+    words: tuple[str, ...]
+    namespaces: tuple[tuple[str, str], ...]
+
+    def line(self) -> str:
+        """The preflight's warning line: both namespaces with their
+        distributions, the words, the classification, what to do."""
+        named = [f"{ns} ({dist})" if dist else ns for ns, dist in self.namespaces]
+        both = f"{', '.join(named[:-1])} and {named[-1]}"
+        return (f"plugins: {both} both register {', '.join(self.words)} under {self.classification.value}; "
+                "a bare word is refused as ambiguous -- uninstall one, or reinstall")
+
+
+def shared_bare_words(reg: Registry, distributions: Mapping[str, str] | None = None) -> list[SharedBareWords]:
+    """Per classification, the bare words two or more DIFFERENT classes
+    from different namespaces register in ``reg`` (the registry's own rule
+    of ambiguity: one class several plugins register, such as the ``tofu``
+    checker, is one), grouped by the namespaces that share them; each
+    namespace with its distribution (``distributions``, else discovery's,
+    :func:`loader.namespace_distributions`). Keeps no list of names: a
+    normal install answers none."""
+    dists = loader.namespace_distributions() if distributions is None else distributions
+    by_word: dict[tuple[VCT, str], list[tuple[str, type]]] = {}
+    for key in reg.registration_keys():
+        by_word.setdefault((key.classification, key.name), []).append((key.namespace, reg.models[key]))
+    grouped: dict[tuple[VCT, tuple[str, ...]], list[str]] = {}
+    for (classification, word), held in by_word.items():
+        if len({id(cls) for _ns, cls in held}) > 1:
+            namespaces = tuple(sorted({ns for ns, _cls in held}))
+            grouped.setdefault((classification, namespaces), []).append(word)
+    return [SharedBareWords(classification, tuple(sorted(words)), tuple((ns, dists.get(ns, "")) for ns in namespaces))
+            for (classification, namespaces), words in sorted(grouped.items(), key=lambda kv: (kv[0][0].value, kv[0][1]))]
 
 
 def soon(minutes: float, now: datetime | None = None) -> datetime:

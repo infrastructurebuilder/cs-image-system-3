@@ -38,8 +38,8 @@ from __future__ import annotations
 #: distribution's name with ``cs-image-system-`` and ``-plugin`` dropped,
 #: ``cs_image_system.engine.loader.namespace_of_distribution``).
 EXTRAS: dict[str, tuple[str, ...]] = {
-    "aws": ("aws-runtime", "tf-ebs-instance", "tf-s3-state"),
-    "gcloud": ("gcloud-runtime", "tf-gcp", "gcs-state"),
+    "aws": ("aws-runtime", "aws-tofu-ebs-instance", "aws-state"),
+    "gcloud": ("gcloud-runtime", "gcloud-tofu", "gcloud-state"),
     "docker": ("docker-runtime", "tf-docker"),
     "okta": ("okta-opa",),
 }

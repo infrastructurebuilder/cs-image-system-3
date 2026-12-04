@@ -8,7 +8,7 @@ does (specification 009).
 * Every builder kind but the runtimes (which keep their written word,
   specification 006) is read at the load as the word the registry lists its
   class by: the bare word while one class answers to it, so a tree that
-  writes ``tf-s3-state/s3`` loads, emits and records what a tree writing
+  writes ``aws-state/s3`` loads, emits and records what a tree writing
   ``s3`` does; a tree mixing the forms loads as the bare tree.
 * Two plugins that register one bare state-backend word (the local state
   plugin and a test-only twin of it) are each reached by their qualified

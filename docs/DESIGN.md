@@ -1193,7 +1193,7 @@ addresses a replacement or a detach names. No root plugin depends on another
 provider's root plugin, so the GCE and container roots install without
 the AWS root, its runtime or its SDK
 ([the stage index](CHANGES.md#s120)).
-The GCE roots are the Google Cloud family's `tf-gcp-plugin`, which since
+The GCE roots are the Google Cloud family's `gcloud-tofu-plugin`, which since
 [specification 005](../specs/005-relocate-gcp-provider/spec.md) is
 released from the Google Cloud family's own repository,
 [cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud);

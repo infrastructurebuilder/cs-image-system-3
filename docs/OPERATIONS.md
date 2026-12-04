@@ -1970,6 +1970,25 @@ the repair is the renew command the session line names (for the AWS
 profile, `aws sso login --profile <p>`) then `just full-test-legs`
 (the legs alone, without the acceptance tests again).
 
+**Plugins that share bare words.** `preflight` (and so `just
+preflight`) also reads the installed plugins' registrations. When two
+installed plugins register the same bare word under one classification
+for different classes -- the case in which a tree that writes the word
+bare is refused as ambiguous, naming both qualified forms -- it prints,
+before the session lines, one warning line for the pair in each
+classification they share words under, naming each plugin's namespace
+with its distribution (the namespace alone when no installed entry
+point names one), the words they share and the classification, and what
+to do: uninstall one, or reinstall the environment. The warning does not
+change the exit code: using such a word is refused already, by
+`validate` and by every run, and a tree that writes none of the shared
+words, or writes them qualified, is not stopped by it. One class that
+several plugins register (the `tofu` version checker) is not ambiguous
+and is not warned of, so a normal install prints no such line. The
+usual cause is an environment upgraded in place across a release that
+renamed a package ([Installing a release](#installing-a-release)).
+The check keeps no list of old names: it holds for any two plugins.
+
 ## 2. The developer workflow
 
 ### Setting up
@@ -2695,7 +2714,11 @@ configuration that takes a release at its own pace. Its logic is
    it. The take's own order is the one
    [DAILY_DRIVER.md](DAILY_DRIVER.md), section 1.9, gives: the
    before-tag, the install, the sessions, the refresh of what is safe,
-   the pin, init, validate, the commit, the record and one push.
+   the pin, init, validate, the commit, the record and one push. A take
+   across a release that renamed a package may leave the old package
+   beside the new one in an environment upgraded in place; [Installing
+   a release](#installing-a-release) says how to tell and what to do
+   (reinstall it, or uninstall the old names).
 
 A release that refuses or fails runs no take, and says what the release
 says. When the step that failed came after the release's own commit and
@@ -2900,7 +2923,9 @@ reads are cached, so a count taken minutes after an upload can lag it,
 and it says so. What it cannot check is that TestPyPI will accept the publish
 workflow's trusted publisher: only an upload says that, and a publisher
 TestPyPI does not recognise fails the publish run with
-`invalid-publisher` ([Releasing until 1.0](#releasing-until-10)). `just
+`invalid-publisher`, and a project new to the index is refused there
+with `Non-user identities cannot create new projects`
+([Releasing until 1.0](#releasing-until-10)). `just
 index-ready test wait` probes every minute until the index is ready,
 two hours at most, one line per attempt, for the night the index's
 upload endpoint and most project pages answer 503 for hours while one
@@ -3093,20 +3118,38 @@ The trust, set up 2026-11-24:
 The 17 projects are the public ones: `cs-image-system`, the umbrella,
 and the sixteen `packages/*` members whose `pyproject.toml` does not
 carry the classifier `Private :: Do Not Upload` --
-`cs-image-system-ansible-plugin`, `-aws-runtime-plugin`, `-base`,
+`cs-image-system-ansible-plugin`, `-aws-runtime-plugin`,
+`-aws-state-plugin`, `-aws-tofu-ebs-instance-plugin`, `-base`,
 `-bash-mod-plugin`, `-contract`, `-default-os-plugin`,
 `-docker-plugin`, `-engine`, `-hashicorp-utils`,
 `-local-state-plugin`, `-packer-plugin`, `-posix-identity-plugin`,
-`-system`, `-tf-ebs-instance-plugin`, `-tf-s3-state-plugin` and
-`-tofu-roots`. A publisher is added by an Owner of the project on
+`-system` and `-tofu-roots`. A publisher is added by an Owner of the project on
 TestPyPI: the project's **Manage**, **Publishing**, **Add a new
-publisher**, the **GitHub** tab, the four values above. A package that
-is new to the index needs a **pending** publisher before its first
-release (the account's **Publishing** page, **Add a new pending
-publisher**, the same four values and the new project's name): without
-one the publish run fails on that project with `invalid-publisher`,
-and a run that names a claim TestPyPI did not recognise is compared
-with the four values. The repository secrets `TEST_PYPI_TOKEN` and
+publisher**, the **GitHub** tab, the four values above. A publish run
+that fails with `invalid-publisher` names the claim TestPyPI did not
+recognise; compare it with the four values.
+
+**A project new to the index is created with a token, not by the
+publish run.** A pending publisher does not create it here. The
+publish job makes one trusted-publishing exchange for all its uploads;
+TestPyPI matches that exchange to the existing projects' publisher
+(the same repository, workflow and environment), and only a pending
+publisher may create a project, so the new project's upload is refused
+with `400 Non-user identities cannot create new projects`. TestPyPI
+also holds only one pending publisher per configuration until its
+project exists. (The Google Cloud family's 0.2.3 found this on
+2026-12-04, when its two renamed packages were first released.) So a
+new project's first files, from the release's own build, are uploaded
+with an Owner's TestPyPI token, typed for that one upload and stored
+nowhere (`uv publish --index testpypi --token <token> <its files>`);
+that upload creates the project. The Owner then adds its publisher
+(**Add a new publisher**, the four values above), and if the tag's
+publish run stopped on the project, its failed job is rerun (`GH_PAGER=cat
+gh run rerun <run> --failed`), which skips every file the index
+already holds. `cs-image-system-aws-tofu-ebs-instance-plugin` and
+`cs-image-system-aws-state-plugin` are created this way at their first
+release ([specification 016](../specs/016-rename-package-consistently/tasks.md),
+T035), and get their publisher then. The repository secrets `TEST_PYPI_TOKEN` and
 `PYPI_TOKEN` are read by no workflow any longer; they may be deleted
 once the first release has published through `publish.yml`. The Okta
 identity plugin and the Google Cloud family publish their own projects
@@ -3128,10 +3171,14 @@ from a fork:
    form of its words changes with it;
 2. change the repository in each `if:` line of `publish.yml` to the
    fork's `<owner>/<repository>`;
-3. on TestPyPI, from the fork's own account, add a pending publisher
-   for each new name (the account's **Publishing** page: the fork's
-   owner and repository, `publish.yml`, `testpypi`); the first upload
-   creates each project, with that account as its owner;
+3. on TestPyPI, from the fork's own account: every name is new to the
+   index, and TestPyPI holds one pending publisher per configuration,
+   so the publish run cannot create them all. At the first release
+   (step 5), upload each project's first files with that account's
+   token, as above for a project new to the index; that creates each
+   project, with that account as its owner. Then give each project its
+   trusted publisher (the fork's owner and repository, `publish.yml`,
+   `testpypi`) and rerun the publish run's failed job;
 4. in the fork on GitHub, create the environment `testpypi`
    (**Settings**, **Environments**, **New environment**), restricted to
    tags matching `v*`;
@@ -3277,9 +3324,28 @@ uv tool install 'cs-image-system[aws,okta]'   # any combination, in one line
 uv tool install 'cs-image-system[all]'        # every provider: what the reference configuration installs
 ```
 
+**A release that renames a package.** A package a release renamed
+(specification 016 renamed some of the providers' packages;
+[PLUGINS.md](PLUGINS.md#the-plugins) lists them under its table of
+plugins, from what to what, with the date) is a new distribution to the
+installer, and nothing the release installs depends on the old name any
+more. An environment the new release was installed over in place,
+rather than made afresh, may therefore keep the old package beside the
+new one. Both then register the same bare words: a tree that writes one
+of them bare is refused as ambiguous, naming both qualified forms, and
+`just preflight` warns of the pair before any run, naming both
+distributions ([plugins that share bare words](#the-state-query)).
+Reinstall that environment -- for a tool, `uv tool install --reinstall`
+in the one install form ([Releasing until 1.0](#releasing-until-10));
+for a virtual environment, make it afresh -- or uninstall the old names
+from it (`uv pip uninstall --python <the environment's python> <old
+name>`). Nothing removes a package by itself. A tree's own
+`just take <version>` and its CI install the release the same way; when
+`just preflight` warns after a take, reinstall the tool as above.
+
 **The Google Cloud family comes from its own repository.** Its three
 packages, `cs-image-system-gcloud-runtime-plugin`,
-`cs-image-system-tf-gcp-plugin` and `cs-image-system-gcs-state-plugin`,
+`cs-image-system-gcloud-tofu-plugin` and `cs-image-system-gcloud-state-plugin`,
 are built, tested and released from
 [cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud),
 on a version line of their own (0.2.0 was the first) that is not this
@@ -3576,7 +3642,7 @@ repository's, which the release ships.
 | `test-podman-cycle *ARGS` | the cycle above against PODMAN'S API SERVICE instead of the environment's docker daemon; `CSIS_PODMAN_HOST` is the `DOCKER_HOST` URL of a running service (`podman system service`, a `podman machine`, or an `ssh://` URL to a host that has one) -- unset, it FAILS, said so (`just test-podman without=podman-service` excludes it); it refuses to pass on a daemon that does not say it is Podman; what differs from docker is recorded under "Container hosts" | `CSIS_PODMAN_HOST` |
 | `test-podman-desktop-cycle *ARGS` | `test-podman-cycle` against Podman Desktop's machine on macOS, its address read from `podman machine` rather than typed (`CSIS_PODMAN_MACHINE` names one of several); the leg never creates, starts or stops the machine -- with no podman, no machine, a stopped or an ambiguous one it FAILS with the reason (`just test-podman without=podman-desktop` excludes it); on an Intel host it proves Podman 5.8 (Podman 6 dropped them) until June 2027 | a running Podman Desktop machine |
 | `test-podman [list] [without=<name>]...` | the two Podman legs, `test-podman-cycle` and `test-podman-desktop-cycle`, in no gate (`release.py legs --podman`): each leg's Podman is a prerequisite asked first, `podman-service` (`CSIS_PODMAN_HOST` set) and `podman-desktop` (a running machine `scripts/podman-machine-host` finds); one not there fails its leg unless excluded by name; `full-test`'s verdict and exit | a Podman API service, a running Podman Desktop machine, or a `without=` for each that is not there |
-| `preflight` | the reference configuration's runtime sessions from the caches over the loaded tree -- the load reaches no cloud (0 / 2) | reference configuration, its age identity |
+| `preflight` | the reference configuration's runtime sessions from the caches over the loaded tree -- the load reaches no cloud (0 / 2) -- and a warning, which changes no exit, when two installed plugins share bare words | reference configuration, its age identity |
 | `surface-check` | compare each SDK library's surface (every declared name, member, field and hook, with its shape) with the baseline committed beside it; fails naming an entry removed or changed while the library's middle number is unchanged, and an entry added and not yet recorded (`surface-record` records it) | nothing |
 | `surface-record` | rewrite each SDK library's baseline from its code: when its middle number rises, and whenever an entry is added to its surface; refused when an entry would be removed or changed under the same middle number | nothing; read the diff |
 | `sdk-bump` | move one of the SDK's two version lines: `kit` (`cs-image-system-base`) or `terraform` (`cs-image-system-hashicorp-utils` and `cs-image-system-tofu-roots` together), by `last` or `middle`; the members' versions and every exact pin on them move, ranges do not | nothing; after `middle`, move the ranges by hand and run `just surface-record` |
@@ -3604,7 +3670,7 @@ in `docs/examples/*/Justfile`; `CSIS` names the command, default
 | `release <rt>` | the performing run on one runtime, gated on `full-test`, records committed | write credentials |
 | `validate` / `dry [LIFECYCLES]` / `run +LIFECYCLES` | every rule / a dry run / a REAL run (`--locked --no-dry-run ... --commit`) | sessions; write credentials for `run` |
 | `record` | a dry run of EVERY lifecycle, its emission and meta-state committed (what CI's perform job makes first and last). Like every recipe that passes `--commit` to `run`, refused unless the command is the release `.csis-version` pins, installed from an index; `CSIS_ALLOW_UNPINNED=1 just record` goes on ([`--commit`](#--commit)) | sessions; the pinned release |
-| `preflight` / `state-query *ARGS` / `cloud-preflight` | the sessions, read over the loaded tree without a cloud call / the state query / `state query --strict` | the age identity / sessions / sessions |
+| `preflight` / `state-query *ARGS` / `cloud-preflight` | the sessions, read over the loaded tree without a cloud call, and a warning when two installed plugins share bare words / the state query / `state query --strict` | the age identity / sessions / sessions |
 | `cloud-describe <rt>` | the configuration's facts about a runtime as JSON | sessions |
 | `cloud-bake <rt> [yes]` | `run base-image instance-image --only-runtime <rt> --commit`; the roots plan and gate only | `cloud-preflight`; write credentials |
 | `cloud-perform <rt>` | the performing run (what CI does on `main`): `--no-dry-run run base-image instance-image release retention --only-runtime <rt> --commit` | `cloud-preflight`; write credentials |
@@ -4419,10 +4485,12 @@ drift, on any drift class but `stale`, and on a session that expires
 within `config.preflight.expected_run_minutes`. Every cycle step
 (`cloud-bake`, `cloud-cycle`, `cloud-launch`, `cloud-decommission`)
 depends on it, so a cycle never starts on a false belief or a lapsing
-session. `just preflight` is the lighter form: the sessions alone, read
-from the caches over the loaded configuration, which asks no cloud
-anything (exit 2 when one is absent or expired; `--strict` exits 1 on
-one expiring within the window).
+session. `just preflight` is the lighter form: the sessions, read from
+the caches over the loaded configuration, which asks no cloud anything
+(exit 2 when one is absent or expired; `--strict` exits 1 on one
+expiring within the window), and the shared-word warning, which changes
+no exit code, printed when two installed plugins register the same bare
+words ([plugins that share bare words](#the-state-query)).
 
 ### The cloud change cycle
 
@@ -4549,7 +4617,7 @@ is likely to break the GCE code path; then one live cycle, torn down.
 | `state query [--strict] [--json]`, `state import` | reality versus records; adopt foreign artifacts |
 | `lineage restamp`, `lineage relabel` | the record side and the tag side of the fingerprint |
 | `runtime describe <rt>`, `empty --runtime <rt>` | the configuration's facts; the end-of-cycle assertion |
-| `preflight [--strict]` | the sessions, over the loaded tree (no cloud call) |
+| `preflight [--strict]` | the sessions, over the loaded tree (no cloud call), and a warning when two installed plugins share bare words |
 | `validate [--online]` | every rule; `--online` first checks the runtimes' networking against their accounts and records `meta-state/runtime-facts.yaml` |
 | `encrypt`, `decrypt`, `reencrypt`, `public-safe` | the value tools and the scanner |
 | `test-mods` | the modification tests |

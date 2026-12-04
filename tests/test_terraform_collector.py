@@ -29,7 +29,7 @@ def s3_registration(name: str = "s3-east2", bucket: str = "my-bucket", region: s
                     profile: str | None = "noaa", is_default: bool = True) -> BackendRegistration:
     """An S3 registration as the S3 plugin builds one (the collector
     itself knows no S3 field; the kind renders the settings)."""
-    from cs_image_system.tf_s3_state_plugin.tf_s3_state_models import S3_KIND
+    from cs_image_system.aws_state_plugin.tf_s3_state_models import S3_KIND
     return BackendRegistration(
         name=name, type="s3", kind=S3_KIND, is_default=is_default,
         settings={"bucket": bucket, "region": region, "key_prefix": key_prefix, "encrypt": encrypt,

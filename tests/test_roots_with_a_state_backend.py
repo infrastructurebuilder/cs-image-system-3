@@ -18,7 +18,7 @@ from cs_image_system.tofu_roots.roots import TerraformRootMixin
 
 
 def _s3(name="s3-east2", bucket="b", key_prefix="statefiles/", is_default=True):
-    from cs_image_system.tf_s3_state_plugin.tf_s3_state_models import S3_KIND
+    from cs_image_system.aws_state_plugin.tf_s3_state_models import S3_KIND
     return BackendRegistration(name=name, type="s3", kind=S3_KIND, is_default=is_default,
                                settings={"bucket": bucket, "region": "us-east-2", "key_prefix": key_prefix,
                                          "encrypt": False, "use_lockfile": True, "profile": None})

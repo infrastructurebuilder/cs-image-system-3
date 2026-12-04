@@ -1,4 +1,4 @@
-# cs-image-system-tf-s3-state-plugin
+# cs-image-system-aws-state-plugin
 
 This package is the S3 **state backend** plugin. It registers one model,
 `TofuS3StateBuilderModel`, for the entries under `state_backends:` in
@@ -19,10 +19,10 @@ The entry point, from [pyproject.toml](pyproject.toml):
 
 ```toml
 [project.entry-points."cs_image_system.plugins.state"]
-tf_s3_state_plugin = "cs_image_system.tf_s3_state_plugin.main:initialize"
+aws_state_plugin = "cs_image_system.aws_state_plugin.main:initialize"
 ```
 
-`initialize()` in [main.py](src/cs_image_system/tf_s3_state_plugin/main.py)
+`initialize()` in [main.py](src/cs_image_system/aws_state_plugin/main.py)
 returns a `TFS3StateTypes` metadata object (plugin metadata version `1`,
 Python `3.13`).
 
@@ -35,7 +35,7 @@ backend type written into the consumers' `backend "s3" {}` block and
 their remote-state `backend = "s3"` is not read from the entry: it is
 the backend kind's own `type` (`S3_KIND`), the same word as the entry's
 while this plugin is the one that registers `s3`. Where another
-plugin's class registers `s3` too, the entry writes `tf-s3-state/s3`
+plugin's class registers `s3` too, the entry writes `aws-state/s3`
 and the label is still `s3`.
 An entry's `name:` (`s3-east2` in the fixture) is what a consumer's
 `state_configuration:` field names; `default` (the field's default) resolves
@@ -51,7 +51,7 @@ instance plugin; this package registers none.
 ### `TofuS3StateBuilderModel` (`s3`)
 
 Source:
-[tf_s3_state_models.py](src/cs_image_system/tf_s3_state_plugin/tf_s3_state_models.py).
+[tf_s3_state_models.py](src/cs_image_system/aws_state_plugin/tf_s3_state_models.py).
 Extends `StateBuilderModel`
 ([state_builder.py](../base/src/cs_image_system/base/models/state_builder.py)),
 which adds nothing over `BuilderModel`
@@ -101,7 +101,7 @@ read; the argument is `skip_credentials_validation`); `required_plugins`
 written as its ciphertext and restored in the private copy tofu runs from.
 
 The nested types are strict (an unknown member is refused) and live in
-[tf_s3_state_models.py](src/cs_image_system/tf_s3_state_plugin/tf_s3_state_models.py);
+[tf_s3_state_models.py](src/cs_image_system/aws_state_plugin/tf_s3_state_models.py);
 none of them takes a `name` member, which no backend argument has.
 
 **Key prefix rules** (`__post_init__`):
@@ -141,7 +141,7 @@ file needs, and for the settings a consumer's remote-state data source
 needs (which differ: a data source has no `encrypt` or `use_lockfile`).
 
 This plugin's kind, `S3BackendKind` in
-[tf_s3_state_models.py](src/cs_image_system/tf_s3_state_plugin/tf_s3_state_models.py),
+[tf_s3_state_models.py](src/cs_image_system/aws_state_plugin/tf_s3_state_models.py),
 holds the S3 knowledge:
 
 | Settings the model registers | `location(settings, workspace)` | `backend_settings(...)` | `remote_state_settings(...)` |
@@ -186,13 +186,13 @@ Nothing else changes: the collector, the roots mixin, the runner header,
 the location record and the migration operation render whatever the kind
 returns. The `local` and `gcs` types
 ([local-state-plugin](../local-state-plugin/README.md),
-[gcs-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcs-state-plugin/README.md),
+[gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md),
 now the Google Cloud family's, in its own repository) were added this way.
 
 ## The builder
 
 `TofuS3StateBuilder` in
-[tf_s3_state_builder.py](src/cs_image_system/tf_s3_state_plugin/tf_s3_state_builder.py)
+[tf_s3_state_builder.py](src/cs_image_system/aws_state_plugin/tf_s3_state_builder.py)
 extends `StateBuilderBase`
 ([builder_base_state.py](../base/src/cs_image_system/base/basic/builder_base_state.py))
 and implements no hooks: it generates nothing and defers nothing. It exists
@@ -482,7 +482,7 @@ and nothing else ever looks at it -- a typo in such a field is refused
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `name` | str | required | The backend's name; what `state_configuration:` names. Trimmed, lowercased, spaces and `:` to `_`; `/` and `\` refused; `default`, `self`, `none`, `""` and null refused. Read by the collector (registration key), the `.tfbackend.hcl` header comment and the location record. |
-| `type` | str | required | `s3` (`tf-s3-state/s3` where another plugin's class registers `s3` too). Selects this model at load. The terraform backend type in `backend "s3" {}` and every remote-state `backend = "s3"` is not read from it: it is the backend kind's own `type` (`S3_KIND`). |
+| `type` | str | required | `s3` (`aws-state/s3` where another plugin's class registers `s3` too). Selects this model at load. The terraform backend type in `backend "s3" {}` and every remote-state `backend = "s3"` is not read from it: it is the backend kind's own `type` (`S3_KIND`). |
 | `description` | str or null | null | Accepted, not read. |
 | `aliases` | list[str] | `[]` | Extra names the backend answers to: `state_configuration: <alias>` binds to it. An alias equal to another entry's name or alias is refused at load. |
 | `is_default` | bool | `false` | The entry `state_configuration: default` (and an omitted value, when the runtime names nothing) resolves to. At most one per class; a second is refused at load. Read by the collector's `resolve_backend`. |
@@ -716,12 +716,12 @@ arrive from tofu; the rest are the load's and `validate`'s refusals.
 
 ## Related
 
-- [cs-image-system-tf-ebs-instance-plugin](../tf-ebs-instance-plugin/README.md)
-  and [cs-image-system-tf-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md)
+- [cs-image-system-aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md)
+  and [cs-image-system-gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md)
   (the Google Cloud family's, in its own repository): the
   consumers whose `state_configuration:` names a backend.
 - [cs-image-system-local-state-plugin](../local-state-plugin/README.md) and
-  [cs-image-system-gcs-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcs-state-plugin/README.md)
+  [cs-image-system-gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md)
   (the Google Cloud family's, in its own repository): the
   other two backend types, built on the same collector contract.
 - [contract state.py](../contract/src/cs_image_system/contract/state.py):

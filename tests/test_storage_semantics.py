@@ -253,7 +253,7 @@ def test_archived_ebs_lookup_expects_the_snapshot_not_the_volume(prepared, monke
             self.calls.append(("volumes", kw)); return {"Volumes": []}
     ec2 = FakeEC2([{"SnapshotId": "snap-1", "State": "completed", "VolumeSize": 100,
                     "Tags": [{"Key": "Name", "Value": "csis-mnt-data-archive"}]}])
-    from cs_image_system.tf_ebs_instance_plugin import tf_storage_builder
+    from cs_image_system.aws_tofu_ebs_instance_plugin import tf_storage_builder
     monkeypatch.setattr(tf_storage_builder, "aws_client", lambda service, cfg: ec2)   # patched where it is read (a top-level import)
     builder = run.ctx.storage_builders["aws-ebs"]
     storage = next(s for s in run.ctx.storages if s.get_name() == "mnt_data")

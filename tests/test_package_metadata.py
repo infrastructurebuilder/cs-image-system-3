@@ -62,10 +62,10 @@ PRIVATE_PACKAGES = {"cs-image-system-dummy-plugin", "cs-image-system-contract-ex
 #: the umbrella's extras -> the distributions each installs (the namespaces of
 #: cs_image_system.extras.EXTRAS, as distribution names)
 EXTRA_DISTRIBUTIONS = {
-    "aws": {"cs-image-system-aws-runtime-plugin", "cs-image-system-tf-ebs-instance-plugin",
-            "cs-image-system-tf-s3-state-plugin"},
-    "gcloud": {"cs-image-system-gcloud-runtime-plugin", "cs-image-system-tf-gcp-plugin",
-               "cs-image-system-gcs-state-plugin"},
+    "aws": {"cs-image-system-aws-runtime-plugin", "cs-image-system-aws-tofu-ebs-instance-plugin",
+            "cs-image-system-aws-state-plugin"},
+    "gcloud": {"cs-image-system-gcloud-runtime-plugin", "cs-image-system-gcloud-tofu-plugin",
+               "cs-image-system-gcloud-state-plugin"},
     "docker": {"cs-image-system-docker-plugin"},
     "okta": {"cs-image-system-okta-opa-plugin"},
 }
@@ -379,8 +379,8 @@ def test_the_root_is_the_core_and_each_provider_is_an_extra():
     assert set(siblings) | (provided - set(RELEASED_ELSEWHERE)) == _published()
     assert not (set(RELEASED_ELSEWHERE) & _published()), "a distribution released elsewhere is published here"
     assert len(_published()) == 16 and len(siblings) == 12 and len(provided) == 8
-    assert not any(n for n in siblings if "runtime" in n or n.startswith("cs-image-system-tf-") or "okta" in n
-                   or n in ("cs-image-system-gcs-state-plugin",)), "the bare install carries a provider"
+    providers = ("cs-image-system-aws-", "cs-image-system-gcloud-", "cs-image-system-docker-", "cs-image-system-okta-")
+    assert not any(n for n in siblings if "runtime" in n or n.startswith(providers)), "the bare install carries a provider"
     names = {i["name"]: i for i in root["tool"]["uv"]["index"]}
     assert names["testpypi"]["publish-url"] == "https://test.pypi.org/legacy/"
     assert names["testpypi"]["url"] == "https://test.pypi.org/simple/"

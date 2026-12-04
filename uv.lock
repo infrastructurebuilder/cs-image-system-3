@@ -11,6 +11,8 @@ members = [
     "cs-image-system",
     "cs-image-system-ansible-plugin",
     "cs-image-system-aws-runtime-plugin",
+    "cs-image-system-aws-state-plugin",
+    "cs-image-system-aws-tofu-ebs-instance-plugin",
     "cs-image-system-base",
     "cs-image-system-bash-mod-plugin",
     "cs-image-system-contract",
@@ -24,8 +26,6 @@ members = [
     "cs-image-system-packer-plugin",
     "cs-image-system-posix-identity-plugin",
     "cs-image-system-system",
-    "cs-image-system-tf-ebs-instance-plugin",
-    "cs-image-system-tf-s3-state-plugin",
     "cs-image-system-tofu-roots",
 ]
 
@@ -473,26 +473,26 @@ dependencies = [
 [package.optional-dependencies]
 all = [
     { name = "cs-image-system-aws-runtime-plugin" },
+    { name = "cs-image-system-aws-state-plugin" },
+    { name = "cs-image-system-aws-tofu-ebs-instance-plugin" },
     { name = "cs-image-system-docker-plugin" },
     { name = "cs-image-system-gcloud-runtime-plugin" },
-    { name = "cs-image-system-gcs-state-plugin" },
+    { name = "cs-image-system-gcloud-state-plugin" },
+    { name = "cs-image-system-gcloud-tofu-plugin" },
     { name = "cs-image-system-okta-opa-plugin" },
-    { name = "cs-image-system-tf-ebs-instance-plugin" },
-    { name = "cs-image-system-tf-gcp-plugin" },
-    { name = "cs-image-system-tf-s3-state-plugin" },
 ]
 aws = [
     { name = "cs-image-system-aws-runtime-plugin" },
-    { name = "cs-image-system-tf-ebs-instance-plugin" },
-    { name = "cs-image-system-tf-s3-state-plugin" },
+    { name = "cs-image-system-aws-state-plugin" },
+    { name = "cs-image-system-aws-tofu-ebs-instance-plugin" },
 ]
 docker = [
     { name = "cs-image-system-docker-plugin" },
 ]
 gcloud = [
     { name = "cs-image-system-gcloud-runtime-plugin" },
-    { name = "cs-image-system-gcs-state-plugin" },
-    { name = "cs-image-system-tf-gcp-plugin" },
+    { name = "cs-image-system-gcloud-state-plugin" },
+    { name = "cs-image-system-gcloud-tofu-plugin" },
 ]
 okta = [
     { name = "cs-image-system-okta-opa-plugin" },
@@ -516,6 +516,10 @@ requires-dist = [
     { name = "cs-image-system-ansible-plugin", editable = "packages/ansible-plugin" },
     { name = "cs-image-system-aws-runtime-plugin", marker = "extra == 'all'", editable = "packages/aws-runtime-plugin" },
     { name = "cs-image-system-aws-runtime-plugin", marker = "extra == 'aws'", editable = "packages/aws-runtime-plugin" },
+    { name = "cs-image-system-aws-state-plugin", marker = "extra == 'all'", editable = "packages/aws-state-plugin" },
+    { name = "cs-image-system-aws-state-plugin", marker = "extra == 'aws'", editable = "packages/aws-state-plugin" },
+    { name = "cs-image-system-aws-tofu-ebs-instance-plugin", marker = "extra == 'all'", editable = "packages/aws-tofu-ebs-instance-plugin" },
+    { name = "cs-image-system-aws-tofu-ebs-instance-plugin", marker = "extra == 'aws'", editable = "packages/aws-tofu-ebs-instance-plugin" },
     { name = "cs-image-system-base", editable = "packages/base" },
     { name = "cs-image-system-bash-mod-plugin", editable = "packages/bash-mod-plugin" },
     { name = "cs-image-system-contract", editable = "packages/contract" },
@@ -525,8 +529,10 @@ requires-dist = [
     { name = "cs-image-system-engine", editable = "packages/engine" },
     { name = "cs-image-system-gcloud-runtime-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
     { name = "cs-image-system-gcloud-runtime-plugin", marker = "extra == 'gcloud'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
-    { name = "cs-image-system-gcs-state-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
-    { name = "cs-image-system-gcs-state-plugin", marker = "extra == 'gcloud'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-gcloud-state-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-gcloud-state-plugin", marker = "extra == 'gcloud'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-gcloud-tofu-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-gcloud-tofu-plugin", marker = "extra == 'gcloud'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
     { name = "cs-image-system-hashicorp-utils", editable = "packages/hashicorp-utils" },
     { name = "cs-image-system-local-state-plugin", editable = "packages/local-state-plugin" },
     { name = "cs-image-system-okta-opa-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
@@ -534,12 +540,6 @@ requires-dist = [
     { name = "cs-image-system-packer-plugin", editable = "packages/packer-plugin" },
     { name = "cs-image-system-posix-identity-plugin", editable = "packages/posix-identity-plugin" },
     { name = "cs-image-system-system", editable = "packages/system" },
-    { name = "cs-image-system-tf-ebs-instance-plugin", marker = "extra == 'all'", editable = "packages/tf-ebs-instance-plugin" },
-    { name = "cs-image-system-tf-ebs-instance-plugin", marker = "extra == 'aws'", editable = "packages/tf-ebs-instance-plugin" },
-    { name = "cs-image-system-tf-gcp-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
-    { name = "cs-image-system-tf-gcp-plugin", marker = "extra == 'gcloud'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
-    { name = "cs-image-system-tf-s3-state-plugin", marker = "extra == 'all'", editable = "packages/tf-s3-state-plugin" },
-    { name = "cs-image-system-tf-s3-state-plugin", marker = "extra == 'aws'", editable = "packages/tf-s3-state-plugin" },
     { name = "cs-image-system-tofu-roots", editable = "packages/tofu-roots" },
 ]
 provides-extras = ["aws", "gcloud", "docker", "okta", "all"]
@@ -600,8 +600,48 @@ requires-dist = [
 ]
 
 [[package]]
+name = "cs-image-system-aws-state-plugin"
+version = "0.1.16.dev1"
+source = { editable = "packages/aws-state-plugin" }
+dependencies = [
+    { name = "cs-image-system-base" },
+    { name = "cs-image-system-contract" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cs-image-system-base", editable = "packages/base" },
+    { name = "cs-image-system-contract", editable = "packages/contract" },
+    { name = "pydantic", specifier = ">=2.13" },
+]
+
+[[package]]
+name = "cs-image-system-aws-tofu-ebs-instance-plugin"
+version = "0.1.16.dev1"
+source = { editable = "packages/aws-tofu-ebs-instance-plugin" }
+dependencies = [
+    { name = "cs-image-system-aws-runtime-plugin" },
+    { name = "cs-image-system-base" },
+    { name = "cs-image-system-contract" },
+    { name = "cs-image-system-hashicorp-utils" },
+    { name = "cs-image-system-tofu-roots" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cs-image-system-aws-runtime-plugin", editable = "packages/aws-runtime-plugin" },
+    { name = "cs-image-system-base", editable = "packages/base" },
+    { name = "cs-image-system-contract", editable = "packages/contract" },
+    { name = "cs-image-system-hashicorp-utils", editable = "packages/hashicorp-utils" },
+    { name = "cs-image-system-tofu-roots", editable = "packages/tofu-roots" },
+    { name = "pydantic", specifier = ">=2.13" },
+]
+
+[[package]]
 name = "cs-image-system-base"
-version = "0.2.5"
+version = "0.2.6"
 source = { editable = "packages/base" }
 dependencies = [
     { name = "age" },
@@ -641,7 +681,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-contract"
-version = "0.5.4"
+version = "0.5.5"
 source = { editable = "packages/contract" }
 dependencies = [
     { name = "packaging" },
@@ -774,7 +814,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-gcloud-runtime-plugin"
-version = "0.2.1"
+version = "0.2.3"
 source = { registry = "https://test.pypi.org/simple/" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -787,28 +827,46 @@ dependencies = [
     { name = "python-hcl2" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://test-files.pythonhosted.org/packages/11/24/7a2cd938d0909ba7df30258507e53556febb6535929fbf978f97c9e59e1e/cs_image_system_gcloud_runtime_plugin-0.2.1.tar.gz", hash = "sha256:e011a4f6f827010512ab293ddb957f7b14afa2e8f5aff8e58e5a8fc772b94732", size = 98803, upload-time = "2026-11-23T11:07:03.705Z" }
+sdist = { url = "https://test-files.pythonhosted.org/packages/b8/65/061fcf2fe2412d1fe113f67fe32f2e6b9243ab2c8940f92b34c0a3d14eac/cs_image_system_gcloud_runtime_plugin-0.2.3.tar.gz", hash = "sha256:879147c952a0b2d29ebbcc64cbca2085f935a666a0465a5438739e5d4bc40fe0", size = 98796, upload-time = "2026-12-04T14:20:44.495Z" }
 wheels = [
-    { url = "https://test-files.pythonhosted.org/packages/bf/43/1a74c086e91bdf40e9bd169453ecb5308ca94e8b447b91da48522f4bdc99/cs_image_system_gcloud_runtime_plugin-0.2.1-py3-none-any.whl", hash = "sha256:ed1051c09c88efb30a98b391db57ac3d2a86f6f1e8f85725888473cebd388eb5", size = 83979, upload-time = "2026-11-23T11:07:00.035Z" },
+    { url = "https://test-files.pythonhosted.org/packages/38/82/827b652f0af85871539f314e3475c3808e4138cbccfbc7385dff293d515c/cs_image_system_gcloud_runtime_plugin-0.2.3-py3-none-any.whl", hash = "sha256:9b7350c19c47920595d704e07f4ecf588fe4159be8e361ba1db49e5b03042a15", size = 83976, upload-time = "2026-12-04T14:11:18.854Z" },
 ]
 
 [[package]]
-name = "cs-image-system-gcs-state-plugin"
-version = "0.2.1"
+name = "cs-image-system-gcloud-state-plugin"
+version = "0.2.3"
 source = { registry = "https://test.pypi.org/simple/" }
 dependencies = [
     { name = "cs-image-system-base" },
     { name = "cs-image-system-contract" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://test-files.pythonhosted.org/packages/2f/e5/fd042ac7d893081244a8d8751b547709ce4674312ea0478c276fc5817d47/cs_image_system_gcs_state_plugin-0.2.1.tar.gz", hash = "sha256:83fb155ba1984ddb6da68d26dc21196ae7638393376c6f5bf22c906a97d492c2", size = 27650, upload-time = "2026-11-23T11:07:05.333Z" }
+sdist = { url = "https://test-files.pythonhosted.org/packages/a5/fb/13ecbd24545e43a718a1fab56853bed53a742f7b65b98a8ae71c7027f623/cs_image_system_gcloud_state_plugin-0.2.3.tar.gz", hash = "sha256:97d84554f36fc5067fb98549b023c958058e8c305fff1cf4d831e8fdbf217f11", size = 27987, upload-time = "2026-12-04T14:13:41.33Z" }
 wheels = [
-    { url = "https://test-files.pythonhosted.org/packages/11/d4/f13a0cfea8156d6b63d5a0d4c99a614c9576a6104c092dd84f76ef8cc4a1/cs_image_system_gcs_state_plugin-0.2.1-py3-none-any.whl", hash = "sha256:cd39c5f8d04a25cb640e9b34cc76f083ee01b5595311fb5c00cacb8245fccbf2", size = 19986, upload-time = "2026-11-23T11:07:01.45Z" },
+    { url = "https://test-files.pythonhosted.org/packages/89/d6/85d7b62c6299ece259f3889328511eede89cd86bedbd4d9f4f0b862fc636/cs_image_system_gcloud_state_plugin-0.2.3-py3-none-any.whl", hash = "sha256:79d87aaea2e9d85073b9f28c6bee9a0ae624866edd5ad0d8437973a316d018d2", size = 20175, upload-time = "2026-12-04T14:13:39.037Z" },
+]
+
+[[package]]
+name = "cs-image-system-gcloud-tofu-plugin"
+version = "0.2.3"
+source = { registry = "https://test.pypi.org/simple/" }
+dependencies = [
+    { name = "cs-image-system-base" },
+    { name = "cs-image-system-contract" },
+    { name = "cs-image-system-gcloud-runtime-plugin" },
+    { name = "cs-image-system-hashicorp-utils" },
+    { name = "cs-image-system-tofu-roots" },
+    { name = "google-cloud-compute" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://test-files.pythonhosted.org/packages/ab/3b/8f59c492bb2131c0f4f0d31ffe3af9c755521b721d66380c8a6c108c714f/cs_image_system_gcloud_tofu_plugin-0.2.3.tar.gz", hash = "sha256:9a2aabe360e28dbc33ed6612b9eee7c8c142058c82845d9c2d181598dae86ead", size = 64965, upload-time = "2026-12-04T14:13:42Z" }
+wheels = [
+    { url = "https://test-files.pythonhosted.org/packages/5c/d5/1a493150540d1e5279c8ef14f27324dee1e922294207e4392ad994110e3c/cs_image_system_gcloud_tofu_plugin-0.2.3-py3-none-any.whl", hash = "sha256:0fd0ec9bc9aca355157f9af91b0d1194b16070c39a108ef4b9783c8451a83e9b", size = 43676, upload-time = "2026-12-04T14:13:40.247Z" },
 ]
 
 [[package]]
 name = "cs-image-system-hashicorp-utils"
-version = "0.2.4"
+version = "0.2.5"
 source = { editable = "packages/hashicorp-utils" }
 dependencies = [
     { name = "cs-image-system-contract" },
@@ -935,66 +993,8 @@ requires-dist = [
 provides-extras = ["testing"]
 
 [[package]]
-name = "cs-image-system-tf-ebs-instance-plugin"
-version = "0.1.16.dev1"
-source = { editable = "packages/tf-ebs-instance-plugin" }
-dependencies = [
-    { name = "cs-image-system-aws-runtime-plugin" },
-    { name = "cs-image-system-base" },
-    { name = "cs-image-system-contract" },
-    { name = "cs-image-system-hashicorp-utils" },
-    { name = "cs-image-system-tofu-roots" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cs-image-system-aws-runtime-plugin", editable = "packages/aws-runtime-plugin" },
-    { name = "cs-image-system-base", editable = "packages/base" },
-    { name = "cs-image-system-contract", editable = "packages/contract" },
-    { name = "cs-image-system-hashicorp-utils", editable = "packages/hashicorp-utils" },
-    { name = "cs-image-system-tofu-roots", editable = "packages/tofu-roots" },
-    { name = "pydantic", specifier = ">=2.13" },
-]
-
-[[package]]
-name = "cs-image-system-tf-gcp-plugin"
-version = "0.2.1"
-source = { registry = "https://test.pypi.org/simple/" }
-dependencies = [
-    { name = "cs-image-system-base" },
-    { name = "cs-image-system-contract" },
-    { name = "cs-image-system-gcloud-runtime-plugin" },
-    { name = "cs-image-system-hashicorp-utils" },
-    { name = "cs-image-system-tofu-roots" },
-    { name = "google-cloud-compute" },
-    { name = "pydantic" },
-]
-sdist = { url = "https://test-files.pythonhosted.org/packages/ce/ac/ed85523059a7519e80fc87d2e60b347a7d4d189c7edfdcbbad1a04e787fb/cs_image_system_tf_gcp_plugin-0.2.1.tar.gz", hash = "sha256:0b13d00947efccaf2c0025935ed3cd9c09f8fc38eb7899baa2ca197771017981", size = 64875, upload-time = "2026-11-23T11:07:06.599Z" }
-wheels = [
-    { url = "https://test-files.pythonhosted.org/packages/8f/73/64914e5fe83fc71164cec1da3eff20611aac3f3b73a01562b960ad22d986/cs_image_system_tf_gcp_plugin-0.2.1-py3-none-any.whl", hash = "sha256:853eb799a3713487f4ba6401b90e529d0e7a8bbd135878f124e738061fdb0944", size = 43558, upload-time = "2026-11-23T11:07:02.582Z" },
-]
-
-[[package]]
-name = "cs-image-system-tf-s3-state-plugin"
-version = "0.1.16.dev1"
-source = { editable = "packages/tf-s3-state-plugin" }
-dependencies = [
-    { name = "cs-image-system-base" },
-    { name = "cs-image-system-contract" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cs-image-system-base", editable = "packages/base" },
-    { name = "cs-image-system-contract", editable = "packages/contract" },
-    { name = "pydantic", specifier = ">=2.13" },
-]
-
-[[package]]
 name = "cs-image-system-tofu-roots"
-version = "0.2.4"
+version = "0.2.5"
 source = { editable = "packages/tofu-roots" }
 dependencies = [
     { name = "cs-image-system-base" },

@@ -6,7 +6,7 @@
 provider's root, and the docker root installs without the AWS one.
 
 Three proofs. The import graph: no source file of tf-docker imports
-tf-ebs-instance or aws-runtime, and the AWS root imports no other
+aws-tofu-ebs-instance or aws-runtime, and the AWS root imports no other
 provider's runtime; the neutral bases in tofu-roots import no provider
 plugin at all. The declared dependencies: the docker pyproject names no
 AWS package. The install: an environment synced from the lock for the
@@ -30,8 +30,8 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 PACKAGES = REPO / "packages"
 
-ROOTS = {"docker-plugin": "tf_docker_plugin", "tf-ebs-instance-plugin": "tf_ebs_instance_plugin"}
-AWS = {"cs_image_system.tf_ebs_instance_plugin", "cs_image_system.aws_runtime", "boto3", "botocore"}
+ROOTS = {"docker-plugin": "tf_docker_plugin", "aws-tofu-ebs-instance-plugin": "aws_tofu_ebs_instance_plugin"}
+AWS = {"cs_image_system.aws_tofu_ebs_instance_plugin", "cs_image_system.aws_runtime", "boto3", "botocore"}
 OTHER_PROVIDERS = {"cs_image_system.docker_runtime", "cs_image_system.tf_docker_plugin"}
 
 
@@ -63,12 +63,12 @@ def test_the_docker_root_imports_nothing_of_aws():
 
 
 def test_the_aws_root_imports_no_other_providers_runtime_or_root():
-    assert _crossing("tf-ebs-instance-plugin", OTHER_PROVIDERS) == []
+    assert _crossing("aws-tofu-ebs-instance-plugin", OTHER_PROVIDERS) == []
 
 
 def test_the_neutral_bases_import_no_provider_plugin():
     bases = {"cs_image_system.aws_runtime", "cs_image_system.docker_runtime",
-             "cs_image_system.tf_ebs_instance_plugin", "cs_image_system.tf_docker_plugin"}
+             "cs_image_system.aws_tofu_ebs_instance_plugin", "cs_image_system.tf_docker_plugin"}
     hits = [f"{f.name}: {m}" for f in _sources("tofu-roots")
             for m in _imports(f) if any(m == x or m.startswith(x + ".") for x in bases)]
     assert hits == []
@@ -86,12 +86,12 @@ def test_every_root_subclasses_the_neutral_bases():
 @pytest.mark.parametrize("package", ["docker-plugin"])
 def test_the_docker_pyproject_names_no_aws_package(package: str):
     deps = tomllib.loads((PACKAGES / package / "pyproject.toml").read_text())["project"]["dependencies"]
-    assert not [d for d in deps if "tf-ebs-instance" in d or "aws-runtime" in d or d.startswith("boto")], deps
+    assert not [d for d in deps if "aws-tofu-ebs-instance" in d or "aws-runtime" in d or d.startswith("boto")], deps
 
 
 def test_every_root_plugin_registers_the_tofu_version_checker():
     from cs_image_system.tofu_roots.tofu_instance_builder import TofuVersionChecker
-    for module in ("cs_image_system.tf_ebs_instance_plugin.main", "cs_image_system.tf_docker_plugin.main"):
+    for module in ("cs_image_system.aws_tofu_ebs_instance_plugin.main", "cs_image_system.tf_docker_plugin.main"):
         md = __import__(module, fromlist=["initialize"]).initialize()
         assert any(TofuVersionChecker in classes for classes in md.services.values()), module
 
@@ -103,7 +103,7 @@ def test_every_root_plugin_registers_the_tofu_version_checker():
 
 _ISOLATION = """
 import importlib.util, sys
-for absent in ("boto3", "botocore", "cs_image_system.aws_runtime", "cs_image_system.tf_ebs_instance_plugin"):
+for absent in ("boto3", "botocore", "cs_image_system.aws_runtime", "cs_image_system.aws_tofu_ebs_instance_plugin"):
     assert importlib.util.find_spec(absent) is None, absent + " is installed"
 from cs_image_system.tf_docker_plugin.main import initialize as docker
 from cs_image_system.tofu_roots.tofu_instance_builder import TofuInstanceBuilderBase, TofuVersionChecker
@@ -115,8 +115,8 @@ for md in (docker(),):
     for model, builder in md.builders_for_models.items():
         assert issubclass(builder, (TofuInstanceBuilderBase, TofuStorageBuilderBase)), builder
 assert TofuVersionChecker in seen
-assert not any(m.startswith("cs_image_system.aws_runtime") or m.startswith("cs_image_system.tf_ebs") for m in sys.modules), \\
-    sorted(m for m in sys.modules if "aws" in m or "tf_ebs" in m)
+assert not any(m.startswith("cs_image_system.aws_runtime") or m.startswith("cs_image_system.aws_tofu_ebs") for m in sys.modules), \\
+    sorted(m for m in sys.modules if "aws" in m)
 print("isolated: ok")
 """
 

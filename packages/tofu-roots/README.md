@@ -20,8 +20,8 @@ point, `cs_image_system.plugins.hooks`, through which the core discovers
 the [run hooks](#the-run-hooks) that check and record state locations; a
 tree with no terraform roots installs the same hooks and they find
 nothing to say. The three provider root plugins
-([tf-ebs-instance-plugin](../tf-ebs-instance-plugin/README.md) for AWS,
-[tf-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md) for Google Cloud, in its own repository and installed with the `gcloud` extra,
+([aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md) for AWS,
+[gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) for Google Cloud, in its own repository and installed with the `gcloud` extra,
 [docker-plugin](../docker-plugin/README.md) for a container
 daemon) subclass the two bases, and the identity roots of
 [okta-opa-plugin](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md), in its own repository and installed with the `okta` extra, mix in the root mixin.
@@ -260,8 +260,8 @@ what the module call carries, how the launch script reaches the machine,
 which address a replacement or a detach names. So the root lives here,
 once, as two provider-neutral bases, and a provider's root plugin
 subclasses a base and answers its hooks. The three root plugins
-([tf-ebs-instance-plugin](../tf-ebs-instance-plugin/README.md)
-for AWS, [tf-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md) for Google Cloud, in its own repository,
+([aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md)
+for AWS, [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) for Google Cloud, in its own repository,
 [docker-plugin](../docker-plugin/README.md) for a container
 daemon) are each such a subclass, and no root plugin depends on another
 provider's root plugin: installing the GCE or the container root
@@ -512,7 +512,7 @@ install to the rule that no root plugin depends on another provider's
 root. The run hooks are exercised by the workspace suite's state-location
 tests ([tests/test_state_locations.py](../../tests/test_state_locations.py)):
 the collision refusal, the move guard, the record and the header lines.
-The package's tests borrow the S3 kind from `tf-s3-state-plugin` to
+The package's tests borrow the S3 kind from `aws-state-plugin` to
 build registrations, so they need that package installed (the workspace
 always has it).
 
@@ -546,9 +546,9 @@ are the ones the operator sees fail.
 - **`rm` on `PATH`.** Step 1 of every gated sequence is `rm -f tfplan`.
 - **The state backend's own prerequisites.** The bucket, the AWS profile,
   the lock service and the credentials belong to the state plugin whose
-  kind renders the backend file ([tf-s3-state-plugin](../tf-s3-state-plugin/README.md),
+  kind renders the backend file ([aws-state-plugin](../aws-state-plugin/README.md),
   [local-state-plugin](../local-state-plugin/README.md),
-  [gcs-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcs-state-plugin/README.md)). This package only
+  [gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md)). This package only
   writes what the kind returns into `.tfbackend.hcl` and hands the file
   to `init`. A real run's `init -reconfigure -backend-config=<file>`
   therefore needs a live session for that backend (an AWS SSO session
@@ -570,12 +570,12 @@ are the ones the operator sees fail.
 
 **What depends on the roots.** The three provider root plugins subclass
 `TofuInstanceBuilderBase` and `TofuStorageBuilderBase` and register
-`TofuVersionChecker`: [tf-ebs-instance-plugin](../tf-ebs-instance-plugin/README.md)
+`TofuVersionChecker`: [aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md)
 (AWS, which also depends on `aws-runtime-plugin` for its boto3 session),
-[tf-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/README.md) (Google Cloud) and
+[gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) (Google Cloud) and
 [docker-plugin](../docker-plugin/README.md) (a container daemon).
 Each depends on this package and on its own runtime plugin, and on no
-other provider's root plugin. `tf-gcp-plugin` is the Google Cloud
+other provider's root plugin. `gcloud-tofu-plugin` is the Google Cloud
 family's, released from its own repository, and names this
 package by a range of its released versions rather than by the
 workspace's pin. A provider's prerequisites (the account,

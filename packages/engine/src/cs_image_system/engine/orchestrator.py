@@ -884,6 +884,45 @@ def _str_collection_kind(ann: Any) -> str | None:
     return "dict" if origin is dict else None
 
 
+class UnknownPrefixError(UnknownTypeError):
+    """A qualified ``type:`` word whose prefix no installed plugin has,
+    while installed plugins register its bare word under the same
+    classification: a renamed plugin's former namespace, or a mistyped one
+    (specification 016, FR-005). Refused naming each qualified form the
+    installed plugins register for the bare word (``forms``), and the bare
+    word itself when one class answers to it. An :class:`UnknownTypeError`,
+    so ``validate`` and every caller that reports an unknown type report it
+    as one configuration error. No list of former namespaces is kept: the
+    rule reads the registry alone."""
+
+    def __init__(self, classification: VCT, word: str, registered: list[str], forms: list[str]) -> None:
+        self.classification = classification
+        self.word = word
+        self.registered = sorted(registered)
+        self.namespace = registry.split_qualified(word)[0]
+        self.forms = forms
+        kind = classification.value.removesuffix("_model").removesuffix("_builder").replace("_", " ")
+        ValueError.__init__(self, f"{kind} type {word!r} is refused: no installed plugin has the namespace "
+                                  f"{self.namespace!r}; write {' or '.join(repr(f) for f in forms)}")
+
+
+def unknown_type(reg: registry.Registry, classification: VCT, word: str) -> UnknownTypeError:
+    """The refusal of a ``type:`` word no installed plugin registers under
+    ``classification``: :class:`UnknownPrefixError` when the word is
+    qualified, its namespace is held by no installed plugin and installed
+    plugins register its bare word there; otherwise today's
+    :class:`UnknownTypeError`."""
+    registered = list(reg.models_under(classification))
+    namespace, name = registry.split_qualified(word)
+    if namespace is not None and namespace not in {k.namespace for k in reg.registration_keys()}:
+        held = [k for k in reg.registration_keys(classification) if k.name == name]
+        if held:
+            forms = [k.qualified for k in held]
+            classes = {id(reg.get_model(classification, k.qualified)) for k in held}
+            return UnknownPrefixError(classification, word, registered, forms + ([name] if len(classes) == 1 else []))
+    return UnknownTypeError(classification, word, registered)
+
+
 class PydanticConverter:
     """Mapping and validation on pydantic, exposing cattrs' two verbs.
 
@@ -987,8 +1026,9 @@ class PydanticConverter:
         target_cls = self._reg.get_model(vct, raw_identity)
         if target_cls is None:
             # no installed plugin registers the word: one configuration line
-            # under `validate`, naming the extra that would (the umbrella's table)
-            raise UnknownTypeError(vct, str(raw_identity), list(self._reg.models_under(vct)))
+            # under `validate`, naming the extra that would (the umbrella's table),
+            # or, for a prefix no installed plugin has, the installed qualified forms
+            raise unknown_type(self._reg, vct, str(raw_identity))
         if vct != VCT.RUNTIME_BUILDER_MODEL:
             # the word the registry lists the class by under its classification
             # (specification 009, research R6, R7): the bare word while one class

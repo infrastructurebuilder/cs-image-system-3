@@ -508,7 +508,7 @@ records the lifecycle's apply as `failed`).
 
 ## Related
 
-- [tf-s3-state-plugin](../tf-s3-state-plugin/README.md): the S3 type, and
+- [aws-state-plugin](../aws-state-plugin/README.md): the S3 type, and
   the recipe for adding a type.
 - [hashicorp-utils](../hashicorp-utils/README.md): the collector and the
   `BackendRegistration` / `StateLocation` contract.

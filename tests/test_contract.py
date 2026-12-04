@@ -508,7 +508,7 @@ def test_the_collector_pulls_the_declared_backends_from_the_context(tmp_path, mo
     assert default is not None and default.is_default
     col.reset()
     assert col.resolve_backend(None) is None, "a reset collector pulls nothing on its own"
-    for name in ("local-state-plugin", "tf-s3-state-plugin", "gcs-state-plugin"):
+    for name in ("local-state-plugin", "aws-state-plugin", "gcloud-state-plugin"):
         for source in (REPO / "packages" / name / "src").rglob("*.py"):
             assert "hashicorp_utils" not in source.read_text(), source.relative_to(REPO)
 

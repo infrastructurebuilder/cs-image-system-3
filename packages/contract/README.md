@@ -130,7 +130,9 @@ repository runs against itself.
 ### Version
 
 The contract carries a semantic version of its own, independent of the
-workspace's: `0.5.4` now, and 0.x until the operator decides otherwise
+workspace's: the one its manifest,
+[pyproject.toml](pyproject.toml), states (the table below says what
+each step changed), and 0.x until the operator decides otherwise
 (the decision of 2026-11-05). What a bump means: a PATCH is a change no
 plugin can observe (a docstring, a test helper); a MINOR, while the
 version is 0.x, is a change a plugin can observe, so a protocol member
@@ -175,6 +177,7 @@ The versions so far:
 | `0.5.2` | The id a run resolved ([spec 010](../../specs/010-posix-server-registry/spec.md), story 2): `IdentityServiceProtocol` gains `resolved_id(kind, name)`, the id recorded, declared, read from an external identity or drawn from a pool, so a builder bakes an id it was not given. A member added only; a PATCH while versions move only their third number. |
 | `0.5.3` | One docstring of `modules` names the engine's modules where it named the core's: the plugin the engine loads first and the bootstrap's terraform module are the engine's, declared by it ([spec 011](../../specs/011-engine-owns-its-entry-points/spec.md)); nothing a plugin can observe changed, so it is a PATCH. |
 | `0.5.4` | A retired OS version's packages ([spec 014](../../specs/014-debian-archive/spec.md)): `OsBuilderModelProtocol` gains `package_sources_commands()`, the lines that make a target fetch from where its version's packages are (Debian's archive for a retired Debian version), `[]` when the target's own sources are right; a bake and the modification tests run them before any package command. A member added only; a PATCH while versions move only their third number. |
+| `0.5.5` | Two statements brought to what the system does ([spec 016](../../specs/016-rename-package-consistently/spec.md), FR-009): this document gives the conformance and namespace refusals as the loader logs them (the error's message is the cause alone, after `Plugin <name> (<distribution>) is skipped: refused:`), and `SessionStatus.renew`'s description (`session`) names every case in which the command is printed (the session absent, lapsed, or too short (a fixed expiry) for the expected run). Nothing a plugin can observe changed, so it is a PATCH. |
 
 ## Writing a plugin
 
@@ -402,21 +405,27 @@ failure's symptom, its meaning and what to do.
   signature; the protocol is the specification. If the shortfall is in a
   core base class, the contract changed and the core did not follow: that
   is the test doing its job, and the fix is in the kit (`base`).
-- `Plugin <name> is refused: <class> does not conform to <protocol>:
-  <member>: ...` (`PluginConformanceError`) at load: the plugin registered
-  a class that lacks a member of its kind's protocol or answers it with
-  the wrong parameters. Fix the class; nothing of the plugin loads until
-  it conforms. The line is logged once as `Plugin <name> (<distribution>)
-  is skipped: refused: ...`, every other plugin loads, and a tree that
-  names one of this plugin's `type:` words is told the plugin is
-  installed and why it could not be used.
+- `Plugin <name> (<distribution>) is skipped: refused: <module>.<class>
+  does not conform to <protocol>: <member>: ...` in the log at load
+  (`PluginConformanceError`, whose message is the cause alone, from
+  `<module>.<class>` on; the loader puts the plugin and its distribution
+  before it): the plugin registered a class that lacks a member of its
+  kind's protocol or answers it with the wrong parameters. Fix the
+  class; nothing of the plugin loads until it conforms. The line is
+  logged once, every other plugin loads, and a tree that names one of
+  this plugin's `type:` words is told the plugin is installed and why it
+  could not be used.
 - `Plugin <name> did not return a valid PluginMetadataProtocol instance`
   in the log at load, and the plugin's types unknown to every `type:`: the
   entry point returned something other than a `PluginMetadata` (or a list
   of them) -- a class instead of an instance, a dict, nothing.
-- `Plugin <name> is refused: its entry point has no distribution to
-  derive a namespace from, and its metadata names none; set
-  PluginMetadata.namespace` (`PluginNamespaceError`) at discovery: the
+- `Plugin <name> is skipped: refused: its entry point has no
+  distribution to derive a namespace from, and its metadata names none;
+  set PluginMetadata.namespace` in the log at discovery
+  (`PluginNamespaceError`, whose message is the cause alone, from `its
+  entry point` on; the line names no distribution, since the plugin has
+  none, where every other skip's line names one, `Plugin <name>
+  (<distribution>) is skipped: refused: <cause>`): the
   entry point was registered without a distribution behind it (a test's
   in-process entry point, a module put on the path by hand) and the
   record left `namespace` at `None`, so nothing could qualify its

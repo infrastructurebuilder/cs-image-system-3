@@ -90,7 +90,7 @@ current directory). The Justfile drives the live tree named by
   registration also has a **qualified form**,
   `<namespace>/<name>`, where the namespace is the plugin's: its
   distribution name with `cs-image-system-` and `-plugin` dropped
-  (`aws-runtime/aws`, `tf-ebs-instance/tofu`, `packer/packer`), or the
+  (`aws-runtime/aws`, `aws-tofu-ebs-instance/tofu`, `packer/packer`), or the
   namespace the plugin declares. A bare word is enough while one class
   answers to it, whatever plugins carry it; when two installed plugins
   register *different* classes under one word, `validate` refuses the
@@ -100,7 +100,7 @@ current directory). The Justfile drives the live tree named by
   ```yaml
   instance_builders:
     - name: ebs-instances
-      type: tf-ebs-instance/tofu   # the AWS root's `tofu`, not another plugin's
+      type: aws-tofu-ebs-instance/tofu   # the AWS root's `tofu`, not another plugin's
   ```
 
   Either form is one declaration: what a run emits and records holds
@@ -1407,10 +1407,10 @@ Items, from [`images/image1.yaml`](../tests/fixtures/config/images/image1.yaml):
 
 Key: `instance_builders`. One terraform root per builder. Model:
 `TofuInstanceBuilderModel`
-([`tf_instance_models.py`](../packages/tf-ebs-instance-plugin/src/cs_image_system/tf_ebs_instance_plugin/tf_instance_models.py)),
+([`tf_instance_models.py`](../packages/aws-tofu-ebs-instance-plugin/src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_instance_models.py)),
 types `tofu` (AWS), `tofu-gce` (GCE, same fields; the Google Cloud
 family's, in its repository:
-[`tf_gcp_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/src/cs_image_system/tf_gcp_plugin/tf_gcp_models.py))
+[`tf_gcp_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/src/cs_image_system/gcloud_tofu_plugin/tf_gcp_models.py))
 and `tofu-docker` (a container on a `docker` runtime, same fields,
 [`tf_docker_models.py`](../packages/docker-plugin/src/cs_image_system/tf_docker_plugin/tf_docker_models.py)).
 A `tofu-docker` root names no address of its own: the runtime's daemon rides
@@ -1473,8 +1473,8 @@ instance_builders:
 
 Key: `storage_builders`. One terraform root per builder; each realizes one
 kind of storage on one runtime. Models:
-[`tf_storage_models.py`](../packages/tf-ebs-instance-plugin/src/cs_image_system/tf_ebs_instance_plugin/tf_storage_models.py),
-[`tf_gcp_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/tf-gcp-plugin/src/cs_image_system/tf_gcp_plugin/tf_gcp_models.py)
+[`tf_storage_models.py`](../packages/aws-tofu-ebs-instance-plugin/src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_storage_models.py),
+[`tf_gcp_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/src/cs_image_system/gcloud_tofu_plugin/tf_gcp_models.py)
 (the Google Cloud family's, in its repository),
 [`tf_docker_models.py`](../packages/docker-plugin/src/cs_image_system/tf_docker_plugin/tf_docker_models.py).
 
@@ -1747,11 +1747,11 @@ is one written to be copied, every decision marked.
 
 Key: `state_backends`. Three types exist: `s3`, model
 `TofuS3StateBuilderModel`
-([`tf_s3_state_models.py`](../packages/tf-s3-state-plugin/src/cs_image_system/tf_s3_state_plugin/tf_s3_state_models.py)),
+([`tf_s3_state_models.py`](../packages/aws-state-plugin/src/cs_image_system/aws_state_plugin/tf_s3_state_models.py)),
 `local`, model `LocalStateBuilderModel`
 ([`local_state_models.py`](../packages/local-state-plugin/src/cs_image_system/local_state_plugin/local_state_models.py)),
 and `gcs`, model `GcsStateBuilderModel`
-([`gcs_state_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcs-state-plugin/src/cs_image_system/gcs_state_plugin/gcs_state_models.py)),
+([`gcs_state_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/src/cs_image_system/gcloud_state_plugin/gcs_state_models.py)),
 which comes with the Google Cloud family from its own repository.
 A type is a plugin: a model plus a *kind* that renders a root's location,
 its backend file and a consumer's data source (the S3 plugin's README has
@@ -1911,7 +1911,7 @@ state_backends:
 ### `gcs`
 
 A Google Cloud Storage bucket, registered by the Google Cloud family's
-`gcs-state-plugin`, so a tree can declare it only when the Google Cloud family is
+`gcloud-state-plugin`, so a tree can declare it only when the Google Cloud family is
 installed. A root's state is an object under the bucket's prefix, one
 prefix per root, and the location a run records is
 `gcs://<bucket>/<prefix>/<root name>/default.tfstate`. Its fields (the

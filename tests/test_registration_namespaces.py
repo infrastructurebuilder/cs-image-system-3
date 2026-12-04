@@ -130,7 +130,7 @@ def test_validate_reports_the_ambiguous_word_as_one_configuration_error(two_plug
 
 # ----------------------------------------------------- the same class under two namespaces
 
-ROOTS = {"tf-ebs-instance": "cs_image_system.tf_ebs_instance_plugin.main",
+ROOTS = {"aws-tofu-ebs-instance": "cs_image_system.aws_tofu_ebs_instance_plugin.main",
          "tf-docker": "cs_image_system.tf_docker_plugin.main"}
 
 
@@ -162,7 +162,7 @@ def test_the_installed_roots_resolve_the_checker_by_the_bare_word():
     assert reg.get_model(VCT.VERSION_CHECKER, f"tf-docker/{WORD}") is TofuVersionChecker
     # the installed instance-builder word is one root's alone, so bare and qualified agree
     aws_root = reg.get_model(VCT.INSTANCE_BUILDER_MODEL, WORD)
-    assert aws_root is not None and reg.get_model(VCT.INSTANCE_BUILDER_MODEL, f"tf-ebs-instance/{WORD}") is aws_root
+    assert aws_root is not None and reg.get_model(VCT.INSTANCE_BUILDER_MODEL, f"aws-tofu-ebs-instance/{WORD}") is aws_root
     # the base plugin's registrations carry the namespace of the distribution that declares it, the
     # engine's (specification 011); the old qualified form names nothing
     assert reg.get_model(VCT.VERSION_CHECKER, "engine/executable") is reg.get_model(VCT.VERSION_CHECKER, "executable")
@@ -173,7 +173,7 @@ def test_the_installed_roots_resolve_the_checker_by_the_bare_word():
 
 @pytest.mark.parametrize("dist, namespace", [
     ("cs-image-system-aws-runtime-plugin", "aws-runtime"),
-    ("cs-image-system-tf-ebs-instance-plugin", "tf-ebs-instance"),
+    ("cs-image-system-aws-tofu-ebs-instance-plugin", "aws-tofu-ebs-instance"),
     ("cs-image-system-okta-opa-plugin", "okta-opa"),
     ("cs-image-system-contract-example-plugin", "contract-example"),
     ("cs-image-system-tofu-roots", "tofu-roots"),
@@ -194,7 +194,7 @@ def test_every_installed_plugin_carries_the_namespace_of_its_distribution():
     assert derived["aws_plugin"] == "aws-runtime"
     assert derived["contract_example_plugin"] == "contract-example"
     assert derived["posix_identity_plugin"] == "posix-identity"
-    assert derived["tf-ebs-instance-plugin"] == "tf-ebs-instance"
+    assert derived["aws-tofu-ebs-instance-plugin"] == "aws-tofu-ebs-instance"
     assert all(ns for ns in derived.values()), derived
 
 

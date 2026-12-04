@@ -25,6 +25,22 @@ reuses the mechanism spec 005 built for a family released elsewhere
 (`scripts/with-released-families` and the tests that hold it, research
 R12): the AWS family joins the Google Cloud family there.
 
+## Note of 2026-12-04: two of the AWS family's packages renamed
+
+[Specification 016](../016-rename-package-consistently/spec.md)
+renamed two of the three packages this plan moves, with their import
+packages, package directories and namespaces:
+
+| Named in this plan | Now |
+| --- | --- |
+| `cs-image-system-tf-ebs-instance-plugin` (`packages/tf-ebs-instance-plugin/`, `cs_image_system.tf_ebs_instance_plugin`, namespace `tf-ebs-instance`) | `cs-image-system-aws-tofu-ebs-instance-plugin` (`packages/aws-tofu-ebs-instance-plugin/`, `cs_image_system.aws_tofu_ebs_instance_plugin`, namespace `aws-tofu-ebs-instance`) |
+| `cs-image-system-tf-s3-state-plugin` (`packages/tf-s3-state-plugin/`, `cs_image_system.tf_s3_state_plugin`, namespace `tf-s3-state`) | `cs-image-system-aws-state-plugin` (`packages/aws-state-plugin/`, `cs_image_system.aws_state_plugin`, namespace `aws-state`) |
+
+`cs-image-system-aws-runtime-plugin` and every bare type word are
+unchanged. The rest of this plan, and its research and tasks, still
+name the old packages as they were when it was written; they take the
+new names when this specification is next worked.
+
 ## Revision of 2026-11-21
 
 Re-planned after spec 005 completed (merged, converged, released in

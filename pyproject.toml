@@ -24,17 +24,17 @@ requires-python = ">=3.13"
 # names exactly (tests/test_contract_version.py holds both).
 dependencies = [
     "cs-image-system-ansible-plugin==0.1.16.dev1",
-    "cs-image-system-base==0.2.5",
+    "cs-image-system-base==0.2.6",
     "cs-image-system-bash-mod-plugin==0.1.16.dev1",
     "cs-image-system-default-os-plugin==0.1.16.dev1",
-    "cs-image-system-contract==0.5.4",
+    "cs-image-system-contract==0.5.5",
     "cs-image-system-engine==0.1.16.dev1",
-    "cs-image-system-hashicorp-utils==0.2.4",
+    "cs-image-system-hashicorp-utils==0.2.5",
     "cs-image-system-local-state-plugin==0.1.16.dev1",
     "cs-image-system-packer-plugin==0.1.16.dev1",
     "cs-image-system-posix-identity-plugin==0.1.16.dev1",
     "cs-image-system-system==0.1.16.dev1",
-    "cs-image-system-tofu-roots==0.2.4",
+    "cs-image-system-tofu-roots==0.2.5",
 ]
 
 # The extras: a provider's runtime plugin with its terraform-root and state-backend
@@ -49,13 +49,13 @@ dependencies = [
 [project.optional-dependencies]
 aws = [
     "cs-image-system-aws-runtime-plugin==0.1.16.dev1",
-    "cs-image-system-tf-ebs-instance-plugin==0.1.16.dev1",
-    "cs-image-system-tf-s3-state-plugin==0.1.16.dev1",
+    "cs-image-system-aws-tofu-ebs-instance-plugin==0.1.16.dev1",
+    "cs-image-system-aws-state-plugin==0.1.16.dev1",
 ]
 gcloud = [
     "cs-image-system-gcloud-runtime-plugin>=0.2,<0.3",
-    "cs-image-system-tf-gcp-plugin>=0.2,<0.3",
-    "cs-image-system-gcs-state-plugin>=0.2,<0.3",
+    "cs-image-system-gcloud-tofu-plugin>=0.2,<0.3",
+    "cs-image-system-gcloud-state-plugin>=0.2,<0.3",
 ]
 docker = [
     "cs-image-system-docker-plugin==0.1.16.dev1",
@@ -65,11 +65,11 @@ okta = [
 ]
 all = [
     "cs-image-system-aws-runtime-plugin==0.1.16.dev1",
-    "cs-image-system-tf-ebs-instance-plugin==0.1.16.dev1",
-    "cs-image-system-tf-s3-state-plugin==0.1.16.dev1",
+    "cs-image-system-aws-tofu-ebs-instance-plugin==0.1.16.dev1",
+    "cs-image-system-aws-state-plugin==0.1.16.dev1",
     "cs-image-system-gcloud-runtime-plugin>=0.2,<0.3",
-    "cs-image-system-tf-gcp-plugin>=0.2,<0.3",
-    "cs-image-system-gcs-state-plugin>=0.2,<0.3",
+    "cs-image-system-gcloud-tofu-plugin>=0.2,<0.3",
+    "cs-image-system-gcloud-state-plugin>=0.2,<0.3",
     "cs-image-system-docker-plugin==0.1.16.dev1",
     "cs-image-system-okta-opa-plugin>=0.2,<0.3",
 ]
@@ -115,9 +115,9 @@ cs-image-system-packer-plugin = { workspace = true }
 cs-image-system-ansible-plugin = { workspace = true }
 cs-image-system-bash-mod-plugin = { workspace = true }
 cs-image-system-dummy-plugin = { workspace = true }
-cs-image-system-tf-ebs-instance-plugin = { workspace = true }
+cs-image-system-aws-tofu-ebs-instance-plugin = { workspace = true }
 cs-image-system-default-os-plugin = { workspace = true }
-cs-image-system-tf-s3-state-plugin = { workspace = true }
+cs-image-system-aws-state-plugin = { workspace = true }
 cs-image-system-hashicorp-utils = { workspace = true }
 cs-image-system-local-state-plugin = { workspace = true }
 cs-image-system-posix-identity-plugin = { workspace = true }
@@ -128,8 +128,8 @@ cs-image-system-tofu-roots = { workspace = true }
 # the lock takes each of them there and every other name from PyPI
 # (tests/test_index_pins.py holds it).
 cs-image-system-gcloud-runtime-plugin = { index = "testpypi" }
-cs-image-system-tf-gcp-plugin = { index = "testpypi" }
-cs-image-system-gcs-state-plugin = { index = "testpypi" }
+cs-image-system-gcloud-tofu-plugin = { index = "testpypi" }
+cs-image-system-gcloud-state-plugin = { index = "testpypi" }
 cs-image-system-okta-opa-plugin = { index = "testpypi" }
 
 # The indexes: `testpypi` takes every release until 1.0 and `pypi` takes none (it is here
@@ -226,7 +226,7 @@ testpaths = ["tests",
    "packages/aws-runtime-plugin/tests",
    "packages/ansible-plugin/tests",
    "packages/bash-mod-plugin/tests",
-   "packages/tf-ebs-instance-plugin/tests",
+   "packages/aws-tofu-ebs-instance-plugin/tests",
    "packages/default-os-plugin/tests",
    "packages/hashicorp-utils/tests",
    "packages/local-state-plugin/tests",
@@ -238,7 +238,7 @@ testpaths = ["tests",
    "packages/contract/tests",
    "packages/contract-example-plugin/tests",
    "packages/dummy-plugin/tests",
-   "packages/tf-s3-state-plugin/tests"
+   "packages/aws-state-plugin/tests"
    ]
 pythonpath = [
     "tests",
@@ -253,14 +253,14 @@ pythonpath = [
     "packages/ansible-plugin/src",
     "packages/bash-mod-plugin/src",
     "packages/dummy-plugin/src",
-    "packages/tf-ebs-instance-plugin/src",
+    "packages/aws-tofu-ebs-instance-plugin/src",
     "packages/default-os-plugin/src",
     "packages/docker-plugin/src",
     "packages/hashicorp-utils/src",
     "packages/tofu-roots/src",
     "packages/local-state-plugin/src",
     "packages/posix-identity-plugin/src",
-    "packages/tf-s3-state-plugin/src",
+    "packages/aws-state-plugin/src",
 ]
 # the strict session: a run that collected nothing or skipped anything fails (a skipped test is a test that
 # did not run); every run under these settings takes it, `just test`'s and each leg's that names a path here
@@ -344,6 +344,8 @@ extraPaths = [
     "src",
     "packages/ansible-plugin/src",
     "packages/aws-runtime-plugin/src",
+    "packages/aws-state-plugin/src",
+    "packages/aws-tofu-ebs-instance-plugin/src",
     "packages/base/src",
     "packages/bash-mod-plugin/src",
     "packages/contract/src",
@@ -357,8 +359,6 @@ extraPaths = [
     "packages/packer-plugin/src",
     "packages/posix-identity-plugin/src",
     "packages/system/src",
-    "packages/tf-ebs-instance-plugin/src",
-    "packages/tf-s3-state-plugin/src",
     "packages/tofu-roots/src",
 ]
 pythonVersion = "3.13"

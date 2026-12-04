@@ -6,16 +6,16 @@
 from types import SimpleNamespace
 from typing import Any, cast
 
+from cs_image_system.aws_tofu_ebs_instance_plugin.tf_instance_builder import TofuInstanceBuilder
 from cs_image_system.base.models.provider_specific_image import (
     GenericProviderSpecificImage,
     PSISourceKind,
 )
-from cs_image_system.tf_ebs_instance_plugin.tf_instance_builder import TofuInstanceBuilder
 
 
 def _s3(name="s3-east2", bucket="b", key_prefix="statefiles/", is_default=True):
+    from cs_image_system.aws_state_plugin.tf_s3_state_models import S3_KIND
     from cs_image_system.hashicorp_utils.collector import BackendRegistration
-    from cs_image_system.tf_s3_state_plugin.tf_s3_state_models import S3_KIND
     return BackendRegistration(name=name, type="s3", kind=S3_KIND, is_default=is_default,
                                settings={"bucket": bucket, "region": "us-east-2", "key_prefix": key_prefix,
                                          "encrypt": False, "use_lockfile": True, "profile": None})
