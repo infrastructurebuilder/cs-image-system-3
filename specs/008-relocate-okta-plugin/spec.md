@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-19
 
-**Status**: Merged, 2026-11-23: phases 1 to 3 into `develop` with specification 010's squash (`6bd23ee7`), phases 4 to 6 by its own squash (`770ef2d8`), the feature branch kept: the plugin is released from cs-image-system-okta and this repository passes without it. T057 done: 0.1.13.dev1 (2026-11-24) is this repository's first release without the plugin, its released-elsewhere probe passing. T058 done: the reference configuration took 0.1.13.dev1 (2026-11-24) and then 0.1.14.dev1 (2026-11-29), `config-drift` exit 0 after each. Two convergence runs (2026-11-30, 2026-12-01) appended T061 to T071, all done 2026-12-01; the plugin repository's part landed there as `3ff1f29`. Open: T059 (the quickstart's step 3, which now names the strict state query beside `config-drift`). Records are in [tasks.md](tasks.md).
+**Status**: Merged, 2026-11-23: phases 1 to 3 into `develop` with specification 010's squash (`6bd23ee7`), phases 4 to 6 by its own squash (`770ef2d8`), the feature branch kept: the plugin is released from cs-image-system-okta and this repository passes without it. T057 done: 0.1.13.dev1 (2026-11-24) is this repository's first release without the plugin, its released-elsewhere probe passing. T058 done: the reference configuration took 0.1.13.dev1 (2026-11-24) and then 0.1.14.dev1 (2026-11-29), `config-drift` exit 0 after each. Two convergence runs (2026-11-30, 2026-12-01) appended T061 to T071, all done 2026-12-01; the plugin repository's part landed there as `3ff1f29`. T059 done 2026-12-04: the quickstart walked whole on the final code, every step passing. **Complete, 2026-12-04**, under the constitution's definition of done. Records are in [tasks.md](tasks.md).
 
 ## Clarifications
 
