@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Drafted, 2026-12-04; its one question answered the same day (C with B2: the constitution, as a rule, and `specs/README.md`)
+**Status**: Drafted, 2026-12-04; its one question answered the same day (C with B2: the constitution, as a rule, and `specs/README.md`); planned the same day ([plan.md](plan.md)); clarified after the plan (one question: the rule applies from the amendment on)
 
 **Input**: User description: "specify GOALS.md as founding requirements only" (the operator, 2026-12-04), after asking whether `GOALS.md` is superseded by the specifications and `docs/DESIGN.md` or still relevant, and hearing: it is not superseded (no specification says what the system is for; `docs/DESIGN.md` is derived from it; its deferred requirements are where future specifications come from), but its table of what is implemented and what is deferred repeats what `docs/DESIGN.md` §1 and `docs/DESCRIPTION.md`'s "Known limits" also keep, three copies by hand of one set of facts.
 
@@ -23,6 +23,7 @@ or retires a requirement now pays three times).
 ### Session 2026-12-04
 
 - Q: Where is `GOALS.md` named as the founding requirements future specifications draw from? → A: C with B2 (the operator): both the constitution and `specs/README.md`; in the constitution as a rule, a MINOR amendment (1.3.0 to 1.4.0): every specification MUST name the `GOALS.md` requirement it advances, or say that it advances none and why.
+- Q: Should the specifications already written (001 to 016) also carry the new line, or only those written after the amendment? → A: Only those written after the amendment; 001 to 016 stay as they are, 017 the first to carry it.
 
 ## Why
 
@@ -153,6 +154,9 @@ requirement it advances or say it advances none and why;
 - **FR-004a**: `specs/README.md`'s opening MUST name `GOALS.md` as the
   founding requirements specifications draw from, with a link, and point
   to the constitution's rule.
+- **FR-004c**: The amendment MUST say the rule applies to
+  specifications written after it; specifications 001 to 016 MUST NOT
+  be changed for it (clarified 2026-12-04).
 - **FR-004b**: This specification itself MUST carry the line the rule
   asks for (it advances none of `GOALS.md`'s requirements: it removes a
   copy of their progress, Constitution VIII), as the first specification
@@ -196,11 +200,11 @@ requirement it advances or say it advances none and why;
   section), so no test changes.
 - The constitution amendment is the operator's, under its Governance:
   drafted within this feature's work and made on the operator's word.
-- The rule applies to specifications written after the amendment.
-  Specifications already written (001 to 016) are not given the line,
-  as the constitution's other principles were not applied retroactively
-  except where it says so (the definition of done); the operator may
-  say otherwise.
+- The rule applies to specifications written after the amendment
+  (clarified 2026-12-04): specifications already written (001 to 016)
+  are not given the line, complete or open alike, as the constitution's
+  other principles were not applied retroactively except where it says
+  so (the definition of done).
 - The plan, spec and tasks templates read the constitution at run time,
   so the rule reaches every later plan's constitution check without a
   template change; whether the spec template gains a placeholder line
