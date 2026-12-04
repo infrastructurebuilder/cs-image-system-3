@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Drafted, 2026-12-04; its one question answered the same day (C with B2: the constitution, as a rule, and `specs/README.md`); planned the same day ([plan.md](plan.md)); clarified after the plan (one question: the rule applies from the amendment on); tasks ready the same day ([tasks.md](tasks.md), 18 tasks)
+**Status**: Drafted, 2026-12-04; its one question answered the same day (C with B2: the constitution, as a rule, and `specs/README.md`); planned the same day ([plan.md](plan.md)); clarified after the plan (one question: the rule applies from the amendment on); tasks ready the same day ([tasks.md](tasks.md), 19 tasks, after the analysis's edits)
 
 **Input**: User description: "specify GOALS.md as founding requirements only" (the operator, 2026-12-04), after asking whether `GOALS.md` is superseded by the specifications and `docs/DESIGN.md` or still relevant, and hearing: it is not superseded (no specification says what the system is for; `docs/DESIGN.md` is derived from it; its deferred requirements are where future specifications come from), but its table of what is implemented and what is deferred repeats what `docs/DESIGN.md` §1 and `docs/DESCRIPTION.md`'s "Known limits" also keep, three copies by hand of one set of facts.
 
@@ -154,13 +154,13 @@ requirement it advances or say it advances none and why;
 - **FR-004a**: `specs/README.md`'s opening MUST name `GOALS.md` as the
   founding requirements specifications draw from, with a link, and point
   to the constitution's rule.
-- **FR-004c**: The amendment MUST say the rule applies to
-  specifications written after it; specifications 001 to 016 MUST NOT
-  be changed for it (clarified 2026-12-04).
 - **FR-004b**: This specification itself MUST carry the line the rule
   asks for (it advances none of `GOALS.md`'s requirements: it removes a
   copy of their progress, Constitution VIII), as the first specification
   written under it.
+- **FR-004c**: The amendment MUST say the rule applies to
+  specifications written after it; specifications 001 to 016 MUST NOT
+  be changed for it (clarified 2026-12-04).
 - **FR-005**: Every current document that sends a reader to `GOALS.md`
   for progress (as against purpose) MUST send them to `docs/DESIGN.md`
   §1 instead (Constitution X); `README.md`'s and

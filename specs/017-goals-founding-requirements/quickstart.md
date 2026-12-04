@@ -25,13 +25,15 @@ Expected: `identical`.
 ## 3. Every requirement has its progress in DESIGN.md §1 (SC-002)
 
 ```sh
-# 3 -- box 3 of 4 -- v1
-sed -n '/^## 1\./,/^## 2\./p' docs/DESIGN.md | grep -c '^| '
+# 3 -- box 3 of 4 -- v2
+sed -n '/^## 1\./,/^## 2\./p' docs/DESIGN.md | grep '^| ' | grep -v -c -e '^| ---' -e '^| Requirement (GOALS.md)'
 ```
 
-Expected: the row count of §1's table with its header rows: 11 rows
-before, the gained rows of research R1 after; then read the table
-against R1's list (each requirement named once).
+Expected: the data rows of §1's table: 11 before, 16 after (the five
+rows research R1 adds); then read the table against R1's list, each
+requirement named once, and against "Known limits", each requirement's
+state stated in one of the two. (v2, 2026-12-04: v1 counted the header
+and separator lines too.)
 
 ## 4. The rule, and the checks (SC-004, SC-005)
 

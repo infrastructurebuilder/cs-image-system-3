@@ -77,6 +77,9 @@ a version bump, the report) is followed.
 - Any document that sends a reader to `GOALS.md` for what is
   implemented or deferred (a search at implementation; none found
   beyond the line above).
+- `docs/DESCRIPTION.md`'s "Known limits" wherever it restates a
+  requirement's state that §1 now states (Azure, the purpose): one keeps
+  it, the other links (tasks T006).
 - The constitution's Principle I and its version line; its Sync Impact
   Report gains the entry.
 
@@ -117,6 +120,7 @@ specs/017-goals-founding-requirements/
 ```text
 GOALS.md                          # the opening rewritten, the table gone, the body verbatim
 docs/DESIGN.md                    # §1: five rows gained, two widened
+docs/DESCRIPTION.md               # "Known limits": where it meets §1, one states and the other links
 docs/OPERATIONS.md                # the GOALS.md line
 .specify/memory/constitution.md   # Principle I, 1.4.0, the report (the operator's word)
 specs/README.md                   # the opening's sentence
@@ -130,6 +134,9 @@ changes.
 
 1. `docs/DESIGN.md` §1 gains and widens its rows (R1), the caveat
    decided by the search (R2).
+1a. §1 read against `docs/DESCRIPTION.md`'s "Known limits": where both
+   state one requirement's state, one keeps it and the other links
+   (tasks T006).
 2. `GOALS.md`'s opening rewritten and its table removed; the body
    compared word for word.
 3. `docs/OPERATIONS.md`'s line; `specs/README.md`'s sentence; 017's
