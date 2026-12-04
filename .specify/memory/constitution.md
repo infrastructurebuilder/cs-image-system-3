@@ -1,28 +1,30 @@
 <!--
-Sync Impact Report (scratch for review; remove before committing)
+Sync Impact Report (the amendments' record)
 
-Version change: 1.2.0 -> 1.3.0
-Bump: MINOR. One constraint of a section changed in substance, which is
-  more than wording (PATCH) and touches no principle (MAJOR is for a
-  principle removed or redefined); Governance gives MINOR to a section
-  "materially expanded", the nearest case.
-Amended: 2026-11-27, by the operator ("amend the constitution for the
-  lighter check").
-Modified principles: none
+Version change: 1.3.0 -> 1.4.0
+Bump: MINOR. A principle materially expanded (Governance): Principle I
+  gains a rule, each specification naming the GOALS.md requirement it
+  advances; no principle removed or redefined.
+Amended: 2026-12-04, by the operator (specification 017: "C with B2",
+  then "A", then "The constitution edit in T009 is accepted").
+Modified principles: I. Purpose first: a second paragraph names
+  GOALS.md as the founding requirements, its progress recorded in
+  docs/DESIGN.md section 1, and requires every specification written
+  from 1.4.0 on to name the requirement it advances or say it advances
+  none and why (those written before are not changed); the rationale
+  gains "and a named requirement".
 Added sections: none
-Changed sections: Additional Constraints, its first bullet. It said
-  "`just full-test` runs before a release." Since the operator's decision
-  of 2026-11-23 (specification 013, FR-002 and FR-002a) an interim
-  release until 1.0 is gated by the lighter check, runs the full proof
-  only when asked with `--full`, and says before it starts when the full
-  proof is probably needed. The bullet now says so.
 Removed sections: none
 Templates: plan, spec and tasks templates read this file at run time and
-  were not modified.
-Deferred items: none. The guides that repeated the old sentence are
-  corrected by specification 013's T078 (outside this file).
+  were not modified (specification 017, research R5).
+Deferred items: none. GOALS.md, docs/DESIGN.md section 1 and
+  specs/README.md change with this amendment (specification 017).
 
 Earlier amendments:
+  1.2.0 -> 1.3.0 (2026-11-27): Additional Constraints, its first bullet:
+    an interim release until 1.0 is gated by the lighter check, the full
+    proof only with `--full`, saying when it is probably needed
+    (specification 013).
   1.1.0 -> 1.2.0 (2026-11-21): Development Workflow gained one bullet:
     the definition of done for a specification (six conditions, each
     shown by a command or a record), the states "in progress" and
@@ -63,8 +65,16 @@ HPC model and formally released. Every specification MUST name the user
 it serves from the list above. Work that serves none of them MUST state
 its reason in its specification.
 
+The system's founding requirements are [GOALS.md](../../GOALS.md): what
+the system is for and the properties it keeps, kept verbatim; how far
+each stands is recorded in `docs/DESIGN.md` §1. Every specification
+written from version 1.4.0 on MUST name the `GOALS.md` requirement
+it advances, or say that it advances none and why; those written
+before are not changed for it.
+
 Rationale: the platform's mechanisms were built and proven long before
-its first real payload; a named user keeps work pointed at the payload.
+its first real payload; a named user and a named requirement keep work
+pointed at the payload.
 
 ### II. Acceptance is executable
 
@@ -230,4 +240,4 @@ document is corrected.
   before it is planned: it names its user and ends in an executable
   acceptance.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-11-27
+**Version**: 1.4.0 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-12-04

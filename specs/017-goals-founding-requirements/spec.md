@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Drafted, 2026-12-04; its one question answered the same day (C with B2: the constitution, as a rule, and `specs/README.md`); planned the same day ([plan.md](plan.md)); clarified after the plan (one question: the rule applies from the amendment on); tasks ready the same day ([tasks.md](tasks.md), 19 tasks, after the analysis's edits)
+**Status**: Drafted, 2026-12-04; its one question answered the same day (C with B2: the constitution, as a rule, and `specs/README.md`); planned the same day ([plan.md](plan.md)); clarified after the plan (one question: the rule applies from the amendment on); tasks ready the same day ([tasks.md](tasks.md), 19 tasks, after the analysis's edits); implemented the same day, the constitution at 1.4.0; its converge run appended two tasks (T020-T021), done ([tasks.md](tasks.md), 21 tasks); no release applies
 
 **Input**: User description: "specify GOALS.md as founding requirements only" (the operator, 2026-12-04), after asking whether `GOALS.md` is superseded by the specifications and `docs/DESIGN.md` or still relevant, and hearing: it is not superseded (no specification says what the system is for; `docs/DESIGN.md` is derived from it; its deferred requirements are where future specifications come from), but its table of what is implemented and what is deferred repeats what `docs/DESIGN.md` §1 and `docs/DESCRIPTION.md`'s "Known limits" also keep, three copies by hand of one set of facts.
 
@@ -17,6 +17,10 @@ write the next specification and draw it from the founding requirements.
 Also maintainers (not one of the constitution's users: the reason is
 Principle VIII, one source per fact, which every change that implements
 or retires a requirement now pays three times).
+
+**Advances (GOALS.md)**: none: it removes a second copy of the
+requirements' progress (Constitution VIII) and names the founding
+requirements for the specifications after it.
 
 ## Clarifications
 

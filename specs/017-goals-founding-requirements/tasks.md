@@ -34,14 +34,29 @@ Filled in as tasks complete.
 
 | Task | Record |
 | --- | --- |
+| T001 | 2026-12-04: on `feature/017-goals-founding-requirements` at `44e14f55`, clean; five peer sessions idle; the reflog shows only this session's commits |
+| T002 | 2026-12-04, before any change: the documentation tests 48 passed, `just lint` clean; `GOALS.md` from "## Purpose" to its end as `develop` holds it saved (170 lines) |
+| T003 | 2026-12-04: a whole-word search of the core (`packages/contract`, `base`, `engine`, `system`, every file type) for `aws`, `gcloud`, `google`, `gce`, `okta`, `docker`, `ec2` finds nothing; only the umbrella's `src/cs_image_system/extras.py` names providers, by design. `GOALS.md`'s "the core still knows the built-in providers by name in a few modules" is no longer true, so it is dropped with the table, not carried to §1 (plan D2) |
+| T004-T005 | 2026-12-04: `docs/DESIGN.md` §1 gains five rows (the purpose, pointing to "Known limits"; debugging an image with the base image's local admin access, §2c, §2d N9, §3F1; upgrades are intentional, §3F5; base images define the types, §3F1; modifications, §3M2) and widens two (the instance image's owning group with `require_released_builds`, and the image artifact's own access deferred, §3F2, §3H; configuration sources other than a git checkout deferred, §3B, §3H): 11 data rows to 16 |
+| T006 | 2026-12-04: §1 read against "Known limits": the one overlap was Azure, stated in both (§1 "a future plugin", the limits "a goal without a plugin"); the limits now say Azure is not built and link to §1 for where it stands; the purpose is stated in the limits and §1's new row links there |
+| T007 | 2026-12-04: `GOALS.md`'s opening ("How the goals stand" and its table, lines 3-31) replaced by two paragraphs: the founding statement kept verbatim from "Purpose" down, specifications drawing from it (Principle I); progress in `docs/DESIGN.md` §1 and "Known limits". 203 lines to 182; the body identical to T002's copy |
+| T008 | 2026-12-04: `docs/OPERATIONS.md`'s document table describes `GOALS.md` as what the system is for, its founding requirements kept verbatim, progress in `DESIGN.md` §1; a search of `README.md`, `docs/` and the package READMEs finds no other place sending a reader to `GOALS.md` for progress (`README.md`'s line stays true; `DESIGN.md`'s and the code's citations cite the body) |
+| T009 | 2026-12-04: quickstart steps 1 to 3 (0 status lines; identical; 16 rows, each requirement once, Azure and the purpose stated in one place); the documentation tests 48 passed, lint clean |
+| T010 | 2026-12-04, as accepted: the constitution at **1.4.0** (Last Amended 2026-12-04): Principle I's second paragraph and the rationale's "and a named requirement" as the contract drafts them; the Sync Impact Report's header now "the amendments' record" (no "remove before committing"), a 1.3.0 -> 1.4.0 entry naming the operator's words, the previous entry under "Earlier amendments" |
+| T011-T013 | 2026-12-04: `specs/README.md`'s opening names `GOALS.md` as the founding requirements and points to Principle I; 017's spec carries `**Advances (GOALS.md)**: none: ...` after **Users served**, the first under the rule; quickstart step 4 and the checks pass |
+| T014 | 2026-12-04, the quickstart: step 1 `0`; step 2 `identical`; step 3 `16`; step 4 the constitution at 1.4.0, `GOALS.md` named in `specs/README.md` and 017's spec, the documentation tests 48 passed, lint clean. `git diff --name-only develop`: only Markdown files (the constitution among them) |
+| T015 | 2026-12-04, `/speckit-converge 017` by an independent read-only assessor, each finding put to a refuter, `tasks.md`'s checksum recorded first and unchanged before the append: three findings; two held (LOW): §1 no longer carried the old table's clean-slate regeneration, and two of §1's new citations pointed at the wrong sections; one refuted (identity, CI and modifications stated in both owners: different facts for different readers, as the spec's edge case allows). Appended T020-T021 (Phase 6) |
+| T020-T021 | 2026-12-04: §1's idempotency row reads "Full + lifecycle idempotency; a clean slate each run" and says each requested lifecycle wipes and regenerates its own `generated/<lifecycle>/` from nothing, byte-identically for the frozen fixture, a full run being `GOALS.md`'s step 0 (§2 Q5, §3B, `GOLDEN.md`); `require_released_builds` cites §3F4, and the types row's refusal §3F1, §3F2 (the hard stop). The documentation tests 48 passed, lint clean, §1 still 16 rows |
+| T016 | 2026-12-04: `spec.md`'s status line and row 017 of `specs/README.md` brought up to date: implemented, the converge run of 2026-12-04 appended T020-T021, done (❌ by the index's rule, the condition met); 21 tasks |
+| T018 | 2026-12-04: no release applies: the change is documents and the constitution only; no package, emission or published file changes (the definition of done's item 5, recorded as not applying) |
 | T010 (accepted) | 2026-12-04, the operator: "The constitution edit in T009 is accepted." The amendment of `contracts/constitution-amendment.md` is made when its task runs, with the Sync Impact Report's header note dropped (analysis D1) |
 
 ---
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm the checkout is on `feature/017-goals-founding-requirements` at `8fdca674` with no change; read the shared tree first (the agents' list, `git reflog -5`); record the start
-- [ ] T002 Run the documentation tests and `just lint` before any change; record the result; save `GOALS.md` from "## Purpose" to its end, as `develop` holds it, for quickstart step 2
+- [X] T001 Confirm the checkout is on `feature/017-goals-founding-requirements` at `8fdca674` with no change; read the shared tree first (the agents' list, `git reflog -5`); record the start
+- [X] T002 Run the documentation tests and `just lint` before any change; record the result; save `GOALS.md` from "## Purpose" to its end, as `develop` holds it, for quickstart step 2
 
 ---
 
@@ -49,7 +64,7 @@ Filled in as tasks complete.
 
 **Purpose**: the facts the move needs, before anything is removed.
 
-- [ ] T003 Search the core for provider names in code, not docstrings (`packages/contract/src`, `packages/base/src`, `packages/engine/src`, `packages/system/src`: `aws`, `gcloud`, `gce`, `docker`, `okta` as identifiers or literals that select behaviour) and record whether `GOALS.md`'s "The core still knows the built-in providers by name in a few modules" is still true (research R2, plan D2)
+- [X] T003 Search the core for provider names in code, not docstrings (`packages/contract/src`, `packages/base/src`, `packages/engine/src`, `packages/system/src`: `aws`, `gcloud`, `gce`, `docker`, `okta` as identifiers or literals that select behaviour) and record whether `GOALS.md`'s "The core still knows the built-in providers by name in a few modules" is still true (research R2, plan D2)
 
 ---
 
@@ -61,12 +76,12 @@ there.
 
 **Independent Test**: quickstart steps 1 to 3.
 
-- [ ] T004 [US1] In `docs/DESIGN.md` §1's table (~17-31), add the rows research R1 lists as missing, each with the section that holds its ruling, as `GOALS.md`'s evidence column gave it: debugging an image by an instance someone logs in to, with the base image's local administrative access (`ssm` on AWS, `iap` on GCE; §2c, §2d N9, §3F1); upgrades are intentional (the pin file, `pinned` by default, `follow` explicit, `ignore_changes`; §3F5); base images define the identity and storage types and instance images use them (§3F1); modifications, shell scripts and ansible playbooks, both covered by the golden (§3M2); the purpose, an image correct for a given HPC model, formally released, its state stated in `docs/DESCRIPTION.md`'s "Known limits" (a row linking there, not restating it)
-- [ ] T005 [US1] In the same table, widen two rows per research R1: "The instance-image lifecycle includes launching instances" says an instance image belongs to one owning group whose users have access, and that access to the image artifact itself (sharing, launch permissions) is deferred (§2 ~59, §3H); "Config in an independent git repo" says configuration sources other than a git checkout are deferred (§3B ~593, §3H). Add T003's caveat to the "Entirely plugin-based" row only if T003 found it true
-- [ ] T006 [US1] Read `docs/DESIGN.md` §1 against `docs/DESCRIPTION.md`'s "Known limits": wherever both state the same requirement's state (Azure first: §1's "An Azure image builder is a future plugin" beside the limits' "Azure is a goal without a plugin"; then the purpose row T004 adds), keep the statement in one and link to it from the other, so each requirement's state is stated once (FR-003, the spec's edge case; analysis G1)
-- [ ] T007 [US1] In `GOALS.md`, replace everything before "## Purpose" (the heading "How the goals stand", its paragraph and the table, ~3-31) with an opening that says the document is the founding statement of what the system is for, kept verbatim, and links to `docs/DESIGN.md` §1 (how far each requirement stands) and `docs/DESCRIPTION.md`'s "Known limits" (what the system does not do); keep the H1; no word of implemented, deferred or not done (FR-002)
-- [ ] T008 [P] [US1] In `docs/OPERATIONS.md` (~5111), describe `GOALS.md` as what the system is for, its founding requirements kept verbatim, and send the reader to `docs/DESIGN.md` §1 for how far each stands (FR-005); search the current documents (`README.md`, `docs/`, the package READMEs; not `ATTIC`, `specs/` or `docs/INCIDENTS.md`) for any other place that sends a reader to `GOALS.md` for progress, and correct it
-- [ ] T009 [US1] Checkpoint: quickstart steps 1 to 3 (no statement of progress before "## Purpose"; the body identical to T002's copy; §1 read against R1's list, each requirement once); the documentation tests and `just lint` pass
+- [X] T004 [US1] In `docs/DESIGN.md` §1's table (~17-31), add the rows research R1 lists as missing, each with the section that holds its ruling, as `GOALS.md`'s evidence column gave it: debugging an image by an instance someone logs in to, with the base image's local administrative access (`ssm` on AWS, `iap` on GCE; §2c, §2d N9, §3F1); upgrades are intentional (the pin file, `pinned` by default, `follow` explicit, `ignore_changes`; §3F5); base images define the identity and storage types and instance images use them (§3F1); modifications, shell scripts and ansible playbooks, both covered by the golden (§3M2); the purpose, an image correct for a given HPC model, formally released, its state stated in `docs/DESCRIPTION.md`'s "Known limits" (a row linking there, not restating it)
+- [X] T005 [US1] In the same table, widen two rows per research R1: "The instance-image lifecycle includes launching instances" says an instance image belongs to one owning group whose users have access, and that access to the image artifact itself (sharing, launch permissions) is deferred (§2 ~59, §3H); "Config in an independent git repo" says configuration sources other than a git checkout are deferred (§3B ~593, §3H). Add T003's caveat to the "Entirely plugin-based" row only if T003 found it true
+- [X] T006 [US1] Read `docs/DESIGN.md` §1 against `docs/DESCRIPTION.md`'s "Known limits": wherever both state the same requirement's state (Azure first: §1's "An Azure image builder is a future plugin" beside the limits' "Azure is a goal without a plugin"; then the purpose row T004 adds), keep the statement in one and link to it from the other, so each requirement's state is stated once (FR-003, the spec's edge case; analysis G1)
+- [X] T007 [US1] In `GOALS.md`, replace everything before "## Purpose" (the heading "How the goals stand", its paragraph and the table, ~3-31) with an opening that says the document is the founding statement of what the system is for, kept verbatim, and links to `docs/DESIGN.md` §1 (how far each requirement stands) and `docs/DESCRIPTION.md`'s "Known limits" (what the system does not do); keep the H1; no word of implemented, deferred or not done (FR-002)
+- [X] T008 [P] [US1] In `docs/OPERATIONS.md` (~5111), describe `GOALS.md` as what the system is for, its founding requirements kept verbatim, and send the reader to `docs/DESIGN.md` §1 for how far each stands (FR-005); search the current documents (`README.md`, `docs/`, the package READMEs; not `ATTIC`, `specs/` or `docs/INCIDENTS.md`) for any other place that sends a reader to `GOALS.md` for progress, and correct it
+- [X] T009 [US1] Checkpoint: quickstart steps 1 to 3 (no statement of progress before "## Purpose"; the body identical to T002's copy; §1 read against R1's list, each requirement once); the documentation tests and `just lint` pass
 
 ---
 
@@ -78,20 +93,20 @@ carries the line first.
 
 **Independent Test**: quickstart step 4.
 
-- [ ] T010 [US2] **The operator's word**: amend `.specify/memory/constitution.md` with the text of `contracts/constitution-amendment.md`: Principle I's second paragraph (`GOALS.md` the founding requirements; every specification written from 1.4.0 on names the requirement it advances, or says it advances none and why; those written before not changed), the rationale's "and a named requirement", the version line `1.4.0` with the amendment's date, and a new Sync Impact Report entry (1.3.0 -> 1.4.0, MINOR, Principle I, the operator's "C with B2" and "A", templates unchanged) with the previous entry moved under "Earlier amendments"; and the report's header loses its "(scratch for review; remove before committing)", since the report is committed as the amendments' record (analysis D1)
-- [ ] T011 [P] [US2] In `specs/README.md`, add the contract's sentence after the opening's first paragraph: specifications draw from `GOALS.md` and each names the requirement it advances, or says it advances none and why (the constitution's Principle I)
-- [ ] T012 [P] [US2] In `specs/017-goals-founding-requirements/spec.md`, add the line after **Users served**: `**Advances (GOALS.md)**: none: it removes a second copy of the requirements' progress (Constitution VIII) and names the founding requirements for the specifications after it` (FR-004b)
-- [ ] T013 [US2] Checkpoint: quickstart step 4; the documentation tests and `just lint` pass
+- [X] T010 [US2] **The operator's word**: amend `.specify/memory/constitution.md` with the text of `contracts/constitution-amendment.md`: Principle I's second paragraph (`GOALS.md` the founding requirements; every specification written from 1.4.0 on names the requirement it advances, or says it advances none and why; those written before not changed), the rationale's "and a named requirement", the version line `1.4.0` with the amendment's date, and a new Sync Impact Report entry (1.3.0 -> 1.4.0, MINOR, Principle I, the operator's "C with B2" and "A", templates unchanged) with the previous entry moved under "Earlier amendments"; and the report's header loses its "(scratch for review; remove before committing)", since the report is committed as the amendments' record (analysis D1)
+- [X] T011 [P] [US2] In `specs/README.md`, add the contract's sentence after the opening's first paragraph: specifications draw from `GOALS.md` and each names the requirement it advances, or says it advances none and why (the constitution's Principle I)
+- [X] T012 [P] [US2] In `specs/017-goals-founding-requirements/spec.md`, add the line after **Users served**: `**Advances (GOALS.md)**: none: it removes a second copy of the requirements' progress (Constitution VIII) and names the founding requirements for the specifications after it` (FR-004b)
+- [X] T013 [US2] Checkpoint: quickstart step 4; the documentation tests and `just lint` pass
 
 ---
 
 ## Phase 5: Polish & Cross-Cutting Concerns
 
-- [ ] T014 Walk the quickstart, steps 1 to 4, and record each result; and `git diff --stat develop` lists only Markdown files and the constitution (FR-006, SC-004; analysis C1)
-- [ ] T015 Run `/speckit-converge 017`; complete any task it appends, and record what it found
-- [ ] T016 Bring the specification's own files up to date: the status line of `specs/017-goals-founding-requirements/spec.md` and row 017 of `specs/README.md`, with the date
+- [X] T014 Walk the quickstart, steps 1 to 4, and record each result; and `git diff --stat develop` lists only Markdown files and the constitution (FR-006, SC-004; analysis C1)
+- [X] T015 Run `/speckit-converge 017`; complete any task it appends, and record what it found
+- [X] T016 Bring the specification's own files up to date: the status line of `specs/017-goals-founding-requirements/spec.md` and row 017 of `specs/README.md`, with the date
 - [ ] T017 **MERGE (the operator's word)**: commit and push `feature/017-goals-founding-requirements`; once its CI passes, squash-merge it into `develop` with git-flow (`--squash --keep --push`), the message the outcome, `---`, the plan verbatim; `develop`'s CI and CI from scratch pass on the merge commit
-- [ ] T018 Record that no release applies (nothing published changes: documents and the constitution only), as the definition of done's item 5 asks
+- [X] T018 Record that no release applies (nothing published changes: documents and the constitution only), as the definition of done's item 5 asks
 - [ ] T019 Mark specification 017 **complete** in `spec.md`'s status line and row 017 of `specs/README.md` once T014 to T018 hold, with the date
 
 ---
@@ -116,3 +131,10 @@ carries the line first.
   lost.
 - Then the amendment and the line (US2), the proof, convergence and the
   merge.
+
+---
+
+## Phase 6: Convergence
+
+- [X] T020 Widen `docs/DESIGN.md` §1's idempotency or meta-workflow row so it states what `GOALS.md`'s old table did and neither owner now does: each requested lifecycle wipes and regenerates its own `generated/<lifecycle>/` from nothing, byte-identically, a full run being `GOALS.md`'s step 0 (the clean slate), citing §2 Q5, §3B and `GOLDEN.md`; then `GOALS.md`'s opening is true in saying §1 reads every requirement per FR-003, US1/AC2 (partial)
+- [X] T021 Correct two citations in `docs/DESIGN.md` §1: the instance-image row's `require_released_builds` cites §3H (the deferred list, which never mentions it) where its ruling is §3F item 4; the base-image types row's refusal cites §3F1 where the hard stop is §3F item 2 per plan: rows cite the section holding their ruling (partial)
