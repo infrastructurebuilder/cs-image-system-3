@@ -57,4 +57,5 @@ phase 1   this repository releases to TestPyPI     the AWS family still inside; 
 phase 2   the AWS family releases 0.2.0 to TestPyPI from its own repository (its trusted publishers added first)
 phase 3   this repository releases to TestPyPI     without it; `aws` and `all` name it by >=0.2,<0.3; the probe finds 0.2.0 on TestPyPI
 phase 4   the reference takes phase 3              drift check exits 0
+          the Google Cloud family releases 0.2.4   its READMEs link the AWS family's repository (SC-004)
 ```

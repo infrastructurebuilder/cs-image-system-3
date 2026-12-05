@@ -2,7 +2,7 @@
 
 **Feature Directory**: `specs/007-relocate-aws-provider`
 
-**Feature Branch**: `feature/007-relocate-aws-provider` (to be created from `develop` when planning starts)
+**Feature Branch**: `feature/007-relocate-aws-provider` (created from `develop` on 2026-12-05), then `feature/007-remove-aws-provider` for the removal (the plan)
 
 **Created**: 2026-11-19
 
@@ -60,6 +60,14 @@ reasons this specification must answer:
   its move; AWS's does not. *(Since 2026-11-19 it exists:
   `infrastructurebuilder/cs-image-system-aws`, its default branch to become
   `develop`.)*
+
+*(Note of 2026-12-05: specification 016 renamed two of the three
+packages before this move: `cs-image-system-tf-ebs-instance-plugin` is
+now `cs-image-system-aws-tofu-ebs-instance-plugin` and
+`cs-image-system-tf-s3-state-plugin` is now
+`cs-image-system-aws-state-plugin`, with their import packages and
+namespaces. Where this specification names the old packages, it means
+the new ones; the move itself renames nothing.)*
 
 The AWS family goes to a new repository of its own,
 `infrastructurebuilder/cs-image-system-aws`, which the operator creates,

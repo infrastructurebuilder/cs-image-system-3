@@ -1,6 +1,6 @@
 # Implementation Plan: The AWS provider family in a repository of its own
 
-**Branch**: `feature/007-relocate-aws-provider` (started from `develop` on 2026-12-05) | **Date**: 2026-11-19, revised 2026-11-21 and 2026-12-05 | **Spec**: [spec.md](spec.md)
+**Branch**: `feature/007-relocate-aws-provider` (started from `develop` on 2026-12-05; finished before phase 1's release), then `feature/007-remove-aws-provider` (from `develop` after phase 2's release, for phase 3), as spec 005 used two | **Date**: 2026-11-19, revised 2026-11-21 and 2026-12-05 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/007-relocate-aws-provider/spec.md`
 
@@ -341,8 +341,9 @@ links into this repository's AWS packages
 (`packages/gcloud-runtime-plugin/README.md`,
 `packages/gcloud-tofu-plugin/README.md`,
 `packages/gcloud-state-plugin/README.md`) point at the AWS family's
-repository; they reach TestPyPI with that family's next release, which
-this specification does not cut.
+repository; they reach TestPyPI with that family's 0.2.4, which this
+specification cuts after the AWS family's 0.2.0 (SC-004: one release of
+each repository, cut without touching the other two).
 
 In the Okta plugin's repository: `tests/instance/aws_stubs.py`, the
 temporary copy of this harness's AWS stubs, gives way to
@@ -404,7 +405,7 @@ repository loses three more workspace members.
 | --- | --- | --- |
 | 89 test files change vehicle, 13 of them and two cases a second time (spec 005 moved those onto AWS) | AWS stays here throughout spec 005; it leaves now, and the core's proofs must stay here | Moving them straight to docker in spec 005 would have changed spec 005's scope; the operator chose to let spec 005 finish on AWS |
 | A test-double runtime and storage in the test kit (R6, the operator's decision), a second runtime type beside today's container double | Ten core behaviours have no counterpart on docker (R6); the container double cannot take a cloud runtime's capabilities without changing the core golden it already emits | Without it, a core rule is proven only from the AWS family's repository, against released code |
-| Three releases (R1), each after the operator's word, and a follow-up in the Okta plugin's repository | The AWS family's SDK ranges and `aws_runtime.testing` must be on the index before its repository stands alone; the umbrella's `aws` extra must name a release that exists; the Okta plugin's stub copy waits for the published stubs | As spec 005: a path source to a sibling checkout hides the coupling the move removes |
+| Three releases (R1) and the Google Cloud family's 0.2.4, each after the operator's word, and a follow-up in the Okta plugin's repository | The AWS family's SDK ranges and `aws_runtime.testing` must be on the index before its repository stands alone; the umbrella's `aws` extra must name a release that exists; the Okta plugin's stub copy waits for the published stubs | As spec 005: a path source to a sibling checkout hides the coupling the move removes |
 | Spec Kit and the installable rule in a third repository (R14) | The operator made the Google Cloud family's repository a Spec Kit repository before its next specification, and the installable rule is how a family's lock and release stop racing TestPyPI | A family repository without them would be the one that cannot be specified or released the way the other two are |
 
 ## Definition of done (the constitution's, unchanged since 1.2.0)
@@ -416,13 +417,15 @@ record of what was done and its evidence:
    task it appends done.
 2. The quickstart walked step by step on the final code, each result
    recorded, and any box it corrects bumped.
-3. The squash-merge of `feature/007-relocate-aws-provider` into
-   `develop`, the branch kept; the AWS family's own branch squashed
-   into its `develop` the same way; the Okta plugin's follow-up merged
-   on its `develop`.
+3. The squash-merges into `develop` of `feature/007-relocate-aws-provider`
+   (before phase 1's release) and `feature/007-remove-aws-provider`
+   (phase 3), each branch kept; the AWS family's own branch squashed
+   into its `develop` the same way; the Okta plugin's and the Google
+   Cloud family's follow-ups merged on their `develop`.
 4. The releases of research R1, each the operator's, each to TestPyPI:
    this repository's phase 1 release, the AWS family's 0.2.0, this
-   repository's phase 3 release; every run each one starts passed (`just
+   repository's phase 3 release, and the Google Cloud family's 0.2.4
+   (its READMEs' links, and SC-004's third repository); every run each one starts passed (`just
    release-watch <version>` here, its own watch there); the reference
    has taken the phase 3 release (`just take <version>`) with its drift
    check green.
@@ -488,7 +491,8 @@ operator's to amend:
   this move (the move itself renames nothing, so FR-001 and the
   assumption on names stay true). Proposed: a dated note under Why
   naming the current packages, as this plan's note of 2026-12-04 does,
-  nothing rewritten.
+  nothing rewritten. *Amended 2026-12-05 on the operator's word (task
+  T077).*
 
 ## Operator decisions of 2026-11-21
 

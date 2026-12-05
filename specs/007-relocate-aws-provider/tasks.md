@@ -32,8 +32,12 @@ reference) and the definition of done are in Polish.
 ## Working rules
 
 - Four repositories. `HERE` is
-  `/Volumes/MiniSSD/git/Work/Lynker/cs-image-system-3`, on
-  `feature/007-relocate-aws-provider`. `THERE` is
+  `/Volumes/MiniSSD/git/Work/Lynker/cs-image-system-3`, on two branches
+  in turn, as spec 005 was: T001 to T026 on
+  `feature/007-relocate-aws-provider` (finished by T026 before the
+  first release), T052 to T083 on `feature/007-remove-aws-provider`
+  (started by T052 from `develop`, finished by T083). Each is squashed
+  into `develop` once and kept. `THERE` is
   `/Volumes/MiniSSD/git/Work/Lynker/cs-image-system-aws`, on
   `feature/007-relocate-aws-provider` from its `develop`. `GCLOUD` is
   `/Volumes/MiniSSD/git/Work/Lynker/cs-image-system-google-cloud` (read
@@ -123,9 +127,9 @@ story.
 - [ ] T021 Re-vehicle the remaining importing files of T004's table (among them `tests/test_bake_sources.py`, `test_bake_user.py`, `test_config_owned_images.py`, `test_config_resolution_e2e.py`, `test_configuration_ownership.py`, `test_credentials.py`, `test_declaration_checks.py`, `test_docs_examples.py`, `test_docs_image_sources.py`, `test_generations.py`, `test_image_sources.py`, `test_import_closure.py`, `test_neutral_tofu_root.py`, `test_output_image_name.py`, `test_registration_namespaces.py`, `test_run_scoping.py`, `test_terraform_collector.py`) onto their T004 vehicles, keeping every assertion; each file's vehicle recorded
 - [ ] T022 Re-vehicle the 44 name-only files of T004's table (among them `tests/test_alias_pool.py`, `test_bake_steps.py`, `test_bootstrap.py`, `test_bootstrap_coverage.py`, `test_capabilities.py`, `test_contract.py`, `test_encrypt_anywhere.py`, `test_meta_state.py`, `test_modifications.py`, `test_module_sources.py`, `test_posix_registry.py`, `test_provider_aliases.py`, `test_qualified_builder_words.py`, `test_scoped_runs.py`, `test_update_policy.py`, `test_version_checks.py`) where they name an AWS entry for a core rule, onto docker's entries; names kept where the file tests the AWS family's own words (marked AWS-only for T040); each recorded
 - [ ] T023 Point `tests/harness.py`'s defaults (the default runtime and builders a `FixtureRun` uses when a test names none) at docker, so the harness-only files of T004's table run on docker; the golden comparison finds any whose output moves, each read and recorded
-- [ ] T024 Checkpoint: `just test` passes in HERE, the isolated runs each with `0 skipped`, `test-core` with the double's cases; the 58 AWS golden files unchanged; `git grep -l "aws_runtime\|aws_tofu_ebs_instance_plugin\|aws_state_plugin" -- tests` names only the AWS-only files of T004 and `tests/harness.py`'s call into `aws_runtime.testing`; record it
+- [ ] T024 Checkpoint: `just test` passes in HERE, the isolated runs each with `0 skipped`, `test-core` with the double's cases; the 58 AWS golden files unchanged; `git grep -l "aws_runtime\|aws_tofu_ebs_instance_plugin\|aws_state_plugin" -- tests ':!tests/cloud_starters'` names only the AWS-only files of T004 and `tests/harness.py`'s call into `aws_runtime.testing`; record it
 - [ ] T025 Measure the budget on the branch with T002's method after T024, and restate the Budget table's expected column in `specs/007-relocate-aws-provider/plan.md` from it
-- [ ] T026 **RELEASE** (the operator's; research R1, phase 1): with the operator's word, squash-merge the branch's work so far into `develop` (branch kept) and cut HERE's next release to TestPyPI (`just release <version> [--full]`, then `just release-watch <version>`), with the family still inside on the workspace's number, carrying the ranges and `cs_image_system.aws_runtime.testing`; record its version and that the release walk reported it installable (spec 015's wait); stop until it exists
+- [ ] T026 **RELEASE** (the operator's; research R1, phase 1): with the operator's word, finish `feature/007-relocate-aws-provider` with `git flow feature finish 007-relocate-aws-provider --squash --keep --push` (a squash message carrying the outcome, `---`, the plan and the trailer; `git diff develop feature/007-relocate-aws-provider` empty), then cut HERE's next release to TestPyPI (`just release <version> [--full]`, then `just release-watch <version>`), with the family still inside on the workspace's number, carrying the ranges and `cs_image_system.aws_runtime.testing`; record its version and that the release walk reported it installable (spec 015's wait); stop until it exists
 
 **Checkpoint**: the family ranges on the SDK, its stubs are on TestPyPI,
 and every core proof here rides on docker or the double.
@@ -148,7 +152,7 @@ own.
 - [ ] T030 [US1] Write THERE's root `pyproject.toml` from `GCLOUD/pyproject.toml`, names changed: the workspace of `packages/*`, never published; the dev group with `cs-image-system-system[testing]` and the core plugins the fixture declares by `>=<T026's version>,<0.2`; the `index-pins` group; `[tool.uv.sources]` with the three packages as workspace members and every name of the system on `testpypi`, never a path into HERE; the pytest settings with `-p cs_image_system.system.testing.strict`; the pyright settings; and its `REUSE.toml`, `LICENSES/` and `.gitignore` as GCLOUD's (data-model "Index")
 - [ ] T031 [US1] Copy GCLOUD's `scripts/installable`, `scripts/release` and `scripts/full-test-legs` to THERE's `scripts/`, and its `Justfile`, with the names changed (`gcloud` to `aws`, the three distributions, the family's repository): the five lifecycle targets, `lock`, `lock-upgrade`, `published`, `_wait-for-floors`, `_wait-for-ranges`, `_wait-for-lock`, `golden-regen`, `surface-check`, `test-live`, `public-safe` (contract "Installable rule", "Release")
 - [ ] T032 [P] [US1] Copy GCLOUD's `tests/tooling/` (`test_index_pins.py`, `test_installable.py`, `test_publish_commands_parse.py`, `test_release_refuses_a_held_version.py`) to THERE, names changed, so they hold THERE's lock, script and release (FR-011)
-- [ ] T033 [P] [US1] Make THERE a Spec Kit repository from GCLOUD's (research R14): `.specify/` (scripts, templates, workflows, integrations), `.claude/skills/speckit-*`, `.specify/memory/constitution.md` as 1.0.0 of `cs-image-system-aws`, derived from HERE's 1.4.0 the way GCLOUD's was (its Sync Impact Report naming the source; its Users and Principle I fitted to the AWS family), and `specs/README.md` with GCLOUD's opening and an empty table
+- [ ] T033 [P] [US1] **YOUR DECISION** first (the operator's; default: ratify as derived, as GCLOUD's 1.0.0 was on the operator's word): the ratification of THERE's constitution, recorded with the operator's words in its Sync Impact Report. Then make THERE a Spec Kit repository from GCLOUD's (research R14): `.specify/` (scripts, templates, workflows, integrations), `.claude/skills/speckit-*`, `.specify/memory/constitution.md` as 1.0.0 of `cs-image-system-aws`, derived from HERE's 1.4.0 the way GCLOUD's was (its Sync Impact Report naming the source; its Users and Principle I fitted to the AWS family), and `specs/README.md` with GCLOUD's opening and an empty table
 
 ### The family's suite
 
@@ -166,7 +170,7 @@ own.
 ### Its acceptance tests, its documents, its CI
 
 - [ ] T044 [US1] Make THERE's `just test` pass: lint, type check at zero errors, each package's self-check, the unit, tooling and pipeline tests and the golden, under the strict session; record the counts
-- [ ] T045 [US1] Make THERE's `full-test` legs pass: the low end of the SDK ranges (`uv sync --resolution lowest-direct`, the unit tests and self-checks), and `standard-aws-posix` rendered with `init-config`, validated and dry-run with the system and the docker family from TestPyPI and the family from the checkout; record each leg (SC-001)
+- [ ] T045 [US1] Make THERE's `full-test` legs pass, as GCLOUD's `scripts/full-test-legs` runs them: the low end of the SDK ranges (`uv sync --resolution lowest-direct`, the unit tests and self-checks); no starter is rendered there (the AWS starters are checked here by T065, research R9); record each leg (SC-001)
 - [ ] T046 [P] [US1] Correct THERE's three package READMEs: every relative link into HERE points to THERE's own file or to HERE by URL at `develop`; the install section says `uv tool install 'cs-image-system[aws]'` and links HERE's `docs/OPERATIONS.md` "Installing a release"; the runtime's README names the `complete` dry-run defect on `aws-east1` (spec 005's T078, research R9) as carried, not fixed
 - [ ] T047 [P] [US1] Move the field tables of the `aws` runtime, the AWS storage types (`tf-aws-ebs`, `tf-aws-efs`, `tf-aws-s3`), the `tofu` instance builder and the `s3` backend from HERE's `docs/CONFIGURATION.md` into THERE's `docs/CONFIGURATION.md`, the one source from now (Constitution VIII); HERE's sections are replaced by T079
 - [ ] T048 [P] [US1] Write THERE's `README.md` (what the family is, how an operator installs it, how a plugin author builds, tests and releases it, where its documents and specifications are) and `docs/RELEASING.md` from GCLOUD's, names changed
@@ -186,7 +190,7 @@ identity, and nothing here imports the family.
 
 **Independent Test**: quickstart step 3.
 
-- [ ] T052 [US2] Remove the AWS declarations from `tests/fixtures/config` (the whole files and blocks T035 took, `overlays/aws-cycle-decommission.yaml`, and the fixture's `README.md` and `overlays/README.md` lines that name them); regenerate the shared golden (`just golden-regen shared`) and read every change file by file against T003's copy: exactly the 58 AWS files gone and the AWS lines gone from the shared run scripts and meta-state files, nothing else; record each (FR-009)
+- [ ] T052 [US2] Start `feature/007-remove-aws-provider` from `develop` (`git flow feature start 007-remove-aws-provider`), on which T052 to T083 run; then remove the AWS declarations from `tests/fixtures/config` (the whole files and blocks T035 took, `overlays/aws-cycle-decommission.yaml`, and the fixture's `README.md` and `overlays/README.md` lines that name them); regenerate the shared golden (`just golden-regen shared`) and read every change file by file against T003's copy: exactly the 58 AWS files gone and the AWS lines gone from the shared run scripts and meta-state files, nothing else; record each (FR-009)
 - [ ] T053 [US2] Remove the AWS-only files and cases T040 carried to THERE from HERE's `tests/`, and `tests/harness.py`'s call into `aws_runtime.testing`; `tests/test_core_names_no_runtime.py`'s guard stays
 - [ ] T054 [US2] Remove `packages/aws-runtime-plugin`, `packages/aws-tofu-ebs-instance-plugin` and `packages/aws-state-plugin` from HERE (`git rm -r`) (FR-006)
 - [ ] T055 [US2] Correct the root `pyproject.toml`: the `aws` and `all` extras name the three by `>=0.2,<0.3` (FR-010); remove their `[tool.uv.sources]` entries, `testpaths`, `pythonpath` and pyright `extraPaths`; `uv lock`; then T058's sync
@@ -194,7 +198,7 @@ identity, and nothing here imports the family.
 - [ ] T057 [US2] Add `aws` to `RELEASED_ELSEWHERE` in `scripts/with-released-families` (`("gcloud", "okta", "aws")`) and its docstring; update `tests/test_with_released_families.py` (research R12)
 - [ ] T058 [US2] Add `--no-extra aws` to the sync rule everywhere it is stated: the `Justfile`'s `init` and its comments, `scripts/release.py`'s `SYNC`, `SYNC_FAILED`, `VENV_WILL_SYNC`, the message at its line 284 and the module docstring, and `released_elsewhere_or_refuse`'s docstring (which names the families); update `tests/test_release_script.py`; `just init`
 - [ ] T059 [US2] Rename the private recipe `gcloud-with` to `families-with` in the `Justfile` and its callers (`test-cloud-starters`, the starters' publishing recipe at its line 631), and every test that names it
-- [ ] T060 [P] [US2] Add the AWS family to `tests/test_package_metadata.py`'s `RELEASED_ELSEWHERE` (by `>=0.2,<0.3`) and to `tests/test_extras.py`'s `ELSEWHERE` (`"aws": "infrastructurebuilder/cs-image-system-aws"`)
+- [ ] T060 [P] [US2] Add the AWS family to `tests/test_package_metadata.py`'s `RELEASED_ELSEWHERE` (by `>=0.2,<0.3`), and change its count of distributions published here from 16 to 13 (`len(_published()) == 13`; the 12 siblings and the 8 the extras provide are unchanged) and to `tests/test_extras.py`'s `ELSEWHERE` (`"aws": "infrastructurebuilder/cs-image-system-aws"`)
 - [ ] T061 [US2] Remove the AWS identity from both workflows' `live` jobs (research R10): in `.github/workflows/ci.yml` and `.github/workflows/ci-from-scratch.yml`, the `HAVE_AWS_ROLE_ARN` gate and its FAILED/SKIPPED lines, the `configure-aws-credentials` step, the `[noaa]` profile shim, `AWS_REGION`, and the comments that describe them (ci.yml's header line 20 among them); `fixture-live`'s comment in the `Justfile`; update `tests/test_ci_workflow.py`
 - [ ] T062 [US2] Checkpoint: quickstart step 3 passes (the import search prints only `searched`; `uv pip list` names none of the three; `just test` passes with the isolated runs each `0 skipped`); record it (SC-002, SC-005)
 
@@ -238,15 +242,15 @@ packages.
 - [ ] T074 [P] Correct `src/cs_image_system/extras.py`'s words about the `aws` extra (where it comes from) and its test; the words themselves do not change
 - [ ] T075 [P] Correct `docs/examples/_skeleton/CI_SETUP.md` (from which every starter's is rendered) where it says the AWS family comes from this repository
 - [ ] T076 [P] Correct the `Justfile`'s `test-cloud-starters` comment and `full-test-legs`' messages (they name the Google Cloud family alone)
-- [ ] T077 Add a note under Why in `specs/007-relocate-aws-provider/spec.md` naming the current packages, as plan.md's note of 2026-12-04 does, nothing rewritten, only with the operator's word (plan "Spec statements to amend")
+- [X] T077 Add a note under Why in `specs/007-relocate-aws-provider/spec.md` naming the current packages, as plan.md's note of 2026-12-04 does, nothing rewritten, only with the operator's word (plan "Spec statements to amend"). *Done 2026-12-05 on the operator's word ("apply all the edits for 007"), with the header's branch line.*
 - [ ] T078 Measure the budget again with T002's method and write the actual figures beside the expected ones in the Budget table of `specs/007-relocate-aws-provider/plan.md`, with a reason for any figure outside its range
 - [ ] T079 [P] Correct HERE's `docs/CONFIGURATION.md`: the AWS sections keep a short description and link THERE's tables (T047)
 - [ ] T080 Checkpoint: `just test` and `just full-test` pass in HERE; record them
 - [ ] T081 `/speckit-converge` on this specification after the last implementation task, by an independent reader; every task it appends done
 - [ ] T082 Walk `specs/007-relocate-aws-provider/quickstart.md` steps 1 to 5 on the final code and record each result in the Records table, bumping any box it corrects
-- [ ] T083 With the operator's word: squash-merge `feature/007-relocate-aws-provider` into HERE's `develop` with `git flow feature finish 007-relocate-aws-provider --squash --keep --push` and a squash message carrying the outcome, `---`, the plan and the trailer; `git diff develop feature/007-relocate-aws-provider` empty
+- [ ] T083 With the operator's word: squash-merge `feature/007-remove-aws-provider` into HERE's `develop` with `git flow feature finish 007-remove-aws-provider --squash --keep --push` and a squash message carrying the outcome, `---`, the plan and the trailer; `git diff develop feature/007-remove-aws-provider` empty
 - [ ] T084 **RELEASE** (the operator's; research R1, phase 3): HERE's release without the family (`just release <version> [--full]`, `just release-watch <version>`); the probe finds 0.2.0 on TestPyPI; every run it started passes; record its version
-- [ ] T085 [P] In GCLOUD, on a feature branch from its `develop`: point the links into HERE's AWS packages (`packages/gcloud-runtime-plugin/README.md`, `packages/gcloud-tofu-plugin/README.md`, `packages/gcloud-state-plugin/README.md`) at THERE; `just test`; merged with the operator's word; no release (they reach TestPyPI with that family's next one)
+- [ ] T085 In GCLOUD, after T051, on a feature branch from its `develop`: point the links into HERE's AWS packages (`packages/gcloud-runtime-plugin/README.md`, `packages/gcloud-tofu-plugin/README.md`, `packages/gcloud-state-plugin/README.md`) at THERE; `just test`; then **RELEASE** (the operator's; SC-004): merged with the operator's word (T088), and the family's 0.2.4 cut to TestPyPI (`just release 0.2.4`, `TEST_PYPI_TOKEN` unset, then `just published 0.2.4`), touching neither HERE nor THERE; record the version and its Publish run
 - [ ] T086 In REF: take T084's release (`just take <version>`, which waits until it installs), and run `CSIS="$HOME/.local/bin/cs-image-system" just config-drift`; expect exit 0 with no change of the tree's own (quickstart step 6; SC-003; FR-012); record it
 - [ ] T087 **YOUR DECISION** (the operator's; answered 2026-11-21): after T084 reaches `main`, the operator removes `AWS_ROLE_ARN` from HERE and the read-only role's trust of HERE, and sets both for THERE before its `live` job is first dispatched; record when
 - [ ] T088 With the operator's word: merge T034's branch into OKTA's `develop` (squash, branch kept) and T085's into GCLOUD's
@@ -270,7 +274,7 @@ packages.
 - **US3** (T063 to T066) and **US4** (T067, T068): after T062.
 - **Polish**: T069 to T079 after T062; T080 after them; then T081,
   T082, T083, T084, T086, T089 in order; T085 any time after T051;
-  T087 after T084; T088 after T083.
+  T087 after T084; T088 after T083; T085's release after its branch is merged in T088.
 
 ### Parallel opportunities
 
