@@ -10,9 +10,11 @@ provider. A fixture that declares a runtime of the type :data:`DOUBLE`
 needs no provider at all: the core's own image builder bakes on it through
 Packer's ``null`` source, so a whole stubbed run emits a base image and an
 instance image with their modifications. It offers no instance, no storage
-and no local stand-in: those, where the core's own suite needs them, are the
-cloud-shaped double's (:mod:`cs_image_system.system.testing.cloud_double`,
-spec 007), which this module leaves alone.
+and no local stand-in: where the core's own suite needs them, the
+cloud-shaped double (:mod:`cs_image_system.system.testing.cloud_double`,
+spec 007) is the runtime and tofu-roots' test support
+(``cs_image_system.tofu_roots.testing``) the instance and storages; this
+module leaves both alone.
 
 The double is never an installed entry point, so it never appears among
 the ``type:`` words of a real installation. :func:`stub` is a stub function

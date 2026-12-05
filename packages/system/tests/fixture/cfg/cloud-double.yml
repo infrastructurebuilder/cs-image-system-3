@@ -1,5 +1,6 @@
 # The core's own fixture, its cloud half: the test kit's cloud double
-# (cs_image_system.system.testing.cloud_double), its roots and its storages.
+# (cs_image_system.system.testing.cloud_double), and the roots and storages
+# tofu-roots' test support ships for it (cs_image_system.tofu_roots.testing).
 # Like the container double, it exists only inside a test run. Its roots'
 # modules exist nowhere: they are emitted and planned, never applied.
 # It declares no networking: a copy of the fixture carries no meta-state, so

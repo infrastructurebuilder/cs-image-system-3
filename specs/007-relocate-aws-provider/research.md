@@ -311,6 +311,25 @@ like S3). The operator also kept T014's placement: the double is
 declared in the core fixture itself, and the six loaders of that
 fixture register its stub.
 
+**Changed** 2026-12-05 (the operator's "Split it"): the arrangement
+above broke `tests/test_contract.py::test_the_core_imports_nothing_of_the_terraform_libraries`
+(no source of the contract, the kit, the engine or the command line
+imports a Terraform library, so those libraries can leave without the
+core noticing), which the question had not named. The double is split:
+the cloud-shaped runtime stays in the test kit
+(`cs_image_system.system.testing.cloud_double`, importing nothing of
+`tofu-roots`); its instance, disk and bucket roots, their models, their
+metadata and the storages' account are `tofu-roots`' own test support
+(`tofu_roots/double_roots.py`, reached through
+`cs_image_system.tofu_roots.testing`); a test registers both with
+`cloud_double.with_roots(roots_testing.cloud_roots)`. The
+`cs-image-system-system` distribution does not depend on `tofu-roots`.
+`tofu-roots`' published contents change (a module, 23 surface entries
+added), so its line moved by its third number on the branch at once
+(0.2.5 to 0.2.6, `just sdk-bump terraform last`): the docker family's
+isolated run installs the published library and refuses a tree that
+changed it under the same version.
+
 ## R7. Okta identity on instances
 
 **Read**: the core's validation refuses an Okta-owned image on a
