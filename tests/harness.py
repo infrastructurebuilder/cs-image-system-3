@@ -9,8 +9,8 @@ Every such test runs the real pipeline over a private COPY of the frozen
 fixture (``tests/fixtures/config``: owned by the tests, never a
 live configuration) with all external touchpoints stubbed:
 
-* no cloud: AWS networking discovery and vendor-AMI queries are
-  replaced; nothing in these tests can read or write AWS;
+* no cloud: AWS networking discovery, vendor-AMI queries and EC2 itself
+  are answered in-process; nothing in these tests can read or write AWS;
 * no tools: ``ExecutableModel.execute`` is journaled, never run;
 * deterministic: the run timestamp and ``USER`` are pinned, so command
   lists never depend on the developer's shell.
@@ -18,10 +18,10 @@ live configuration) with all external touchpoints stubbed:
 The harness is a composition. What names no provider is the published test
 kit (``cs_image_system.system.testing``), which a provider's own suite uses
 directly. What stands in for a provider is that provider's own stub
-function where its package ships one (docker, the terraform roots library);
-the stubs for AWS are kept here, beside the frozen fixture that declares
-all of them. The fixture's identity is the POSIX identity plugin's, which
-reaches no service and needs no stub.
+function, which its package ships (``cs_image_system.aws_runtime.testing``,
+``cs_image_system.docker_runtime.testing``, the terraform roots library's
+``cs_image_system.tofu_roots.testing``). The fixture's identity is the
+POSIX identity plugin's, which reaches no service and needs no stub.
 """
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from cs_image_system.aws_runtime import testing as aws_testing
 from cs_image_system.docker_runtime import testing as docker_testing
 from cs_image_system.hashicorp_utils.testing import BareRun, bare_run
 from cs_image_system.system import testing as kit
@@ -47,7 +48,6 @@ from cs_image_system.system.testing import (
     modules_beside,
     modules_inside,
     os_type_for_family,
-    passing_session,
     tree,
 )
 from cs_image_system.tofu_roots import testing as roots_testing
@@ -85,18 +85,11 @@ __all__ = [
 REPO = Path(__file__).resolve().parents[1]
 FIXTURE_CONFIG = REPO / "tests" / "fixtures" / "config"     # frozen; the live tree is elsewhere
 
-VPCS = ["vpc-0c78d0d63b7a100df", "vpc-0381e9f82c9ae68e7", "default"]
-VENDOR_AMI = "ami-0feedfacecafebeef"
+# what the AWS family's stubs answer: the account's networks and the vendor AMI
+VPCS = list(aws_testing.VPCS)
+VENDOR_AMI = aws_testing.VENDOR_AMI
 # what the fixture's docker runtime (docker-fixture) "pulls" -- a digest reference no registry holds
 DOCKER_DIGEST = docker_testing.DIGEST
-
-
-class _AnySecurityGroups(dict):
-    """Stubbed account SG map: membership always true. Which security groups
-    exist is a live-account fact; the fixture's configured ids are data, not
-    values these tests should restate."""
-    def __contains__(self, key: object) -> bool:
-        return True
 
 
 def copy_config(tmp_path: Path, name: str = "config") -> Path:
@@ -120,31 +113,11 @@ def copy_config(tmp_path: Path, name: str = "config") -> Path:
 def record_network_facts(root: Path, checked_at: str = FIXED_CHECKED_AT) -> Path:
     """Write ``<root>/meta-state/runtime-facts.yaml`` for the tree under
     ``root``, derived from its own ``cfg/*.yml`` (the ids are the tree's
-    data, not literals restated here): every aws runtime's declared
-    network (a `default` recorded as the literal ``default``, what the
-    harness's stubs answer as the account's default), its declared subnet
-    ids and its declared security groups -- as if a real run had
-    checked them. The path is returned."""
-    import yaml as _yaml
-
-    from cs_image_system.contract.constants import OOPS_DEFAULTS
-    runtimes: dict[str, dict] = {}
-    for p in sorted((root / "cfg").glob("*.y*ml")):
-        doc = _yaml.safe_load(p.read_text()) or {}
-        for r in (doc.get("runtime_builders") or []) if isinstance(doc, dict) else []:
-            if not isinstance(r, dict) or r.get("type") != "aws" or not r.get("name"):
-                continue
-            net = r.get("networking") or {}
-            network = net.get("network")
-            facts: dict = {"network": "default" if network in OOPS_DEFAULTS else str(network),
-                           "subnets": [str(s.get("subnet_id")) for s in net.get("subnets") or []],
-                           "security_groups": [str(sg) for sg in net.get("addl_security_groups") or []]}
-            facts["checked_at"] = checked_at
-            runtimes[str(r["name"])] = facts
-    path = root / "meta-state" / "runtime-facts.yaml"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_yaml.safe_dump({"runtimes": runtimes}, sort_keys=True, default_flow_style=False))
-    return path
+    data, not literals restated here), as the AWS family's own
+    ``record_runtime_facts`` writes it: every aws runtime's declared network,
+    subnets and security groups, as if a real run had checked them at
+    ``checked_at``. The path is returned."""
+    return aws_testing.record_runtime_facts(root, checked_at)
 
 
 def docker_binary() -> str:
@@ -189,55 +162,6 @@ def plain(value: Any) -> Any:
     return kit.plain(value, FIXTURE_CONFIG / kit.IDENTITY_FILE)
 
 
-def _clouds(monkeypatch, retags: list[tuple[str, dict[str, str]]]) -> None:
-    """The AWS stubs."""
-    # The cloud discovery stubs: a LOAD never calls them --
-    # the copy's meta-state/runtime-facts.yaml (record_network_facts) says
-    # what they would answer -- but a real run's `discover` and a test's
-    # `validate --online` do, and must get the same answers.
-    from cs_image_system.aws_runtime import aws_utils
-    monkeypatch.setattr(aws_utils, "get_vpc_map_and_default_vpc_id",
-                        lambda session_config: ({v: {"subnets": []} for v in VPCS}, "default",
-                                                _AnySecurityGroups()))
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    monkeypatch.setattr(AwsCloudBuilder, "query_provider_image",
-                        lambda self, osb: (VENDOR_AMI, "amazon", {}))
-    # The read-only state-query hooks would reach AWS: answer "nothing
-    # of ours exists" by default. Tests of the query itself re-patch these
-    # AFTER constructing their FixtureRun.
-    monkeypatch.setattr(AwsCloudBuilder, "query_images", lambda self, series: [])
-    # zero-drift-report: post-bake retagging would reach EC2; journal it.
-    monkeypatch.setattr(AwsCloudBuilder, "retag_image",
-                        lambda self, image_id, tags: retags.append((image_id, dict(tags))) or True)
-    # the post-bake suite runs over the session command; the stub
-    # answers PASS for every assertion the script carries (tests that need a
-    # failing or dead session override this per test)
-    monkeypatch.setattr(AwsCloudBuilder, "run_session_command",
-                        passing_session(AwsCloudBuilder.run_session_command))
-
-
-class _NoMachines:
-    """An EC2 client that knows no machine: ``describe_instances`` finds
-    nothing, and any other call is refused as unreachable (the code asking
-    treats it as a provider that could not answer)."""
-
-    def describe_instances(self, **kwargs: Any) -> dict[str, Any]:
-        return {"Reservations": []}
-
-    def __getattr__(self, name: str) -> Any:
-        raise RuntimeError(f"EC2 is not reachable from the tests ({name})")
-
-
-def _no_network(monkeypatch) -> None:
-    """The lowest seam to AWS's machines, answered in-process, so a call no
-    other stub answers never reaches a network (spec 010, R13: six tests
-    reached the AWS login endpoint through it). A test's own EC2 fake,
-    installed before its run is built, stands."""
-    from cs_image_system.aws_runtime import aws_utils
-    if getattr(aws_utils.ec2_client, "__module__", "") == aws_utils.__name__:
-        monkeypatch.setattr(aws_utils, "ec2_client", lambda session_config: _NoMachines())
-
-
 def stub_environment(monkeypatch) -> list[str]:
     """Install every stub; returns the command journal.
 
@@ -248,14 +172,13 @@ def stub_environment(monkeypatch) -> list[str]:
     provider's stubs follow: the fixture's docker runtime names a daemon
     that exists nowhere (context csis-fixture-daemon), and its pull, its
     image listing, its retagging and its session are answered by the docker
-    package's own stub as the clouds' are answered here, so no test reaches
-    a daemon and the golden pins the docker emission."""
+    package's own stub as AWS's are by the AWS family's, so no test reaches
+    a daemon or a cloud and the golden pins the emission."""
     retags: list[tuple[str, dict[str, str]]] = []
     journal = kit.stub_core(monkeypatch, FIXTURE_CONFIG / kit.IDENTITY_FILE, stubs=(
-        lambda mp: _clouds(mp, retags),
+        lambda mp: aws_testing.stub(mp, retags),
         lambda mp: docker_testing.stub(mp, retags),
         roots_testing.stub,
-        _no_network,
     ))
     stub_environment.retags = retags  # type: ignore[attr-defined]
     return journal

@@ -19,6 +19,13 @@ dependencies = [
     "botocore>=1.43",
     "python-hcl2>=8.1",
     "pydantic>=2.13",
+    "PyYAML>=6.0",                       # testing.py reads a fixture's runtimes
+]
+
+# what this package's own tests need beyond its dependencies
+[project.optional-dependencies]
+test = [
+    "pytest>=8.3",
 ]
 
 [project.urls]
@@ -45,3 +52,9 @@ exclude = ["*.code-workspace"]
 # contract's MODULES_ENTRY_POINT_GROUP; the value is <package>:<dirname>)
 [project.entry-points."cs_image_system.modules"]
 modules = "cs_image_system.aws_runtime:tfmodules"
+
+# The package's own tests run from this directory alone (its own rootdir, so
+# they reach nothing of the repository's tests/).
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"

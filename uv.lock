@@ -586,6 +586,12 @@ dependencies = [
     { name = "cs-image-system-hashicorp-utils" },
     { name = "pydantic" },
     { name = "python-hcl2" },
+    { name = "pyyaml" },
+]
+
+[package.optional-dependencies]
+test = [
+    { name = "pytest" },
 ]
 
 [package.metadata]
@@ -596,8 +602,11 @@ requires-dist = [
     { name = "cs-image-system-contract", editable = "packages/contract" },
     { name = "cs-image-system-hashicorp-utils", editable = "packages/hashicorp-utils" },
     { name = "pydantic", specifier = ">=2.13" },
+    { name = "pytest", marker = "extra == 'test'", specifier = ">=8.3" },
     { name = "python-hcl2", specifier = ">=8.1" },
+    { name = "pyyaml", specifier = ">=6.0" },
 ]
+provides-extras = ["test"]
 
 [[package]]
 name = "cs-image-system-aws-state-plugin"
@@ -609,12 +618,19 @@ dependencies = [
     { name = "pydantic" },
 ]
 
+[package.optional-dependencies]
+test = [
+    { name = "pytest" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "cs-image-system-base", editable = "packages/base" },
     { name = "cs-image-system-contract", editable = "packages/contract" },
     { name = "pydantic", specifier = ">=2.13" },
+    { name = "pytest", marker = "extra == 'test'", specifier = ">=8.3" },
 ]
+provides-extras = ["test"]
 
 [[package]]
 name = "cs-image-system-aws-tofu-ebs-instance-plugin"
@@ -629,15 +645,24 @@ dependencies = [
     { name = "pydantic" },
 ]
 
+[package.optional-dependencies]
+test = [
+    { name = "cs-image-system-aws-state-plugin" },
+    { name = "pytest" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "cs-image-system-aws-runtime-plugin", editable = "packages/aws-runtime-plugin" },
+    { name = "cs-image-system-aws-state-plugin", marker = "extra == 'test'", editable = "packages/aws-state-plugin" },
     { name = "cs-image-system-base", editable = "packages/base" },
     { name = "cs-image-system-contract", editable = "packages/contract" },
     { name = "cs-image-system-hashicorp-utils", editable = "packages/hashicorp-utils" },
     { name = "cs-image-system-tofu-roots", editable = "packages/tofu-roots" },
     { name = "pydantic", specifier = ">=2.13" },
+    { name = "pytest", marker = "extra == 'test'", specifier = ">=8.3" },
 ]
+provides-extras = ["test"]
 
 [[package]]
 name = "cs-image-system-base"

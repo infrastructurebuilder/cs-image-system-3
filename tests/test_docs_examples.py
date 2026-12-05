@@ -99,19 +99,9 @@ def stub_networks_from(monkeypatch, root: Path) -> None:
     """The harness answers cloud discovery from the frozen fixture's ids; an
     example tree names its own placeholders, so the answers come from the
     tree under test instead (which VPCs and subnets exist is a live-account
-    fact these tests must not restate)."""
-    from cs_image_system.aws_runtime import aws_utils
-    runtimes = _runtimes(root)
-
-    class _AnySecurityGroups(dict):
-        def __contains__(self, key: object) -> bool:
-            return True
-
-    vpcs = {"default"} | {str((r.get("networking") or {}).get("network") or "default")
-                          for r in runtimes if r.get("type") == "aws"}
-    monkeypatch.setattr(aws_utils, "get_vpc_map_and_default_vpc_id",
-                        lambda session_config: ({v: {"subnets": []} for v in vpcs}, "default",
-                                                _AnySecurityGroups()))
+    fact these tests must not restate): the AWS family's own stub."""
+    from cs_image_system.aws_runtime import testing as aws_testing
+    aws_testing.stub_declared_networks(monkeypatch, _runtimes(root))
     # a load adopts the record a real run would have written
     # instead of asking the clouds; the harness writes it, saying what the
     # stubs above answer, so `validate` passes offline as it would after
