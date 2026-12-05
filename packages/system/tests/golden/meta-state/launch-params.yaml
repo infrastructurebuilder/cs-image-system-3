@@ -1,0 +1,23 @@
+instances:
+  aloft-one:
+    build: unbound
+    enrollment: {}
+    ephemeral: false
+    group: pxgroup
+    hostname: aloft-one-001
+    identity_type: posix
+    image: imgfile-aloft
+    launched: false
+    machine_type: medium
+    mounts:
+    - builder: aloft-disk
+      device: /dev/vdb
+      group: pxgroup
+      mount_point: /mnt/data
+      public_read: false
+      share_mode: '2770'
+      storage: aloft_data
+      type: disk
+    run: 2026_08_26t12_00_00
+    session: double-session
+    user_data_sha256: 9a3478caaf4b2134ec3a3f70a87b5f3c2e19406841d24ea622291e995c4df3de

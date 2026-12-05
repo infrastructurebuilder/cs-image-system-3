@@ -225,8 +225,8 @@ def test_archived_is_refused_where_the_builder_cannot_archive_and_where_the_disk
     run = cloud(mutate)
     summary = run.run(["storage"], apply=False)
     assert not summary.ok
-    assert _errors_naming(summary.validation_errors, OBJECTS), summary.validation_errors
-    assert _errors_naming(summary.validation_errors, DATA, MACHINE), summary.validation_errors
+    assert _errors_naming(summary.validation_errors, OBJECTS, "archived"), summary.validation_errors
+    assert _errors_naming(summary.validation_errors, DATA, MACHINE, "archived"), summary.validation_errors
 
 
 def test_an_archive_is_recorded_only_under_an_enabled_apply(cloud):
@@ -349,7 +349,7 @@ def test_lifecycle_declarations_are_validated_per_builder(cloud):
         _storage(root, OBJECTS, lifecycle={"transition_days": 30, "tier": "tape", "nope": 1})
     summary = cloud(wrong).run(["storage"], apply=False)
     assert not summary.ok
-    assert _errors_naming(summary.validation_errors, DATA), summary.validation_errors
+    assert _errors_naming(summary.validation_errors, DATA, "lifecycle"), summary.validation_errors
     assert _errors_naming(summary.validation_errors, OBJECTS, "nope"), summary.validation_errors
     assert _errors_naming(summary.validation_errors, OBJECTS, "tape"), summary.validation_errors
     summary = cloud(lambda root: _storage(root, OBJECTS, lifecycle={"expire_days": 0})).run(["storage"], apply=False)
@@ -513,7 +513,7 @@ def _no_admin_keys(root: Path) -> None:
 
 
 def test_the_session_agent_is_baked_verified_and_wired_to_launched_machines(cloud):
-    run = cloud(_no_admin_keys)                               # the session is the only way in
+    run = cloud()
     summary = run.run(["base-image", "instance-image"], apply=False)
     assert summary.ok, summary.validation_errors or summary.error
     rtb = run.ctx.runtime_builders[RUNTIME]
@@ -529,12 +529,18 @@ def test_the_session_agent_is_baked_verified_and_wired_to_launched_machines(clou
 
 
 def test_no_key_and_no_session_is_a_dead_end(cloud):
+    """With no admin key, the session is the cloud double's base image's
+    only way in; without it, that base image is a dead end (N9). (The
+    container double's base image, which has no session, is one either way.)"""
+    summary = cloud(_no_admin_keys).run(["base-image"], apply=False)
+    assert not _errors_naming(summary.validation_errors, OS_BUILDER, "N9"), summary.validation_errors
+
     def mutate(root):
         _no_admin_keys(root)
         _runtime(root, session_mechanism=None, session_instance_profile=None)
     summary = cloud(mutate).run(["base-image"], apply=False)
     assert not summary.ok
-    assert any("N9" in e for e in summary.validation_errors), summary.validation_errors
+    assert _errors_naming(summary.validation_errors, OS_BUILDER, "N9"), summary.validation_errors
 
 
 def test_the_login_proof_tunnels_through_the_runtimes_session_and_skips_a_stopped_machine(cloud, monkeypatch):

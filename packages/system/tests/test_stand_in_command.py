@@ -6,8 +6,8 @@
 
 ``test-mods`` needs a local container, supplied by the installed runtime
 that declares itself a stand-in. Held here, over the core's own fixture
-(whose one runtime, the test-double, is no stand-in), with the run's
-registry answering for the test-double alone so the result is the same
+(whose runtimes, the test kit's two doubles, are no stand-ins), with the
+run's registry answering for the test-double alone so the result is the same
 whatever else is installed beside the core: with none installed
 the command fails and says the tests did not run; ``--allow-not-run``
 records the exclusion and exits 0; a stand-in whose daemon does not answer
@@ -25,7 +25,7 @@ from typer.testing import CliRunner
 from cs_image_system.base.registry import Registry
 from cs_image_system.system import testing as kit
 from cs_image_system.system.cli import app
-from cs_image_system.system.testing import double
+from cs_image_system.system.testing import cloud_double, double
 
 FIXTURE = Path(__file__).resolve().parent / "fixture"
 
@@ -33,8 +33,8 @@ FIXTURE = Path(__file__).resolve().parent / "fixture"
 @pytest.fixture
 def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A private copy of the core fixture, with the core's stubs and the
-    test-double in place for the commands the test invokes."""
-    kit.stub_core(monkeypatch, FIXTURE / kit.IDENTITY_FILE, (double.stub,))
+    two doubles in place for the commands the test invokes."""
+    kit.stub_core(monkeypatch, FIXTURE / kit.IDENTITY_FILE, (double.stub, cloud_double.stub))
     monkeypatch.setattr(Registry, "runtime_builder_classes",
                         lambda self: {double.DOUBLE: double.DoubleRuntimeBuilder})
     return kit.copy_fixture(FIXTURE, tmp_path)

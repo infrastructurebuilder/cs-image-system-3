@@ -1,4 +1,6 @@
-# The core's own fixture: no instance builder: only a provider registers one.
-# It declares no provider: its one runtime is the test kit's test-double
-# (cs_image_system.system.testing.double), which exists only inside a test run.
+# The core's own fixture: none here; the cloud double's instance root is in cloud-double.yml.
+# It declares no provider: its runtimes are the test kit's two doubles
+# (cs_image_system.system.testing.double, the container double, and
+# cs_image_system.system.testing.cloud_double, the cloud double, whose
+# declarations are the cloud-double.y*ml files), which exist only inside a test run.
 instance_builders: []

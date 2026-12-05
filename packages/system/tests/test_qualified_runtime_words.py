@@ -27,7 +27,7 @@ from cs_image_system.base.basic.abstract_plugin_metadata import AbstractPluginMe
 from cs_image_system.contract.model_config import CSIS_MODEL_CONFIG
 from cs_image_system.engine import loader
 from cs_image_system.system import testing as kit
-from cs_image_system.system.testing import double
+from cs_image_system.system.testing import cloud_double, double
 
 FIXTURE = Path(__file__).resolve().parent / "fixture"
 WORD = "rt"
@@ -88,7 +88,9 @@ class TwoMetadata(AbstractPluginMetadata):
 
 
 def _stub(monkeypatch: Any) -> None:
-    """Add the two plugins to the ones every registry is loaded with, for the test's length."""
+    """Add the two plugins to the ones every registry is loaded with, for
+    the test's length, beside the cloud double the core fixture also declares."""
+    cloud_double.stub(monkeypatch)
     discovered = loader._discovered_plugins
 
     def with_both() -> tuple[loader.DiscoveredPlugin, ...]:

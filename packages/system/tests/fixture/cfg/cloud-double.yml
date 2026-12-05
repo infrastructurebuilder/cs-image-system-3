@@ -1,0 +1,78 @@
+# The core's own fixture, its cloud half: the test kit's cloud double
+# (cs_image_system.system.testing.cloud_double), its roots and its storages.
+# Like the container double, it exists only inside a test run. Its roots'
+# modules exist nowhere: they are emitted and planned, never applied.
+# It declares no networking: a copy of the fixture carries no meta-state, so
+# declared networking would have no recorded facts and every run would be
+# refused; the network-facts cases declare it in their own copy.
+executables:
+- name: tofu
+  binary: /usr/local/bin/tofu
+  version: '>=1.8'
+runtime_builders:
+- name: aloft
+  type: test-cloud
+  is_default: false
+  description: A cloud-shaped runtime that exists only inside a test run
+  region: double-east
+  zone: double-east-a
+  state_configuration: local-dev
+  session_mechanism: double-session
+  session_instance_profile: double-session-profile
+  default_machine_type: medium
+  default_image_builder: pckr-aloft
+  tags:
+    project: MyProject
+image_builders:
+- name: pckr-aloft
+  type: packer
+  is_default: false
+  runtime: aloft
+  executable: packer
+  required_plugins:
+  - name: ansible
+    source: github.com/hashicorp/ansible
+    version: '>= 1.0.0'
+os_builders:
+- name: base-aloft-10
+  is_default: false
+  identity_types:
+  - posix
+  storage_types:
+  - disk
+  - bucket
+  type: rhel
+  family: alma-linux
+  family_version: 10
+  runtimes:
+  - name: aloft-10
+    image_builder: pckr-aloft
+    ssh_username: cloud-user
+image_sources:
+- family: alma-linux
+  is: rhel
+  description: the base the cloud double answers for
+  sources:
+    test-cloud:
+      publisher:
+      - nobody
+      name: test-cloud-base
+# The loader needs a default in each builder list: these are the only
+# storage and instance builders the core fixture declares.
+storage_builders:
+- name: aloft-disk
+  type: test-cloud-disk
+  is_default: true
+  runtime: aloft
+  executable: tofu
+  size: 20
+- name: aloft-bucket
+  type: test-cloud-bucket
+  runtime: aloft
+  executable: tofu
+instance_builders:
+- name: aloft-roots
+  type: tofu-test-cloud
+  is_default: true
+  runtime: aloft
+  executable: tofu

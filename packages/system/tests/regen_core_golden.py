@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from cs_image_system.system import testing as kit
-from cs_image_system.system.testing import double
+from cs_image_system.system.testing import cloud_double, double
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "fixture"
@@ -28,7 +28,7 @@ def regenerate() -> int:
     mp = pytest.MonkeyPatch()
     try:
         with tempfile.TemporaryDirectory() as td:
-            run = kit.Run(Path(td), mp, fixture=FIXTURE, stubs=(double.stub,))
+            run = kit.Run(Path(td), mp, fixture=FIXTURE, stubs=(double.stub, cloud_double.stub))
             try:
                 summary = run.run("all", apply=True)
                 assert summary.ok, summary.error

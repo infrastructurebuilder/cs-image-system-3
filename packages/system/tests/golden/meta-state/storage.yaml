@@ -1,2 +1,34 @@
 run: 2026_08_26t12_00_00
-storages: {}
+storages:
+  aloft_bucket:
+    allowed_groups: []
+    attachment_cardinality: many
+    attachments: []
+    builder: aloft-bucket
+    current_state: null
+    generation: 1
+    lifecycle:
+      tier: cool
+      transition_days: 30
+    plugin: test-cloud-bucket
+    posix: false
+    public_read: true
+    requested_state: active
+    share_mode: '2770'
+    type: bucket
+  aloft_data:
+    allowed_groups:
+    - pxgroup
+    attachment_cardinality: single
+    attachments:
+    - aloft-one
+    builder: aloft-disk
+    current_state: null
+    generation: 1
+    lifecycle: {}
+    plugin: test-cloud-disk
+    posix: true
+    public_read: false
+    requested_state: active
+    share_mode: '2770'
+    type: disk

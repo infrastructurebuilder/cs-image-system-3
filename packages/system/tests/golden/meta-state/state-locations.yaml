@@ -1,0 +1,19 @@
+workspaces:
+  aloft-bucket:
+    backend: local-dev
+    location: local://state/aloft_bucket.tfstate
+    path: ../../../../state/aloft_bucket.tfstate
+    run: 2026_08_26t12_00_00
+    type: local
+  aloft-disk:
+    backend: local-dev
+    location: local://state/aloft_disk.tfstate
+    path: ../../../../state/aloft_disk.tfstate
+    run: 2026_08_26t12_00_00
+    type: local
+  aloft-roots:
+    backend: local-dev
+    location: local://state/aloft_roots.tfstate
+    path: ../../../../state/aloft_roots.tfstate
+    run: 2026_08_26t12_00_00
+    type: local

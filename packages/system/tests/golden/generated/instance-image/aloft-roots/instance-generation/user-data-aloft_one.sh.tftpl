@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# cs-image-system launch parameters for instance aloft-one-001 (N26).
+# Generated from validated configuration; immutable after launch --
+# changing them means replacing the instance.
+set -euo pipefail
+hostnamectl set-hostname 'aloft-one-001' || true
+# owning group: pxgroup (gid from the template's group_gid)
+GID="${group_gid}"
+# mount storage aloft_data (disk) at /mnt/data
+mkdir -p '/mnt/data'
+DEV='/dev/vdb'
+BYID="/dev/disk/by-id/double-${disk["aloft_data"].volume_id}"
+# the attachment lands after boot: wait for either name
+for i in $(seq 1 60); do [ -e "$DEV" ] && break; [ -e "$BYID" ] && DEV="$BYID" && break; sleep 2; done
+if ! blkid "$DEV" >/dev/null 2>&1; then mkfs -t xfs "$DEV"; fi
+grep -q ' /mnt/data ' /etc/fstab || echo "$DEV /mnt/data xfs defaults,nofail 0 2" >> /etc/fstab
+mount '/mnt/data' || mount "$DEV" '/mnt/data'
+findmnt -rn '/mnt/data' >/dev/null 2>&1 && echo 'csis-mount: /mnt/data mounted' || echo 'csis-mount: /mnt/data NOT mounted'
+mkdir -p '/mnt/data/pxgroup'
+chgrp "$GID" '/mnt/data/pxgroup'
+chmod 2770 '/mnt/data/pxgroup'
+mkdir -p /var/lib/csis
+date -u +%FT%TZ > /var/lib/csis/launch-applied

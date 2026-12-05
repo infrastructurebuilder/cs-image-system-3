@@ -1,0 +1,14 @@
+# The core's own fixture, its cloud half: one instance image on the cloud double.
+images:
+- name: imgfile-aloft
+  group: pxgroup
+  source_image: base-aloft-10
+  description: An image the cloud double bakes
+  type: pckr-aloft
+  runtimes:
+  - image_builder: pckr-aloft
+  modifications:
+  - name: aloft-shell
+    type: bash-remote
+    script:
+    - echo hello
