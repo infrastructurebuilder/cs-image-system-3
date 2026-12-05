@@ -11,7 +11,16 @@ move beside a change of the runtime's, and never reads a diff cut short as
 a move -- on the fixture's AWS runtime, whose vendor line is the base
 source's `image-id` filter. `validate` prints
 the modification tests' stand-in per OS builder and WARNS when a query
-plainly names another family than the declared one.
+plainly names another family than the declared one (on the fixture's
+docker bases, the alma one and a debian one the test's copy declares).
+
+The three cases on a moved vendor image (config-drift, and the guard twice)
+still run on the AWS runtime (specification 007, T016): the docker
+runtime's vendor line is its base source's `image = "<name>@sha256:..."`,
+which the core's vendor-line pattern (`VENDOR_IMAGE_LINE` in
+`cs_image_system.engine.commands.emission`) does not read, and the cloud
+double's base source names no vendor image at all; they move once the core
+reads a docker vendor line.
 
 history: bundle VI item 2, XII item 27, XVII item 1, XX item 4.
 """
@@ -23,11 +32,13 @@ import re
 from pathlib import Path
 
 import yaml
-from harness import VENDOR_AMI, copy_config, load_context, stub_environment
+from harness import DOCKER_BASE, VENDOR_AMI, copy_config, declare_docker_base, load_context, stub_environment
 from test_release_whole import _copy_of_committed, _generated_tree
 
 AWS = "aws-east2-runtime"
 MOVED_AMI = "ami-0feedfacecafe0002"
+#: a debian base on the docker runtime, declared in a case's own copy
+DEBIAN_BASE = "deb12-container"
 
 
 def _aws_source(root: Path) -> Path:
@@ -148,13 +159,14 @@ def test_validate_prints_the_stand_in_per_os_builder_and_warns_on_a_query_naming
     assert family_named_by_query(ImageQuery(name="my-golden-*")) is None
     stub_environment(monkeypatch)
     root = copy_config(tmp_path)
+    declare_docker_base(root, DEBIAN_BASE)                      # a debian base beside the alma one
 
     def change(entries):
         # family rhel under an Alma query: the shape the warning is for
-        rh = next(e for e in entries if e["name"] == "basic-rh-10")
+        rh = next(e for e in entries if e["name"] == DOCKER_BASE)
         rh["family"] = "rhel"
-        next(r for r in rh["runtimes"] if r["name"] == "aws-my-rhel8")["query"] = {
-            "name": "AlmaLinux OS 10*x86_64", "publisher": ["764336703387"]}
+        next(r for r in rh["runtimes"] if r["name"] == "docker-rh10")["query"] = {
+            "name": "almalinux", "version": "10", "publisher": ["library"]}
     _edit_os_builders(root, change)
     ctx = load_context(root)
     with caplog.at_level(logging.INFO, logger="cs_image_system.engine.commands.validate"):
@@ -162,8 +174,8 @@ def test_validate_prints_the_stand_in_per_os_builder_and_warns_on_a_query_naming
     messages = [r.getMessage() for r in caplog.records]
     stand_ins = [m for m in messages if m.startswith("mod-test stand-in:")]
     assert stand_ins and all(any(f"'{n}'" in m for n in ctx.os_builders) for m in stand_ins), stand_ins   # each names a declared builder
-    assert any("'basic-rh-10'" in m and "almalinux:10" in m for m in stand_ins), stand_ins
-    assert any("'my-deb-12'" in m and "debian:12" in m for m in stand_ins), stand_ins
+    assert any(f"'{DOCKER_BASE}'" in m and "almalinux:10" in m for m in stand_ins), stand_ins
+    assert any(f"'{DEBIAN_BASE}'" in m and "debian:12" in m for m in stand_ins), stand_ins
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING and "alma-linux" in r.getMessage()]
     assert len(warnings) == 1 and "'rhel'" in warnings[0], warnings
 

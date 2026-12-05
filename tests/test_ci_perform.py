@@ -14,8 +14,10 @@ directory. The runner scripts describe THIS run and may change; the closing
 full record in CI restores them. The facts a runtime exposes (its builders
 and emission directories) are what the CI job compares across records to
 know whether another runtime's declarations changed, and what the prune
-keeps. The fixture's two runtimes with emission are AWS (the scope here)
-and its docker runtime (the other).
+keeps. The scope here is the fixture's second docker runtime
+(docker-fixture-2), given builders, an image, a volume and a container of
+its own in the test's copy; the other is its first docker runtime
+(docker-fixture), whose emission the golden pins.
 """
 from __future__ import annotations
 
@@ -23,12 +25,33 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from harness import FixtureRun, copy_config, tree
+from harness import (
+    DOCKER,
+    DOCKER_2,
+    DOCKER_IMAGE_BUILDER,
+    DOCKER_INSTANCE_BUILDER,
+    DOCKER_STORAGE_BUILDER,
+    DOCKER_VOLUME_2,
+    PCKR_DOCKER_2,
+    TOFU_DOCKER_2,
+    FixtureRun,
+    copy_config,
+    equip_docker_2,
+    tree,
+)
 
-AWS = "aws-east2-runtime"
-OTHER = "docker-fixture"
+SCOPE = DOCKER_2
+OTHER = DOCKER
+#: the scoped runtime's builders, each an emission directory of its own
+SCOPE_BUILDERS = (PCKR_DOCKER_2, TOFU_DOCKER_2, DOCKER_VOLUME_2)
 #: the other runtime's builders, each an emission directory of its own
-OTHER_BUILDERS = ("pckr-docker", "tofu-docker", "docker-volume")
+OTHER_BUILDERS = (DOCKER_IMAGE_BUILDER, DOCKER_INSTANCE_BUILDER, DOCKER_STORAGE_BUILDER)
+
+
+def _builder_of(path: str) -> str:
+    """The builder directory a ``<lifecycle>/<builder>/...`` path lies under."""
+    parts = path.split("/")
+    return parts[1] if len(parts) > 1 else ""
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -40,6 +63,7 @@ def repo(tmp_path, monkeypatch):
     """A git-backed copy of the fixture and a factory for runs over it (each
     full run wants a fresh harness, as the ephemeral tests do)."""
     config = copy_config(tmp_path, "cfgrepo")
+    equip_docker_2(config)
     _git(config, "init", "-q")
     _git(config, "config", "user.email", "test@example.com")
     _git(config, "config", "user.name", "stage45")
@@ -70,22 +94,23 @@ def test_a_scoped_run_keeps_the_other_runtimes_roots_and_its_commit_deletes_noth
     full = run.run("all", apply=True, commit=True)
     assert full.ok, full.error
     before = _builder_files(run.generated)
-    other_before = {k: v for k, v in before.items() if any(f"/{b}/" in f"/{k}" for b in OTHER_BUILDERS)}
+    other_before = {k: v for k, v in before.items() if _builder_of(k) in OTHER_BUILDERS}
     assert other_before, "the fixture emits the docker runtime's roots"
+    assert any(_builder_of(k) in SCOPE_BUILDERS for k in before), "the scoped runtime emits roots of its own"
 
     run = make()
-    run.ctx.only_runtime_scope = AWS
+    run.ctx.only_runtime_scope = SCOPE
     scoped = run.run("all", apply=True, commit=True)
     assert scoped.ok, scoped.error
     run.ctx.only_runtime_scope = None
 
     after = _builder_files(run.generated)
     for path, content in other_before.items():
-        assert after.get(path) == content, f"{path} was pruned or changed by a run scoped to {AWS}"
+        assert after.get(path) == content, f"{path} was pruned or changed by a run scoped to {SCOPE}"
     changes = _git(config, "show", "--name-status", "--format=", "HEAD").split("\n")
     deleted = [ln for ln in changes if ln.startswith("D\t")]
     assert not [d for d in deleted if d.split("\t", 1)[1].count("/") >= 3], deleted   # nothing under a builder directory
-    assert not any(b in d for b in OTHER_BUILDERS for d in deleted), deleted
+    assert not any(f"/{b}/" in d for b in OTHER_BUILDERS for d in deleted), deleted
 
 
 def test_an_unscoped_run_still_wipes_and_regenerates_each_lifecycle(repo):
@@ -105,11 +130,11 @@ def test_out_of_scope_builder_dirs_name_the_other_runtimes_builders(repo):
     run = make()
     assert run.run(["storage"], apply=False).ok
     assert out_of_scope_builder_dirs(run.ctx) == set()
-    run.ctx.only_runtime_scope = AWS
+    run.ctx.only_runtime_scope = SCOPE
     dirs = out_of_scope_builder_dirs(run.ctx)
     run.ctx.only_runtime_scope = None
     assert set(OTHER_BUILDERS) <= dirs
-    assert not any(d in dirs for d in ("pckr-ebs-ans", "open-tofu", "aws-ebs", "aws-efs", "aws-s3"))
+    assert not any(d in dirs for d in SCOPE_BUILDERS)
 
 
 def test_runtime_facts_carry_builders_and_emission_directories(repo):
@@ -118,20 +143,22 @@ def test_runtime_facts_carry_builders_and_emission_directories(repo):
     run = make()
     assert run.run("all", apply=False).ok
     other = builders_on_runtime(run.ctx, OTHER)
-    assert other["image"] == ["pckr-docker"] and other["instance"] == ["tofu-docker"]
-    assert {"docker-volume"} <= set(other["storage"])
+    assert other["image"] == [DOCKER_IMAGE_BUILDER] and other["instance"] == [DOCKER_INSTANCE_BUILDER]
+    assert {DOCKER_STORAGE_BUILDER} <= set(other["storage"])
     dirs = emission_dirs(run.ctx, OTHER)
-    assert "base-image/pckr-docker" in dirs and "instance-image/tofu-docker" in dirs and "storage/docker-volume" in dirs
+    assert f"base-image/{DOCKER_IMAGE_BUILDER}" in dirs and f"instance-image/{DOCKER_INSTANCE_BUILDER}" in dirs \
+        and f"storage/{DOCKER_STORAGE_BUILDER}" in dirs
     assert all((run.generated / d).is_dir() for d in dirs)
-    assert not any("pckr-ebs-ans" in d or "aws-" in d for d in dirs)
+    assert not any(_builder_of(d) in SCOPE_BUILDERS for d in dirs)          # none of the other runtime's
+    assert all((run.generated / d).is_dir() for d in emission_dirs(run.ctx, SCOPE))
     facts = describe_runtime(run.ctx, OTHER)
     assert facts["builders"] == other and facts["emission"] == dirs
 
 
 def test_a_scoped_retention_disposes_within_its_runtime_alone(repo, monkeypatch):
     """The retention lifecycle's deferred command carries ``--runtime`` under
-    a runtime scope: CI performs on AWS with an identity that must never
-    write to another runtime."""
+    a runtime scope: CI performs on one runtime with an identity that must
+    never write to another runtime."""
     from cs_image_system.base.lifecycles import all_lifecycles
     from cs_image_system.engine import retention
     make, _ = repo
@@ -145,9 +172,9 @@ def test_a_scoped_retention_disposes_within_its_runtime_alone(repo, monkeypatch)
     monkeypatch.setattr(retention, "system_cli_executable_with_config", lambda ctx, args, wd: captured.append(list(args)) or ["true"])
     monkeypatch.setattr(run.ctx, "extend_finalization_phase", lambda phase, steps: None)
 
-    run.ctx.only_runtime_scope = AWS
+    run.ctx.only_runtime_scope = SCOPE
     retention.after_generate(run.ctx, lifecycle)
     run.ctx.only_runtime_scope = None
     retention.after_generate(run.ctx, lifecycle)
-    assert captured[0] == ["dispose", "image", "--retention", "--runtime", AWS]
+    assert captured[0] == ["dispose", "image", "--retention", "--runtime", SCOPE]
     assert captured[1] == ["dispose", "image", "--retention"]

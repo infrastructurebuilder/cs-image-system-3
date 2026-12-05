@@ -8,6 +8,13 @@ change allowed. The runtime unmounts it ON the instance first (a receipt),
 `gate-plan --require-unmounted` refuses the detach without that receipt,
 the attachment's destroy is whitelisted where it is a resource (AWS), and
 the launch record drops the mount only after the apply.
+
+Proven on the fixture's docker container (container-test mounts
+container_data at /mnt/data, on tofu-docker): the unmount runs over the
+runtime's own session (``docker exec``, answered by an in-process daemon),
+and a container's mount is an attribute of the container, so nothing is
+whitelisted for it. The case whitelisting AWS's attachment resource stays
+as AWS-only.
 """
 from __future__ import annotations
 
@@ -17,11 +24,30 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.harness import FixtureRun, command_lines, copy_config
+from cs_image_system.contract.names import super_safe_name
+from tests.harness import (
+    DOCKER,
+    DOCKER_INSTANCE,
+    DOCKER_INSTANCE_BUILDER,
+    DOCKER_STORAGE,
+    FixtureRun,
+    command_lines,
+    copy_config,
+    declare_docker_image,
+    docker_daemons,
+    docker_id,
+    launched_container,
+)
 
 AWS_ROOT = "open-tofu/instance-generation"
-#: the subject: the fixture's AWS instance with a mount (test2 mounts mnt_data at /mnt/data)
-INSTANCE, STORAGE, MOUNT_POINT = "test2", "mnt_data", "/mnt/data"
+#: the subject's instance root
+ROOT = f"{DOCKER_INSTANCE_BUILDER}/instance-generation"
+#: the subject: the fixture's container with a mount (container-test mounts container_data at /mnt/data)
+INSTANCE, STORAGE, MOUNT_POINT = DOCKER_INSTANCE, DOCKER_STORAGE, "/mnt/data"
+#: the build the subject was launched from
+BUILD = docker_id("container build 1")
+#: a second docker image, declared in a case's own copy
+OTHER_IMAGE = "imgfile-container-other"
 
 
 def _launched_with_params(root: Path, name: str, build: str, params: dict) -> None:
@@ -79,25 +105,27 @@ def _record_current_mounts(run: FixtureRun, root: Path, name: str, build: str) -
 def test_dropping_a_mount_is_allowed_and_planned_as_a_detach_after_an_unmount(prepared):
     root, make = prepared
     probe = make()
-    mounts = _record_current_mounts(probe, root, INSTANCE, "ami-dask-1")
+    mounts = _record_current_mounts(probe, root, INSTANCE, BUILD)
     assert [m["storage"] for m in mounts] == [STORAGE]
     _drop_mount(root, INSTANCE, STORAGE)
     run = make()
-    run.ctx.config["apply_instances"] = ["aws-east2-runtime"]
+    run.ctx.config["apply_instances"] = [DOCKER]
     summary = run.run(["instance-image"], apply=True, only=["none"])
     assert summary.ok, summary.validation_errors or summary.error      # N26 allows a mount removal
-    lines = _lines_in((run.generated / "instance-image" / "run-instance-image.sh").read_text(), AWS_ROOT)
+    lines = _lines_in((run.generated / "instance-image" / "run-instance-image.sh").read_text(), ROOT)
     unmount = next(i for i, ln in enumerate(lines) if f"unmount storage --instance {INSTANCE} --storage {STORAGE}" in ln)
     plan = next(i for i, ln in enumerate(lines) if "plan -input=false" in ln)
     gate = next(ln for ln in lines if "gate-plan" in ln)
     assert unmount < plan
     assert f"--mount-point {MOUNT_POINT}" in lines[unmount] and "--root-dir" in lines[unmount]
     assert f"--require-unmounted {INSTANCE}:{STORAGE}" in gate
+    # a container's mount is an attribute of the container: no attachment destroy is whitelisted
     # (AWS: the attachment is a resource, so its destroy is whitelisted -- the AWS test below)
+    assert "--allow-destroy" not in gate
     # the record keeps the mount until the detach applied
     assert [m["storage"] for m in run.ctx.meta_state.launch_params()[INSTANCE]["mounts"]] == [STORAGE]
-    tf = "\n".join(p.read_text() for p in (run.generated / "instance-image" / "open-tofu").rglob("*.tf"))
-    assert STORAGE not in tf.split(f'module "instance_{INSTANCE}"', 1)[1].split("}", 1)[0] or True
+    tf = "\n".join(p.read_text() for p in (run.generated / "instance-image" / DOCKER_INSTANCE_BUILDER).rglob("*.tf"))
+    assert STORAGE not in tf.split(f'module "instance_{super_safe_name(INSTANCE)}"', 1)[1].split("}", 1)[0] or True
     # after the apply the record drops it
     from cs_image_system.base.launch_params import record_detachments
     from cs_image_system.contract.lifecycles import Lifecycle
@@ -108,14 +136,15 @@ def test_dropping_a_mount_is_allowed_and_planned_as_a_detach_after_an_unmount(pr
 
 def test_any_other_launch_parameter_change_is_still_refused(prepared):
     root, make = prepared
+    declare_docker_image(root, OTHER_IMAGE)                 # another image the container could be made from
     probe = make()
-    _record_current_mounts(probe, root, INSTANCE, "ami-dask-1")
+    _record_current_mounts(probe, root, INSTANCE, BUILD)
     _drop_mount(root, INSTANCE, STORAGE)
     p = root / "instances" / "instances.yaml"
     d = yaml.safe_load(p.read_text())
     for i in d["instances"]:
         if i["name"] == INSTANCE:
-            i["image"] = "imgfile-basic-cloudflow"          # a real change alongside the detach
+            i["image"] = OTHER_IMAGE                        # a real change alongside the detach
     p.write_text(yaml.safe_dump(d, sort_keys=False))
     run = make()
     summary = run.run(["instance-image"], apply=False, only=["none"])
@@ -124,6 +153,9 @@ def test_any_other_launch_parameter_change_is_still_refused(prepared):
 
 
 def test_aws_detach_whitelists_the_attachment_resource(prepared):
+    """AWS-only (specification 007): the AWS instance root's attachment is a
+    resource of its own (``aws_volume_attachment``), so the detach
+    whitelists its destroy."""
     root, make = prepared
     probe = make()
     _record_current_mounts(probe, root, "test2", "ami-dask-1")
@@ -170,28 +202,24 @@ def test_operator_confirmation_is_a_receipt_with_their_name(prepared, tmp_path, 
 
 
 def test_unmount_runs_over_the_runtimes_session_and_writes_the_receipt(prepared, monkeypatch):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
     from cs_image_system.engine.commands.unmount import read_receipt, unmount_script, unmount_storage
     root, make = prepared
     run = make()
-    calls: list[tuple[str, str]] = []
-
-    def session(self, name, script, timeout=300):
-        calls.append((name, script))
-        return 0, f"unmounted: {MOUNT_POINT}\n"
-    monkeypatch.setattr(AwsCloudBuilder, "run_session_command", session)
+    daemon, _ = docker_daemons(monkeypatch)
+    container = launched_container(run, daemon, INSTANCE, BUILD,
+                                   session=lambda script: (0, f"unmounted: {MOUNT_POINT}\n"))
     result = unmount_storage(run.ctx, INSTANCE, STORAGE, MOUNT_POINT, root / "ws")
     assert result["ok"] and result["method"] == "session"
     # the instance's own runtime runs the unmount script on the instance
-    name, script = calls[-1]
+    name, script = daemon.sessions[-1]
     assert name == INSTANCE
     assert script == unmount_script(MOUNT_POINT)
     assert 'umount "$MP"' in script and "/etc/fstab" in script and "still mounted" in script
     receipt = read_receipt(root / "ws", INSTANCE, STORAGE)
     assert receipt is not None
-    assert receipt["ok"] and receipt["runtime"] == "aws-east2-runtime" and receipt["exit_status"] == 0
+    assert receipt["ok"] and receipt["runtime"] == DOCKER and receipt["exit_status"] == 0
     # a failed unmount raises and leaves a failed receipt
-    monkeypatch.setattr(AwsCloudBuilder, "run_session_command", lambda self, name, script, timeout=300: (1, "busy"))
+    container.session = lambda script: (1, "busy")
     with pytest.raises(RuntimeError, match="failed"):
         unmount_storage(run.ctx, INSTANCE, STORAGE, MOUNT_POINT, root / "ws")
     failed = read_receipt(root / "ws", INSTANCE, STORAGE)
@@ -201,7 +229,7 @@ def test_unmount_runs_over_the_runtimes_session_and_writes_the_receipt(prepared,
 def test_pending_detach_keeps_the_record_until_applied_on_a_dry_run(prepared):
     root, make = prepared
     probe = make()
-    _record_current_mounts(probe, root, INSTANCE, "ami-dask-1")
+    _record_current_mounts(probe, root, INSTANCE, BUILD)
     _drop_mount(root, INSTANCE, STORAGE)
     run = make()
     assert run.run(["instance-image"], apply=True, only=["none"]).ok     # dry run, flag off

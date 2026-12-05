@@ -6,6 +6,16 @@
 the configuration (`runtime describe`), emptiness is a system command
 (`empty --runtime`), and a run is scoped and applied to a runtime with
 `--only-runtime` / `--apply-runtime` -- so no recipe hardcodes a project.
+
+Proven on the fixture's docker runtime (docker-fixture), whose inventory is
+its own (an in-process daemon answers the docker commands it starts); the
+root of another runtime is the second docker runtime's (docker-fixture-2,
+given roots in the test's own copy). What docker cannot show is proven on
+the test kit's doubles in the core suite
+(``packages/system/tests/test_cloud_double_t016.py``): a runtime's region
+and zone read from its declaration, a bucket subtracted from the inventory,
+and a runtime without an inventory refusing. The case reading the AWS
+runtime's account, region and bucket name stays as AWS-only.
 """
 from __future__ import annotations
 
@@ -14,7 +24,24 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness import FixtureRun, command_lines, copy_config
+from tests.harness import (
+    DOCKER,
+    DOCKER_2,
+    DOCKER_BASE,
+    DOCKER_IMAGE,
+    DOCKER_IMAGE_BUILDER,
+    DOCKER_INSTANCE,
+    DOCKER_STORAGE,
+    DOCKER_STORAGE_BUILDER,
+    DOCKER_VOLUME_2,
+    FixtureRun,
+    command_lines,
+    copy_config,
+    docker_daemons,
+    docker_id,
+    equip_docker_2,
+    launched_container,
+)
 
 AWS = "aws-east2-runtime"
 #: the AWS runtime's bucket, by the name the cloud knows it by
@@ -32,6 +59,20 @@ def run(tmp_path: Path, monkeypatch):
 
 def test_describe_reads_the_runtime_facts_from_the_configuration(run):
     from cs_image_system.engine.commands.runtime_facts import describe_runtime
+    facts = describe_runtime(run.ctx, DOCKER)
+    assert facts["default_machine_type"] == "small" and "region" not in facts   # what the model declares, alone
+    assert facts["images"] == [DOCKER_BASE, DOCKER_IMAGE]
+    assert facts["storages"][DOCKER_STORAGE]["cloud_name"] == DOCKER_STORAGE
+    assert facts["instances"] == [DOCKER_INSTANCE] and facts["ephemeral"] is False   # the fixture's docker runtime is not
+    with pytest.raises(ValueError, match="unknown runtime"):
+        describe_runtime(run.ctx, "nowhere")
+
+
+def test_describe_reads_the_aws_account_region_and_bucket_name(run):
+    """AWS-only (specification 007): the AWS runtime's own facts (its
+    account and region, and a bucket known to the cloud by a name of the
+    AWS storage root's making)."""
+    from cs_image_system.engine.commands.runtime_facts import describe_runtime
     facts = describe_runtime(run.ctx, AWS)
     assert facts["account_id"] == "514190660293" and facts["region"] == "us-east-2"
     assert facts["images"] == ["my-deb-12", "basic-rhel-9", "basic-rh-10", "imgfile-basic-cloudflow",
@@ -40,76 +81,72 @@ def test_describe_reads_the_runtime_facts_from_the_configuration(run):
     assert facts["storages"]["mnt_data"]["cloud_name"] == "mnt_data"
     assert facts["storages"]["default-bucket"]["cloud_name"] == BUCKET
     assert facts["instances"] == ["test", "test2"] and facts["ephemeral"] is False   # the fixture's AWS runtime is not
-    with pytest.raises(ValueError, match="unknown runtime"):
-        describe_runtime(run.ctx, "nowhere")
 
 
 def test_emptiness_is_reality_minus_the_declared_storages(run, monkeypatch):
-    """The subtraction is the core's; the inventory is the runtime's. The AWS
-    runtime lists none of its own (the next test), so the inventory it would
-    answer is stubbed here."""
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
+    """The subtraction is the core's; the inventory is the runtime's: here
+    docker's own, read from a daemon that holds what the case seeds."""
     from cs_image_system.engine.commands.runtime_facts import emptiness
-    monkeypatch.setattr(AwsCloudBuilder, "inventory", lambda self: {
-        "instances": [], "images": [], "disks": ["mnt_data", "efs-storage"], "buckets": [BUCKET]})
-    result = emptiness(run.ctx, AWS)
-    assert result["empty"] and result["declared_storages"] == ["efs-storage", "mnt_data", BUCKET]
-    monkeypatch.setattr(AwsCloudBuilder, "inventory", lambda self: {
-        "instances": ["test2"], "images": ["ami-0basicrh10x"], "disks": ["mnt_data", "scratch"],
-        "buckets": [BUCKET]})
-    result = emptiness(run.ctx, AWS)
+    daemon, _ = docker_daemons(monkeypatch)
+    mine = {k: str(v) for k, v in run.ctx.services.lineage.config_tags().items()}
+    daemon.add_volume(DOCKER_STORAGE, labels=mine)
+    result = emptiness(run.ctx, DOCKER)
+    assert result["empty"] and result["declared_storages"] == [DOCKER_STORAGE]
+    build = docker_id("a build left standing")
+    daemon.add_image(build, series=DOCKER_IMAGE, labels=mine)
+    launched_container(run, daemon, DOCKER_INSTANCE, build)
+    daemon.add_volume("scratch", labels=mine)
+    result = emptiness(run.ctx, DOCKER)
     assert not result["empty"]
-    assert result["leftovers"] == {"instances": ["test2"], "images": ["ami-0basicrh10x"], "disks": ["scratch"],
+    (image,) = result["inventory"]["images"]                                  # as the runtime names it
+    assert result["leftovers"] == {"instances": [DOCKER_INSTANCE], "images": [image], "disks": ["scratch"],
                                    "buckets": []}
-
-
-def test_a_runtime_without_an_inventory_refuses(run, monkeypatch):
-    from cs_image_system.engine.commands.runtime_facts import emptiness
-    with pytest.raises(NotImplementedError, match="cannot list its inventory"):
-        emptiness(run.ctx, AWS)
 
 
 def test_only_runtime_is_the_bake_filter_for_everything_baked_there(run):
     from cs_image_system.engine.commands.runtime_facts import builders_on_runtime, images_on_runtime
-    only = [f"{img}@{AWS}" for img in images_on_runtime(run.ctx, AWS)]
-    assert only == [f"{img}@{AWS}" for img in ("my-deb-12", "basic-rhel-9", "basic-rh-10", "imgfile-basic-cloudflow",
-                                               "imgfile-basic-dask", "imgfile-data-science", "imgfile-basic-cloudflow-two",
-                                               "imgfile-basic-dask-two", "imgfile-posix",
-                                               "imgfile-basic-cloudflow-notdocker")]
+    only = [f"{img}@{DOCKER}" for img in images_on_runtime(run.ctx, DOCKER)]
+    assert only == [f"{img}@{DOCKER}" for img in (DOCKER_BASE, DOCKER_IMAGE)]
     summary = run.run(["base-image", "instance-image"], apply=True, only=only)
     assert summary.ok, summary.error
     files = [str(p.relative_to(run.generated)) for p in run.generated.rglob("*source-*.pkr.hcl")]
-    # every bake is one of the runtime's own image builders' (two bake on AWS: pckr-ebs-ans, some-other-builder)
-    bakers = builders_on_runtime(run.ctx, AWS)["image"]
+    # every bake is one of the runtime's own image builders'
+    bakers = builders_on_runtime(run.ctx, DOCKER)["image"]
     assert files and all(f.split("/")[1] in bakers for f in files), files
-    assert any("pckr-ebs" in f for f in files)
+    assert any(f.split("/")[1] == DOCKER_IMAGE_BUILDER for f in files)
 
 
-def test_apply_runtime_lets_that_runtimes_roots_apply_and_the_check_carries_it(run, capsys):
+def test_apply_runtime_lets_that_runtimes_roots_apply_and_the_check_carries_it(tmp_path, monkeypatch, capsys):
     import typer
 
     from cs_image_system.system.cli import apply_check_command
-    run.ctx.apply_runtime = AWS
-    for key in ("apply_storage", "apply_instances"):
-        run.ctx.config[key] = [AWS]
-    summary = run.run(["storage", "instance-image"], apply=True, only=["none"])
-    assert summary.ok, summary.error
-    lines = command_lines((run.generated / "storage" / "run-storage.sh").read_text())
-    checks = [ln for ln in lines if "apply-check" in ln]
-    assert checks and all(f"--apply-runtime {AWS}" in ln for ln in checks)
-    assert {ln.split("--root ")[1].split()[0] for ln in checks} == {"aws-ebs", "aws-efs", "aws-s3"}
-    # the execution-time check honours the knob without any config flag
-    os.chdir(run.config_root / "cfg")
-    apply_check_command(lifecycle="storage", config_root=None, apply_root="aws-ebs",
-                        root_alias=[AWS], apply_runtime=AWS)
-    with pytest.raises(typer.Exit) as e:                                   # another runtime's root
-        apply_check_command(lifecycle="storage", config_root=None, apply_root="docker-volume",
-                            root_alias=["docker-fixture"], apply_runtime=AWS)
-    assert e.value.exit_code == 3
-    with pytest.raises(typer.Exit) as e:                                   # identity is not a runtime root
-        apply_check_command(lifecycle="identity", config_root=None, apply_root="oktagroups",
-                            apply_runtime=AWS)
-    assert e.value.exit_code == 3
+    root = copy_config(tmp_path)
+    equip_docker_2(root)                                       # another runtime with roots of its own
+    run = FixtureRun(tmp_path, monkeypatch, config_root=root)
+    try:
+        run.ctx.apply_runtime = DOCKER
+        for key in ("apply_storage", "apply_instances"):
+            run.ctx.config[key] = [DOCKER]
+        summary = run.run(["storage", "instance-image"], apply=True, only=["none"])
+        assert summary.ok, summary.error
+        lines = command_lines((run.generated / "storage" / "run-storage.sh").read_text())
+        checks = [ln for ln in lines if "apply-check" in ln]
+        assert checks and all(f"--apply-runtime {DOCKER}" in ln for ln in checks)
+        assert {ln.split("--root ")[1].split()[0] for ln in checks} == {DOCKER_STORAGE_BUILDER}
+        # the execution-time check honours the knob without any config flag
+        os.chdir(run.config_root / "cfg")
+        apply_check_command(lifecycle="storage", config_root=None, apply_root=DOCKER_STORAGE_BUILDER,
+                            root_alias=[DOCKER], apply_runtime=DOCKER)
+        with pytest.raises(typer.Exit) as e:                               # another runtime's root
+            apply_check_command(lifecycle="storage", config_root=None, apply_root=DOCKER_VOLUME_2,
+                                root_alias=[DOCKER_2], apply_runtime=DOCKER)
+        assert e.value.exit_code == 3
+        with pytest.raises(typer.Exit) as e:                               # identity is not a runtime root
+            apply_check_command(lifecycle="identity", config_root=None, apply_root="oktagroups",
+                                apply_runtime=DOCKER)
+        assert e.value.exit_code == 3
+    finally:
+        run.restore_cwd()
 
 
 # ------------------------------------------ the recipes are effective (operator)
