@@ -157,6 +157,30 @@ runtime_builders:
         medium: { cpus: 2, memory: 4g }
       networking:
         network: bridge
+    # The fixture's second container runtime, for the tests that need two
+    # runtimes of one type (retention, pins per runtime, run scoping, bake
+    # selection). Its daemon is synthetic too, and nothing is declared on it,
+    # so it emits nothing and the golden does not move (spec 007).
+    - name: docker-fixture-2
+      type: docker
+      is_default: false
+      description: "The fixture's second synthetic container daemon, reached by a docker context that exists nowhere"
+      context: csis-fixture-daemon-2
+      executable: docker
+      repository: csis/fixture-2
+      state_configuration: local-2   # its roots would inherit the second local backend
+      credentials: {}
+      ephemeral: false
+      tags:
+        project: MyProject
+        environment: development
+      default_machine_type: small
+      default_image_builder: pckr-docker
+      machine_types:
+        small: { cpus: 1, memory: 1g }
+        medium: { cpus: 2, memory: 4g }
+      networking:
+        network: bridge
     # - name: swarm
     #   runtime_classifier: container
     #   is_default: false

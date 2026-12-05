@@ -17,7 +17,11 @@ flag.
 
 - `aws-cycle-decommission.yaml` — undeclares `test2` for one invocation and
   lets the AWS instance root apply: the overlay `undeclare` form that
-  `--undeclare` reproduces.
+  `--undeclare` reproduces (leaves with the AWS family, spec 007 phase 3).
+- `docker-cycle-decommission.yaml` — undeclares `container-test` for one
+  invocation and lets the docker instance root (`tofu-docker`, on
+  `docker-fixture`) apply: the same `undeclare` form on the runtime that
+  stays when the AWS family leaves (spec 007).
 
 The overlays that drove the live proofs are frozen under
 `ATTIC/history/overlays/` as evidence, not configuration.
