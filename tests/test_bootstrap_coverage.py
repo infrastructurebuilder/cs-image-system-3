@@ -165,7 +165,7 @@ def test_a_bucket_the_account_cannot_be_asked_about_is_refused_not_guessed(tmp_p
 
 # ------------------------------------------------- a bucket the root made stays managed
 def test_a_bucket_the_root_made_stays_managed_after_the_second_interview(tmp_path: Path):
-    root = _starter_copy(tmp_path)
+    root = _starter_copy(tmp_path, "standard-aws-posix")   # a tree that names the AWS family
     _filled(root)
     first = _facts(root, _aws_account(oidc=False, read=False, write=False, bucket=False, profile=False))
     answers = bs.run_interview(bs.discover(), first, quiet=True, only=["github", "aws"])
@@ -189,7 +189,7 @@ def test_a_bucket_the_root_made_stays_managed_after_the_second_interview(tmp_pat
     assert _assigned(tfvars, "aws_state_bucket_exists", "true") and _assigned(tfvars, "aws_state_bucket_managed", "true")
     assert "MANAGED" in (out / "README.md").read_text()
     # a bucket that stood before the root is read and never managed
-    theirs = _starter_copy(tmp_path / "theirs")
+    theirs = _starter_copy(tmp_path / "theirs", "standard-aws-posix")
     _filled(theirs)
     a = bs.run_interview(bs.discover(), _facts(theirs, _aws_account(oidc=True, read=True, write=True, bucket=True, profile=True)),
                          quiet=True, only=["github", "aws"])["aws"]
