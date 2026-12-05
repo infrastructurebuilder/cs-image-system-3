@@ -15,7 +15,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from harness import FIXTURE_CONFIG, copy_config
+from harness import FIXTURE_CONFIG, copy_config, declare_docker_image
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -29,19 +29,14 @@ def cwd_guard():
         os.chdir(prev)
 
 
-class _AnySecurityGroups(dict):
-    """Stubbed account SG map: membership always true. Which security groups
-    exist is a live-account fact; the fixture's configured ids are data, not
-    values these tests should restate."""
-    def __contains__(self, key: object) -> bool:
-        return True
+#: the docker runtime's answer to the vendor-image query: a digest reference
+VENDOR_DIGEST = "almalinux@sha256:" + "f" * 64
 
 
 @pytest.fixture(autouse=True)
 def no_cloud(monkeypatch):
-    """Config load finalizes AWS runtime models against live EC2 (VPC/subnet
-    discovery). Stub it so these tests need no credentials -- they exercise
-    the config pipeline, not AWS."""
+    """Nothing here reaches a daemon or a cloud: these tests exercise the
+    config pipeline, not a provider (a load asks no cloud anything)."""
     # The Okta workspace's finalization asserts its TF_VAR_* credentials exist
     # (okta_tf_workspace._require_tfvar); the harness (tests/harness.py) stubs them, and so
     # must these tests -- they had inherited them from the developer's shell,
@@ -50,16 +45,21 @@ def no_cloud(monkeypatch):
     monkeypatch.setenv("TF_VAR_nos_coastal_modeling_cloud_sandbox_key", "dummy")
     monkeypatch.setenv("TF_VAR_nos_coastal_modeling_cloud_sandbox_secret", "dummy")
     monkeypatch.setenv("CSIS_CONFIG_IDENTITY", str(FIXTURE_CONFIG / ".age-identity"))   # the fixture's TEST identity
-    from cs_image_system.aws_runtime import aws_utils
-    vpcs = ["vpc-0c78d0d63b7a100df", "vpc-0381e9f82c9ae68e7", "default"]
-    monkeypatch.setattr(aws_utils, "get_vpc_map_and_default_vpc_id",
-                        lambda session_config: ({v: {"subnets": []} for v in vpcs}, "default",
-                                                _AnySecurityGroups()))
     # the fixture's docker runtime names a daemon that exists nowhere: its
     # pull is answered here as the clouds' queries are
     from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
     monkeypatch.setattr(DockerContainerBuilder, "query_provider_image",
-                        lambda self, osb: ("almalinux@sha256:" + "f" * 64, "library", {}))
+                        lambda self, osb: (VENDOR_DIGEST, "library", {}))
+
+
+def _fresh_copy(tmp_path: Path) -> Path:
+    """A copy of the fixture with the lineage and pins stripped: every image
+    still needs a bake (the frozen fixture carries no meta-state at all; the
+    strip is kept as the guard)."""
+    root = copy_config(tmp_path)
+    for f in ("lineage.yaml", "pins.yaml"):
+        (root / "meta-state" / f).unlink(missing_ok=True)
+    return root
 
 
 def test_pipeline_loads_and_resolves_builders(monkeypatch, cwd_guard, tmp_path):
@@ -75,7 +75,7 @@ def test_pipeline_loads_and_resolves_builders(monkeypatch, cwd_guard, tmp_path):
 
     declared = yaml.safe_load((FIXTURE_CONFIG / "cfg" / "runtime-builders.yml").read_text())["runtime_builders"]
     assert set(ctx.runtime_builders) == {r["name"] for r in declared}
-    assert "pckr-ebs-ans" in ctx.image_builders
+    assert "pckr-docker" in ctx.image_builders
     assert len(ctx.os_builders) >= 1
 
 
@@ -84,18 +84,22 @@ def test_every_resolution_of_the_load_settles_before_the_pass_limit(monkeypatch,
     nothing, before the pass limit: an image builder subconfig's
     ``machine_type`` that rendered to `default` stays rendered, and no
     later pass counts rendering its template back to `default` as a
-    change."""
+    change. The subconfig is a docker image's whose entry names no machine
+    type, declared in the copy (the fixture's container image names one)."""
     monkeypatch.setenv("USER", "testuser")
     from cs_image_system.base.models.image import ImageImageBuilderSubconfig
     from cs_image_system.contract.constants import DEFAULT
     from cs_image_system.engine.config_loader import read_config_and_transform
     from cs_image_system.engine.orchestrator import MAX_RESOLVE_PASSES, TemplateResolver
 
-    ctx = read_config_and_transform(cast(Any, types.SimpleNamespace(obj={})), copy_config(tmp_path), False)
+    root = copy_config(tmp_path)
+    declare_docker_image(root, "imgfile-container-untyped")      # its entry: an image builder, no machine type
+    ctx = read_config_and_transform(cast(Any, types.SimpleNamespace(obj={})), root, False)
 
     resolver = ctx.template_resolver
     assert isinstance(resolver, TemplateResolver)   # the passes it made are the engine's resolver's own
-    subconfigs = [o for o in resolver.flattened_map.values() if isinstance(o, ImageImageBuilderSubconfig)]
+    subconfigs = [o for o in resolver.flattened_map.values()
+                  if isinstance(o, ImageImageBuilderSubconfig) and o.image_builder == "pckr-docker"]
     assert any(o.machine_type == DEFAULT for o in subconfigs)
     assert resolver.passes_made and all(n < MAX_RESOLVE_PASSES for n in resolver.passes_made), resolver.passes_made
 
@@ -155,6 +159,111 @@ def test_string_stage_resolves_config_document(monkeypatch):
     assert pob["runtimes"][0]["scoped"] == "AWS-rt-a-debian-11-T"
 
 
+def test_image_to_source_bakes_the_base_from_the_psi_resolution_registered(monkeypatch, cwd_guard, tmp_path):
+    """image_to_source consumes ProviderSpecificImages directly.
+
+    Runs the pipeline over the fixture's cfg/ with the vendor-image query
+    stubbed (the docker runtime answers a digest), then converts an
+    os-resolved base image to packer HCL on the docker image builder and
+    asserts its source block bakes from the PSI's resolved image.
+    """
+    monkeypatch.setenv("USER", "testuser")
+    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.engine.config_loader import read_config_and_transform
+
+    # the premise is a base image that still NEEDS a bake (an os-resolved base
+    # attached to the image builder): a copy with no lineage and no pins
+    ctx = read_config_and_transform(cast(Any, types.SimpleNamespace(obj={})), _fresh_copy(tmp_path), False)
+    # every other runtime the fixture declares answers a placeholder: only
+    # the docker emission is asserted here
+    for rtb in ctx.runtime_builders.values():
+        if not isinstance(rtb, DockerContainerBuilder):
+            monkeypatch.setattr(type(rtb), "query_provider_image", lambda self, osb: ("vendor-image", "vendor", {}))
+
+    from cs_image_system.contract.lifecycle import ExecutionLifecyclePhase
+    from cs_image_system.engine.commands.resolve import predefined_resolve
+    assert predefined_resolve(ctx, ExecutionLifecyclePhase.RESOLUTION, True)
+
+    # Resolution registered a resolved PSI per os-builder x runtime.
+    psis = ctx.provider_specific_images
+    assert psis, "resolution should have registered provider-specific images"
+    assert any(p.identifier == VENDOR_DIGEST and p.is_resolved() for p in psis.values())
+
+    ib = ctx.image_builders["pckr-docker"]
+    runtime = ib.model.get_runtime_provider()
+    base_images = [i for i in ib.get_images(os_builder=True)
+                   if i.get_image_runtime_subconfig_for_runtime(runtime)]
+    assert base_images, "os-resolved base images should be attached to the image builder"
+    bi = base_images[0]
+    psi = ctx.get_provider_specific_image(bi.get_name(), runtime)
+    assert psi is not None and psi.is_resolved() and psi.identifier == VENDOR_DIGEST
+
+    hcl = "\n".join(cast(Any, ib).image_to_source("docker", runtime, bi))
+    assert f'source "docker" "{bi.name}"' in hcl
+    assert f'image = "{VENDOR_DIGEST}"' in " ".join(hcl.split())
+
+
+def test_execution_run_defers_base_images_and_a_chained_image_bakes_from_the_series_tag(
+        monkeypatch, cwd_guard, tmp_path):
+    """Execution runs never build base images.
+
+    The execution run consumes the base run's RESULTS: resolution here makes
+    no vendor-image query, hands no base image to an image builder, and
+    registers a DEFERRED PSI per base image whose name pattern locates the
+    base run's built artifact -- which a chained docker image consumes as the
+    series' floating tag, the daemon's own "newest of the series".
+    """
+    monkeypatch.setenv("USER", "testuser")
+    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+
+    def _no_query(self, osb):
+        raise AssertionError(
+            "execution runs must not query the provider for base images")
+    monkeypatch.setattr(DockerContainerBuilder, "query_provider_image", _no_query)
+
+    # the premise is a FRESH system (no pins): a chained image with a pinned
+    # parent would bake from the pin instead of the deferred lookup
+    from cs_image_system.engine.config_loader import read_config_and_transform
+    ctx = read_config_and_transform(cast(Any, types.SimpleNamespace(obj={})), _fresh_copy(tmp_path), False)
+    for rtb in ctx.runtime_builders.values():                 # whichever runtimes the fixture declares
+        monkeypatch.setattr(type(rtb), "query_provider_image", _no_query)
+
+    from cs_image_system.contract.lifecycle import ExecutionLifecyclePhase
+    from cs_image_system.engine.commands.resolve import predefined_resolve
+    assert predefined_resolve(ctx, ExecutionLifecyclePhase.RESOLUTION, False)
+
+    from cs_image_system.contract.image import PSISourceKind
+    base_psis = [p for p in ctx.provider_specific_images.values()
+                 if p.source_kind == PSISourceKind.OS_BUILDER]
+    assert base_psis, "each os builder x runtime should register a base-image PSI"
+    assert all(not p.is_resolved() and p.deferred_name_pattern for p in base_psis)
+    # User-image deferred PSIs are still created alongside.
+    assert any(p.source_kind == PSISourceKind.IMAGE and not p.is_resolved()
+               for p in ctx.provider_specific_images.values())
+
+    for name, ib in ctx.image_builders.items():
+        assert ib.get_images(os_builder=True) == [], (
+            f"execution run handed base images to image builder {name}")
+
+    # A chained image (source_image = a base image) bakes from the base run's
+    # artifact by the series' floating tag, not from a vendor image.
+    ib = ctx.image_builders["pckr-docker"]
+    runtime = ib.model.get_runtime_provider()
+    chained = [i for i in ib.get_images(os_builder=False)
+               if i.source_image and i.source_image in ctx.os_builders
+               and i.get_image_runtime_subconfig_for_runtime(runtime)]
+    assert chained, "fixture should include an image chained from a base image"
+    img = chained[0]
+    hcl = "\n".join(cast(Any, ib).image_to_source("docker", runtime, img))
+    base_psi = cast(Any, ctx.get_provider_specific_image(cast(str, img.source_image), runtime))
+    assert base_psi is not None and base_psi.deferred_name_pattern is not None
+    tag = base_psi.floating_tag()
+    assert tag and f'image = "{tag}"' in " ".join(hcl.split())
+    assert VENDOR_DIGEST not in hcl and "@sha256:" not in hcl
+
+
+# aws-only (T040 carries it): AWS's packer words (data "amazon-ami", source
+# "amazon-ebs", the image-id filter). The core rule is proven on docker above.
 def test_image_to_source_emits_psi_backed_data_block(monkeypatch, cwd_guard, tmp_path):
     """image_to_source consumes ProviderSpecificImages directly.
 
@@ -218,6 +327,8 @@ def test_image_to_source_emits_psi_backed_data_block(monkeypatch, cwd_guard, tmp
     assert f"data.amazon-ami.{bi.name}_{runtime}.id" in hcl
 
 
+# aws-only (T040 carries it): AWS's deferred lookup words (owners "self",
+# most_recent). The core rule is proven on docker above.
 def test_execution_run_defers_base_images_no_query_no_build(monkeypatch, cwd_guard, tmp_path):
     """Execution runs never build base images.
 

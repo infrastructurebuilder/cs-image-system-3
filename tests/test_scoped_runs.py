@@ -15,11 +15,36 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from tests.harness import FixtureRun, command_lines
+from tests.harness import (
+    DOCKER,
+    DOCKER_2,
+    DOCKER_BASE,
+    DOCKER_IMAGE_BUILDER,
+    DOCKER_INSTANCE,
+    DOCKER_INSTANCE_BUILDER,
+    DOCKER_STORAGE,
+    DOCKER_STORAGE_BUILDER,
+    DOCKER_VOLUME_2,
+    PCKR_DOCKER_2,
+    STORAGE_2,
+    TOFU_DOCKER_2,
+    FixtureRun,
+    command_lines,
+    copy_config,
+    declare_container,
+    declare_docker_base,
+    equip_docker_2,
+)
+
+#: a second docker base, declared in a test's own copy for the --only cases
+OTHER_BASE = "deb12-container"
+#: a second container of the fixture's docker image, declared in a test's own copy
+OTHER_CONTAINER = "container-test-b"
 
 
 @pytest.fixture
@@ -29,6 +54,33 @@ def fixture_run(tmp_path: Path, monkeypatch):
         yield run
     finally:
         run.restore_cwd()
+
+
+@pytest.fixture
+def fixture_run_of(tmp_path: Path, monkeypatch):
+    """``make(*declare)``: a run over a copy of the fixture to which each of
+    ``declare`` (a function of the copy's root) added its declarations."""
+    runs: list[FixtureRun] = []
+
+    def make(*declare: Callable[[Path], object]) -> FixtureRun:
+        root = copy_config(tmp_path)
+        for add in declare:
+            add(root)
+        run = FixtureRun(tmp_path, monkeypatch, config_root=root)
+        runs.append(run)
+        return run
+    try:
+        yield make
+    finally:
+        for run in runs:
+            run.restore_cwd()
+
+
+@pytest.fixture
+def fixture_run_2(fixture_run_of):
+    """A run whose second docker runtime has an image builder, an instance
+    root, a storage root, an image, a volume and a container of its own."""
+    return fixture_run_of(equip_docker_2)
 
 
 def _script(run: FixtureRun, lifecycle: str) -> str:
@@ -123,16 +175,16 @@ def test_apply_check_works_through_the_real_cli(fixture_run):
 
 @pytest.mark.parametrize("value, root, aliases, expected", [
     (True, None, (), True),
-    (True, "aws-ebs", (), True),
-    (False, "aws-ebs", (), False),
-    (None, "aws-ebs", (), False),
-    ([], "aws-ebs", (), False),
+    (True, "docker-volume-2", (), True),
+    (False, "docker-volume-2", (), False),
+    (None, "docker-volume-2", (), False),
+    ([], "docker-volume-2", (), False),
     (["docker-fixture"], None, (), True),                          # the lifecycle as a whole is "on"
     (["docker-fixture"], "docker-volume", ["docker-fixture"], True),   # listed by runtime alias
     (["docker-volume"], "docker-volume", ["docker-fixture"], True),    # listed by root name
-    (["docker-fixture"], "aws-ebs", ["aws-east2-runtime"], False),
+    (["docker-fixture"], "docker-volume-2", ["docker-fixture-2"], False),
     ("docker-fixture", "docker-volume", ["docker-fixture"], True),     # a bare string is a one-entry list
-    (["docker-volume", "open-tofu"], "open-tofu", (), True),
+    (["docker-volume", "tofu-docker-2"], "tofu-docker-2", (), True),
 ])
 def test_apply_flag_allows(value, root, aliases, expected):
     """The one rule behind apply_<lifecycle>: bool → everything or nothing;
@@ -141,11 +193,13 @@ def test_apply_flag_allows(value, root, aliases, expected):
     assert apply_flag_allows(value, root, aliases) is expected
 
 
-def test_list_valued_flag_scopes_the_apply_to_the_listed_roots(fixture_run):
+def test_list_valued_flag_scopes_the_apply_to_the_listed_roots(fixture_run_2):
     """Per-root apply scoping: with apply_storage listing one
     runtime and apply_instances one root, only those roots' sequences carry
     an apply (guarded by an apply-check naming the root); every other root
-    of the lifecycle still plans and gates -- nothing is undeclared."""
+    of the lifecycle -- the second docker runtime's among them -- still
+    plans and gates: nothing is undeclared."""
+    fixture_run = fixture_run_2
     fixture_run.ctx.config["apply_storage"] = ["docker-fixture"]   # by runtime
     fixture_run.ctx.config["apply_instances"] = ["tofu-docker"]    # by root name
     summary = fixture_run.run(["identity", "storage", "instance-image"], apply=True)
@@ -162,30 +216,36 @@ def test_list_valued_flag_scopes_the_apply_to_the_listed_roots(fixture_run):
         assert e["apply"] is (e["root"] is not None), ws
     script = _script(fixture_run, "instance-image")
     assert "--root tofu-docker --root-alias docker-fixture" in script
-    assert "--root open-tofu" not in script
+    assert f"--root {TOFU_DOCKER_2}" not in script
+    assert f"--root {DOCKER_VOLUME_2}" not in _script(fixture_run, "storage")
+    unlisted = [ws for ws in [*storage, *instances] if TOFU_DOCKER_2 in ws or DOCKER_VOLUME_2 in ws]
+    assert unlisted and not any((storage | instances)[ws]["apply"] for ws in unlisted)   # planned, not applied
     import yaml as _yaml
     declared = _yaml.safe_load((fixture_run.config_root / "cfg" / "instance-builders.yml").read_text())["instance_builders"]
     assert script.count("plan -input=false") == len(declared)  # every root still plans and gates
     assert script.count("gate-plan") == len(declared)
 
 
-def test_storage_transitions_are_recorded_only_for_roots_that_applied(fixture_run):
+def test_storage_transitions_are_recorded_only_for_roots_that_applied(fixture_run_2):
     """The after-apply storage hook reads the list the same way: a copy
     without meta-state has every storage pending None -> active; with the
-    flag listing the AWS runtime alone, only the AWS storages become real."""
+    flag listing the second docker runtime alone, only its storage becomes
+    real."""
     from cs_image_system.contract.lifecycles import Lifecycle
     from cs_image_system.engine.read_models import record_storage_transitions
+    fixture_run = fixture_run_2
     assert fixture_run.run(["storage"], apply=False).ok
     ms = fixture_run.ctx.meta_state
-    fixture_run.ctx.config["apply_storage"] = ["aws-east2-runtime"]
+    fixture_run.ctx.config["apply_storage"] = [DOCKER_2]
     record_storage_transitions(fixture_run.ctx, Lifecycle.STORAGE)
-    # storages are declared by name under a builder (their root): mnt_data is
-    # an aws-ebs storage, container_data a docker-volume one
-    assert ms.storage_state("mnt_data") == "active" and ms.storage_state("default-bucket") == "active"
-    assert ms.storage_state("container_data") is None
-    fixture_run.ctx.config["apply_storage"] = ["docker-volume"]   # by builder name: one root
+    # storages are declared by name under a builder (their root): container_data_2
+    # is a docker-volume-2 storage on the second runtime, container_data a
+    # docker-volume one on the first
+    assert ms.storage_state(STORAGE_2) == "active"
+    assert ms.storage_state(DOCKER_STORAGE) is None
+    fixture_run.ctx.config["apply_storage"] = [DOCKER_STORAGE_BUILDER]   # by builder name: one root
     record_storage_transitions(fixture_run.ctx, Lifecycle.STORAGE)
-    assert ms.storage_state("container_data") == "active"
+    assert ms.storage_state(DOCKER_STORAGE) == "active"
 
 
 def test_apply_check_refuses_an_unlisted_root(fixture_run, capsys):
@@ -199,10 +259,10 @@ def test_apply_check_refuses_an_unlisted_root(fixture_run, capsys):
     os.chdir(fixture_run.config_root / "cfg")
     with pytest.raises(typer.Exit) as e:
         apply_check_command(lifecycle="storage", config_root=None,
-                            apply_root="aws-ebs", root_alias=["aws-east2-runtime"])
+                            apply_root=DOCKER_VOLUME_2, root_alias=[DOCKER_2])
     assert e.value.exit_code == 3
     err = capsys.readouterr().err
-    assert "apply_storage is ['docker-fixture'] NOW" in err and "for root 'aws-ebs'" in err
+    assert "apply_storage is ['docker-fixture'] NOW" in err and f"for root '{DOCKER_VOLUME_2}'" in err
     apply_check_command(lifecycle="storage", config_root=None,
                         apply_root="docker-volume", root_alias=["docker-fixture"])
     apply_check_command(lifecycle="storage", config_root=None)
@@ -227,15 +287,18 @@ def test_stale_planfile_is_refused_by_the_gate(tmp_path):
     assert planfile_is_stale(plan) is None
 
 
-def test_only_scopes_the_bake_surface(fixture_run):
+def test_only_scopes_the_bake_surface(fixture_run_of):
     """Finding 23: --only generates sources and bake blocks for the named
-    image alone; unselected images leave no bake surface at all."""
-    summary = fixture_run.run(["base-image"], apply=True, only=["basic-rh-10"])
+    image alone; unselected images leave no bake surface at all. Two docker
+    bases: the fixture's and one the copy declares."""
+    fixture_run = fixture_run_of(lambda root: declare_docker_base(root, OTHER_BASE))
+    summary = fixture_run.run(["base-image"], apply=True, only=[DOCKER_BASE])
     assert summary.ok, summary.error
     files = [str(p.relative_to(fixture_run.generated)) for p in fixture_run.generated.rglob("*.pkr.hcl")]
     text = "\n".join((fixture_run.generated / f).read_text() for f in files)
-    assert "basic-rh-10" in text
-    for other in ("my-deb-12", "basic-rhel-9"):
+    assert DOCKER_BASE in text
+    assert f"{OTHER_BASE}@{DOCKER}" in summary.bake_plan                  # a candidate the selection left out
+    for other in (OTHER_BASE,):
         assert not any(other in f for f in files)
         assert f'"{other}"' not in text
 
@@ -275,15 +338,19 @@ def test_a_refused_only_changes_nothing_and_records_nothing(fixture_run, monkeyp
     assert fixture_run.ctx.generated_lifecycles == generated
 
 
-def test_only_leaves_terraform_roots_declarative(fixture_run):
+def test_only_leaves_terraform_roots_declarative(fixture_run_of):
     """--only never filters the instance root: every non-destroyed instance
-    is present regardless of the bake selection."""
+    is present regardless of the bake selection. The docker instance root
+    holds the fixture's container and one the copy declares; the selection
+    names their base, not their image."""
+    fixture_run = fixture_run_of(lambda root: declare_container(root, OTHER_CONTAINER))
     summary = fixture_run.run(["identity", "storage", "base-image", "instance-image"],
-                     apply=False, only=["imgfile-basic-dask"])
+                     apply=False, only=[DOCKER_BASE])
     assert summary.ok, summary.error
-    root = fixture_run.generated / "instance-image" / "open-tofu"
+    root = fixture_run.generated / "instance-image" / DOCKER_INSTANCE_BUILDER
     tf = "\n".join(p.read_text() for p in root.rglob("*.tf"))
-    assert 'module "instance_test"' in tf and 'module "instance_test2"' in tf
+    module = {name: f'module "instance_{name.replace("-", "_")}"' for name in (DOCKER_INSTANCE, OTHER_CONTAINER)}
+    assert module[DOCKER_INSTANCE] in tf and module[OTHER_CONTAINER] in tf
 
 
 def test_stale_scripts_of_unrequested_lifecycles_are_skipped(fixture_run):
@@ -301,13 +368,15 @@ def test_stale_scripts_of_unrequested_lifecycles_are_skipped(fixture_run):
     assert not any("image-generation" in c for c in fixture_run.journal[before:])
 
 
-def test_only_with_runtime_scopes_to_that_runtime_alone(fixture_run):
-    """`--only <image>@<runtime>`: a multi-cloud DAG bakes the same name on
-    several runtimes; the qualified form scopes the bake surface to one."""
-    summary = fixture_run.run(["base-image"], apply=True, only=["basic-rh-10@aws-east2-runtime"])
+def test_only_with_runtime_scopes_to_that_runtime_alone(fixture_run_2):
+    """`--only <image>@<runtime>`: a multi-runtime DAG bakes the same name on
+    several runtimes; the qualified form scopes the bake surface to one. The
+    docker base bakes on both docker runtimes, each by its own image builder."""
+    fixture_run = fixture_run_2
+    summary = fixture_run.run(["base-image"], apply=True, only=[f"{DOCKER_BASE}@{DOCKER}"])
     assert summary.ok, summary.error
-    files = [str(p.relative_to(fixture_run.generated)) for p in fixture_run.generated.rglob("*.pkr.hcl")]
-    assert any("pckr-ebs-ans" in f for f in files)
-    assert not any("pckr-docker" in f and "source-" in f for f in files)
-    bad = fixture_run.run(["base-image"], apply=True, only=["basic-rh-10@no-such-runtime"])
-    assert not bad.ok and "basic-rh-10@no-such-runtime" in (bad.error or "")
+    files = [p.relative_to(fixture_run.generated).parts for p in fixture_run.generated.rglob("*.pkr.hcl")]
+    assert any(DOCKER_IMAGE_BUILDER in parts for parts in files)
+    assert not any(PCKR_DOCKER_2 in parts and "source-" in parts[-1] for parts in files)
+    bad = fixture_run.run(["base-image"], apply=True, only=[f"{DOCKER_BASE}@no-such-runtime"])
+    assert not bad.ok and f"{DOCKER_BASE}@no-such-runtime" in (bad.error or "")

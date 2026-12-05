@@ -11,6 +11,11 @@ the machine decides (a different provider id is a new generation; silence
 is not), control flow only infers, a stop is not a new machine, ephemerals
 open and close within their run, what stood before the ledger is adopted
 rather than invented, and the two counters stay apart.
+
+The machine is the fixture's container (``container-test``, on the docker
+runtime's instance root ``tofu-docker``): the docker runtime answers the
+identity query with the container's id, hostname and address, and a
+re-created container is a new id, so a new generation (specification 007).
 """
 from __future__ import annotations
 
@@ -24,11 +29,14 @@ from cs_image_system.base import launch_params as lp
 from cs_image_system.contract.lifecycles import Lifecycle
 from cs_image_system.engine import state_query as sq
 from cs_image_system.engine.meta_state import INSTANCE_STATE
-from tests.harness import FixtureRun
-from tests.posix_world import launched, posix_world
+from tests.harness import DOCKER_INSTANCE, FixtureRun, copy_config, docker_id
+from tests.posix_world import GROUP, answer_identity, seed_servers
 
-A = {"instance_id": "i-aaaa0000aaaa0000a", "provider_hostname": "ip-10-0-0-1.us-east-2.compute.internal"}
-B = {"instance_id": "i-bbbb0000bbbb0000b", "provider_hostname": "ip-10-0-0-2.us-east-2.compute.internal"}
+#: the instance whose machines are counted: a container on the docker runtime
+SUBJECT = DOCKER_INSTANCE
+#: two containers as the docker runtime reports them (a re-created container is a new id)
+A = {"instance_id": docker_id("container A").removeprefix("sha256:"), "provider_hostname": f"{SUBJECT}-001"}
+B = {"instance_id": docker_id("container B").removeprefix("sha256:"), "provider_hostname": f"{SUBJECT}-001"}
 
 
 @pytest.fixture
@@ -41,15 +49,15 @@ def world(tmp_path: Path, monkeypatch):
 
 
 def _identity(monkeypatch, answer):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    monkeypatch.setattr(AwsCloudBuilder, "can_query_instance_identity", lambda s: True)
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_identity",
-                        lambda s, n: dict(answer) if answer and n == "test" else None)
+    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    monkeypatch.setattr(DockerContainerBuilder, "can_query_instance_identity", lambda s: True)
+    monkeypatch.setattr(DockerContainerBuilder, "query_instance_identity",
+                        lambda s, n: dict(answer) if answer and n == SUBJECT else None)
 
 
-def _launched(ctx, name="test", **extra) -> dict[str, Any]:
+def _launched(ctx, name=SUBJECT, **extra) -> dict[str, Any]:
     ms = ctx.meta_state
-    rec: dict[str, Any] = dict(ms.launch_params().get(name) or {"hostname": name, "group": "coops"})
+    rec: dict[str, Any] = dict(ms.launch_params().get(name) or {"hostname": name, "group": GROUP})
     rec.update({"launched": True, **extra})
     ms.record_launch_params(name, rec)
     ctx.config["apply_instances"] = True
@@ -103,18 +111,18 @@ def test_noting_the_identity_turns_inferred_into_observed(world):
 def test_a_launch_opens_an_inferred_generation_once(world):
     ctx = world.ctx
     rec = _launched(ctx)
-    g.on_launched(ctx, "test", rec, replaced=False)
-    g.on_launched(ctx, "test", rec, replaced=False)               # idempotent
-    cur = ctx.meta_state.current_generation("test")
+    g.on_launched(ctx, SUBJECT, rec, replaced=False)
+    g.on_launched(ctx, SUBJECT, rec, replaced=False)              # idempotent
+    cur = ctx.meta_state.current_generation(SUBJECT)
     assert cur and cur["number"] == 1 and cur["how"] == "inferred" and cur["kind"] == "durable"
 
 
 def test_a_sanctioned_replacement_closes_and_reopens(world):
     ctx = world.ctx
     rec = _launched(ctx)
-    g.on_launched(ctx, "test", rec, replaced=False)
-    g.on_launched(ctx, "test", rec, replaced=True)
-    states = ctx.meta_state.instance_states()["test"]
+    g.on_launched(ctx, SUBJECT, rec, replaced=False)
+    g.on_launched(ctx, SUBJECT, rec, replaced=True)
+    states = ctx.meta_state.instance_states()[SUBJECT]
     assert states["current"]["number"] == 2
     assert [h["why"] for h in states["history"]] == ["replaced"]
 
@@ -124,7 +132,7 @@ def test_mark_launched_opens_the_generation_and_forgetting_closes_it(world):
     ms = ctx.meta_state
     _launched(ctx)            # the fixture ships no launch record; a run would have written one
     lp.mark_launched(ctx, Lifecycle.INSTANCE_IMAGE)
-    assert ms.current_generation("test") and ms.current_generation("test")["how"] == "inferred"
+    assert ms.current_generation(SUBJECT) and ms.current_generation(SUBJECT)["how"] == "inferred"
     # a machine launched under a declaration that no longer exists
     ms.record_launch_params("ghost", {"group": "coops", "hostname": "ghost", "launched": True,
                                       "build": "unbound", "image": "imgfile-coops-model"})
@@ -147,10 +155,10 @@ def test_an_ephemeral_opens_and_closes_within_its_run(world, monkeypatch):
     monkeypatch.setattr(vi, "failure_policy", lambda ctx, inst: ("keep", None))
     monkeypatch.setattr(vi, "last_verification", lambda ctx, name: {"ok": True})
     # the frozen fixture declares no ephemeral instance; make one
-    inst = next(i for i in ctx.instances if i.get_name() == "test")
+    inst = next(i for i in ctx.instances if i.get_name() == SUBJECT)
     monkeypatch.setattr(inst, "ephemeral", True)
-    eph = ["test"]
-    _launched(ctx, "test", ephemeral=True)
+    eph = [SUBJECT]
+    _launched(ctx, SUBJECT, ephemeral=True)
     lp.mark_launched(ctx, Lifecycle.INSTANCE_IMAGE)
     assert ms.current_generation(eph[0])["kind"] == "ephemeral"
     lp.forget_ephemerals(ctx, Lifecycle.INSTANCE_IMAGE)
@@ -166,18 +174,18 @@ def test_a_machine_that_stood_before_the_ledger_is_adopted_not_invented(world, m
     ctx = world.ctx
     _launched(ctx)
     g.reconcile_generations(ctx, Lifecycle.INSTANCE_IMAGE)
-    cur = ctx.meta_state.current_generation("test")
+    cur = ctx.meta_state.current_generation(SUBJECT)
     assert cur and cur["number"] == 1 and cur["how"] == "adopted" and cur["instance_id"] == A["instance_id"]
-    assert ctx.meta_state.instance_states()["test"]["history"] == []     # no backfilled past
+    assert ctx.meta_state.instance_states()[SUBJECT]["history"] == []     # no backfilled past
 
 
 def test_the_observation_confirms_an_inferred_generation(world, monkeypatch):
     _identity(monkeypatch, A)
     ctx = world.ctx
     rec = _launched(ctx)
-    g.on_launched(ctx, "test", rec, replaced=False)
+    g.on_launched(ctx, SUBJECT, rec, replaced=False)
     g.reconcile_generations(ctx, Lifecycle.INSTANCE_IMAGE)
-    cur = ctx.meta_state.current_generation("test")
+    cur = ctx.meta_state.current_generation(SUBJECT)
     assert cur["number"] == 1 and cur["how"] == "observed" and cur["instance_id"] == A["instance_id"]
 
 
@@ -186,10 +194,10 @@ def test_a_different_id_is_a_new_generation_and_ours_was_not_the_cause(world, mo
     ctx = world.ctx
     _launched(ctx)
     g.reconcile_generations(ctx, Lifecycle.INSTANCE_IMAGE)
-    _identity(monkeypatch, B)                                      # someone replaced it out of band
+    _identity(monkeypatch, B)                                      # someone re-created it out of band
     with caplog.at_level("WARNING"):
         g.reconcile_generations(ctx, Lifecycle.INSTANCE_IMAGE)
-    st = ctx.meta_state.instance_states()["test"]
+    st = ctx.meta_state.instance_states()[SUBJECT]
     assert st["current"]["number"] == 2 and st["current"]["instance_id"] == B["instance_id"]
     assert st["current"]["how"] == "observed"
     assert st["history"][-1]["why"] == "replaced-out-of-band" and st["history"][-1]["instance_id"] == A["instance_id"]
@@ -197,28 +205,28 @@ def test_a_different_id_is_a_new_generation_and_ours_was_not_the_cause(world, mo
 
 
 def test_silence_changes_nothing(world, monkeypatch):
-    """The trap: a stopped instance may fail the identity query, and 'cannot
+    """The trap: a stopped machine may fail the identity query, and 'cannot
     read the id' must never become 'the id changed'."""
     _identity(monkeypatch, A)
     ctx = world.ctx
     _launched(ctx)
     g.reconcile_generations(ctx, Lifecycle.INSTANCE_IMAGE)
-    before = ctx.meta_state.instance_states()["test"]
+    before = ctx.meta_state.instance_states()[SUBJECT]
     _identity(monkeypatch, None)
     g.reconcile_generations(ctx, Lifecycle.INSTANCE_IMAGE)
-    assert ctx.meta_state.instance_states()["test"] == before
+    assert ctx.meta_state.instance_states()[SUBJECT] == before
 
 
 def test_the_same_id_again_is_the_same_machine(world, monkeypatch):
-    """A reboot, a stop and start: the provider's id does not move."""
+    """A restart, a stop and start: the provider's id does not move."""
     _identity(monkeypatch, A)
     ctx = world.ctx
     _launched(ctx)
     g.reconcile_generations(ctx, Lifecycle.INSTANCE_IMAGE)
-    before = ctx.meta_state.instance_states()["test"]
+    before = ctx.meta_state.instance_states()[SUBJECT]
     g.reconcile_generations(ctx, Lifecycle.INSTANCE_IMAGE)
     g.reconcile_generations(ctx, Lifecycle.INSTANCE_IMAGE)
-    assert ctx.meta_state.instance_states()["test"] == before
+    assert ctx.meta_state.instance_states()[SUBJECT] == before
 
 
 def test_nothing_happens_in_a_dry_run_or_for_an_unlaunched_instance(world, monkeypatch):
@@ -228,22 +236,28 @@ def test_nothing_happens_in_a_dry_run_or_for_an_unlaunched_instance(world, monke
     _launched(ctx)
     ctx.config["apply_instances"] = False
     g.reconcile_generations(ctx, Lifecycle.INSTANCE_IMAGE)
-    assert ctx.meta_state.current_generation("test") is None
+    assert ctx.meta_state.current_generation(SUBJECT) is None
     ctx.config["apply_instances"] = True
     g.reconcile_generations(ctx, Lifecycle.BASE_IMAGE)
-    assert ctx.meta_state.current_generation("test") is None
+    assert ctx.meta_state.current_generation(SUBJECT) is None
 
 
 # ------------------------------------------------------- the state query
 
 def test_the_report_names_the_generation_beside_the_identity(tmp_path: Path, monkeypatch):
-    run, _asked = posix_world(tmp_path, monkeypatch, servers=[], answer={**A, "address": "10.0.0.1"})
+    """The container is POSIX-owned (its image's group is ``pxgroup``), its
+    group's registry recorded empty; every runtime answers the identity
+    query in-process, as ``tests/posix_world.py`` arranges for ``test``."""
+    root = copy_config(tmp_path)
+    seed_servers(root, [])
+    run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     try:
         ctx = run.ctx
-        launched(run)
+        answer_identity(run, monkeypatch, {SUBJECT: {**A, "address": "172.17.0.2"}})
+        _launched(ctx, hostname=f"{SUBJECT}-001", group=GROUP, launched_run="run-before")
         g.reconcile_generations(ctx, Lifecycle.INSTANCE_IMAGE)
         report = sq.query_state(ctx)
-        inst = report.reality["instances"]["test"]
+        inst = report.reality["instances"][SUBJECT]
         assert inst["generation"] == {"number": 1, "kind": "durable", "how": "adopted"}
     finally:
         run.restore_cwd()

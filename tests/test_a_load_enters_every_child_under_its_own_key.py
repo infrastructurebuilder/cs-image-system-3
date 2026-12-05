@@ -19,8 +19,20 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from harness import copy_config, load_context, stub_environment
 from test_docs_examples import TREES, copy_example, stub_networks_from, stub_opa_credentials_from
+
+
+def _declares_aws(root: Path) -> bool:
+    """Whether the tree at ``root`` declares an AWS runtime: only such a tree
+    needs the AWS family's network stub (a docker tree's load asks no
+    network anything, and needs nothing of that family)."""
+    for p in sorted((root / "cfg").glob("*.y*ml")):
+        doc = yaml.safe_load(p.read_text()) or {}
+        if any(isinstance(r, dict) and r.get("type") == "aws" for r in doc.get("runtime_builders") or []):
+            return True
+    return False
 
 
 def _children(ctx) -> list[Any]:
@@ -61,7 +73,8 @@ def test_each_starter_tree_enters_every_child_under_its_own_key(name: str, tmp_p
                                                                 rendered_starters):
     stub_environment(monkeypatch)
     root = copy_example(tmp_path, name, rendered_starters)
-    stub_networks_from(monkeypatch, root)
+    if _declares_aws(root):
+        stub_networks_from(monkeypatch, root)
     stub_opa_credentials_from(monkeypatch, root)
 
     _assert_each_instance_once(load_context(root, dry_run=True))
