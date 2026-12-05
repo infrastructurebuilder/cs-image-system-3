@@ -273,7 +273,8 @@ packages.
   T054 in order; T055 after T054; T057 to T061 after T055; T062 last.
 - **US3** (T063 to T066) and **US4** (T067, T068): after T062.
 - **Polish**: T069 to T079 after T062; T080 after them; then T081,
-  T082, T083, T084, T086, T089 in order; T085 any time after T051;
+  T082, T083, T084, T086 in order; T089 last, after T085's release, T087
+  and T088; T085 any time after T051;
   T087 after T084; T088 after T083; T085's release after its branch is merged in T088.
 
 ### Parallel opportunities

@@ -448,8 +448,8 @@ follow-up there).
 
 **YOUR DECISION** (the operator's, each with its default). The five of
 2026-11-21 are answered (below, "Operator decisions of 2026-11-21");
-the revision of 2026-12-05 adds two, both actions only the operator can
-take:
+the revision of 2026-12-05 adds three, all actions only the operator
+can take:
 
 - **The trusted publishers** (research R11). Default: before the AWS
   family's first tag is pushed, the operator adds
@@ -461,6 +461,11 @@ take:
 - **The default branch** (research R4). Default: the operator sets
   `develop` as the AWS family's repository's default branch before
   phase 2's first push, as answered on 2026-11-21.
+- **The AWS family's constitution** (research R14; task T033).
+  Default: the operator ratifies it as 1.0.0, derived from this
+  repository's 1.4.0 as the Google Cloud family's was, and the
+  ratification is recorded with the operator's words in its Sync
+  Impact Report.
 
 ## Spec statements to amend
 

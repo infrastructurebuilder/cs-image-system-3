@@ -44,6 +44,9 @@ the plan's "Decisions in this plan".
 4. **The reference** takes that release; its drift check exits 0. The
    Okta plugin's repository replaces its copy of the AWS stubs (R15)
    once phase 1's release is on TestPyPI; it may run at any point after.
+   The Google Cloud family releases 0.2.4, its READMEs linking the AWS
+   family's repository, so each of the three repositories releases once
+   without touching the others (SC-004).
 5. **Done**: convergence, the quickstart walk, the merges, the status
    lines (the plan's "Definition of done").
 

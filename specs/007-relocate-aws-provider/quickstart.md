@@ -7,7 +7,8 @@ Each step is a command that passes or fails. Nothing here applies
 anything or stands up anything in a cloud. Every box runs on your local
 machine. Steps 1 and 2 run in a fresh clone of the AWS family's
 repository; steps 3 to 5 at this repository's root on
-`feature/007-relocate-aws-provider`; step 6 at the reference
+`feature/007-remove-aws-provider` (the branch of the removal, tasks
+T052 to T083); step 6 at the reference
 configuration's root. Revised 2026-12-05: the package names are spec
 016's, releases are on TestPyPI (spec 013), and a take waits until the
 release installs (spec 015).
@@ -40,8 +41,8 @@ under the strict session (no `strict:` line).
 ## Step 2: the low end
 
 A few minutes. The starters that declare AWS are not rendered there:
-they declare other providers too, so this repository tests them with
-the cloud families layered in from the index (step 4; research R9).
+they are system data, so this repository tests them, with the families
+released elsewhere layered in from the index (step 4; research R9).
 
 ```sh
 # step 2 -- box 1 of 1 -- v1
