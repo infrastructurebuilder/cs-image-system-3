@@ -4,17 +4,28 @@
 
 """The storage roots and the storage state machine.
 
-* a storage root takes the POSIX groups' declared gids and keeps its own
+* a storage root takes the POSIX groups as declared and keeps its own
   state in its declared backend; the storage read-model is the instance inventory;
   the runner is gated;
-* state transitions validate (unattached-only guards, no resurrection,
-  tombstone permanence), fire the plugin's transition action and are
-  recorded only under an enabled apply; a recorded storage that left the
-  YAML is a planned destroy; a tombstone regenerates as a new generation;
-* the attach rule, public_read's exemption, cardinality and unknown groups
-  are hard failures; retired fields are refused at load;
-* the apply gate whitelists only operation-driven destroys;
-* the S3 lookup asks for the storage's own bucket.
+* state transitions validate (no resurrection, tombstone permanence) and
+  are recorded only under an enabled apply; a recorded storage that left
+  the YAML is a planned destroy; a tombstone regenerates as a new generation;
+* the attach rule, public_read's exemption and unknown groups are hard
+  failures; retired fields are refused at load;
+* the apply gate whitelists only operation-driven destroys.
+
+The core's cases run on the docker family's volume (``docker-volume``,
+the fixture's default storage builder, and its ``container_data``) and
+the second local backend (``local-2``). Archiving (the unattached-only
+guard and its transitions), a plugin's transition action before a
+destroy (a bucket's wipe) and single-attach cardinality are what a docker
+volume has none of: those cases are proven on the test kit's cloud
+double, in the core suite (``packages/system/tests/test_cloud_double_t018.py``,
+specification 007, research R6).
+
+AWS-only (specification 007, carried to the AWS family by T040): the
+EFS gids, EBS and S3 emission of the first case's AWS half, and the S3
+lookup asking for the storage's own bucket.
 
 History: gate 4 (storage half), stage 63 dead-code item 9.
 """
@@ -26,7 +37,23 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from harness import FixtureRun, command_lines, copy_config, load_context, stub_environment, tree
+from harness import (
+    DOCKER_INSTANCE,
+    DOCKER_STORAGE,
+    DOCKER_STORAGE_BUILDER,
+    LOCAL_2,
+    FixtureRun,
+    command_lines,
+    copy_config,
+    load_context,
+    stub_environment,
+    tree,
+)
+
+#: the fixture's docker volume, the container that mounts it, and its root
+VOLUME, CONTAINER, VOLUMES = DOCKER_STORAGE, DOCKER_INSTANCE, DOCKER_STORAGE_BUILDER
+#: a second POSIX group this file's copies declare, owning no image
+OTHER_GROUP = "pxother"
 
 
 @pytest.fixture
@@ -48,11 +75,38 @@ def _prepared(tmp_path, monkeypatch, mutate):
 
 
 def _set_storage(root: Path, name: str, **fields) -> None:
-    p = root / "storages" / "storage0.yaml"
-    data = yaml.safe_load(p.read_text())
-    for s in data["storages"]:
-        if s["name"] == name:
+    for p in (root / "storages").glob("*.y*ml"):
+        data = yaml.safe_load(p.read_text()) or {}
+        found = [s for s in data.get("storages") or [] if s["name"] == name]
+        for s in found:
             s.update(fields)
+        if found:
+            _write_yaml(p, data)
+
+
+def _declare_volume(root: Path, name: str, **fields) -> None:
+    """One more docker volume in the copy, on the fixture's volume root."""
+    p = root / "storages" / "container.yaml"
+    data = yaml.safe_load(p.read_text())
+    data["storages"].append({"name": name, "type": VOLUMES, "runtime": "docker-fixture",
+                             "mount_point": "/mnt/scratch", "groups": ["pxgroup"], **fields})
+    _write_yaml(p, data)
+
+
+def _declare_other_group(root: Path) -> None:
+    """A second POSIX group in the copy, which owns no image."""
+    p = root / "groups" / "group-pxgroup.yaml"
+    data = yaml.safe_load(p.read_text())
+    data["groups"].append({"name": OTHER_GROUP, "type": "posix-local", "gid": 3109,
+                           "description": "{{ group.name }} group",
+                           "members": ["unity_uniform"], "admins": ["unity_uniform"]})
+    _write_yaml(p, data)
+
+
+def _bind_storage_root(root: Path, builder: str, backend: str) -> None:
+    p = root / "cfg" / "storage-builders.yml"
+    data = yaml.safe_load(p.read_text())
+    next(b for b in data["storage_builders"] if b["name"] == builder)["state_configuration"] = backend
     _write_yaml(p, data)
 
 
@@ -64,7 +118,28 @@ def _seed_storage_state(root: Path, states: dict[str, str]) -> None:
                               for n, s in states.items()}})
 
 
+def test_storage_root_keeps_its_own_state_in_its_declared_backend(tmp_path, monkeypatch):
+    run = _prepared(tmp_path, monkeypatch, lambda root: _bind_storage_root(root, VOLUMES, LOCAL_2))
+    try:
+        assert run.run(["identity", "storage"], apply=False).ok
+        volumes = tree(run.generated / "storage" / VOLUMES / "storage-generation")
+        root = volumes[f"{VOLUMES}-storage-generation.tf"]
+        # the POSIX groups are declared, not exported by an identity root: no remote-state read
+        assert "terraform_remote_state" not in root
+        module = volumes[f"{VOLUMES}-storage-generation-storage-{VOLUME}.tf"]
+        assert '"csis_group_pxgroup" = "true"' in module      # the declared group reaches the module call
+        assert f'output "storage_{VOLUME}"' in module
+        # the storage root keeps its own state in the second local backend
+        backend = volumes[f"{VOLUMES}-storage-generation.tfbackend.hcl"]
+        assert 'path = "../../../../state-2/docker_volume.tfstate"' in backend
+    finally:
+        run.restore_cwd()
+
+
 def test_storage_root_takes_the_posix_gids_and_keeps_its_own_state(fixture_run):
+    """AWS-only (T040): the EFS access points' gids, path and permissions,
+    the EBS root's lack of gids and the S3 public_read emission are the AWS
+    family's; the core half is the case above."""
     assert fixture_run.run(["identity", "storage"], apply=False).ok
     efs = tree(fixture_run.generated / "storage" / "aws-efs" / "storage-generation")
     root = efs["aws-efs-storage-generation.tf"]
@@ -84,96 +159,33 @@ def test_storage_root_takes_the_posix_gids_and_keeps_its_own_state(fixture_run):
     assert "public_read = true" in s3["aws-s3-storage-generation-storage-default_bucket.tf"]
 
 
-def test_storage_read_model_is_the_instance_inventory(fixture_run):
-    assert fixture_run.run(["storage"], apply=False).ok
-    model = yaml.safe_load((fixture_run.meta_state / "storage.yaml").read_text())
-    st = model["storages"]
-    assert st["mnt_data"]["type"] == "ebs"
-    assert st["mnt_data"]["attachment_cardinality"] == "single"
-    assert st["mnt_data"]["allowed_groups"] == ["coops"]
-    assert st["mnt_data"]["attachments"] == ["test2"]
-    assert st["mnt_data"]["requested_state"] == "active"
-    assert st["mnt_data"]["current_state"] is None  # never applied yet
-    assert st["efs-storage"]["type"] == "efs" and st["efs-storage"]["share_mode"] == "2775"
-    assert st["default-bucket"]["public_read"] is True and st["default-bucket"]["posix"] is False
+def test_storage_read_model_is_the_instance_inventory(tmp_path, monkeypatch):
+    run = _prepared(tmp_path, monkeypatch, lambda root: _set_storage(root, VOLUME, share_mode="2775"))
+    try:
+        assert run.run(["storage"], apply=False).ok
+        model = yaml.safe_load((run.meta_state / "storage.yaml").read_text())
+        st = model["storages"]
+        assert st[VOLUME]["type"] == "volume"
+        assert st[VOLUME]["attachment_cardinality"] == "many"
+        assert st[VOLUME]["allowed_groups"] == ["pxgroup"]
+        assert st[VOLUME]["attachments"] == [CONTAINER]
+        assert st[VOLUME]["requested_state"] == "active"
+        assert st[VOLUME]["current_state"] is None  # never applied yet
+        assert st[VOLUME]["share_mode"] == "2775"
+        assert st[VOLUME]["public_read"] is False and st[VOLUME]["posix"] is True
+    finally:
+        run.restore_cwd()
 
 
 def test_storage_runner_is_gated(fixture_run):
     assert fixture_run.run(["storage"], apply=False).ok
     cmds = command_lines((fixture_run.generated / "storage" / "run-storage.sh").read_text())
     roots = len(yaml.safe_load((fixture_run.config_root / "cfg" / "storage-builders.yml").read_text())["storage_builders"])
-    assert roots >= 4
+    assert roots >= 1
     assert sum("tofu plan -input=false -out=tfplan" in c for c in cmds) == roots   # one plan per declared storage root
     assert sum("gate-plan --planfile tfplan" in c for c in cmds) == roots          # and one gate per plan
+    assert any(f'"{VOLUMES}/storage-generation"' in c and "tofu plan -input=false -out=tfplan" in c for c in cmds)
     assert not any(" apply " in c for c in cmds)
-
-
-def test_archiving_an_attached_storage_is_refused(tmp_path, monkeypatch):
-    run = _prepared(tmp_path, monkeypatch, lambda root: (
-        _seed_storage_state(root, {"mnt_data": "active"}),
-        _set_storage(root, "mnt_data", state="archived")))
-    try:
-        summary = run.run(["storage"], apply=False)
-        assert not summary.ok
-        assert any("archived" in e and "test2" in e for e in summary.validation_errors)
-    finally:
-        run.restore_cwd()
-
-
-def test_archive_and_restore_are_legal_when_unattached(tmp_path, monkeypatch):
-    # the state machine is the subject; archiving is realized by the pd builder only,
-    # so EFS is stubbed as archive-capable here
-    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuEfsStorageBuilder
-    monkeypatch.setattr(TofuEfsStorageBuilder, "supports_archive", lambda self: True)
-    run = _prepared(tmp_path, monkeypatch, lambda root: (
-        _seed_storage_state(root, {"efs-storage": "active"}),
-        _set_storage(root, "efs-storage", state="archived")))
-    try:
-        summary = run.run(["storage"], apply=False)
-        assert summary.ok, summary.validation_errors
-        # archived: the resource is retained, the read-model shows requested vs current
-        model = yaml.safe_load((run.meta_state / "storage.yaml").read_text())
-        assert model["storages"]["efs-storage"] == {**model["storages"]["efs-storage"],
-                                                    "requested_state": "archived",
-                                                    "current_state": "active"}
-        # after a real apply the transition is recorded and becomes authoritative
-        from cs_image_system.contract.lifecycles import Lifecycle
-        from cs_image_system.engine.read_models import record_storage_transitions
-        # truthful-recorders (finding 21): the recorder refuses to write a
-        # reality-claiming record while the apply flag is off ...
-        record_storage_transitions(run.ctx, Lifecycle.STORAGE)
-        state = yaml.safe_load((run.meta_state / "storage-state.yaml").read_text())
-        assert state["storages"]["efs-storage"]["state"] == "active"  # unchanged
-        # ... and records only under an enabled apply
-        run.ctx.config["apply_storage"] = True
-        record_storage_transitions(run.ctx, Lifecycle.STORAGE)
-        state = yaml.safe_load((run.meta_state / "storage-state.yaml").read_text())
-        assert state["storages"]["efs-storage"]["state"] == "archived"
-        assert state["storages"]["efs-storage"]["history"][-1]["to"] == "archived"
-        assert state["storages"]["efs-storage"]["history"][-1]["run"] == run.ctx.run_id
-    finally:
-        run.restore_cwd()
-
-
-def test_apply_off_run_records_no_transitions(tmp_path, monkeypatch):
-    """truthful-recorders (finding 21): a full storage run with the apply
-    flag off leaves storage-state.yaml exactly as seeded — the after-apply
-    hook must not write reality-claiming records without a real apply."""
-    # the state machine is the subject; archiving is realized by the pd builder only,
-    # so EFS is stubbed as archive-capable here
-    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuEfsStorageBuilder
-    monkeypatch.setattr(TofuEfsStorageBuilder, "supports_archive", lambda self: True)
-    run = _prepared(tmp_path, monkeypatch, lambda root: (
-        _seed_storage_state(root, {"efs-storage": "active"}),
-        _set_storage(root, "efs-storage", state="archived")))
-    try:
-        summary = run.run(["storage"], apply=True)  # apply step runs; flag stays false
-        assert summary.ok, summary.validation_errors
-        state = yaml.safe_load((run.meta_state / "storage-state.yaml").read_text())
-        assert state["storages"]["efs-storage"]["state"] == "active"
-        assert state["storages"]["efs-storage"]["history"][-1]["run"] == "seed"
-    finally:
-        run.restore_cwd()
 
 
 def test_absent_apply_flag_key_means_false(tmp_path, monkeypatch):
@@ -193,14 +205,15 @@ def test_new_storages_start_active_and_a_tombstone_regenerates(tmp_path, monkeyp
     whose record is a tombstone is a NEW generation of the name (legal),
     while a never-applied storage must start active."""
     run = _prepared(tmp_path, monkeypatch, lambda root: (
-        _seed_storage_state(root, {"efs-storage": "destroyed"}),
-        _set_storage(root, "efs-storage", state="active"),
-        _set_storage(root, "default-bucket", state="destroyed")))
+        _seed_storage_state(root, {VOLUME: "destroyed"}),
+        _set_storage(root, VOLUME, state="active"),
+        _declare_volume(root, "container_scratch", state="destroyed")))
     try:
         summary = run.run(["storage"], apply=False)
         assert not summary.ok
         errs = "\n".join(summary.validation_errors)
-        assert "default-bucket" in errs and "'active'" in errs
+        assert "container_scratch" in errs and "'active'" in errs
+        assert not any(VOLUME in e for e in summary.validation_errors)   # the tombstone regenerates
     finally:
         run.restore_cwd()
 
@@ -220,58 +233,23 @@ def test_a_recorded_storage_that_left_the_yaml_is_a_planned_destroy(tmp_path, mo
         run.restore_cwd()
 
 
-def test_destroy_transition_fires_plugin_action_and_whitelists_only_that_destroy(tmp_path, monkeypatch):
-    run = _prepared(tmp_path, monkeypatch, lambda root: (
-        _seed_storage_state(root, {"default-bucket": "active"}),
-        _set_storage(root, "default-bucket", state="destroyed")))
-    try:
-        summary = run.run(["storage"], apply=False)
-        assert summary.ok, summary.validation_errors
-        s3 = tree(run.generated / "storage" / "aws-s3" / "storage-generation")
-        assert 'module "storage_default_bucket"' not in s3["aws-s3-storage-generation-storage-default_bucket.tf"]
-        assert "DESTROYED (tombstone" in s3["aws-s3-storage-generation-storage-default_bucket.tf"]
-        cmds = command_lines((run.generated / "storage" / "run-storage.sh").read_text())
-        assert any("aws s3 rm s3://noscsb-csis-test-514190660293-default-bucket --recursive --profile noaa" in c for c in cmds)
-        gates = [c for c in cmds if "gate-plan" in c]
-        s3_gate = next(c for c in gates if 'cd "aws-s3/storage-generation"' in c)
-        assert "--allow-destroy module.storage_default_bucket" in s3_gate
-        for other in (c for c in gates if c is not s3_gate):
-            assert "--allow-destroy" not in other
-    finally:
-        run.restore_cwd()
-
-
 def test_attach_rule_is_a_hard_failure(tmp_path, monkeypatch):
-    # test2's image belongs to coops; take coops off mnt_data's allowed list
-    run = _prepared(tmp_path, monkeypatch, lambda root: _set_storage(root, "mnt_data", groups=["stofs"]))
+    # container-test's image belongs to pxgroup; take pxgroup off the volume's allowed list
+    run = _prepared(tmp_path, monkeypatch, lambda root: (
+        _declare_other_group(root), _set_storage(root, VOLUME, groups=[OTHER_GROUP])))
     try:
         summary = run.run(["storage"], apply=False)
         assert not summary.ok
-        assert any("'mnt_data'" in e and "(N2)" in e for e in summary.validation_errors)
+        assert any(f"'{VOLUME}'" in e and "(N2)" in e for e in summary.validation_errors)
     finally:
         run.restore_cwd()
 
 
 def test_public_read_exempts_the_attach_rule(tmp_path, monkeypatch):
-    run = _prepared(tmp_path, monkeypatch,
-                    lambda root: _set_storage(root, "mnt_data", groups=["stofs"], public_read=True))
+    run = _prepared(tmp_path, monkeypatch, lambda root: (
+        _declare_other_group(root), _set_storage(root, VOLUME, groups=[OTHER_GROUP], public_read=True)))
     try:
         assert run.run(["storage"], apply=False).ok
-    finally:
-        run.restore_cwd()
-
-
-def test_single_attach_cardinality_is_enforced(tmp_path, monkeypatch):
-    def mutate(root: Path):
-        p = root / "instances" / "instances.yaml"
-        data = yaml.safe_load(p.read_text())
-        data["instances"][0]["storages"] = [{"name": "mnt_data", "mount_point": "/mnt/data"}]
-        _write_yaml(p, data)
-    run = _prepared(tmp_path, monkeypatch, mutate)
-    try:
-        summary = run.run(["storage"], apply=False)
-        assert not summary.ok
-        assert any("(N16)" in e and "mnt_data" in e for e in summary.validation_errors)
     finally:
         run.restore_cwd()
 
@@ -290,11 +268,11 @@ def test_retired_all_value_and_per_instance_groups_are_rejected_at_load(tmp_path
 
 
 def test_unknown_allowed_group_is_a_hard_failure(tmp_path, monkeypatch):
-    run = _prepared(tmp_path, monkeypatch, lambda root: _set_storage(root, "efs-storage", groups=["nope"]))
+    run = _prepared(tmp_path, monkeypatch, lambda root: _set_storage(root, VOLUME, groups=["nope"]))
     try:
         summary = run.run(["storage"], apply=False)
         assert not summary.ok
-        assert any("'nope'" in e and "efs-storage" in e for e in summary.validation_errors)
+        assert any("'nope'" in e and VOLUME in e for e in summary.validation_errors)
     finally:
         run.restore_cwd()
 
@@ -322,6 +300,8 @@ def test_gate_plan_whitelists_only_operation_driven_destroys(tmp_path):
 # -------------------------------------------------------- the S3 lookup
 
 def test_the_s3_lookup_asks_for_the_storages_own_bucket(tmp_path: Path, monkeypatch):
+    """AWS-only (T040): the core rule of a non-POSIX store's lookup is
+    proven on the cloud double's bucket."""
     from types import SimpleNamespace
 
     from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuS3StorageBuilder
@@ -338,4 +318,3 @@ def test_the_s3_lookup_asks_for_the_storages_own_bucket(tmp_path: Path, monkeypa
     other = SimpleNamespace(bucket_name="second-bucket", get_name=lambda: "second")
     TofuS3StorageBuilder._lookup(cast(Any, s3b), cast(Any, other))
     assert asked[-1] == "second-bucket", "a second storage on the same builder is its own bucket"
-
