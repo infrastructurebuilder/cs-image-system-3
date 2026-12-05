@@ -8,7 +8,7 @@ image_builders:
     is_default: true
     type: packer-ebs
     # Optional, but if the version is specified, it must actually match
-    runtime: default
+    runtime: aws-east2-runtime
     executable: packer    
     # `parameters: [build, .]` is not a field -- argv the packer plugin assembles itself;
     # the field is retired (a module call's inputs are a storage builder's `variables:`)
@@ -22,7 +22,7 @@ image_builders:
   - name: some-other-builder
     type: packer-ebs
     # Optional, but if the version is specified, it must actually match
-    runtime: default
+    runtime: aws-east2-runtime
     executable: packer   # every declared executable must exist
     # `parameters: [build, .]` is not a field -- argv the packer plugin assembles itself;
     # the field is retired (a module call's inputs are a storage builder's `variables:`)

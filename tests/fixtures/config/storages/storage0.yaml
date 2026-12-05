@@ -6,6 +6,7 @@ storages:
   # state: the REQUESTED lifecycle state (active | archived | destroyed);
   # the authoritative state lives in meta-state/storage-state.yaml.
   - name: mnt_data
+    type: aws-ebs
     mount_point: /mnt/data
     is_default: true
     groups:
@@ -13,7 +14,7 @@ storages:
     state: active
   - name: default-bucket
     is_default: false
-    runtime: default
+    runtime: aws-east2-runtime
     type: aws-s3
     singleton: true
     # renamed: 'my-image-bucket' is globally taken

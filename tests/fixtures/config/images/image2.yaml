@@ -5,7 +5,7 @@ images:
       cloudflow: "true"
     source_image: basic-rhel-9
     description: "Basic cloudflow head node with essential tools and configurations number TWO."
-    type: default
+    type: pckr-ebs-ans
     runtimes:
       - image_builder: pckr-ebs-ans
         machine_type: r5.4xlarge
