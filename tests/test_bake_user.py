@@ -114,8 +114,10 @@ def test_config_username_is_read_and_beats_the_runtimes_user(tmp_path: Path, mon
 
 
 def test_config_username_is_read_and_beats_the_runtimes_ssh_username(tmp_path: Path, monkeypatch):
-    """AWS-only (specification 007): a runtime's ``ssh_username`` is the AWS
-    runtime model's own field."""
+    """AWS-only (specification 007): the AWS runtime model's own
+    ``ssh_username``; T040 carries it. The core rule (a runtime's user is the
+    bake user unless the OS builder names one) is proven on the cloud double,
+    ``packages/system/tests/test_cloud_double_runtime_rules.py``."""
     root = copy_config(tmp_path)
     _edit(root / "cfg" / "os-builders.yml", lambda d: _osb(d, "basic-rhel-9").update(config_username="cloud-user"))
     _edit(root / "cfg" / "runtime-builders.yml",

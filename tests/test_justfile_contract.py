@@ -259,9 +259,17 @@ def test_preflight_reports_the_absent_aws_session_with_its_reason(monkeypatch):
     assert "EXPIRED" in result.output and "renew" in result.output
 
 
+def test_preflight_names_a_present_docker_daemon_by_its_answer(monkeypatch):
+    """A docker runtime whose daemon answers is present in `preflight`'s
+    output, its line carrying the daemon's own answer (the core's session
+    report, read through the docker family's probe)."""
+    result = _preflight(monkeypatch, daemon=True)
+    assert "docker-fixture" in result.output and "engine stub" in result.output, result.output
+
+
 # AWS-only (specification 007): AWS's static keys, its own words ("env keys"); T040 carries it. The core rule
 # (a present session nobody can judge never makes the closing line green) is proven on the cloud double in
-# packages/system/tests/test_cloud_double_t022c.py.
+# packages/system/tests/test_cloud_double_preflight_and_os_types.py.
 def test_preflight_passes_with_static_keys_and_an_adc(monkeypatch, tmp_path):
     adc = tmp_path / "adc.json"                  # present while the fixture declares a Google Cloud session; inert after
     adc.write_text(json.dumps({"type": "authorized_user"}))

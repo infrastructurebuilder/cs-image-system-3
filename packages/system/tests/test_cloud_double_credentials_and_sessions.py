@@ -132,6 +132,26 @@ def test_preflight_lines_flag_a_session_shorter_than_the_expected_run(cloud, mon
     assert not any(SECRET in ln for ln in lines)
 
 
+def test_a_state_backend_on_the_runtimes_profile_joins_their_session_line(cloud, monkeypatch):
+    """A state backend whose session is the runtimes' own (the same source)
+    is one line with them, the line naming the backend beside the runtimes:
+    three runtimes and two backends on one profile are one session (the AWS
+    runtimes and their s3 backends proved this before; spec 007)."""
+    from cs_image_system.local_state_plugin.local_state_builder import LocalStateBuilder
+    run = cloud(_on_one_profile)
+    now = datetime.now(timezone.utc)
+    cloud_double.account().sessions[PROFILE] = cloud_double.Session(expires_at=now + timedelta(minutes=12))
+
+    def on_the_profile(cls, settings, executables, runtime_classes=None):
+        return cloud_double.CloudDouble.session_status({"credentials": {"profile": PROFILE}}, executables)
+    monkeypatch.setattr(LocalStateBuilder, "session_status", classmethod(on_the_profile))
+    lines, blocking = session_lines(run.ctx, now)
+    (line,) = [ln for ln in lines if f"profile {PROFILE}" in ln]                 # one line for the source ...
+    assert RUNTIME in line and RUNTIME_2 in line and "state local-dev" in line   # ... the runtimes AND the backend
+    assert "local" in line and cloud_double.CLOUD in line
+    assert blocking == [line] and "SHORTER" in line
+
+
 def test_an_expired_session_does_not_stop_the_load_and_the_loaded_tree_reports_it(cloud, tmp_path):
     """The load reaches no cloud, so the sessions are read over the LOADED
     configuration -- an expired one included -- and an overlay's

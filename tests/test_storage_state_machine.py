@@ -20,12 +20,13 @@ the second local backend (``local-2``). Archiving (the unattached-only
 guard and its transitions), a plugin's transition action before a
 destroy (a bucket's wipe) and single-attach cardinality are what a docker
 volume has none of: those cases are proven on the test kit's cloud
-double, in the core suite (``packages/system/tests/test_cloud_double_t018.py``,
+double, in the core suite (``packages/system/tests/test_cloud_double_storage_rules.py``,
 specification 007, research R6).
 
 AWS-only (specification 007, carried to the AWS family by T040): the
-EFS gids, EBS and S3 emission of the first case's AWS half, and the S3
-lookup asking for the storage's own bucket.
+EFS gids, EBS and S3 emission of the first case's AWS half, the S3
+lookup asking for the storage's own bucket, and the S3 wipe command a
+bucket's destroy fires.
 
 History: gate 4 (storage half), stage 63 dead-code item 9.
 """
@@ -229,6 +230,30 @@ def test_a_recorded_storage_that_left_the_yaml_is_a_planned_destroy(tmp_path, mo
     try:
         summary = run.run(["storage"], apply=False)
         assert summary.ok, summary.validation_errors      # a tombstone needs nothing
+    finally:
+        run.restore_cwd()
+
+
+# AWS-only (specification 007): the AWS family's own wipe command for an S3 bucket before its
+# destroy; T040 carries it. The core rule (a plugin's transition action fires before a destroy,
+# whitelisted in that root's gate alone) is proven on the cloud double's bucket.
+def test_destroy_transition_fires_plugin_action_and_whitelists_only_that_destroy(tmp_path, monkeypatch):
+    run = _prepared(tmp_path, monkeypatch, lambda root: (
+        _seed_storage_state(root, {"default-bucket": "active"}),
+        _set_storage(root, "default-bucket", state="destroyed")))
+    try:
+        summary = run.run(["storage"], apply=False)
+        assert summary.ok, summary.validation_errors
+        s3 = tree(run.generated / "storage" / "aws-s3" / "storage-generation")
+        assert 'module "storage_default_bucket"' not in s3["aws-s3-storage-generation-storage-default_bucket.tf"]
+        assert "DESTROYED (tombstone" in s3["aws-s3-storage-generation-storage-default_bucket.tf"]
+        cmds = command_lines((run.generated / "storage" / "run-storage.sh").read_text())
+        assert any("aws s3 rm s3://noscsb-csis-test-514190660293-default-bucket --recursive --profile noaa" in c for c in cmds)
+        gates = [c for c in cmds if "gate-plan" in c]
+        s3_gate = next(c for c in gates if 'cd "aws-s3/storage-generation"' in c)
+        assert "--allow-destroy module.storage_default_bucket" in s3_gate
+        for other in (c for c in gates if c is not s3_gate):
+            assert "--allow-destroy" not in other
     finally:
         run.restore_cwd()
 

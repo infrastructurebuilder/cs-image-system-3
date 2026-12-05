@@ -540,6 +540,20 @@ def test_public_safe_passes_over_a_generated_root(tmp_path: Path):
     assert scan_tree(root, files=files) == []
 
 
+# AWS-only (specification 007): on a tree that names the AWS family, a run asked for the GitHub
+# section alone says nothing of the AWS section's identity (its apply_env); T040 carries it. The
+# docker starter has no section with an apply_env beside GitHub's, so it cannot show this.
+def test_a_github_alone_run_says_nothing_of_the_aws_sections_identity(tmp_path: Path):
+    from typer.testing import CliRunner
+
+    from cs_image_system.system.cli import app
+    root = _starter_copy(tmp_path, "standard-aws-posix")
+    res = CliRunner().invoke(app, ["--root-dir", str(root), "bootstrap", "--quiet", "--section", "github"])
+    assert res.exit_code == 0, res.output
+    assert "sections wanted: github" in res.output and "export GITHUB_TOKEN" in res.output
+    assert "AWS_PROFILE" not in res.output     # GitHub alone
+
+
 def test_the_command_runs_without_loading_and_refuses_by_name_under_quiet(tmp_path: Path):
     from typer.testing import CliRunner
 

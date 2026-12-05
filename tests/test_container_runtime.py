@@ -206,7 +206,8 @@ def test_preflight_reads_the_daemon_in_one_line(prepared, monkeypatch):
     infos = preflight.session_infos(ctx)
     assert any("state local-" in i.runtime and "local" in i.provider.split(", ") for i in infos), [i.runtime for i in infos]
     (shared,) = [i for i in infos if i.source == "the state host's key"]          # one line for the source ...
-    assert shared.runtime == "state local-2, state local-dev" and shared.provider == "local"   # ... naming both
+    assert set(shared.runtime.split(", ")) == {"state local-2", "state local-dev"}           # ... naming both
+    assert shared.provider == "local"
     assert sorted(asked) == [("local-2", True), ("local-dev", True)]   # each asked by its class, the runtimes beside
     # a daemon that does not answer is absent, not an exception
     monkeypatch.setattr(drb, "probe_daemon", lambda b, e, timeout=20: (False, "does not answer: no such context"))

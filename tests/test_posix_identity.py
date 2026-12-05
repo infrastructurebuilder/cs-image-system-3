@@ -18,7 +18,7 @@ POSIX-owned by ``pxgroup``), over the docker runtime's session (``exec``)
 and power state, faked at its seam. The AWS tunnel's words are the AWS
 runtime's own; a login through a runtime's tunnel (an SSH proxy command,
 which a container has none of) is proven in the core's own suite, on the
-test kit's cloud double (``packages/system/tests/test_cloud_double_t019.py``).
+test kit's cloud double (``packages/system/tests/test_cloud_double_runtime_rules.py``).
 """
 from __future__ import annotations
 

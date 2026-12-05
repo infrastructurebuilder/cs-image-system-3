@@ -19,7 +19,7 @@ the fixture's default storage builder) and the second local backend
 (``local-2``). Single-attach cardinality, archive and restore, and data
 lifecycles are what a docker volume has none of: those cases are proven
 on the test kit's cloud double, in the core suite
-(``packages/system/tests/test_cloud_double_t018.py``, specification 007,
+(``packages/system/tests/test_cloud_double_storage_rules.py``, specification 007,
 research R6).
 
 AWS-only (specification 007, carried to the AWS family by T040): the

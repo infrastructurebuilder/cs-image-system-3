@@ -30,7 +30,7 @@ image declared in a test's own copy where a rule needs two. What docker
 cannot show -- a runtime with no session, a baked session agent, a storage
 type's prerequisites, a block store's device and attachment -- is proven
 on the test kit's cloud double in
-``packages/system/tests/test_cloud_double_t021c.py``. The cases marked
+``packages/system/tests/test_cloud_double_launch_and_capabilities.py``. The cases marked
 AWS-only prove the AWS family's own words and go to its repository (T040).
 """
 from __future__ import annotations
@@ -265,7 +265,7 @@ def test_malformed_key_is_refused(tmp_path, monkeypatch):
 
 # test_no_key_and_no_session_is_a_dead_end and
 # test_session_mechanism_is_a_debug_path_and_bakes_the_agent are proven on the
-# cloud double (packages/system/tests/test_cloud_double_t021c.py): a docker
+# cloud double (packages/system/tests/test_cloud_double_launch_and_capabilities.py): a docker
 # runtime's session (`exec`) is always there.
 
 def test_the_aws_session_mechanism_bakes_the_ssm_agent(tmp_path, monkeypatch):

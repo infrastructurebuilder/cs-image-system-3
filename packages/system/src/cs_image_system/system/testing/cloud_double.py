@@ -158,6 +158,7 @@ class CloudDoubleModel(CloudBuilderModel[CloudDoubleCredentials]):
     zone: str | None = None
     session_mechanism: str | None = None
     session_instance_profile: str | None = None
+    ssh_username: str | None = None                  # the runtime's bake user, a cloud runtime's last word before the family's
     state_configuration: str = fk_field(target=VCT.STATE_BACKEND_MODEL, default=DEFAULT,
                                         metadata={"description": "The state manager this runtime's roots use",
                                                   "required": True})

@@ -12,7 +12,7 @@ its own (an in-process daemon answers the docker commands it starts); the
 root of another runtime is the second docker runtime's (docker-fixture-2,
 given roots in the test's own copy). What docker cannot show is proven on
 the test kit's doubles in the core suite
-(``packages/system/tests/test_cloud_double_t016.py``): a runtime's region
+(``packages/system/tests/test_cloud_double_runtime_facts_and_storage_types.py``): a runtime's region
 and zone read from its declaration, a bucket subtracted from the inventory,
 and a runtime without an inventory refusing. The case reading the AWS
 runtime's account, region and bucket name stays as AWS-only.

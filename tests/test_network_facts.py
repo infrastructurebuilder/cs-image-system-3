@@ -16,7 +16,7 @@ validation error naming ``validate --online``, discovery writes the record
 and the next load adopts it, a real run refreshes it, a failing online
 check is one classified line with its exit code, ``preflight`` over a
 loaded tree) are proven in the core's own suite, on the test kit's cloud
-double (``packages/system/tests/test_cloud_double_t019.py``). What stays
+double (``packages/system/tests/test_cloud_double_runtime_rules.py``). What stays
 here is the AWS runtime's own: its lapsed-session classification
 (botocore's ``ProfileNotFound``, by name), its session lines in
 ``preflight``, the harness's record of its runtimes, and its refusal of a

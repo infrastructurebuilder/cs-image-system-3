@@ -203,6 +203,9 @@ def test_an_adopted_head_with_the_current_inputs_is_not_baked_again(tmp_path, mo
 # ------------------------------------------------ the storage types of the runtime alone
 
 def test_a_bake_stamps_and_fingerprints_the_storage_types_of_its_runtime_alone(tmp_path, monkeypatch):
+    """On docker a list narrows wholly or not at all; a list partly filtered
+    (one runtime keeping some of its types) is proven on the cloud doubles,
+    ``packages/system/tests/test_cloud_double_runtime_facts_and_storage_types.py``."""
     from cs_image_system.base.capabilities import declared_capabilities, effective_capabilities
     from cs_image_system.base.lineage import BaseImageRef, capability_stamp, input_fingerprint
     run = FixtureRun(tmp_path, monkeypatch)

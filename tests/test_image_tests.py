@@ -19,7 +19,7 @@ and declares beside them a docker image owned by ``coops`` with that
 group's declared tests, and, where two bases are compared, a docker base
 that declares no identity type. The prerequisites a base image's storage
 types declare (docker volumes declare none) are shown on the cloud double
-in ``packages/system/tests/test_cloud_double_t022b.py``. The case that
+in ``packages/system/tests/test_cloud_double_in_bake_prerequisites.py``. The case that
 checks AWS's own prerequisite lines is AWS-only (for T040).
 
 History: EXPLORE "Automated Testing for Image Builds".
@@ -103,7 +103,7 @@ def test_base_image_bake_ends_with_capability_verification(tmp_path, monkeypatch
     AWS's storage types (the EFS mount helper, the AWS command line) in the
     AWS base image's verification. The core's shape is shown on docker
     above; a storage type's prerequisites in the verification, on the cloud
-    double (``packages/system/tests/test_cloud_double_t022b.py``)."""
+    double (``packages/system/tests/test_cloud_double_in_bake_prerequisites.py``)."""
     fixture_run = FixtureRun(tmp_path, monkeypatch)
     try:
         assert fixture_run.run(["base-image"], apply=False).ok

@@ -187,7 +187,8 @@ def test_archiving_a_disk_snapshots_first_and_destroys_it(cloud):
     assert f"--allow-destroy module.storage_{DATA}" in _gate(lines)
     archive = run.ctx.storage_builders[DISK].archive_name(_the(run, DATA))
     body = (run.generated / "storage" / DISK / "storage-generation" / f"archive-{DATA}.sh").read_text()
-    assert archive in body                                  # the plugin's snapshot, written into the root
+    assert f"snapshot create --disk {DATA} --name {archive}" in body   # the plugin's snapshot, written into the root
+    assert f"snapshot exists --name {archive} && exit 0" in body          # and made once: a rerun stops at the guard
     tf = _tf(run, DISK)
     assert f'module "storage_{DATA}"' not in tf and "ARCHIVED" in tf
     run.ctx.config["apply_storage"] = [RUNTIME]
@@ -206,7 +207,8 @@ def test_restoring_a_disk_creates_it_from_the_snapshot_then_deletes_it(cloud):
     lines = _commands(run, DISK)
     assert _index(lines, f"bash restore-{DATA}.sh") > _index(lines, "apply -input=false tfplan")
     body = (run.generated / "storage" / DISK / "storage-generation" / f"restore-{DATA}.sh").read_text()
-    assert archive in body                                  # the archive is deleted once restored
+    assert f"snapshot delete --name {archive}" in body      # the archive is deleted once restored
+    assert "snapshot create" not in body                    # and never made again
     assert "--allow-destroy" not in _gate(lines)
 
 

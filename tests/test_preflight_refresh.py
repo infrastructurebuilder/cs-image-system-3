@@ -15,7 +15,7 @@ while the token's own expiry is still carried as advisory for the release.
 
 The repository's ``scripts/session-minutes-left``, which prints those
 minutes for a loaded tree, is proven on the test kit's cloud double in the
-core's own suite (``packages/system/tests/test_cloud_double_t019.py``).
+core's own suite (``packages/system/tests/test_cloud_double_runtime_rules.py``).
 """
 from __future__ import annotations
 

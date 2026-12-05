@@ -442,8 +442,12 @@ def posix_world(cloud, monkeypatch):
     """The double's machine stands, running, launched under a hostname; the
     client is stubbed at ``run_ssh`` (the POSIX plugin's seam); the world
     says what the client answers and journals its calls."""
+    return _standing_world(cloud, monkeypatch, _proof_user)
+
+
+def _standing_world(cloud, monkeypatch, mutate):
     from cs_image_system.posix_identity_plugin import ssh_login
-    run = cloud(_proof_user)
+    run = cloud(mutate)
     cloud_double.account().machines[MACHINE] = [cloud_double.Machine(id="m-1", image="img-1")]
     ms = run.ctx.meta_state
     ms.record_launch_params(MACHINE, dict(ms.launch_params().get(MACHINE) or {})
@@ -459,8 +463,21 @@ def posix_world(cloud, monkeypatch):
     return run, world
 
 
-def test_a_standing_posix_instance_is_logged_into_and_the_verdict_recorded(posix_world):
-    run, w = posix_world
+def _a_second_machine_never_launched(root: Path) -> None:
+    """The proof user, and beside the double's machine a second one on the
+    same runtime that is declared and never launched."""
+    _proof_user(root)
+    path = root / "instances" / "cloud-double.yaml"
+    doc = yaml.safe_load(path.read_text())
+    doc["instances"].append({"name": "aloft-two", "image": "imgfile-aloft", "runtime": RUNTIME,
+                             "type": "aloft-roots", "description": "declared, never launched"})
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+
+
+def test_a_standing_posix_instance_is_logged_into_and_the_verdict_recorded(cloud, monkeypatch):
+    run, w = _standing_world(cloud, monkeypatch, _a_second_machine_never_launched)
+    assert {i.get_name() for i in run.ctx.instances} >= {MACHINE, "aloft-two"}
+    assert lp.login_proof(run.ctx, runtime="here") == [], "a machine on another runtime is no target"
     records = lp.login_proof(run.ctx, runtime=RUNTIME)
     assert [r["instance"] for r in records] == [MACHINE], "launched, durable, on the runtime: only its machine"
     rec = records[0]
@@ -491,3 +508,40 @@ def test_verify_login_proves_a_posix_machine_as_its_proof_user(posix_world):
     rec = lp.prove_login(run.ctx, next(i for i in run.ctx.instances if i.get_name() == MACHINE))
     assert rec["ok"] and rec["as"] == "proof key" and rec["group"] == "pxgroup", rec
     assert [c["name"] for c in rec["checks"]] == ["proof key", "tunnel", "login", "in its group"]
+
+
+# ------------------------------------------------ the bake user: the runtime's own, and what beats it
+
+def _bake_user_from_the_runtime(root: Path) -> None:
+    """The cloud base's entry names no user and the runtime names one."""
+    path = root / "cfg" / "cloud-double.yml"
+    doc = yaml.safe_load(path.read_text())
+    base = next(o for o in doc["os_builders"] if o["name"] == "base-aloft-10")
+    for entry in base["runtimes"]:
+        entry.pop("ssh_username", None)
+    next(r for r in doc["runtime_builders"] if r["name"] == RUNTIME)["ssh_username"] = "runtime-user"
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+
+
+def test_a_runtimes_ssh_username_is_the_bake_user_unless_the_os_builder_names_one(cloud):
+    """A runtime's ``ssh_username`` is the bake user when neither the image's
+    entry nor its OS builder's names one, and an OS builder's
+    ``config_username`` beats it (the AWS runtime proved this before; spec
+    007)."""
+    from cs_image_system.base.bake_user import entry_for_runtime, resolve_for_entry
+
+    def resolve(run: kit.Run) -> str:
+        osb = run.ctx.os_builders[base]
+        return resolve_for_entry(run.ctx, osb, entry_for_runtime(run.ctx, osb, RUNTIME), RUNTIME)
+    run = cloud(_bake_user_from_the_runtime)
+    base = "base-aloft-10"
+    assert resolve(run) == "runtime-user"
+
+    def config_username(root: Path) -> None:
+        _bake_user_from_the_runtime(root)
+        path = root / "cfg" / "cloud-double.yml"
+        doc = yaml.safe_load(path.read_text())
+        next(o for o in doc["os_builders"] if o["name"] == base)["config_username"] = "cloud-user"
+        path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    run = cloud(config_username)
+    assert resolve(run) == "cloud-user"

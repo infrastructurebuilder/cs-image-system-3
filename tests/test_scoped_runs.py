@@ -226,22 +226,44 @@ def test_list_valued_flag_scopes_the_apply_to_the_listed_roots(fixture_run_2):
     assert script.count("gate-plan") == len(declared)
 
 
-def test_storage_transitions_are_recorded_only_for_roots_that_applied(fixture_run_2):
+SECOND_ROOT_2, SECOND_STORAGE_2 = "docker-volume-2b", "container_data_2b"
+
+
+def _two_storage_roots_on_docker_2(root) -> None:
+    """The second docker runtime's own builders, and a second storage root on
+    it beside its first, each with a volume: listing the runtime must select
+    every storage root it holds, not only one."""
+    import yaml
+    equip_docker_2(root)
+    for rel, key, entry in (
+            ("cfg/storage-builders.yml", "storage_builders",
+             {"name": SECOND_ROOT_2, "type": "tf-docker-volume", "runtime": DOCKER_2, "executable": "open-tofu-1",
+              "variables": {"tags": {"project": "MyProject"}}}),
+            ("storages/container.yaml", "storages",
+             {"name": SECOND_STORAGE_2, "type": SECOND_ROOT_2, "runtime": DOCKER_2, "mount_point": "/mnt/more",
+              "groups": ["pxgroup"], "state": "active"})):
+        path = root / rel
+        doc = yaml.safe_load(path.read_text())
+        doc[key].append(entry)
+        path.write_text(yaml.safe_dump(doc, sort_keys=False))
+
+
+def test_storage_transitions_are_recorded_only_for_roots_that_applied(fixture_run_of):
     """The after-apply storage hook reads the list the same way: a copy
     without meta-state has every storage pending None -> active; with the
-    flag listing the second docker runtime alone, only its storage becomes
-    real."""
+    flag listing the second docker runtime alone, the storages of every
+    root on it become real, and none elsewhere."""
     from cs_image_system.contract.lifecycles import Lifecycle
     from cs_image_system.engine.read_models import record_storage_transitions
-    fixture_run = fixture_run_2
+    fixture_run = fixture_run_of(_two_storage_roots_on_docker_2)
     assert fixture_run.run(["storage"], apply=False).ok
     ms = fixture_run.ctx.meta_state
     fixture_run.ctx.config["apply_storage"] = [DOCKER_2]
     record_storage_transitions(fixture_run.ctx, Lifecycle.STORAGE)
     # storages are declared by name under a builder (their root): container_data_2
-    # is a docker-volume-2 storage on the second runtime, container_data a
-    # docker-volume one on the first
-    assert ms.storage_state(STORAGE_2) == "active"
+    # and container_data_2b are on the second runtime's two roots, container_data
+    # a docker-volume one on the first
+    assert ms.storage_state(STORAGE_2) == "active" and ms.storage_state(SECOND_STORAGE_2) == "active"
     assert ms.storage_state(DOCKER_STORAGE) is None
     fixture_run.ctx.config["apply_storage"] = [DOCKER_STORAGE_BUILDER]   # by builder name: one root
     record_storage_transitions(fixture_run.ctx, Lifecycle.STORAGE)

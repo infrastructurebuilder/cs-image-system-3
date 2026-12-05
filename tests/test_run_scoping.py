@@ -197,7 +197,7 @@ def test_sso_expiry_is_read_from_the_cache_without_touching_the_token(tmp_path):
 
 
 # aws-only (T040 carries it): AWS's SSO session and its grouping words. The core's
-# session rules are proven on the cloud double (packages/system/tests/test_cloud_double_t021b.py).
+# session rules are proven on the cloud double (packages/system/tests/test_cloud_double_credentials_and_sessions.py).
 def test_preflight_lines_flag_a_session_shorter_than_the_expected_run(fresh, tmp_path, monkeypatch):
     from cs_image_system.engine.commands.preflight import session_lines
     run = fresh()
@@ -221,7 +221,7 @@ def test_preflight_lines_flag_a_session_shorter_than_the_expected_run(fresh, tmp
 
 
 # aws-only (T040 carries it): AWS's SSO session over the loaded tree. The core's
-# rule is proven on the cloud double (packages/system/tests/test_cloud_double_t021b.py).
+# rule is proven on the cloud double (packages/system/tests/test_cloud_double_credentials_and_sessions.py).
 def test_an_expired_session_does_not_stop_the_load_and_the_loaded_tree_reports_it(tmp_path, monkeypatch):
     """The load reaches no cloud (the runtimes' networking is
     adopted from meta-state/runtime-facts.yaml), so the sessions are read

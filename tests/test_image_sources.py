@@ -335,17 +335,18 @@ def test_the_effective_query_is_the_catalog_under_the_declarations(tmp_path, mon
     # a second docker base whose entry declares a query and owners, as basic-rhel-9's AWS entry does
     declare_docker_base(root, "rh9-container", family="rhel", family_version=9, os_type="rhel")
     _edit_os_builders(root, lambda entries: next(e for e in entries if e["name"] == "rh9-container")["runtimes"][0]
-                      .update(owners=["quay.io/rockylinux"], query={"filters": {"name": "rockylinux"}, "version": "9.5"}))
+                      .update(owners=["quay.io/rockylinux"], query={"version": "9.5"}))
     stub_environment(monkeypatch)
     ctx = load_context(root)
     docker = _entry(ctx, DOCKER_BASE, DOCKER_IMAGE_BUILDER)
     assert docker.runtime_type() == "docker"
     assert docker.image_query().to_mapping() == {"name": "almalinux", "publisher": ["library"], "version": "10"}
-    # a declared query lands on the catalog's block; declared owners replace its publisher
+    # a declared query lands on the catalog's block, key by key: the name is the block's (nothing
+    # declares one), the version the declaration's; declared owners replace the block's publisher
     rhel9 = _entry(ctx, "rh9-container", DOCKER_IMAGE_BUILDER)
     assert rhel9.image_query().to_mapping() == {"name": "rockylinux", "publisher": ["quay.io/rockylinux"],
                                                 "version": "9.5"}
-    assert dict(rhel9.query) == {"filters": {"name": "rockylinux"}, "version": "9.5"}   # as declared
+    assert dict(rhel9.query) == {"version": "9.5"}                                      # as declared
     assert rhel9.get_query() == rhel9.image_query().to_mapping()
 
 

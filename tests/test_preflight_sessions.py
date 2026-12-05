@@ -9,7 +9,7 @@ and NOT JUDGED; a value is never printed; a fixed expiry and a credential
 that renews itself are judged as before. Here, the AWS plugin's own
 reading of static keys; the preflight command's refusal to close green
 over a session it cannot judge is proven in the core's own suite, on the
-test kit's cloud double (``packages/system/tests/test_cloud_double_t019.py``).
+test kit's cloud double (``packages/system/tests/test_cloud_double_runtime_rules.py``).
 
 history: bundle XII item 17.
 """

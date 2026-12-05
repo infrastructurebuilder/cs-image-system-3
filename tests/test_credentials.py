@@ -56,7 +56,7 @@ def _docker(name: str) -> dict:
 
 # aws-only (T040 carries it): AWS's own credentials class and its fields. The
 # core rule, a declared field reaching the model as a mapping, is proven on the
-# cloud double's own class (packages/system/tests/test_cloud_double_t021b.py).
+# cloud double's own class (packages/system/tests/test_cloud_double_credentials_and_sessions.py).
 def test_declared_credentials_reach_the_model_and_convert_to_a_mapping():
     m = _converter().structure({**_base("cred-a"), "credentials": {"profile_name": "noaa"}}, _aws_model())
     assert m.credentials.profile_name == "noaa"
@@ -74,7 +74,7 @@ def test_a_typo_inside_credentials_is_an_error_naming_its_path():
 
 
 # aws-only (T040 carries it): AWS's own optional fields. The core rule is proven
-# on the cloud double's own class (packages/system/tests/test_cloud_double_t021b.py).
+# on the cloud double's own class (packages/system/tests/test_cloud_double_credentials_and_sessions.py).
 def test_unset_fields_are_omitted_rather_than_passed_as_none():
     """A client library must not receive aws_access_key_id=None."""
     m = _converter().structure({**_base("cred-c"), "credentials": {"profile_name": "noaa"}}, _aws_model())

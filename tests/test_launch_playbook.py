@@ -19,7 +19,7 @@ Vehicles (specification 007, T021): the fixture's docker container
 volume ``container_data``). A block store's device and private subtree, a
 shared filesystem's access point and a tree whose storages read values at
 launch are proven on the test kit's cloud double in
-``packages/system/tests/test_cloud_double_t021c.py``: a docker volume is
+``packages/system/tests/test_cloud_double_launch_and_capabilities.py``: a docker volume is
 mounted by the platform and reads none. The cases marked AWS-only prove
 the AWS storages' own words and go to the AWS family's repository (T040).
 """
@@ -277,7 +277,7 @@ def test_launch_variables_are_gathered_in_declaration_order():
 def test_the_fixture_tree_lists_its_storage_variables_in_declaration_order(tmp_path, monkeypatch):
     """AWS-only (specification 007, T040): the AWS storages' launch variables
     (ebs, efs). The rule is proven on the cloud double (a disk and a share),
-    in ``packages/system/tests/test_cloud_double_t021c.py``."""
+    in ``packages/system/tests/test_cloud_double_launch_and_capabilities.py``."""
     run = FixtureRun(tmp_path, monkeypatch)
     try:
         names = launch_params.launch_variables(run.ctx)

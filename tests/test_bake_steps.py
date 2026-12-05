@@ -308,7 +308,7 @@ def test_every_package_step_the_system_emits_runs_through_the_runner(builds: dic
     database, never write it, and are left as they were. The storage
     prerequisites and the session agent, which a docker bake never
     installs, are proven on the test kit's cloud double in the core suite
-    (``packages/system/tests/test_cloud_double_t021a.py``)."""
+    (``packages/system/tests/test_cloud_double_bake_prerequisite_steps.py``)."""
     line = bake_steps.execute_command_line("").strip()
     seen: set[str] = set()
     for path, text in builds.items():

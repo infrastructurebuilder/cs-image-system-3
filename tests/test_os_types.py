@@ -113,7 +113,7 @@ def test_an_alpine_image_bakes_through_the_hooks(fixture_run):
     Nothing says yum, dnf, apt, dpkg or rpm. A storage type whose
     prerequisites install packages, and a session agent baked per family,
     are proven on the test kit's cloud double in the core's own suite
-    (packages/system/tests/test_cloud_double_t022c.py, specification 007)."""
+    (packages/system/tests/test_cloud_double_preflight_and_os_types.py, specification 007)."""
     from cs_image_system.base.image_tests import declared_test_commands
     ctx = fixture_run.ctx
     alpine = os_type_for_family("alpine")

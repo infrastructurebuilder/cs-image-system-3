@@ -19,7 +19,7 @@ server registry is the POSIX plugin's own record
 A login made through the runtime's tunnel (an SSH proxy command, which a
 container has none of: its login is by exec) is proven in the core's own
 suite, on the test kit's cloud double
-(``packages/system/tests/test_cloud_double_t019.py``).
+(``packages/system/tests/test_cloud_double_runtime_rules.py``).
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ import pytest
 
 from cs_image_system.base import power_state as ps
 from cs_image_system.engine.commands import login_proof as lp
-from tests.harness import DOCKER_2, FixtureRun
+from tests.harness import DOCKER, DOCKER_2, FixtureRun
 from tests.posix_world import CONTAINER, CONTAINER_HOSTNAME, container_entry, seed_servers
 
 # a fake key, its armour assembled here so the public-safe scan never sees a PEM header
@@ -101,6 +101,10 @@ def test_only_standing_durable_instances_are_targets_on_posix(posix_world):
     with pytest.raises(ValueError, match="not declared"):
         lp.login_proof(run.ctx, ["nope"])
     assert lp.login_proof(run.ctx, runtime=DOCKER_2) == [], "the second docker runtime launched nothing: nothing to prove"
+    # a machine declared on the runtime named but not launched is no target either
+    ms = run.ctx.meta_state
+    ms.record_launch_params(CONTAINER, dict(ms.launch_params()[CONTAINER]) | {"launched": False})
+    assert lp.login_proof(run.ctx, runtime=DOCKER) == [], "declared on the runtime, not launched: nothing to prove"
 
 
 # The core refuses, before any login, a group whose server registry holds two
