@@ -372,9 +372,8 @@ def config_drift(root: Path, *, dry_run: DryRun | None = None,
 
 #: the keys of a base's packer source the core reads as naming the vendor's image
 #: for a runtime that has not declared its own (``vendor_image_keys()`` answering
-#: None): AWS's ``image-id`` filter and Google Cloud's three, as the core read them
-#: before runtimes declared theirs, so a family released before the declaration
-#: keeps its reading
+#: None): the four keys the core read before runtimes declared theirs, so a
+#: family released before the declaration keeps its reading
 UNDECLARED_VENDOR_IMAGE_KEYS: tuple[str, ...] = ("image-id", "source_image", "source_image_name", "image_name")
 
 

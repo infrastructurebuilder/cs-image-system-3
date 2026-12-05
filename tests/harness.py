@@ -94,7 +94,6 @@ __all__ = [
     "FIXTURE_CONFIG",
     "LOCAL_2",
     "REPO",
-    "VENDOR_AMI",
     "VPCS",
     "BareRun",
     "FixtureRun",
@@ -136,7 +135,6 @@ LOCAL_2 = "local-2"
 
 # what the AWS family's stubs answer: the account's networks and the vendor AMI
 VPCS = list(aws_testing.VPCS)
-VENDOR_AMI = aws_testing.VENDOR_AMI
 # what the fixture's docker runtime (docker-fixture) "pulls" -- a digest reference no registry holds
 DOCKER_DIGEST = docker_testing.DIGEST
 
