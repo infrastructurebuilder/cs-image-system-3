@@ -13,6 +13,15 @@ cloud-init user-data template, task for task.
   variables are gathered in declaration order.
 
 History: EXPLORE "Possible Other Infra-as-Code tools".
+
+Vehicles (specification 007, T021): the fixture's docker container
+(``container-test``, of ``imgfile-container``, ``pxgroup``, mounting the
+volume ``container_data``). A block store's device and private subtree, a
+shared filesystem's access point and a tree whose storages read values at
+launch are proven on the test kit's cloud double in
+``packages/system/tests/test_cloud_double_t021c.py``: a docker volume is
+mounted by the platform and reads none. The cases marked AWS-only prove
+the AWS storages' own words and go to the AWS family's repository (T040).
 """
 from __future__ import annotations
 
@@ -25,15 +34,59 @@ import yaml
 from cs_image_system.base import launch_params
 from cs_image_system.contract.lifecycles import Lifecycle
 from cs_image_system.engine import ansible_launch
-from tests.harness import FixtureRun, copy_config
+from tests.harness import DOCKER, DOCKER_INSTANCE, DOCKER_STORAGE, FixtureRun, copy_config
 
 
-def _params(run: FixtureRun) -> dict[str, dict]:
+def _params(run: FixtureRun, runtime: str | None = None) -> dict[str, dict]:
+    """Every instance's launch parameters; with ``runtime``, that runtime's alone."""
     ctx = run.ctx
-    return {i.get_name(): launch_params.compute_launch_params(ctx, i) for i in ctx.instances}
+    return {i.get_name(): launch_params.compute_launch_params(ctx, i) for i in ctx.instances
+            if runtime is None or str(i.runtime) == runtime}
+
+
+def _docker_params(run: FixtureRun) -> dict[str, dict]:
+    params = _params(run, DOCKER)
+    assert DOCKER_INSTANCE in params and params[DOCKER_INSTANCE]["group"], params
+    return params
 
 
 def test_playbook_mirrors_user_data(tmp_path, monkeypatch):
+    """Every docker instance's mounts appear in both renderings; runtime
+    values travel by reference only."""
+    run = FixtureRun(tmp_path, monkeypatch)
+    try:
+        summary = run.run(["identity", "storage", "base-image", "instance-image"], apply=False)
+        assert summary.ok, summary.error
+        params = _docker_params(run)
+        assert [m["storage"] for m in params[DOCKER_INSTANCE]["mounts"]] == [DOCKER_STORAGE]
+        for name, p in params.items():
+            ud = launch_params.user_data_template(p, run.ctx)
+            play = yaml.safe_load(ansible_launch.launch_playbook(p, name, run.ctx))[0]
+            assert play["hosts"] == name and play["become"] is True
+            names = " ".join(t["name"] for t in play["tasks"])
+            for m in p["mounts"]:
+                # every mount decision appears in both renderings
+                assert m["mount_point"] in ud and m["mount_point"] in names
+                if m.get("group"):
+                    assert f"{m['mount_point']}/{m['group']}" in ud
+            if (p.get("enrollment") or {}).get("enrollment") == "sftd-token":
+                assert "enrollment.token" in ud
+                tok = next(t for t in play["tasks"] if "enrollment token" in t["name"])
+                assert tok["no_log"] is True and "enrollment_token" in tok["ansible.builtin.copy"]["content"]
+            # runtime values by reference only (extra-vars), never literals
+            text = ansible_launch.launch_playbook(p, name, run.ctx)
+            if (p.get("enrollment") or {}).get("enrollment") == "sftd-token":
+                assert "{{ enrollment_token }}" in text
+            assert not any(v.isdigit() and len(v) >= 5 for v in text.replace("'", " ").split())
+    finally:
+        run.restore_cwd()
+
+
+def test_the_aws_storages_playbook_mirrors_user_data(tmp_path, monkeypatch):
+    """AWS-only (specification 007, T040): the AWS storages' branches (an
+    EBS device and its group subtree, EFS's access_point_id), over every
+    instance of the fixture. The rule is proven on docker and the cloud
+    double."""
     run = FixtureRun(tmp_path, monkeypatch)
     try:
         summary = run.run(["identity", "storage", "base-image", "instance-image"], apply=False)
@@ -97,15 +150,11 @@ def _declare_stub_kind(monkeypatch) -> None:
 
 
 def _posix_enrolling_run(tmp_path: Path, monkeypatch) -> FixtureRun:
-    """A fixture copy whose test2 is a machine of imgfile-posix (pxgroup)
-    mounting mnt_data, the posix group builder issuing the declared kind."""
+    """The fixture, whose container-test is a machine of imgfile-container
+    (pxgroup) mounting container_data (allowed to pxgroup), the posix group
+    builder issuing the declared kind."""
     from cs_image_system.posix_identity_plugin.posix_builders import PosixGroupBuilder
     root = copy_config(tmp_path)
-    for rel, key, name, field, value in (("instances/instances.yaml", "instances", "test2", "image", "imgfile-posix"),
-                                         ("storages/storage0.yaml", "storages", "mnt_data", "groups", ["pxgroup"])):
-        data = yaml.safe_load((root / rel).read_text())
-        next(i for i in data[key] if i["name"] == name)[field] = value
-        (root / rel).write_text(yaml.safe_dump(data, sort_keys=False))
     _declare_stub_kind(monkeypatch)
     monkeypatch.setattr(PosixGroupBuilder, "launch_parameters",
                         lambda self, group: {"enrollment": STUB_KIND, "server_label": f"stub.group={group.get_name()}"})
@@ -115,22 +164,22 @@ def _posix_enrolling_run(tmp_path: Path, monkeypatch) -> FixtureRun:
 def test_a_declared_enrollment_kind_is_rendered_into_both_launch_forms_by_reference(tmp_path, monkeypatch):
     """The enrollment the group's builder issues is rendered by the plugin
     that declared its kind, in the user-data and in the playbook alike, the
-    credential by reference only (an extra-var, never a literal)."""
+    credential by reference only (an extra-var, never a literal). (A block
+    store's private subtree task is proven on the cloud double: a docker
+    volume has none.)"""
     run = _posix_enrolling_run(tmp_path, monkeypatch)
     try:
         summary = run.run(["identity", "storage", "base-image", "instance-image"], apply=False)
         assert summary.ok, summary.error
-        p = _params(run)["test2"]
+        p = _params(run)[DOCKER_INSTANCE]
         assert p["group"] == "pxgroup" and p["enrollment"]["enrollment"] == STUB_KIND
         ud = launch_params.user_data_template(p, run.ctx)
         assert "printf '%s' '${enrollment_token}' > /var/lib/stub/enrollment" in ud
         assert "/mnt/data/pxgroup" in ud
-        text = ansible_launch.launch_playbook(p, "test2", run.ctx)
+        text = ansible_launch.launch_playbook(p, DOCKER_INSTANCE, run.ctx)
         play = yaml.safe_load(text)[0]
         tok = next(t for t in play["tasks"] if t["name"] == "stub enrollment token")
         assert tok["no_log"] is True and tok["ansible.builtin.copy"]["content"] == "{{ enrollment_token }}"
-        sub = next(t for t in play["tasks"] if t["name"].startswith("private subtree"))
-        assert sub["ansible.builtin.file"]["group"] == "{{ group_gid }}"
         assert not any(v.isdigit() and len(v) >= 5 for v in text.replace("'", " ").split())
     finally:
         run.restore_cwd()
@@ -139,7 +188,8 @@ def test_a_declared_enrollment_kind_is_rendered_into_both_launch_forms_by_refere
 def test_inventory_groups_by_owner_and_identity_type(tmp_path, monkeypatch):
     run = FixtureRun(tmp_path, monkeypatch)
     try:
-        params = _params(run)
+        params = _docker_params(run)
+        assert params[DOCKER_INSTANCE]["identity_type"] == "posix"
         inv = yaml.safe_load(ansible_launch.launch_inventory(params))
         assert set(inv["all"]["hosts"]) == set(params)
         for name, p in params.items():
@@ -159,7 +209,7 @@ def test_launch_params_are_unchanged_by_the_emitter(tmp_path, monkeypatch):
         summary = run.run(["identity", "storage", "base-image", "instance-image"], apply=False)
         assert summary.ok, summary.error
         before = (run.meta_state / "launch-params.yaml").read_text()
-        for name, p in _params(run).items():
+        for name, p in _docker_params(run).items():
             ansible_launch.launch_playbook(p, name, run.ctx)
         assert (run.meta_state / "launch-params.yaml").read_text() == before
         assert Lifecycle.INSTANCE_IMAGE in run.ctx.generated_lifecycles
@@ -225,6 +275,9 @@ def test_launch_variables_are_gathered_in_declaration_order():
 
 
 def test_the_fixture_tree_lists_its_storage_variables_in_declaration_order(tmp_path, monkeypatch):
+    """AWS-only (specification 007, T040): the AWS storages' launch variables
+    (ebs, efs). The rule is proven on the cloud double (a disk and a share),
+    in ``packages/system/tests/test_cloud_double_t021c.py``."""
     run = FixtureRun(tmp_path, monkeypatch)
     try:
         names = launch_params.launch_variables(run.ctx)

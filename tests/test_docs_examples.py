@@ -99,9 +99,13 @@ def stub_networks_from(monkeypatch, root: Path) -> None:
     """The harness answers cloud discovery from the frozen fixture's ids; an
     example tree names its own placeholders, so the answers come from the
     tree under test instead (which VPCs and subnets exist is a live-account
-    fact these tests must not restate): the AWS family's own stub."""
-    from cs_image_system.aws_runtime import testing as aws_testing
-    aws_testing.stub_declared_networks(monkeypatch, _runtimes(root))
+    fact these tests must not restate): the AWS family's own stub, asked
+    only of a tree that declares an AWS runtime (a docker tree discovers no
+    network, and the family need not be installed for it)."""
+    runtimes = _runtimes(root)
+    if any(r.get("type") == "aws" for r in runtimes):
+        from cs_image_system.aws_runtime import testing as aws_testing
+        aws_testing.stub_declared_networks(monkeypatch, runtimes)
     # a load adopts the record a real run would have written
     # instead of asking the clouds; the harness writes it, saying what the
     # stubs above answer, so `validate` passes offline as it would after
@@ -177,12 +181,18 @@ def test_the_standard_trees_are_minimal(standard_tree):
 
 # the cloud of each standard tree rendered here (standard-gce's, gcloud, is
 # checked where the Google Cloud family is installed: spec 005, research R11;
-# standard-aws's, aws, where the Okta identity plugin is: spec 008)
+# standard-aws's, aws, where the Okta identity plugin is: spec 008).
+# standard-docker's is this repository's own; standard-aws-posix's is the AWS
+# family's (AWS-only, specification 007), checked here only while that family
+# is installed and the starter renders (afterwards, by tests/cloud_starters)
 STANDARD_CLOUD = {"standard-aws-posix": "aws", "standard-docker": "docker"}
+#: the standard tree this repository always renders (its own docker family)
+OWN_STANDARD = "standard-docker"
 
 
 def test_the_standard_trees_use_their_cloud_alone(rendered_starters):
-    assert set(STANDARD_CLOUD) <= set(STANDARD), sorted(set(STANDARD_CLOUD) - set(STANDARD))
+    assert OWN_STANDARD in STANDARD, STANDARD
+    assert set(STANDARD_CLOUD) <= set(STARTERS), sorted(set(STANDARD_CLOUD) - set(STARTERS))
     for name in STANDARD:
         types = {r.get("type") for r in _runtimes(rendered_starters / name)}
         assert len(types) == 1, f"{name} declares runtimes of types {types}"
@@ -281,7 +291,13 @@ def test_every_example_is_a_whole_repository_a_team_can_copy(rendered_starters):
     assert sorted(STARTERS) == sorted(p.name for p in EXAMPLES.iterdir() if p.is_dir() and not p.name.startswith("_"))
     assert starters_root().resolve() == EXAMPLES.resolve()          # an editable checkout resolves the source
     modules = installed_modules()
-    assert len(modules) >= 8, sorted(modules)         # 9 until the Okta identity plugin left (spec 008)
+    # the modules this repository's own plugins and engine install (the docker
+    # family's two and the bootstrap's); a provider family installed beside
+    # them adds its own (9 until the Okta identity plugin left, spec 008; 8
+    # while the AWS family is here, specification 007)
+    assert {"docker_container", "docker_volume", "bootstrap_github"} <= set(modules), sorted(modules)
+    assert len(modules) >= 3, sorted(modules)
+    assert OWN_STANDARD in TREES, TREES
     for name in TREES:
         root = rendered_starters / name
         for rel in STARTER_FILES:
@@ -346,7 +362,11 @@ def test_the_starter_perform_job_records_guards_performs_proves_and_records_agai
     checked against it, the write identity for the performing step and the
     login proof straight after it, a closing record that runs even
     after a failed performing step, and the strict state query as the
-    post-condition."""
+    post-condition. The docker starter's branch always runs here; the
+    branches of a starter with a write identity and a login proof run while
+    such a starter renders here (the AWS family's, specification 007) and
+    in tests/cloud_starters."""
+    assert OWN_STANDARD in TREES, TREES
     for name in TREES:
         doc = yaml.safe_load((rendered_starters / name / ".github/workflows/ci.yml").read_text())
         perform = doc["jobs"]["perform"]
@@ -441,7 +461,10 @@ def test_an_unconfigured_copy_of_a_starter_skips_even_on_its_first_push_to_main(
     first, and that run failed naming every secret (the template proof of
     0.1.2); none configured is SKIPPED on `main` as anywhere else. Some
     configured and some missing still FAILS, and a record request names the
-    write identity it lacks."""
+    write identity it lacks. The docker starter always runs here; a
+    starter whose read side can be half configured runs while one renders
+    here (the AWS family's, specification 007) and in tests/cloud_starters."""
+    assert OWN_STANDARD in TREES, TREES
     for name in TREES:
         root = rendered_starters / name
         doc = yaml.safe_load((root / ".github/workflows/ci.yml").read_text())

@@ -2,12 +2,17 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Pins the run-scoped TerraformCollector: registration, conflicts, generation."""
+"""Pins the run-scoped TerraformCollector: registration, conflicts, generation.
+
+The collector's own rules are proven on the core's ``local`` backend kind
+(the fixture's ``local-dev`` and, where two backends are needed, its
+``local-2``). The cases marked AWS-only (specification 007) prove the S3
+kind's own renderings and go to the AWS family's repository (T040)."""
 import re
 from types import SimpleNamespace
 
 import pytest
-from harness import bare_run
+from harness import LOCAL_2, bare_run
 
 from cs_image_system.contract.state import BackendWithoutKind
 from cs_image_system.hashicorp_utils.collector import (
@@ -17,6 +22,12 @@ from cs_image_system.hashicorp_utils.collector import (
     terraform_collector,
 )
 from cs_image_system.hashicorp_utils.versions import HclConfigConflictError
+from cs_image_system.local_state_plugin.local_state_models import LOCAL_KIND
+
+#: the fixture's default backend and the directory it keeps state in
+LOCAL_DEV = "local-dev"
+#: where a root's backend file climbs to from generated/<lifecycle>/<workspace>/<phase>/
+CLIMB = "../../../../"
 
 
 @pytest.fixture
@@ -24,11 +35,23 @@ def col():
     return TerraformCollector()          # backends off, as a fresh tree's
 
 
+def local_registration(name: str = LOCAL_DEV, path: str = "state", is_default: bool = True) -> BackendRegistration:
+    """A registration of the core's ``local`` kind, as its plugin builds one."""
+    return BackendRegistration(name=name, type="local", kind=LOCAL_KIND, is_default=is_default,
+                               settings={"path": path})
+
+
+@pytest.fixture
+def backend():
+    return local_registration()
+
+
 def s3_registration(name: str = "s3-east2", bucket: str = "my-bucket", region: str = "us-east-2",
                     key_prefix: str = "statefiles/csia/", encrypt: bool = True, use_lockfile: bool = True,
                     profile: str | None = "noaa", is_default: bool = True) -> BackendRegistration:
     """An S3 registration as the S3 plugin builds one (the collector
-    itself knows no S3 field; the kind renders the settings)."""
+    itself knows no S3 field; the kind renders the settings). Used by the
+    AWS-only cases alone."""
     from cs_image_system.aws_state_plugin.tf_s3_state_models import S3_KIND
     return BackendRegistration(
         name=name, type="s3", kind=S3_KIND, is_default=is_default,
@@ -37,7 +60,7 @@ def s3_registration(name: str = "s3-east2", bucket: str = "my-bucket", region: s
 
 
 @pytest.fixture
-def backend():
+def s3_backend():
     return s3_registration()
 
 
@@ -47,12 +70,12 @@ def test_a_collector_lives_with_its_run_and_sees_nothing_of_another():
     has its own, with none of the first's registrations; a new run holder
     therefore IS the reset. The flag and the declared backends come from
     the run on creation."""
-    declared = SimpleNamespace(model=SimpleNamespace(to_backend_registration=lambda: s3_registration()))
-    a = bare_run(config={"use_state_backends": True}, state_backends={"s3-east2": declared})
+    declared = SimpleNamespace(model=SimpleNamespace(to_backend_registration=lambda: local_registration()))
+    a = bare_run(config={"use_state_backends": True}, state_backends={LOCAL_DEV: declared})
     b = bare_run()
     col_a = terraform_collector(a)
     assert terraform_collector(a) is col_a and isinstance(col_a, TerraformCollector)
-    assert col_a.backends_enabled() and col_a.resolve_backend("s3-east2") is not None
+    assert col_a.backends_enabled() and col_a.resolve_backend(LOCAL_DEV) is not None
     col_a.require_provider("ws", "aws")
     col_b = terraform_collector(b)
     assert col_b is not col_a
@@ -115,16 +138,17 @@ def test_backend_block_when_enabled_is_partial(col, backend, monkeypatch):
     configuration); the settings live in the .tfbackend.hcl file."""
     monkeypatch.setattr(col, "backends_enabled", lambda: True)
     col.register_backend(backend)
-    col.require_provider("open-tofu", "aws", source="hashicorp/aws")
-    col.set_backend("open-tofu", "s3-east2")
-    hcl = "\n".join(col.generate_terraform_block("open-tofu"))
-    assert 'backend "s3"' in hcl
-    assert "bucket" not in hcl and "statefiles" not in hcl and "noaa" not in hcl
+    col.require_provider("tofu-docker", "docker", source="kreuzwerker/docker")
+    col.set_backend("tofu-docker", LOCAL_DEV)
+    hcl = "\n".join(col.generate_terraform_block("tofu-docker"))
+    assert 'backend "local"' in hcl
+    assert "path" not in hcl and ".tfstate" not in hcl and CLIMB not in hcl
 
 
-def test_backend_config_file_contents(col, backend, monkeypatch):
+def test_backend_config_file_contents(col, s3_backend, monkeypatch):
+    """AWS-only (specification 007, T040): the S3 kind's backend file."""
     monkeypatch.setattr(col, "backends_enabled", lambda: True)
-    col.register_backend(backend)
+    col.register_backend(s3_backend)
     col.set_backend("open-tofu", "s3-east2")
     lines = col.generate_backend_config("open-tofu")
     body = "\n".join(lines)
@@ -137,8 +161,8 @@ def test_backend_config_file_contents(col, backend, monkeypatch):
 
 def test_backend_config_empty_when_gated_off_or_unbound(col, backend, monkeypatch):
     col.register_backend(backend)
-    col.set_backend("open-tofu", "s3-east2")
-    assert col.generate_backend_config("open-tofu") == []  # gated off
+    col.set_backend("tofu-docker", LOCAL_DEV)
+    assert col.generate_backend_config("tofu-docker") == []  # gated off
     monkeypatch.setattr(col, "backends_enabled", lambda: True)
     assert col.generate_backend_config("never-bound") == []  # no backend bound
 
@@ -147,31 +171,31 @@ def test_default_backend_resolution(col, backend):
     col.register_backend(backend)
     assert col.resolve_backend(None) is backend
     assert col.resolve_backend("default") is backend
-    assert col.resolve_backend("s3-east2") is backend
+    assert col.resolve_backend(LOCAL_DEV) is backend
 
 
 def test_duplicate_backend_conflict(col, backend):
     col.register_backend(backend)
     col.register_backend(backend)  # identical: fine
     with pytest.raises(HclConfigConflictError, match="registered twice"):
-        col.register_backend(s3_registration(bucket="other-bucket"))
+        col.register_backend(local_registration(path="other-state"))
 
 
 def test_remote_state_datasource_when_enabled(col, backend, monkeypatch):
     monkeypatch.setattr(col, "backends_enabled", lambda: True)
     col.register_backend(backend)
-    col.set_backend("aws-ebs", "s3-east2")
-    col.reference_remote_state("open-tofu", producer_workspace="aws-ebs")
-    hcl = "\n".join(col.generate_remote_state_datasources("open-tofu"))
-    assert 'data "terraform_remote_state" "aws_ebs"' in hcl
-    assert '"s3"' in hcl
-    assert '"statefiles/csia/aws_ebs.tfstate"' in hcl
+    col.set_backend("docker-volume", LOCAL_DEV)
+    col.reference_remote_state("tofu-docker", producer_workspace="docker-volume")
+    hcl = "\n".join(col.generate_remote_state_datasources("tofu-docker"))
+    assert 'data "terraform_remote_state" "docker_volume"' in hcl
+    assert '"local"' in hcl
+    assert f'"{CLIMB}state/docker_volume.tfstate"' in hcl
 
 
 def test_remote_state_empty_when_gated_off(col, backend):
     col.register_backend(backend)
-    col.reference_remote_state("open-tofu", producer_workspace="aws-ebs")
-    assert col.generate_remote_state_datasources("open-tofu") == []
+    col.reference_remote_state("tofu-docker", producer_workspace="docker-volume")
+    assert col.generate_remote_state_datasources("tofu-docker") == []
 
 
 def test_variable_redefinition_conflict(col):
@@ -231,6 +255,7 @@ def test_a_state_location_is_the_normalised_tuple():
 
 
 def test_the_emitted_key_is_normalised(col, monkeypatch):
+    """AWS-only (specification 007, T040): the S3 kind's key rendering."""
     monkeypatch.setattr(col, "backends_enabled", lambda: True)
     col.register_backend(s3_registration(name="odd", bucket="b", key_prefix="statefiles//x/"))
     col.set_backend("open-tofu", "odd")
@@ -239,34 +264,36 @@ def test_the_emitted_key_is_normalised(col, monkeypatch):
 
 def test_a_rebinding_to_a_different_backend_is_refused(col, backend):
     col.register_backend(backend)
-    col.register_backend(s3_registration(name="s3-east1", bucket="other", is_default=False))
-    col.set_backend("open-tofu", "s3-east2")
-    col.set_backend("open-tofu", "s3-east2")          # the same one: a no-op
-    with pytest.raises(HclConfigConflictError, match="'open-tofu' is bound to state backend 's3-east2'.*'s3-east1'"):
-        col.set_backend("open-tofu", "s3-east1")
+    col.register_backend(local_registration(name=LOCAL_2, path="state-2", is_default=False))
+    col.set_backend("tofu-docker", LOCAL_DEV)
+    col.set_backend("tofu-docker", LOCAL_DEV)          # the same one: a no-op
+    with pytest.raises(HclConfigConflictError,
+                       match=f"'tofu-docker' is bound to state backend '{LOCAL_DEV}'.*'{LOCAL_2}'"):
+        col.set_backend("tofu-docker", LOCAL_2)
 
 
 def test_the_chain_is_own_value_then_runtime_then_default(col, backend):
     col.register_backend(backend)
-    col.register_backend(s3_registration(name="s3-east1", bucket="other", is_default=False))
-    assert col.effective_backend_name("s3-east1", "s3-east2") == "s3-east1"     # the builder names one
-    assert col.effective_backend_name("default", "s3-east1") == "s3-east1"      # else its runtime's
-    assert col.effective_backend_name(None, "self") == "default"                 # else the default
+    col.register_backend(local_registration(name=LOCAL_2, path="state-2", is_default=False))
+    assert col.effective_backend_name(LOCAL_2, LOCAL_DEV) == LOCAL_2           # the builder names one
+    assert col.effective_backend_name("default", LOCAL_2) == LOCAL_2           # else its runtime's
+    assert col.effective_backend_name(None, "self") == "default"               # else the default
     assert col.bind_workspace("ws", "", None) == "default"
-    assert col.workspace_backend("ws") is None or col._workspace_backend_registration("ws").name == "s3-east2"
+    assert col.workspace_backend("ws") is None or col._workspace_backend_registration("ws").name == LOCAL_DEV
 
 
 def test_two_names_that_collapse_or_two_backends_on_one_prefix_are_refused(col, backend):
     col.register_backend(backend)
-    col.set_backend("aws-ebs", "s3-east2")
-    col.set_backend("aws_ebs", "s3-east2")             # super_safe_name collapses both to aws_ebs
-    with pytest.raises(HclConfigConflictError, match="aws-ebs, aws_ebs would share the state object"):
+    col.set_backend("docker-volume", LOCAL_DEV)
+    col.set_backend("docker_volume", LOCAL_DEV)        # super_safe_name collapses both to docker_volume
+    with pytest.raises(HclConfigConflictError, match="docker-volume, docker_volume would share the state object"):
         col.validate_state_locations()
     col.reset()
     col.register_backend(backend)
-    col.register_backend(s3_registration(name="twin", key_prefix="statefiles//csia", is_default=False))
-    col.set_backend("one", "s3-east2")
-    col.set_backend("one", "s3-east2")
+    # a second local backend whose directory normalises to the first's (`state//` is `state`)
+    col.register_backend(local_registration(name="twin", path="state//", is_default=False))
+    col.set_backend("one", LOCAL_DEV)
+    col.set_backend("one", LOCAL_DEV)
     col.set_backend("two", "twin")
     assert col.state_collisions(col.state_locations()) == []           # different objects: one.tfstate, two.tfstate
     col.set_backend("one_", "twin")                                    # hmm: one_ -> one_.tfstate; no collision
@@ -275,31 +302,45 @@ def test_two_names_that_collapse_or_two_backends_on_one_prefix_are_refused(col, 
 
 def test_a_cross_backend_read_carries_the_producers_backend(col, backend, monkeypatch):
     """A consumer in backend A referencing a producer in backend B emits a
-    remote-state datasource with B's bucket, key and region; an explicit
-    backend_name on the reference overrides the producer's binding."""
+    remote-state datasource with B's location (for ``local``, its path);
+    an explicit backend_name on the reference overrides the producer's
+    binding."""
     monkeypatch.setattr(col, "backends_enabled", lambda: True)
-    east1 = s3_registration(name="s3-east1", bucket="east1-bucket", region="us-east-1", profile=None, is_default=False)
+    second = local_registration(name=LOCAL_2, path="state-2", is_default=False)
     col.register_backend(backend)
-    col.register_backend(east1)
-    col.set_backend("aws-ebs", "s3-east1")             # the producer, in B
-    col.set_backend("open-tofu", "s3-east2")           # the consumer, in A
-    col.reference_remote_state("open-tofu", producer_workspace="aws-ebs")
-    hcl = "\n".join(col.generate_remote_state_datasources("open-tofu"))
-    assert 'bucket = "east1-bucket"' in hcl and 'key = "statefiles/csia/aws_ebs.tfstate"' in hcl
-    assert 'region = "us-east-1"' in hcl and "noaa" not in hcl
-    own = "\n".join(col.generate_backend_config("open-tofu"))
-    assert 'bucket = "my-bucket"' in own                              # its own state stays in A
+    col.register_backend(second)
+    col.set_backend("docker-volume", LOCAL_2)          # the producer, in B
+    col.set_backend("tofu-docker", LOCAL_DEV)          # the consumer, in A
+    col.reference_remote_state("tofu-docker", producer_workspace="docker-volume")
+    hcl = "\n".join(col.generate_remote_state_datasources("tofu-docker"))
+    assert f'path = "{CLIMB}state-2/docker_volume.tfstate"' in hcl
+    assert f"{CLIMB}state/" not in hcl                                 # nothing of A's directory
+    own = "\n".join(col.generate_backend_config("tofu-docker"))
+    assert f'path = "{CLIMB}state/tofu_docker.tfstate"' in own        # its own state stays in A
     col.reset(); monkeypatch.setattr(col, "backends_enabled", lambda: True)
-    col.register_backend(backend); col.register_backend(east1)
-    col.set_backend("aws-ebs", "s3-east1")
-    col.reference_remote_state("open-tofu", producer_workspace="aws-ebs", backend_name="s3-east2")
-    hcl = "\n".join(col.generate_remote_state_datasources("open-tofu"))
-    assert 'bucket = "my-bucket"' in hcl and 'region = "us-east-2"' in hcl
+    col.register_backend(backend); col.register_backend(second)
+    col.set_backend("docker-volume", LOCAL_2)
+    col.reference_remote_state("tofu-docker", producer_workspace="docker-volume", backend_name=LOCAL_DEV)
+    hcl = "\n".join(col.generate_remote_state_datasources("tofu-docker"))
+    assert f'path = "{CLIMB}state/docker_volume.tfstate"' in hcl and "state-2" not in hcl
 
 
 def test_the_backend_record_carries_what_a_migration_needs(col, backend, monkeypatch):
+    """The record is the backend, its type and the location, over the
+    kind's own file settings (for ``local``, the path)."""
     monkeypatch.setattr(col, "backends_enabled", lambda: True)
     col.register_backend(backend)
+    col.set_backend("tofu-docker", LOCAL_DEV)
+    rec = col.backend_record("tofu-docker")
+    assert rec == {"backend": LOCAL_DEV, "type": "local", "location": "local://state/tofu_docker.tfstate",
+                   "path": f"{CLIMB}state/tofu_docker.tfstate"}
+    assert col.backend_record("never-bound") is None
+
+
+def test_the_s3_backend_record_carries_what_a_migration_needs(col, s3_backend, monkeypatch):
+    """AWS-only (specification 007, T040): the S3 kind's exact field set."""
+    monkeypatch.setattr(col, "backends_enabled", lambda: True)
+    col.register_backend(s3_backend)
     col.set_backend("open-tofu", "s3-east2")
     rec = col.backend_record("open-tofu")
     assert rec == {"backend": "s3-east2", "type": "s3", "location": "s3://my-bucket/statefiles/csia/open_tofu.tfstate",
