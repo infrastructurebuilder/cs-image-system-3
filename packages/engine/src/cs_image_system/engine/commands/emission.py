@@ -37,14 +37,16 @@ import sys
 import tarfile
 import tempfile
 import time
+from collections.abc import Iterable
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, cast
 
 import yaml
 
 from cs_image_system.contract.constants import RUN_LOCAL_FILENAMES
 
+from ..loader import installed_registry
 from .runtime_facts import emission_dirs
 
 if TYPE_CHECKING:
@@ -354,7 +356,7 @@ def config_drift(root: Path, *, dry_run: DryRun | None = None,
         say(f"config-drift: {_took(time.monotonic() - started)} in all")
         if not lines:
             return 0, ["config-drift: the committed emission is current with the configuration"]
-        moved = vendor_image_moves(lines)
+        moved = vendor_image_moves(lines, vendor_image_keys(installed_registry().runtime_builder_classes().values()))
         if moved:
             # the emission of a base that has
             # no build yet names the vendor's newest image as the day's generation
@@ -368,16 +370,45 @@ def config_drift(root: Path, *, dry_run: DryRun | None = None,
                    *lines]
 
 
-#: the lines of a base's packer source that name the vendor's image as resolved at generation
-VENDOR_IMAGE_LINE = re.compile(r'^[-+]\s*(?:image-id|source_image|source_image_name|image_name)\s*=\s*"[^"]*",?\s*$')
+#: the keys of a base's packer source the core reads as naming the vendor's image
+#: for a runtime that has not declared its own (``vendor_image_keys()`` answering
+#: None): AWS's ``image-id`` filter and Google Cloud's three, as the core read them
+#: before runtimes declared theirs, so a family released before the declaration
+#: keeps its reading
+UNDECLARED_VENDOR_IMAGE_KEYS: tuple[str, ...] = ("image-id", "source_image", "source_image_name", "image_name")
 
 
-def vendor_image_moves(lines: list[str]) -> list[str]:
+def vendor_image_keys(classes: Iterable[type]) -> tuple[str, ...]:
+    """The keys naming the vendor's image over the runtime classes ``classes``:
+    each class's ``vendor_image_keys()``, or :data:`UNDECLARED_VENDOR_IMAGE_KEYS`
+    for one that answers None (or has no such hook), sorted and without
+    repeats."""
+    keys: set[str] = set()
+    for cls in classes:
+        hook = cast(Callable[[], "tuple[str, ...] | None"] | None, getattr(cls, "vendor_image_keys", None))
+        declared = hook() if callable(hook) else None
+        keys.update(UNDECLARED_VENDOR_IMAGE_KEYS if declared is None else (str(k) for k in declared))
+    return tuple(sorted(keys))
+
+
+def _vendor_image_line(keys: Iterable[str]) -> re.Pattern[str] | None:
+    """A changed line (``-`` or ``+``) setting one of ``keys`` to a string; None for no keys."""
+    names = sorted(set(keys))
+    if not names:
+        return None
+    return re.compile(r'^[-+]\s*(?:' + "|".join(re.escape(k) for k in names) + r')\s*=\s*"[^"]*",?\s*$')
+
+
+def vendor_image_moves(lines: list[str], keys: Iterable[str] = UNDECLARED_VENDOR_IMAGE_KEYS) -> list[str]:
     """When every differing file is a base's packer source under ``base-image/``
-    and every changed line names the vendor's image, the moves (``file: old ->
-    new``); else an empty list, and the diff is the tree's own. A diff
-    ``diff_trees`` cut short is never a move: what it left out may be
-    anything."""
+    and every changed line sets one of ``keys`` (the keys naming the vendor's
+    image: :func:`vendor_image_keys` of the runtimes concerned), the moves
+    (``file: old -> new``); else an empty list, and the diff is the tree's
+    own. A diff ``diff_trees`` cut short is never a move: what it left out
+    may be anything."""
+    vendor_line = _vendor_image_line(keys)
+    if vendor_line is None:
+        return []
     moves: list[str] = []
     current: str | None = None
     olds: list[str] = []
@@ -402,7 +433,7 @@ def vendor_image_moves(lines: list[str]) -> list[str]:
                 continue
             if ln.startswith(("---", "+++", "@@")) or not ln.startswith(("-", "+")):
                 continue
-            if not VENDOR_IMAGE_LINE.match(ln):
+            if not vendor_line.match(ln):
                 return []
             (olds if ln.startswith("-") else news).append(ln[1:].strip().rstrip(","))
         flush()
@@ -440,7 +471,7 @@ def runtime_unchanged(ctx: "RunContext", runtime: str, ref: str = "HEAD") -> tup
         lines = diff_trees(before_generated, now)
         if not lines:
             return 0, [f"runtime-unchanged: the emission of {runtime} is unchanged since {ref} ({' '.join(dirs)})"]
-        moved = vendor_image_moves(lines)
+        moved = vendor_image_moves(lines, vendor_image_keys([type(ctx.runtime_builders[runtime])]))
         if moved:
             # the vendor publishing under a base with no build yet is
             # no declaration of the runtime's -- config-drift's reading;

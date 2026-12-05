@@ -147,6 +147,7 @@ cs_image_system.base.basic.builder_base_cloud:CloudBuilderBase.supported_query_k
 cs_image_system.base.basic.builder_base_cloud:CloudBuilderBase.tool_environment = method (self) -> 'dict[str, str]'
 cs_image_system.base.basic.builder_base_cloud:CloudBuilderBase.translate_image_query = method (self, query: 'ImageQuery') -> 'Any'
 cs_image_system.base.basic.builder_base_cloud:CloudBuilderBase.type_ = property
+cs_image_system.base.basic.builder_base_cloud:CloudBuilderBase.vendor_image_keys = classmethod () -> 'tuple[str, ...] | None'
 cs_image_system.base.basic.builder_base_cloud:CloudBuilderBase.verify_instance = method (self, instance_name: 'str', expected_build: 'str | None' = None, expect_mounts: 'int' = 0, timeout: 'int' = 600, mount_points: 'list[str] | None' = None) -> 'dict[str, Any]'
 cs_image_system.base.basic.builder_base_container:ContainerBuilderBase = class (cs_image_system.base.basic.builder_base.BuilderBase, cs_image_system.base.basic.builder_base_runtime.RuntimeBuilderBase, cs_image_system.contract.core.BuilderProtocol, cs_image_system.contract.core.NameTypedProtocol, cs_image_system.contract.core.PluginArtifactProtocol, cs_image_system.contract.runtime.RuntimeBuilderProtocol)
 cs_image_system.base.basic.builder_base_container:ContainerBuilderBase.add_image_builder = method (self, image: 'ImageBuilderBase') -> 'None'
@@ -239,6 +240,7 @@ cs_image_system.base.basic.builder_base_container:ContainerBuilderBase.supported
 cs_image_system.base.basic.builder_base_container:ContainerBuilderBase.tool_environment = method (self) -> 'dict[str, str]'
 cs_image_system.base.basic.builder_base_container:ContainerBuilderBase.translate_image_query = method (self, query: 'ImageQuery') -> 'Any'
 cs_image_system.base.basic.builder_base_container:ContainerBuilderBase.type_ = property
+cs_image_system.base.basic.builder_base_container:ContainerBuilderBase.vendor_image_keys = classmethod () -> 'tuple[str, ...] | None'
 cs_image_system.base.basic.builder_base_container:ContainerBuilderBase.verify_instance = method (self, instance_name: 'str', expected_build: 'str | None' = None, expect_mounts: 'int' = 0, timeout: 'int' = 600, mount_points: 'list[str] | None' = None) -> 'dict[str, Any]'
 cs_image_system.base.basic.builder_base_group:GID_POLICY_CONFIG_TIME = constant str 'config-time'
 cs_image_system.base.basic.builder_base_group:GID_POLICY_CREATION_ONLY = constant str 'creation-only'
@@ -604,6 +606,7 @@ cs_image_system.base.basic.builder_base_runtime:RuntimeBuilderBase.supported_que
 cs_image_system.base.basic.builder_base_runtime:RuntimeBuilderBase.tool_environment = method (self) -> 'dict[str, str]'
 cs_image_system.base.basic.builder_base_runtime:RuntimeBuilderBase.translate_image_query = method (self, query: 'ImageQuery') -> 'Any'
 cs_image_system.base.basic.builder_base_runtime:RuntimeBuilderBase.type_ = property
+cs_image_system.base.basic.builder_base_runtime:RuntimeBuilderBase.vendor_image_keys = classmethod () -> 'tuple[str, ...] | None'
 cs_image_system.base.basic.builder_base_runtime:RuntimeBuilderBase.verify_instance = method (self, instance_name: 'str', expected_build: 'str | None' = None, expect_mounts: 'int' = 0, timeout: 'int' = 600, mount_points: 'list[str] | None' = None) -> 'dict[str, Any]'
 cs_image_system.base.basic.builder_base_state:StateBuilderBase = class (cs_image_system.base.basic.builder_base.BuilderBase, cs_image_system.contract.core.BuilderProtocol, cs_image_system.contract.core.NameTypedProtocol, cs_image_system.contract.core.PluginArtifactProtocol, cs_image_system.contract.state.StateBuilderProtocol)
 cs_image_system.base.basic.builder_base_state:StateBuilderBase.add_item = method (self, item, *args, **kwargs) -> 'None'

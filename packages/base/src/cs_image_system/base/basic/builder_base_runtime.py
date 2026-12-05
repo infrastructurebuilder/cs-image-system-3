@@ -264,6 +264,11 @@ class RuntimeBuilderBase(BuilderBase[R], RuntimeBuilderProtocol):
         return packaged_entries_of(cls.image_source_package) if cls.image_source_package else []
 
     @classmethod
+    def vendor_image_keys(cls) -> tuple[str, ...] | None:
+        """Default: not declared (the core reads the keys it has always read)."""
+        return None
+
+    @classmethod
     def local_test_target(cls) -> Callable[..., Any] | None:
         """Default: the runtime offers no local target for modification tests."""
         return None

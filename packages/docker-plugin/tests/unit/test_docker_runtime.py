@@ -182,6 +182,25 @@ def test_a_pinned_parent_is_its_image_id_and_a_deferred_one_its_floating_tag(mon
     assert psi.get_query_assets() == {"image": ID_A}
 
 
+def test_the_runtime_declares_the_key_its_base_source_names_the_vendors_image_by():
+    """``vendor_image_keys()``: the core reads a changed line on these keys,
+    and nothing else, under a base not yet baked as the vendor publishing
+    again (``config-drift``, ``runtime-unchanged``). A base's source sets
+    exactly one line on them: the vendor image the query resolved."""
+    import re
+    keys = DockerContainerBuilder.vendor_image_keys()
+    assert keys == ("image",)
+    assert keys is not None
+    vendor = "almalinux@" + ID_A
+    psi = DockerProviderSpecificImage.resolved(source_name="rh10", source_kind=PSISourceKind.OS_BUILDER,
+                                               runtime="docker-local", identifier=vendor, owner="library")
+    lines = docker_source(_model(), _Image("rh10"), runtime="docker-local", source_type="docker", subconfig=_Sub(),
+                          self_subconfig=_Sub(), psi=psi, tags={}, final_name="rh10-1", pinned=None)
+    on_the_keys = [ln.strip() for ln in "\n".join(lines).splitlines()
+                   if re.match(r"\s*(?:" + "|".join(map(re.escape, keys)) + r')\s*=\s*"', ln)]
+    assert on_the_keys == [f'image = "{vendor}"'], lines
+
+
 def test_the_post_processor_tags_the_final_name_and_the_floating_tag():
     lines = docker_tag_post_processor(_Image(), repository="csis/docker-local", source_type="docker",
                                       final_name="basic-deb-12-docker-local-20260826_120000", prefix="basic-deb-12-docker-local")

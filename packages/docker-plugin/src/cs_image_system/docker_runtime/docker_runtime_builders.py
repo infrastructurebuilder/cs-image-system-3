@@ -44,7 +44,13 @@ from .docker_names import (
     tag_name,
     tag_problem,
 )
-from .docker_packer_source import DOCKER_SOURCE, bake_container_name, docker_source, docker_tag_post_processor
+from .docker_packer_source import (
+    DOCKER_SOURCE,
+    SOURCE_IMAGE_KEY,
+    bake_container_name,
+    docker_source,
+    docker_tag_post_processor,
+)
 from .docker_provider_specific_image import DockerProviderSpecificImage
 from .docker_runtime_models import DockerContainerBuilderModel
 from .local_target import make_local_target
@@ -253,6 +259,12 @@ class DockerContainerBuilder(ContainerBuilderBase[DockerContainerBuilderModel], 
         """The local target the modification tests run on: a throwaway
         container on the host's daemon (``local_target.make_local_target``)."""
         return make_local_target
+
+    @classmethod
+    def vendor_image_keys(cls) -> tuple[str, ...] | None:
+        """A base's source names the vendor's image by its ``image`` key
+        (``<name>@sha256:...``, the digest the query resolved)."""
+        return (SOURCE_IMAGE_KEY,)
 
     def _pull(self, reference: str, platform: str | None) -> dict[str, Any]:
         args = ["pull", "--quiet"]

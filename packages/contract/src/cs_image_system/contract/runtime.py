@@ -231,6 +231,17 @@ class RuntimeBuilderProtocol(BuilderProtocol, Protocol):
         ...
 
     @classmethod
+    def vendor_image_keys(cls) -> tuple[str, ...] | None:
+        """The keys of this runtime's packer source for a base that name the
+        vendor's image as resolved at generation (``image-id``, ``image``):
+        a changed line on one of them, and nothing else, under a base not
+        yet baked is the vendor publishing again, never a change of the
+        tree's (``config-drift`` and ``runtime-unchanged`` say so and
+        pass). ``None`` when the runtime has not declared them; the core
+        then reads the keys it has always read."""
+        ...
+
+    @classmethod
     def local_test_target(cls) -> Callable[..., Any] | None:
         """A factory for the local target the modification tests run on
         (``factory(image, executables) -> LocalTarget``), or ``None`` for a
