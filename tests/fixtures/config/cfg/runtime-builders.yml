@@ -6,7 +6,7 @@
 # users and groups, and all its storage
 runtime_builders:
     - name: aws-east2-runtime
-      is_default: true
+      is_default: false
       aliases:
         - aws
         - amazon
@@ -137,9 +137,11 @@ runtime_builders:
     # is SYNTHETIC: `context` is a docker context NAME that exists on no machine,
     # and the harness stubs every daemon call (tests/harness.py), so no test
     # reaches a daemon. Shape: docs/CONFIGURATION.md (the container runtime).
+    # It is the fixture's default runtime: an entry that names none lands
+    # here, and every AWS entry names its own (spec 007).
     - name: docker-fixture
       type: docker
-      is_default: false
+      is_default: true
       description: "The fixture's synthetic container daemon, reached by a docker context that exists nowhere"
       context: csis-fixture-daemon
       executable: docker

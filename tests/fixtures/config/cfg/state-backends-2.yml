@@ -3,7 +3,7 @@ state_backends:
   - name: s3-east2
     type: s3
     encrypt: true    # server-side encryption of the state objects (re-init with -reconfigure)
-    is_default: true
+    is_default: false
     bucket: noaa-ioos-cloud-sandbox-tfstate
     # Scratch prefix for this test fixture -- statefiles/csia/ holds real
     # deployment state whose root-level resources need the default provider.

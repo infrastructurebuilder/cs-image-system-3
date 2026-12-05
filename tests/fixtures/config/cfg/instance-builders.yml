@@ -4,7 +4,7 @@
 instance_builders:
   - name: open-tofu
     type: tofu
-    is_default: true
+    is_default: false
     runtime: aws-east2-runtime # Refers to the runtime builder named aws-east2-runtime  
     executable: open-tofu-1
     required_plugins:
@@ -20,8 +20,10 @@ instance_builders:
     state_configuration: s3-east2 # tofu/terraform state backend (by name)
   # Containers on the fixture's docker runtime. No
   # state_configuration: the root inherits the runtime's (local-dev).
+  # The fixture's default instance builder (spec 007).
   - name: tofu-docker
     type: tofu-docker
+    is_default: true
     runtime: docker-fixture
     executable: open-tofu-1
     required_plugins:

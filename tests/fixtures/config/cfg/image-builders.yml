@@ -5,7 +5,7 @@
 # for a runtime
 image_builders:
   - name: pckr-ebs-ans
-    is_default: true
+    is_default: false
     type: packer-ebs
     # Optional, but if the version is specified, it must actually match
     runtime: aws-east2-runtime
@@ -34,9 +34,11 @@ image_builders:
         source: github.com/hashicorp/ansible
         version: '>= 1.0.0'
   # Bakes on the fixture's docker runtime (packer's docker
-  # source; the result committed and tagged on the daemon)
+  # source; the result committed and tagged on the daemon). The fixture's
+  # default image builder: an entry that names none bakes on docker (spec 007)
   - name: pckr-docker
     type: packer-docker
+    is_default: true
     runtime: docker-fixture
     executable: packer
     required_plugins:

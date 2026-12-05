@@ -10,10 +10,22 @@ fixture (``tests/fixtures/config``: owned by the tests, never a
 live configuration) with all external touchpoints stubbed:
 
 * no cloud: AWS networking discovery, vendor-AMI queries and EC2 itself
-  are answered in-process; nothing in these tests can read or write AWS;
+  are answered in-process, and every docker daemon call is answered;
+  nothing in these tests can read or write AWS or reach a daemon;
 * no tools: ``ExecutableModel.execute`` is journaled, never run;
 * deterministic: the run timestamp and ``USER`` are pinned, so command
   lists never depend on the developer's shell.
+
+The harness picks no default itself: a ``FixtureRun`` uses the frozen
+fixture's own, and those are the docker family's (spec 007). The default
+runtime is ``docker-fixture`` (``DOCKER``), the default image, instance
+and storage builders ``pckr-docker``, ``tofu-docker`` and
+``docker-volume``, the default state backend ``local-dev``; so a test
+that names no runtime or builder runs on docker. Every AWS entry of the
+fixture names its own runtime and builders, so a test of the AWS family
+names them too. A test that needs a second runtime of one type uses
+``docker-fixture-2`` (``DOCKER_2``); one that needs a second state
+backend, ``local-2`` (``LOCAL_2``).
 
 The harness is a composition. What names no provider is the published test
 kit (``cs_image_system.system.testing``), which a provider's own suite uses
@@ -84,6 +96,10 @@ __all__ = [
 
 REPO = Path(__file__).resolve().parents[1]
 FIXTURE_CONFIG = REPO / "tests" / "fixtures" / "config"     # frozen; the live tree is elsewhere
+#: the fixture's default runtime, its second runtime of the same type, and its second state backend
+DOCKER = "docker-fixture"
+DOCKER_2 = "docker-fixture-2"
+LOCAL_2 = "local-2"
 
 # what the AWS family's stubs answer: the account's networks and the vendor AMI
 VPCS = list(aws_testing.VPCS)

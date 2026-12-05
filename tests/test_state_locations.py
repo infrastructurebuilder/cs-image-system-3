@@ -28,6 +28,21 @@ from harness import FixtureRun, command_lines, copy_config
 EAST1 = "s3://my-east1-tfstate-bucket/statefiles/csia"
 EAST2 = "s3://noaa-ioos-cloud-sandbox-tfstate/statefiles/csia-image-system-test"
 NEW = "s3://new-bucket/statefiles/new/ws.tfstate"
+#: the AWS family's default backend, which the fixture's default (local-dev) is not
+S3_DEFAULT = "s3-east2"
+
+
+def _s3_default(root: Path) -> Path:
+    """Mark the AWS family's s3 backend the copy's default, for the cases
+    that rebind a root to "default" or let one fall through to it: the
+    fixture's own default is docker's local backend (spec 007), and these
+    are the AWS family's cases until they move off s3."""
+    for p in sorted((root / "cfg").glob("state-backends*.yml")):
+        d = yaml.safe_load(p.read_text())
+        for backend in d["state_backends"]:
+            backend["is_default"] = backend["name"] == S3_DEFAULT
+        p.write_text(yaml.safe_dump(d, sort_keys=False))
+    return root
 
 
 def _rebind_storage(root: Path, backend: str) -> None:
@@ -69,7 +84,7 @@ def test_every_root_resolves_a_location_the_run_records_and_the_emission_carries
 def test_the_chain_reads_the_runtimes_backend_when_the_root_is_silent(tmp_path, monkeypatch):
     """A builder naming its own backend, a builder inheriting its runtime's,
     and a builder whose runtime is silent too, falling through to the default."""
-    root = copy_config(tmp_path)
+    root = _s3_default(copy_config(tmp_path))
     _rebind_storage(root, "default")                              # the storage roots say nothing of their own
     p = root / "cfg" / "runtime-builders.yml"
     d = yaml.safe_load(p.read_text())
@@ -115,7 +130,7 @@ def test_the_chain_lets_a_root_name_its_own_backend_of_another_type(tmp_path, mo
     root naming its own backend of a different type wins over its runtime's,
     a root inheriting its runtime's, a root whose runtime is silent falling
     through to the default."""
-    root = copy_config(tmp_path)
+    root = _s3_default(copy_config(tmp_path))
     _rebind_storage(root, "default")                              # the storage roots say nothing of their own
     p = root / "cfg" / "storage-builders.yml"
     d = yaml.safe_load(p.read_text())
@@ -165,7 +180,7 @@ def test_an_undeclared_backend_name_is_refused(tmp_path, monkeypatch):
 # ------------------------------------------------------------- the move guard
 
 def test_a_rebinding_with_nothing_deployed_passes_and_with_live_resources_is_refused(tmp_path, monkeypatch, caplog):
-    fixture_run = FixtureRun(tmp_path, monkeypatch)
+    fixture_run = FixtureRun(tmp_path, monkeypatch, config_root=_s3_default(copy_config(tmp_path)))
     assert fixture_run.run("all", apply=False).ok                          # records every location
     _rebind_storage(fixture_run.config_root, "default")                    # the storage roots move to the default backend
     again = FixtureRun(tmp_path, monkeypatch, config_root=fixture_run.config_root)
@@ -203,7 +218,7 @@ def test_migrate_state_on_a_dry_run_is_refused_before_anything_runs(tmp_path, mo
 
 
 def test_a_migration_run_emits_the_operation_for_that_root_alone(tmp_path, monkeypatch):
-    fixture_run = FixtureRun(tmp_path, monkeypatch)
+    fixture_run = FixtureRun(tmp_path, monkeypatch, config_root=_s3_default(copy_config(tmp_path)))
     assert fixture_run.run("all", apply=False).ok
     _rebind_storage(fixture_run.config_root, "default")
     # a real run's validators want every runtime session present: static keys and an ADC file

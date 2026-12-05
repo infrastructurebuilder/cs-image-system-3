@@ -23,9 +23,14 @@ from harness import FixtureRun, copy_config
 from cs_image_system.contract.names import super_safe_name
 
 
+#: the s3 backend this tree makes its default (the one the AWS instance root names)
+S3_DEFAULT = "s3-east2"
+
+
 def s3_only(root: Path) -> dict[str, dict]:
     """Every non-s3 backend removed; the roots that named one moved to the
-    default s3 backend. Returns the s3 backends by name."""
+    default s3 backend, which this tree marks itself (the fixture's default
+    is a local one). Returns the s3 backends by name."""
     cfg = root / "cfg"
     backends: dict[str, dict] = {}
     removed: set[str] = set()
@@ -34,6 +39,9 @@ def s3_only(root: Path) -> dict[str, dict]:
         if "state_backends" not in doc:
             continue
         entries = [e for e in doc.get("state_backends") or [] if e.get("type") == "s3"]
+        for e in entries:                            # the fixture's s3 default, marked by name
+            if e["name"] == S3_DEFAULT:
+                e["is_default"] = True
         removed |= {str(e["name"]) for e in doc.get("state_backends") or [] if e.get("type") != "s3"}
         if entries:
             backends.update({e["name"]: e for e in entries})
