@@ -98,9 +98,8 @@ def test_emptiness_is_reality_minus_the_declared_storages(run, monkeypatch):
     daemon.add_volume("scratch", labels=mine)
     result = emptiness(run.ctx, DOCKER)
     assert not result["empty"]
-    (image,) = result["inventory"]["images"]                                  # as the runtime names it
-    assert result["leftovers"] == {"instances": [DOCKER_INSTANCE], "images": [image], "disks": ["scratch"],
-                                   "buckets": []}
+    assert result["leftovers"] == {"instances": [DOCKER_INSTANCE], "images": [build], "disks": ["scratch"],
+                                   "buckets": []}                             # an image by its build id
 
 
 def test_only_runtime_is_the_bake_filter_for_everything_baked_there(run):

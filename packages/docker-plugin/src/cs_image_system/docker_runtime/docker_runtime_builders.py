@@ -357,11 +357,14 @@ class DockerContainerBuilder(ContainerBuilderBase[DockerContainerBuilderModel], 
 
     def inventory(self) -> dict[str, Any]:
         """Every container and every labelled image in the store (read-only),
-        and under ``owners`` the ``csis_config`` label each carries."""
+        and under ``owners`` the ``csis_config`` label each carries. An image
+        is named by its whole id (``sha256:...``), the build id a bake
+        records (``build_id_from_artifact``), so the core tells a released
+        build from a leftover; a tag would not match it."""
         owners: dict[str, dict[str, str]] = {"instances": {}, "images": {}, "disks": {}, "buckets": {}}
         images: list[str] = []
         for rec in self._our_images():
-            name = self._display_name(rec)
+            name = full_id(str(rec.get("Id")))
             images.append(name)
             owner = str(dict(rec.get("Labels") or {}).get(CONFIG_TAG) or "")
             if owner:

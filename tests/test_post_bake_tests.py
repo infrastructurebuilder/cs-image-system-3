@@ -20,8 +20,8 @@ container's image (imgfile-container) post-bake tests that mount the
 container's data volume and a declared release. The suite runs over the
 runtime's own session (`docker exec`), answered by an in-process daemon on
 which the case stands the container. The released build's emptiness case
-answers the runtime's inventory itself, as the original did (see
-`_inventory`).
+reads the runtime's own inventory from that daemon, which names each image
+by the build id the core records.
 """
 from __future__ import annotations
 
@@ -100,18 +100,6 @@ def _standing(run: FixtureRun, monkeypatch, build: str = BUILD):
     daemon, _ = docker_daemons(monkeypatch)
     labels = {str(k): str(v) for k, v in run.ctx.services.lineage.config_tags().items()}
     return daemon, daemon.launch(INSTANCE, build, labels=labels, mounts=[MOUNT])
-
-
-def _inventory(monkeypatch, images: list[str]) -> None:
-    """The docker runtime's inventory, answered: no container, ``images``
-    (by build id) and the declared data volume. Answered here rather than
-    by the daemon: the core matches a released build by its id, and the
-    docker runtime's own inventory names an image by its tag or short id
-    (specification 007, T016's report), so a released build would read as a
-    leftover there."""
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
-    monkeypatch.setattr(DockerContainerBuilder, "inventory", lambda self: {
-        "instances": [], "images": list(images), "disks": [DOCKER_STORAGE], "buckets": []})
 
 
 @pytest.fixture
@@ -223,11 +211,20 @@ def test_released_builds_survive_retention_and_count_as_declared(run, monkeypatc
     assert {b["build_id"] for b in disposable} == {BASE}
     assert [b["build_id"] for b, _ in debt] == [BUILD] and "RELEASED" in debt[0][1]
     assert released_ids(run.ctx, RT) == {BUILD}
-    _inventory(monkeypatch, [BUILD])
+    # the runtime's own inventory, read from its daemon: the released build
+    # (tagged as a bake tags it) and the declared data volume
+    daemon, _ = docker_daemons(monkeypatch)
+    mine = {str(k): str(v) for k, v in run.ctx.services.lineage.config_tags().items()}
+    repo = run.ctx.runtime_builders[RT].model.get_repository()
+    daemon.add_image(BUILD, series=DASK, labels=mine, tags=[f"{repo}:{DASK}-20260910-000000"])
+    daemon.add_volume(DOCKER_STORAGE, labels=mine)
     result = emptiness(run.ctx, RT)
     assert result["empty"] and result["leftovers"]["images"] == []       # a kept release is not a leftover
-    _inventory(monkeypatch, [BUILD, BASE])
-    assert emptiness(run.ctx, RT)["leftovers"]["images"] == [BASE]
+    stray = docker_id("an image no bake recorded")
+    daemon.add_image(BASE, series=DOCKER_BASE, labels=mine, tags=[f"{repo}:{DOCKER_BASE}-20260910-000000"])
+    daemon.add_image(stray, series=DASK, labels=mine)
+    result = emptiness(run.ctx, RT)
+    assert not result["empty"] and result["leftovers"]["images"] == sorted([BASE, stray])
 
 
 # ---------------------------------------------------- declared releases

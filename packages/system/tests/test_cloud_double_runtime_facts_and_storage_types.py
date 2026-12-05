@@ -61,22 +61,23 @@ def test_describe_reads_a_cloud_runtimes_declared_facts(run):
         describe_runtime(run.ctx, "nowhere")
 
 
-def test_emptiness_subtracts_the_declared_disks_and_buckets(run, monkeypatch):
+def test_emptiness_subtracts_the_declared_buckets(run, monkeypatch):
     """The subtraction is the core's; the inventory is the runtime's, and the
     cloud double lists none of its own (the next test), so the inventory it
-    would answer is given here."""
+    would answer is given here: buckets alone, the one kind a docker
+    runtime cannot hold. Instances, images (a released build among them)
+    and disks are read from docker's own inventory in
+    ``tests/test_runtime_facts.py`` and ``tests/test_post_bake_tests.py``."""
     from cs_image_system.engine.commands.runtime_facts import emptiness
     monkeypatch.setattr(cloud_double.CloudDouble, "inventory", lambda self: {
-        "instances": [], "images": [], "disks": [DATA], "buckets": [OBJECTS]}, raising=False)
+        "instances": [], "images": [], "disks": [], "buckets": [OBJECTS]}, raising=False)
     result = emptiness(run.ctx, RUNTIME)
     assert result["empty"] and result["declared_storages"] == [OBJECTS, DATA]
     monkeypatch.setattr(cloud_double.CloudDouble, "inventory", lambda self: {
-        "instances": [MACHINE], "images": ["image-0aloft"], "disks": [DATA, "scratch"],
-        "buckets": [OBJECTS, "stray-bucket"]}, raising=False)
+        "instances": [], "images": [], "disks": [], "buckets": [OBJECTS, "stray-bucket"]}, raising=False)
     result = emptiness(run.ctx, RUNTIME)
     assert not result["empty"]
-    assert result["leftovers"] == {"instances": [MACHINE], "images": ["image-0aloft"], "disks": ["scratch"],
-                                   "buckets": ["stray-bucket"]}
+    assert result["leftovers"] == {"instances": [], "images": [], "disks": [], "buckets": ["stray-bucket"]}
 
 
 @pytest.mark.parametrize("runtime", [CONTAINER, RUNTIME])

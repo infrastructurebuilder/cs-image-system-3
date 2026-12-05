@@ -106,13 +106,22 @@ def test_our_images_are_listed_retagged_with_movable_tags_and_disposed(world):
 def test_the_inventory_lists_containers_images_and_volumes_with_their_owners(world):
     run, daemon = world
     runtime = run.ctx.runtime_builders[RUNTIME]
-    daemon.add_image(docker_testing.image_id("ours"), series=SERIES, labels={"csis_config": _ours(run)})
-    daemon.launch(INSTANCE, docker_testing.image_id("ours"), labels={"csis_config": _ours(run)})
-    daemon.launch("stray", docker_testing.image_id("ours"), labels={"csis_config": THEIRS})
+    repo = runtime.model.get_repository()
+    ours = daemon.add_image(docker_testing.image_id("ours"), series=SERIES, labels={"csis_config": _ours(run)},
+                            tags=[f"{repo}:{SERIES}-1"])
+    theirs = daemon.add_image(docker_testing.image_id("theirs"), series=SERIES, labels={"csis_config": THEIRS})
+    daemon.add_image(docker_testing.image_id("not ours"))                   # no series label: not ours
+    daemon.launch(INSTANCE, ours.id, labels={"csis_config": _ours(run)})
+    daemon.launch("stray", ours.id, labels={"csis_config": THEIRS})
     daemon.add_volume(STORAGE, {"csis_config": _ours(run)})
     found = runtime.inventory()
     assert found["instances"] == [INSTANCE, "stray"] and found["disks"] == [STORAGE] and found["buckets"] == []
-    assert len(found["images"]) == 1
+    # an image by the id a bake records of its build (its manifest's
+    # artifact id, whole), never by a tag it carries or its short id, so the
+    # core can tell a released build from a leftover
+    recorded = runtime.build_id_from_artifact(ours.id)
+    assert found["images"] == sorted([recorded, theirs.id])
+    assert found["owners"]["images"] == {recorded: _ours(run), theirs.id: THEIRS}
     assert found["owners"]["instances"] == {INSTANCE: _ours(run), "stray": THEIRS}
     assert found["owners"]["disks"] == {STORAGE: _ours(run)}
 
