@@ -28,8 +28,10 @@ cs_image_system.tofu_roots.testing:ROOTS = constant str 'tofu-test-cloud'
 cs_image_system.tofu_roots.testing:RootsAccount = class ()
 cs_image_system.tofu_roots.testing:RootsAccount#buckets = field dict[str, dict[str, Any]] optional
 cs_image_system.tofu_roots.testing:RootsAccount#retags = field list[tuple[str, str, dict[str, str]]] optional
+cs_image_system.tofu_roots.testing:RootsAccount#shares = field dict[str, dict[str, Any]] optional
 cs_image_system.tofu_roots.testing:RootsAccount#snapshots = field dict[str, dict[str, Any]] optional
 cs_image_system.tofu_roots.testing:RootsAccount#volumes = field dict[str, dict[str, Any]] optional
+cs_image_system.tofu_roots.testing:SHARE = constant str 'test-cloud-share'
 cs_image_system.tofu_roots.testing:cloud_roots = function (monkeypatch: 'Any', acct: 'RootsAccount | None' = None) -> 'tuple[str, type[AbstractPluginMetadata]]'
 cs_image_system.tofu_roots.testing:roots_account = function () -> 'RootsAccount'
 cs_image_system.tofu_roots.testing:stub = function (monkeypatch: 'Any') -> 'None'

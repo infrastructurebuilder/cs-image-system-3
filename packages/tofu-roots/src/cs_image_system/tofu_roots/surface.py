@@ -35,6 +35,7 @@ NAMES: dict[str, tuple[str, ...]] = {
         "DISK",
         "NAMESPACE",
         "ROOTS",
+        "SHARE",
         "CloudDoubleRootsMetadata",
         "RootsAccount",
         "cloud_roots",

@@ -53,6 +53,7 @@ from cs_image_system.system.testing import (
     FIXED_RUN_ID,
     FIXED_TIMESTAMP,
     cli_context,
+    cloud_double,
     command_lines,
     drive_lifecycles,
     load_context,
@@ -65,9 +66,27 @@ from cs_image_system.system.testing import (
 from cs_image_system.tofu_roots import testing as roots_testing
 
 __all__ = [
+    "CLOUD_BASE",
+    "CLOUD_IMAGE_BUILDER",
+    "CLOUD_RUNTIME",
     "DOCKER",
     "DOCKER_2",
+    "DOCKER_BASE",
+    "DOCKER_CAPABILITIES",
+    "DOCKER_CONTEXTS",
     "DOCKER_DIGEST",
+    "DOCKER_IMAGE",
+    "DOCKER_IMAGE_BUILDER",
+    "DOCKER_INSTANCE",
+    "DOCKER_INSTANCE_BUILDER",
+    "DOCKER_STORAGE",
+    "DOCKER_STORAGE_BUILDER",
+    "DOCKER_VOLUME_2",
+    "IMAGE_2",
+    "INSTANCE_2",
+    "PCKR_DOCKER_2",
+    "STORAGE_2",
+    "TOFU_DOCKER_2",
     "FIXED_CHECKED_AT",
     "FIXED_NOW",
     "FIXED_RUN_ID",
@@ -83,8 +102,18 @@ __all__ = [
     "cli_context",
     "command_lines",
     "copy_config",
+    "declare_cloud_double",
+    "declare_container",
+    "declare_docker_base",
+    "declare_docker_image",
     "docker_binary",
+    "docker_build",
+    "docker_daemons",
+    "docker_id",
+    "docker_manifest",
     "drive_lifecycles",
+    "equip_docker_2",
+    "launched_container",
     "load_context",
     "module_path",
     "modules_beside",
@@ -92,6 +121,7 @@ __all__ = [
     "os_type_for_family",
     "plain",
     "record_network_facts",
+    "stub_cloud_double",
     "stub_environment",
     "tool",
     "tree",
@@ -225,6 +255,223 @@ class FixtureRun:
 
     def restore_cwd(self) -> None:
         os.chdir(self._cwd)
+
+
+# ------------------------------------------------------------------ the docker world, and the cloud double
+#
+# What the frozen fixture does not declare, given to a test's own COPY (the
+# golden never moves for it), and what a test seeds into a run once it is
+# made: a second docker container, base or image; the second docker runtime
+# equipped with its own builders, image, storage and container; the kit's
+# cloud double beside docker; a docker build's lineage record and packer
+# manifest; a launched container on an in-process daemon.
+
+#: the fixture's docker builders and entries (all on ``DOCKER``)
+DOCKER_IMAGE_BUILDER, DOCKER_INSTANCE_BUILDER, DOCKER_STORAGE_BUILDER = "pckr-docker", "tofu-docker", "docker-volume"
+DOCKER_BASE, DOCKER_IMAGE, DOCKER_INSTANCE, DOCKER_STORAGE = (
+    "rh10-container", "imgfile-container", "container-test", "container_data")
+#: what ``equip_docker_2`` declares on ``DOCKER_2``
+PCKR_DOCKER_2, TOFU_DOCKER_2, DOCKER_VOLUME_2 = "pckr-docker-2", "tofu-docker-2", "docker-volume-2"
+IMAGE_2, INSTANCE_2, STORAGE_2 = "imgfile-container-2", "container-test-2", "container_data_2"
+#: each fixture docker runtime's daemon address (its ``context``), as ``stub_daemon``'s ``others`` keys it
+DOCKER_CONTEXTS = {DOCKER: "csis-fixture-daemon", DOCKER_2: "csis-fixture-daemon-2"}
+#: the capability stamp of a build of the fixture's docker base (posix identity, docker volumes)
+DOCKER_CAPABILITIES = {"identity_types": ["posix"], "storage_types": ["volume"]}
+#: what ``declare_cloud_double`` declares: the cloud double's runtime, image builder and OS builder
+CLOUD_RUNTIME, CLOUD_IMAGE_BUILDER, CLOUD_BASE = "aloft", "pckr-aloft", "base-aloft-10"
+
+#: a full docker image id derived from a word (the same word, the same id)
+docker_id = docker_testing.image_id
+
+
+def _yaml_edit(path: Path, fn: Any) -> None:
+    import yaml
+    doc = yaml.safe_load(path.read_text())
+    fn(doc)
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+
+
+def _plugins_of(root: Path, rel: str, key: str, name: str) -> list[dict[str, Any]]:
+    import yaml
+    doc = yaml.safe_load((root / rel).read_text())
+    entry = next(e for e in doc[key] if e["name"] == name)
+    return [dict(p) for p in entry.get("required_plugins") or []]
+
+
+def declare_container(root: Path, name: str, *, image: str = DOCKER_IMAGE, runtime: str = DOCKER,
+                      builder: str = DOCKER_INSTANCE_BUILDER, storages: list[dict[str, Any]] | None = None,
+                      **fields: Any) -> dict[str, Any]:
+    """Declare in the copy at ``root`` one more docker container (an
+    instance of ``image`` on ``runtime``'s instance root ``builder``),
+    mounting ``storages`` (``[{name, mount_point}]``; none by default);
+    ``fields`` are further instance fields. The entry is returned."""
+    entry: dict[str, Any] = {"name": name, "image": image, "runtime": runtime, "type": builder,
+                             "machine_type": "small", "description": f"a second container ({name})",
+                             "storages": list(storages or []), **fields}
+    _yaml_edit(root / "instances" / "instances.yaml", lambda doc: doc["instances"].append(entry))
+    return entry
+
+
+def declare_docker_base(root: Path, name: str, *, family: str = "debian", family_version: int = 12,
+                        os_type: str = "debian", builder: str = DOCKER_IMAGE_BUILDER,
+                        identity_types: tuple[str, ...] = ("posix",), storage_types: tuple[str, ...] = ("volume",),
+                        **fields: Any) -> dict[str, Any]:
+    """Declare in the copy at ``root`` one more docker OS builder (a base
+    with one entry, ``docker-<name>``, on the image builder ``builder``; its
+    vendor image comes from the docker catalog's block for ``family``);
+    ``fields`` are further OS-builder fields (``update``, ``tests``,
+    ``config_username`` ...). The entry is returned."""
+    entry: dict[str, Any] = {"name": name, "identity_types": list(identity_types),
+                             "storage_types": list(storage_types), "type": os_type, "family": family,
+                             "family_version": family_version,
+                             "runtimes": [{"name": f"docker-{name}", "image_builder": builder, "ssh_username": "root"}],
+                             **fields}
+    _yaml_edit(root / "cfg" / "os-builders.yml", lambda doc: doc["os_builders"].append(entry))
+    return entry
+
+
+def declare_docker_image(root: Path, name: str, *, source_image: str = DOCKER_BASE, group: str = "pxgroup",
+                         builder: str = DOCKER_IMAGE_BUILDER, **fields: Any) -> dict[str, Any]:
+    """Declare in the copy at ``root`` one more docker instance image, baked
+    by ``builder`` from ``source_image`` (a base, or another image for a
+    chain) and owned by ``group``; ``fields`` are further image fields
+    (``modifications``, ``tests``, ``release``, ``parent_policy`` ...). The
+    entry is returned."""
+    entry: dict[str, Any] = {"name": name, "group": group, "source_image": source_image,
+                             "description": f"a second docker image ({name})", "type": builder,
+                             "runtimes": [{"image_builder": builder}], **fields}
+    _yaml_edit(root / "images" / "image5.yaml", lambda doc: doc["images"].append(entry))
+    return entry
+
+
+def equip_docker_2(root: Path, *, image: bool = True, storage: bool = True, instance: bool = True) -> None:
+    """Give ``DOCKER_2`` in the copy at ``root`` builders of its own: the
+    image builder ``PCKR_DOCKER_2`` (the docker base ``rh10-container`` gains
+    an entry on it), the instance root ``TOFU_DOCKER_2`` and the storage
+    root ``DOCKER_VOLUME_2``, its roots on ``LOCAL_2`` (the runtime's
+    backend); and, unless turned off, the image ``IMAGE_2`` baked only
+    there, the volume ``STORAGE_2`` and the container ``INSTANCE_2`` of that
+    image mounting it."""
+    image_plugins = _plugins_of(root, "cfg/image-builders.yml", "image_builders", DOCKER_IMAGE_BUILDER)
+    root_plugins = _plugins_of(root, "cfg/instance-builders.yml", "instance_builders", DOCKER_INSTANCE_BUILDER)
+    _yaml_edit(root / "cfg" / "image-builders.yml", lambda doc: doc["image_builders"].append(
+        {"name": PCKR_DOCKER_2, "type": "packer-docker", "runtime": DOCKER_2, "executable": "packer",
+         "required_plugins": image_plugins}))
+    _yaml_edit(root / "cfg" / "os-builders.yml", lambda doc: next(
+        o for o in doc["os_builders"] if o["name"] == DOCKER_BASE)["runtimes"].append(
+        {"name": "docker-rh10-2", "image_builder": PCKR_DOCKER_2, "ssh_username": "root"}))
+    _yaml_edit(root / "cfg" / "instance-builders.yml", lambda doc: doc["instance_builders"].append(
+        {"name": TOFU_DOCKER_2, "type": "tofu-docker", "runtime": DOCKER_2, "executable": "open-tofu-1",
+         "required_plugins": root_plugins}))
+    _yaml_edit(root / "cfg" / "storage-builders.yml", lambda doc: doc["storage_builders"].append(
+        {"name": DOCKER_VOLUME_2, "type": "tf-docker-volume", "runtime": DOCKER_2, "executable": "open-tofu-1",
+         "variables": {"tags": {"project": "MyProject"}}}))
+    if image:
+        declare_docker_image(root, IMAGE_2, builder=PCKR_DOCKER_2)
+    if storage:
+        _yaml_edit(root / "storages" / "container.yaml", lambda doc: doc["storages"].append(
+            {"name": STORAGE_2, "type": DOCKER_VOLUME_2, "runtime": DOCKER_2, "mount_point": "/mnt/data",
+             "groups": ["pxgroup"], "state": "active"}))
+    if instance:
+        declare_container(root, INSTANCE_2, image=IMAGE_2 if image else DOCKER_IMAGE, runtime=DOCKER_2,
+                          builder=TOFU_DOCKER_2,
+                          storages=[{"name": STORAGE_2, "mount_point": "/mnt/data"}] if storage else [])
+
+
+def declare_cloud_double(root: Path) -> Path:
+    """Declare the test kit's cloud double beside docker in the copy at
+    ``root`` (``cfg/cloud-double.yml``): the runtime ``CLOUD_RUNTIME`` (type
+    ``test-cloud``, no local stand-in), its image builder
+    ``CLOUD_IMAGE_BUILDER`` and an OS builder ``CLOUD_BASE`` with an entry on
+    it alone, so an OS builder stands on a runtime type that is not the
+    stand-in. Register the double with ``stub_cloud_double`` BEFORE the run
+    is made. The file is returned."""
+    import yaml
+    path = root / "cfg" / "cloud-double.yml"
+    path.write_text(yaml.safe_dump({
+        "runtime_builders": [{"name": CLOUD_RUNTIME, "type": cloud_double.CLOUD, "is_default": False,
+                              "description": "the test kit's cloud double, beside docker", "region": "double-east",
+                              "zone": "double-east-a", "state_configuration": "local-dev",
+                              "default_machine_type": "medium", "default_image_builder": CLOUD_IMAGE_BUILDER}],
+        "image_builders": [{"name": CLOUD_IMAGE_BUILDER, "type": "packer", "is_default": False,
+                            "runtime": CLOUD_RUNTIME, "executable": "packer"}],
+        "os_builders": [{"name": CLOUD_BASE, "is_default": False, "identity_types": ["posix"], "storage_types": [],
+                         "type": "rhel", "family": "alma-linux", "family_version": 10,
+                         "runtimes": [{"name": "aloft-10", "image_builder": CLOUD_IMAGE_BUILDER,
+                                       "ssh_username": "cloud-user"}]}],
+    }, sort_keys=False))
+    return path
+
+
+def stub_cloud_double(monkeypatch) -> None:
+    """Register the test kit's cloud double (and tofu-roots' double roots)
+    for the length of the test: call it before the run that loads a copy
+    ``declare_cloud_double`` changed is made."""
+    cloud_double.stub(monkeypatch, roots=roots_testing.cloud_roots)
+
+
+def docker_daemons(monkeypatch) -> tuple[docker_testing.Daemon, docker_testing.Daemon]:
+    """An in-process daemon for each fixture docker runtime (``DOCKER``'s,
+    then ``DOCKER_2``'s), installed for the length of the test: every docker
+    command line the runtime starts is answered by the daemon its runtime
+    addresses. Call it after the run is made."""
+    first, second = docker_testing.Daemon(), docker_testing.Daemon()
+    docker_testing.stub_daemon(monkeypatch, first, others={DOCKER_CONTEXTS[DOCKER_2]: second})
+    return first, second
+
+
+def docker_build(series: str, build_id: str | None = None, *, runtime: str = DOCKER, parent: str = "vendor",
+                 run: str = "r0", **over: Any) -> dict[str, Any]:
+    """A lineage record of a docker build of ``series`` on ``runtime`` (its
+    id derived from the series and runtime unless given), stamped with the
+    docker base's capabilities, for ``meta_state.add_build``; ``over``
+    changes any field."""
+    bid = build_id or docker_id(f"build {series} {runtime} {run}")
+    return {"build_id": bid, "series": series, "name": f"{series}-{runtime}-20260910-000000", "runtime": runtime,
+            "parent": parent, "run": run, "chain": [], "mods": [], "local_mods": False, "update": None,
+            "input_fingerprint": "0" * 64, "tests": {"assertions": 0, "in_bake": True},
+            "capabilities": {k: list(v) for k, v in DOCKER_CAPABILITIES.items()}, **over}
+
+
+def docker_manifest(run: FixtureRun, lifecycle: str, builds: dict[str, str], *, builder: str = DOCKER_IMAGE_BUILDER,
+                    block: str = "block-000", run_uuid: str = "u1") -> Path:
+    """Write the packer manifest a docker bake leaves in
+    ``generated/<lifecycle>/<builder>/image-generation/<block>``: one build
+    per ``{image name: image id}``, its artifact the committed image id as
+    packer's docker builder reports it. The path is returned."""
+    import json
+
+    from cs_image_system.docker_runtime.docker_names import full_id
+    d = run.generated / lifecycle / builder / "image-generation" / block
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / "manifest.json"
+    path.write_text(json.dumps({"last_run_uuid": run_uuid, "builds": [
+        {"name": name, "packer_run_uuid": run_uuid, "artifact_id": full_id(bid)} for name, bid in builds.items()]}))
+    return path
+
+
+def launched_container(run: FixtureRun, daemon: docker_testing.Daemon, name: str = DOCKER_INSTANCE,
+                       build_id: str | None = None, *, launched_run: str = "run-before", pin: bool = True,
+                       **fields: Any) -> docker_testing.Container:
+    """Seed ``name`` as a launched container: the daemon stands it, created
+    from ``build_id`` (derived from the name unless given), with the
+    configuration's id as its label, its launch record's hostname (else
+    ``<name>-001``) and the mount points the instance declares; the
+    meta-state records it launched (and, with ``pin``, bound to that
+    build). ``fields`` are the container's (status, marker, mounts,
+    session ...). The container is returned."""
+    ms = run.ctx.meta_state
+    build = build_id or docker_id(f"build {name}")
+    record = dict(ms.launch_params().get(name) or {})
+    hostname = str(record.get("hostname") or f"{name}-001")
+    record.update({"launched": True, "launched_run": launched_run, "hostname": hostname, "build": build})
+    ms.record_launch_params(name, record)
+    if pin:
+        ms.bind_instance(name, build, launched_run)
+    declared = next((i for i in run.ctx.instances if i.get_name() == name), None)
+    mounts = [str(getattr(m, "mount_point", None) or m["mount_point"]) for m in (declared.storages if declared else [])]
+    labels = {str(k): str(v) for k, v in run.ctx.services.lineage.config_tags().items()}
+    return daemon.launch(name, build, **{"hostname": hostname, "mounts": mounts, "labels": labels, **fields})
 
 
 def private_plugin_cache(tmp_path: Path, roots: list[Path]) -> Path:

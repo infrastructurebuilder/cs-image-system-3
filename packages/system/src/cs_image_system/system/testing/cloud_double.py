@@ -40,10 +40,12 @@ import both, the kit and the Terraform library)::
 """
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass as plain_dataclass
 from dataclasses import field
+from datetime import datetime
 from typing import Any
 
 from pydantic.dataclasses import dataclass  # validation at construction
@@ -59,6 +61,7 @@ from cs_image_system.contract.core import PluginArtifactProtocol
 from cs_image_system.contract.fields import fk_field
 from cs_image_system.contract.image import ImageQuery
 from cs_image_system.contract.model_config import CSIS_MODEL_CONFIG
+from cs_image_system.contract.session import SessionStatus
 from cs_image_system.engine import loader
 
 #: the ``type:`` word of the runtime, and the key of its image-source block
@@ -71,6 +74,12 @@ BASE_IMAGE = "test-cloud-base"
 SESSION = "double-session"
 #: the command line its scripts call: a word no machine has
 CLI = "double-cloud"
+#: the environment variable a static key is read from, unless the
+#: credentials name another (``key_env``); and the prefix of every such name
+KEY_ENV = "DOUBLE_CLOUD_KEY"
+KEY_ENV_PREFIX = "DOUBLE_CLOUD_"
+#: the command that renews a profile's session
+RENEW = CLI + " login --profile {profile}"
 
 #: what the roots of the double are: called with the test's ``monkeypatch``,
 #: with which they ready their own state, they answer their word and their
@@ -90,15 +99,26 @@ class Machine:
 
 
 @plain_dataclass
+class Session:
+    """A profile's session as the provider's login cache holds it: the
+    fixed expiry of its token (None: none readable), and whether it renews
+    itself (its expiry is then the current token's, advisory)."""
+    expires_at: datetime | None = None
+    renews: bool = False
+
+
+@plain_dataclass
 class Account:
     """What the double's provider holds of the runtime: its networks,
-    machines and images (the storages are the roots' own account).
-    ``retags`` and ``session`` journal what was done to it."""
+    machines, images and the sessions of its login cache by profile (the
+    storages are the roots' own account). ``retags`` and ``session``
+    journal what was done to it."""
     networks: dict[str, list[str]] = field(default_factory=lambda: {"net-default": ["subnet-a", "subnet-b"]})
     default_network: str = "net-default"
     security_groups: set[str] = field(default_factory=lambda: {"sg-relay"})
     machines: dict[str, list[Machine]] = field(default_factory=dict)
     images: list[dict[str, Any]] = field(default_factory=list)
+    sessions: dict[str, Session] = field(default_factory=dict)
     session: list[tuple[str, str]] = field(default_factory=list)
     retags: list[tuple[str, str, dict[str, str]]] = field(default_factory=list)
 
@@ -119,10 +139,21 @@ class CloudDoubleNetworking(CloudNetworkingConfig):
 
 
 @dataclass(kw_only=True, config=CSIS_MODEL_CONFIG)
-class CloudDoubleModel(CloudBuilderModel[CredentialsBase]):
-    """The runtime's declaration: a region, a zone, optional networking and
-    an optional session mechanism with the profile its machines get."""
+class CloudDoubleCredentials(CredentialsBase):
+    """What a tree may declare under the runtime's ``credentials:``: the
+    login profile its session is read from, and the NAME of the
+    environment variable a static key is read from (never a value)."""
+    profile: str | None = None
+    key_env: str | None = None
+
+
+@dataclass(kw_only=True, config=CSIS_MODEL_CONFIG)
+class CloudDoubleModel(CloudBuilderModel[CloudDoubleCredentials]):
+    """The runtime's declaration: a region, a zone, optional credentials,
+    optional networking and an optional session mechanism with the profile
+    its machines get."""
     type = CLOUD
+    credentials: CloudDoubleCredentials = field(default_factory=CloudDoubleCredentials)
     networking: CloudDoubleNetworking | None = None  # type: ignore[assignment]  # a tree may declare none
     zone: str | None = None
     session_mechanism: str | None = None
@@ -159,6 +190,46 @@ class CloudDouble(CloudBuilderBase[CloudDoubleModel], PluginArtifactProtocol):
     @property
     def model(self) -> CloudDoubleModel:
         return self._model
+
+    # the session, asked of the class over the runtime's settings
+    @classmethod
+    def session_status(cls, settings: Mapping[str, Any], executables: Mapping[str, Any]) -> SessionStatus | None:
+        """A declared ``credentials.profile`` is read from the account's
+        login cache (:attr:`Account.sessions`): absent, or present with its
+        expiry, renewing or not. With no profile, a static key in the
+        environment (``credentials.key_env``, default :data:`KEY_ENV`) is
+        present and has no expiry anyone can read: preflight cannot judge it.
+        With neither, the runtime needs no session (None). No value is ever
+        part of what is answered."""
+        raw = settings.get("credentials") or {}
+        creds: Mapping[str, Any] = raw if isinstance(raw, Mapping) else \
+            {key: getattr(raw, key, None) for key in ("profile", "key_env")}
+        profile, key_env = creds.get("profile"), str(creds.get("key_env") or KEY_ENV)
+        if profile:
+            renew, source = RENEW.format(profile=profile), f"profile {profile}"
+            found = account().sessions.get(str(profile))
+            if found is None:
+                return SessionStatus(source, None, f"no session for profile {profile} in the login cache",
+                                     present=False, renew=renew)
+            note = "renews itself" if found.renews else "the login cache's token"
+            return SessionStatus(source, found.expires_at, note, present=True, renews=found.renews, renew=renew)
+        if os.environ.get(key_env):
+            return SessionStatus(key_env, None, f"a static key read from {key_env}; when it lapses cannot be read",
+                                 present=True)
+        return None
+
+    @classmethod
+    def credential_environment_prefixes(cls) -> tuple[str, ...]:
+        return (KEY_ENV_PREFIX,)
+
+    @classmethod
+    def image_source_entries(cls) -> list[Mapping[str, Any]]:
+        """The runtime's own part of the image-source catalog: its blocks
+        alone (the core fixture's tree says the same of alma-linux)."""
+        return [{"family": "alma-linux", "is": "rhel",
+                 "sources": {CLOUD: {"publisher": ["nobody"], "name": BASE_IMAGE}}},
+                {"family": "debian",
+                 "sources": {CLOUD: {"publisher": ["nobody"], "name": f"{BASE_IMAGE}-debian-{{version}}"}}}]
 
     # images and bakes
     def provider_specific_image_class(self) -> type[ProviderSpecificImage]:

@@ -17,7 +17,12 @@ the core's own suite proves through them are this library's own code
 - :data:`DISK`, zonal, single-attach and archivable (shaped like a block
   volume), archived to a snapshot by name and restored from it;
 - :data:`BUCKET`, regional, non-POSIX, with a data lifecycle (shaped like
-  an object store), wiped before it is destroyed.
+  an object store), wiped before it is destroyed;
+- :data:`SHARE`, regional, POSIX and many-attach (shaped like a network
+  filesystem), mounted through its group's access point, which the
+  instance root binds at launch under its own launch variable. The core
+  fixture declares none: a test that needs a second kind of storage with a
+  launch variable declares one in its copy.
 
 What the provider would answer about the storages is an in-memory
 :class:`RootsAccount`, a fresh one per test, read through
@@ -63,8 +68,8 @@ from .tofu_instance_builder import TofuInstanceBuilderBase, TofuVersionChecker
 from .tofu_models import TofuInstanceBuilderModelBase, TofuStorageBuilderModelBase
 from .tofu_storage_builder import TofuStorageBuilderBase, storage_groups, storage_public_read
 
-#: the ``type:`` words of the instance root and its two storage roots
-ROOTS, DISK, BUCKET = "tofu-test-cloud", "test-cloud-disk", "test-cloud-bucket"
+#: the ``type:`` words of the instance root and its storage roots
+ROOTS, DISK, BUCKET, SHARE = "tofu-test-cloud", "test-cloud-disk", "test-cloud-bucket", "test-cloud-share"
 #: the namespace their registrations carry (the kit's doubles')
 NAMESPACE = "testing"
 #: the command line the storages' scripts call: the cloud double's, a word no machine has
@@ -78,12 +83,14 @@ BUILTIN = ("terraform", "terraform.io/builtin/terraform")
 @plain_dataclass
 class RootsAccount:
     """What the double's provider holds of the storages. ``volumes`` are
-    keyed by id and carry the storage's ``name``; ``snapshots`` and
-    ``buckets`` are keyed by name; a bucket reports a data lifecycle only
-    when it has a ``rules`` key. ``retags`` journals what was relabelled."""
+    keyed by id and carry the storage's ``name``; ``snapshots``,
+    ``buckets`` and ``shares`` are keyed by name; a bucket reports a data
+    lifecycle only when it has a ``rules`` key. ``retags`` journals what
+    was relabelled."""
     volumes: dict[str, dict[str, Any]] = field(default_factory=dict)
     snapshots: dict[str, dict[str, Any]] = field(default_factory=dict)
     buckets: dict[str, dict[str, Any]] = field(default_factory=dict)
+    shares: dict[str, dict[str, Any]] = field(default_factory=dict)
     retags: list[tuple[str, str, dict[str, str]]] = field(default_factory=list)
 
 
@@ -194,6 +201,15 @@ class BucketModel(TofuStorageBuilderModelBase[ModuleVariables]):
     @classmethod
     def csis_name(cls) -> str:
         return BUCKET
+
+
+@dataclass(kw_only=True, config=CSIS_MODEL_CONFIG)
+class ShareModel(TofuStorageBuilderModelBase[ModuleVariables]):
+    type = SHARE
+
+    @classmethod
+    def csis_name(cls) -> str:
+        return SHARE
 
 
 def _tags(root: TofuStorageBuilderBase[Any], storage: Storage) -> dict[str, str]:
@@ -406,15 +422,97 @@ class BucketRoot(_Builtin, TofuStorageBuilderBase[BucketModel]):
         return [wipe]
 
 
+class ShareRoot(_Builtin, TofuStorageBuilderBase[ShareModel]):
+    """A regional, POSIX, many-attach shared filesystem named for its
+    storage, mounted through the group's access point (the public-read one
+    without a group): the share's id and the access point are bound at
+    launch under the launch variable ``share``."""
+
+    @classmethod
+    def csis_name(cls) -> str:
+        return SHARE
+
+    @classmethod
+    def capability_type(cls) -> str:
+        return "share"
+
+    def base_image_prerequisites(self, os_family: str | None = None) -> list[str]:
+        os_type = self._get_context().services.images.os_type_for_family(os_family)
+        return [f"# storage type 'share' ({self.get_name()}): the share's mount helper",
+                f"command -v mount.{SHARE} >/dev/null 2>&1 || {os_type.package_install_command([f'{SHARE}-utils'])}"]
+
+    def verify_commands(self, os_family: str | None = None) -> list[str]:
+        return ["# verify: the share's mount helper is baked", f"command -v mount.{SHARE} >/dev/null 2>&1"]
+
+    def module_dirname(self) -> str:
+        return "test_cloud_share"
+
+    def module_args(self, storage: Storage) -> dict[str, Any]:
+        args: dict[str, Any] = {**self.model.variables.as_module_args(), "name": storage.get_name()}
+        if storage_groups(storage):
+            args["group_access_points"] = sorted(storage_groups(storage))
+        if storage_public_read(storage):
+            args["public_read"] = True
+        args["tags"] = _tags(self, storage)
+        return args
+
+    # launch: through the group's access point, both ids by reference as share["<storage>"]
+    def launch_script_lines(self, mount: dict[str, Any], group: Any) -> list[str]:
+        name, mp = mount["storage"], mount["mount_point"]
+        return [*self.mount_header_lines(mount),
+                f'SHARE_ID="${{share["{name}"].share_id}}"',
+                f'SHARE_AP="${{share["{name}"].access_point_id}}"',
+                *self.fstab_mount_lines(mount, f"$SHARE_ID:/ {mp} {SHARE} _netdev,accesspoint=$SHARE_AP,nofail 0 0")]
+
+    def launch_tasks(self, mount: dict[str, Any], group: Any) -> list[dict[str, Any]]:
+        name, mp = mount["storage"], mount["mount_point"]
+        return [self.mount_directory_task(mount),
+                {"name": f"mount share {name} at {mp}",
+                 "ansible.posix.mount": {"path": mp, "fstype": SHARE,
+                                         "src": "{{ share['" + name + "'].share_id }}:/",
+                                         "opts": "_netdev,accesspoint={{ share['" + name + "'].access_point_id }},nofail",
+                                         "state": "mounted"}}]
+
+    def launch_variables(self) -> tuple[str, ...]:
+        return ("share",)
+
+    def launch_bindings(self, mount: dict[str, Any], group: Any, outputs: str) -> dict[str, Any]:
+        access_point = (f'{outputs}.access_point_ids["{group}"]' if group and not mount.get("public_read")
+                        else f"{outputs}.public_read_access_point_id")
+        return {"share": {"share_id": HclRaw(f"{outputs}.share_id"), "access_point_id": HclRaw(access_point)}}
+
+    # lookup: the share of the storage's name, never another configuration's
+    def _lookup(self, storage: Storage) -> dict[str, Any] | None:
+        share = roots_account().shares.get(storage.get_name())
+        if share is None:
+            return None
+        tags = dict(share.get("tags") or {})
+        lineage = self._get_context().services.lineage
+        if lineage.belongs_to_another_configuration(tags):
+            return self._elsewhere(lineage.owner_of(tags), "a share")
+        return {"id": storage.get_name(), "state": "active", "tags": tags}
+
+    def retag_storage(self, storage: Storage, tags: dict[str, str]) -> bool:
+        found = self._lookup(storage)
+        if not found or not found.get("present", True):
+            return False
+        roots_account().shares[storage.get_name()].setdefault("tags", {}).update(
+            {k: str(v) for k, v in tags.items()})
+        roots_account().retags.append(("storage", storage.get_name(), dict(tags)))
+        return True
+
+
 class CloudDoubleRootsMetadata(AbstractPluginMetadata):
     """What the roots register: the instance root with the ``tofu`` version
-    checker, and the two storage roots."""
+    checker, and the three storage roots."""
 
     def __init__(self) -> None:
         super().__init__("1", "3.13",
                          {ROOTS: [CloudDoubleRootModel, CloudDoubleRoot, TofuVersionChecker],
-                          DISK: [DiskModel, DiskRoot], BUCKET: [BucketModel, BucketRoot]},
-                         {CloudDoubleRootModel: CloudDoubleRoot, DiskModel: DiskRoot, BucketModel: BucketRoot},
+                          DISK: [DiskModel, DiskRoot], BUCKET: [BucketModel, BucketRoot],
+                          SHARE: [ShareModel, ShareRoot]},
+                         {CloudDoubleRootModel: CloudDoubleRoot, DiskModel: DiskRoot, BucketModel: BucketRoot,
+                          ShareModel: ShareRoot},
                          _namespace=NAMESPACE)
 
 
