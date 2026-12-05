@@ -11,6 +11,12 @@ ephemeral instance draws nothing; an empty pool is a warning and the launch
 proceeds; a spent name never comes back. Validation refuses a free line a
 machine could not take and reports how many remain. The provider-alias
 hook gives the name to the machine as an AltNames entry.
+
+The machines are the docker family's (specification 007): the fixture's
+container ``container-test`` (durable, on ``docker-fixture`` by
+``tofu-docker``) and a second container of its image, ``container-peer``,
+over a copy that leaves out the AWS family's instances
+(``tests/test_posix_registry.py``).
 """
 from __future__ import annotations
 
@@ -25,7 +31,8 @@ from cs_image_system.base import launch_params as lp
 from cs_image_system.contract.lifecycles import Lifecycle
 from cs_image_system.engine import provider_aliases as pa
 from tests.harness import FixtureRun
-from tests.posix_world import GROUP, IDENTITY, entry, launched, posix_world
+from tests.posix_world import GROUP, IDENTITY
+from tests.test_posix_registry import HOSTNAME, PEER, SUBJECT, docker_copy, docker_world, entry, launched
 
 POOL = "bright-otter\nquiet-heron\n\n# spent-eel  -- instance old as old-001 2026-09-21T10:00:00Z run r0\nred-cod\n"
 
@@ -37,14 +44,14 @@ def _seed(run: FixtureRun, text: str = POOL) -> Path:
     return p
 
 
-def _inst(ctx, name="test"):
+def _inst(ctx, name=SUBJECT):
     return next(i for i in ctx.instances if i.get_name() == name)
 
 
 @pytest.fixture
 def real(tmp_path: Path, monkeypatch):
     """A real run whose instance roots may apply: the run that launches."""
-    run = FixtureRun(tmp_path, monkeypatch, dry_run=False)
+    run = FixtureRun(tmp_path, monkeypatch, dry_run=False, config_root=docker_copy(tmp_path))
     run.ctx.config["apply_instances"] = True
     try:
         yield run
@@ -54,12 +61,13 @@ def real(tmp_path: Path, monkeypatch):
 
 @pytest.fixture
 def posix(tmp_path: Path, monkeypatch):
-    """A real run whose ``test`` is POSIX-owned, its server registry kept
-    in the records: ``posix(servers=..., answer=...)`` (see tests.posix_world)."""
+    """A real run whose ``container-test`` is POSIX-owned, its server
+    registry kept in the records: ``posix(servers=..., answer=...)`` (see
+    ``docker_world``)."""
     runs: list[FixtureRun] = []
 
     def make(**kw: Any) -> FixtureRun:
-        run, _asked = posix_world(tmp_path, monkeypatch, **kw)
+        run, _asked = docker_world(tmp_path, monkeypatch, **kw)
         runs.append(run)
         return run
     try:
@@ -71,7 +79,7 @@ def posix(tmp_path: Path, monkeypatch):
 
 @pytest.fixture
 def dry(tmp_path: Path, monkeypatch):
-    run = FixtureRun(tmp_path, monkeypatch)
+    run = FixtureRun(tmp_path, monkeypatch, config_root=docker_copy(tmp_path))
     try:
         yield run
     finally:
@@ -117,27 +125,27 @@ def test_a_new_durable_machine_takes_the_next_name_once_and_the_line_is_burned(r
     ctx = real.ctx
     p = _seed(real)
     params = lp.compute_launch_params(ctx, _inst(ctx))
-    assert params["alias"] == "bright-otter" and params["hostname"] == "test-001"
+    assert params["alias"] == "bright-otter" and params["hostname"] == HOSTNAME
     assert ap.free_names(p) == ["quiet-heron", "red-cod"]
     burned = p.read_text().splitlines()[0]
-    assert burned.startswith("# bright-otter  -- instance test as test-001 ") and f"run {ctx.run_id}" in burned
+    assert burned.startswith(f"# bright-otter  -- instance {SUBJECT} as {HOSTNAME} ") and f"run {ctx.run_id}" in burned
     # computed again in the same run: the same name, no second burn
     assert lp.compute_launch_params(ctx, _inst(ctx))["alias"] == "bright-otter"
     assert ap.free_names(p) == ["quiet-heron", "red-cod"]
     # the next new machine takes the next name
-    assert lp.compute_launch_params(ctx, _inst(ctx, "test2"))["alias"] == "quiet-heron"
+    assert lp.compute_launch_params(ctx, _inst(ctx, PEER))["alias"] == "quiet-heron"
     # the after-generate recorder writes the alias into the launch record
     lp.record_launch_params(ctx, Lifecycle.INSTANCE_IMAGE)
-    assert ctx.meta_state.launch_params()["test"]["alias"] == "bright-otter"
+    assert ctx.meta_state.launch_params()[SUBJECT]["alias"] == "bright-otter"
 
 
 def test_a_standing_machine_keeps_its_recorded_alias_and_draws_nothing(real):
     ctx = real.ctx
     ms = ctx.meta_state
     p = _seed(real)
-    rec = dict(ms.launch_params().get("test") or {})
-    rec.update({"launched": True, "hostname": "test-001", "alias": "old-name"})
-    ms.record_launch_params("test", rec)
+    rec = dict(ms.launch_params().get(SUBJECT) or {})
+    rec.update({"launched": True, "hostname": HOSTNAME, "alias": "old-name"})
+    ms.record_launch_params(SUBJECT, rec)
     assert lp.compute_launch_params(ctx, _inst(ctx))["alias"] == "old-name"
     assert ap.free_names(p) == ["bright-otter", "quiet-heron", "red-cod"]
 
@@ -146,9 +154,9 @@ def test_a_replacement_is_a_new_machine_and_draws(real, monkeypatch):
     ctx = real.ctx
     ms = ctx.meta_state
     p = _seed(real)
-    rec = dict(ms.launch_params().get("test") or {})
-    rec.update({"launched": True, "hostname": "test-001", "alias": "old-name"})
-    ms.record_launch_params("test", rec)
+    rec = dict(ms.launch_params().get(SUBJECT) or {})
+    rec.update({"launched": True, "hostname": HOSTNAME, "alias": "old-name"})
+    ms.record_launch_params(SUBJECT, rec)
     monkeypatch.setattr(ap, "will_replace", lambda c, i: True)      # patched where it is read (a top-level import)
     params = lp.compute_launch_params(ctx, _inst(ctx))
     assert params["alias"] == "bright-otter" and ap.free_names(p) == ["quiet-heron", "red-cod"]
@@ -192,7 +200,7 @@ def test_an_empty_pool_is_a_warning_and_the_launch_proceeds(real, caplog):
     _seed(real, "# spent-eel  -- instance old as old-001 2026-09-21T10:00:00Z run r0\n")
     with caplog.at_level("WARNING"):
         params = lp.compute_launch_params(ctx, _inst(ctx))
-    assert "alias" not in params and params["hostname"] == "test-001"
+    assert "alias" not in params and params["hostname"] == HOSTNAME
     assert any("EMPTY" in r.message and "without an alias" in r.message for r in caplog.records)
 
 
@@ -201,7 +209,7 @@ def test_an_empty_pool_is_a_warning_and_the_launch_proceeds(real, caplog):
 def test_validate_refuses_a_free_line_a_machine_could_not_take_and_counts_the_rest(dry, caplog):
     from cs_image_system.engine.commands.validate import check_alias_pool
     ctx = dry.ctx
-    _seed(dry, "bright-otter\nNot A Label\nbright-otter\ntest\n" + "x" * 64 + "\n")
+    _seed(dry, f"bright-otter\nNot A Label\nbright-otter\n{SUBJECT}\n" + "x" * 64 + "\n")
     errors = [str(e) for e in check_alias_pool(ctx)]
     assert any("line 2" in e and "'Not A Label'" in e for e in errors)
     assert any("line 3" in e and "repeats" in e for e in errors)
@@ -233,10 +241,10 @@ def test_the_pool_alias_is_one_of_the_names_the_machine_answers_to():
 
 def test_the_alias_pass_writes_the_pool_name_onto_the_machine(posix):
     run = posix(answer={"instance_id": "i-1", "provider_hostname": "ip-10-0-0-1.internal", "address": "10.0.0.1"},
-                servers=[entry(id="i-1", instance_id="i-1", hostname="test-001", address="10.0.0.1")])
+                servers=[entry(id="i-1", instance_id="i-1", hostname=HOSTNAME, address="10.0.0.1")])
     ms = run.ctx.meta_state
-    launched(run, hostname="test-001")
-    ms.record_launch_params("test", {**(ms.launch_params().get("test") or {}), "alias": "bright-otter"})
+    launched(run, hostname=HOSTNAME)
+    ms.record_launch_params(SUBJECT, {**(ms.launch_params().get(SUBJECT) or {}), "alias": "bright-otter"})
     pa.register_provider_aliases(run.ctx, Lifecycle.INSTANCE_IMAGE)
     [own] = ms.registered_servers(IDENTITY, GROUP) or []
     assert "bright-otter" in own["alt_names"] and "ip-10-0-0-1" in own["alt_names"]

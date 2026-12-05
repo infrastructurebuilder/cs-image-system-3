@@ -7,10 +7,12 @@ any package command (specification 014): the modification tests'
 stand-in runs them right after the sudo shim, before the preparation for
 ansible; a bake runs them first.
 
-The fixture's Debian builder (``my-deb-12``) is Debian 12, whose own
-sources are right; each test that needs a retired version moves the
-loaded model to 11, so the frozen fixture (and the golden) stay as they
-are.
+The Debian chain is the docker family's (specification 007): each copy
+declares a Debian 12 docker base (``deb-12-container``, on
+``pckr-docker``), whose own sources are right, and a docker instance image
+on it carrying an ansible modification (``imgfile-deb-science``); each
+test that needs a retired version moves the loaded model to 11, so the
+frozen fixture (and the golden) stay as they are.
 """
 from __future__ import annotations
 
@@ -19,18 +21,29 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from harness import FixtureRun
+from harness import FixtureRun, copy_config, declare_docker_base, declare_docker_image
 
 from cs_image_system.default_os_plugin import debian_type
 from cs_image_system.default_os_plugin.debian_type import DebianOsBuilderModel
 
-DEBIAN_BUILDER = "my-deb-12"
-DEBIAN_INSTANCE = "imgfile-data-science"    # its chain root is my-deb-12
+DEBIAN_BUILDER = "deb-12-container"         # a Debian 12 docker base, declared in each copy
+DEBIAN_INSTANCE = "imgfile-deb-science"     # its chain root is deb-12-container
+#: the ansible modification the Debian instance image carries (the fixture's data-science one)
+ANSIBLE_MOD = {"name": "data-science-setup", "playbooks": ["setup_data_science.yml"],
+               "config": {"python_version": "3.10", "r_version": "4.2.1"}}
+
+
+def debian_copy(tmp_path: Path) -> Path:
+    """A fixture copy with the Debian docker base and the Debian instance image on it."""
+    root = copy_config(tmp_path)
+    declare_docker_base(root, DEBIAN_BUILDER, family="debian", family_version=12, os_type="debian")
+    declare_docker_image(root, DEBIAN_INSTANCE, source_image=DEBIAN_BUILDER, modifications=[dict(ANSIBLE_MOD)])
+    return root
 
 
 @pytest.fixture
 def fixture_run(tmp_path, monkeypatch):
-    run = FixtureRun(tmp_path, monkeypatch)
+    run = FixtureRun(tmp_path, monkeypatch, config_root=debian_copy(tmp_path))
     yield run
     run.restore_cwd()
 
@@ -162,7 +175,8 @@ def _bake(tmp_path: Path, monkeypatch, version: str, lifecycle: str, label: str,
           update: dict[str, Any] | None = None, docker: bool = False) -> tuple[list[tuple[str, list[str]]], list[str]]:
     """Emit the lifecycle with the fixture's Debian builder at ``version``;
     with ``docker``, the docker base answers as that Debian version too."""
-    run = FixtureRun(tmp_path / f"{version}-{lifecycle}-{docker}", monkeypatch)
+    where = tmp_path / f"{version}-{lifecycle}-{docker}"
+    run = FixtureRun(where, monkeypatch, config_root=debian_copy(where))
     try:
         model = _debian_at(run, version)
         if update is not None:
@@ -199,7 +213,7 @@ def _assert_archive_first(current: list[tuple[str, list[str]]], retired: list[tu
 
 
 def test_a_retired_debian_base_settles_onto_the_archive_first_even_with_no_update_policy(tmp_path, monkeypatch):
-    label = f"amazon-ebs.{DEBIAN_BUILDER}"
+    label = f"docker.{DEBIAN_BUILDER}"
     current, none_ = _bake(tmp_path, monkeypatch, "12", "base-image", label)
     retired, sources = _bake(tmp_path, monkeypatch, "11", "base-image", label)
     assert none_ == []
@@ -207,7 +221,7 @@ def test_a_retired_debian_base_settles_onto_the_archive_first_even_with_no_updat
 
 
 def test_a_retired_debian_base_settles_onto_the_archive_before_its_update_policy(tmp_path, monkeypatch):
-    label = f"amazon-ebs.{DEBIAN_BUILDER}"
+    label = f"docker.{DEBIAN_BUILDER}"
     current, _ = _bake(tmp_path, monkeypatch, "12", "base-image", label, update={"policy": "full"})
     retired, sources = _bake(tmp_path, monkeypatch, "11", "base-image", label, update={"policy": "full"})
     _assert_archive_first(current, retired, sources)
@@ -215,7 +229,7 @@ def test_a_retired_debian_base_settles_onto_the_archive_before_its_update_policy
 
 
 def test_a_retired_debian_instance_settles_onto_the_archive_before_its_modifications(tmp_path, monkeypatch):
-    label = f"amazon-ebs.{DEBIAN_INSTANCE}"
+    label = f"docker.{DEBIAN_INSTANCE}"
     current, _ = _bake(tmp_path, monkeypatch, "12", "instance-image", label)
     retired, sources = _bake(tmp_path, monkeypatch, "11", "instance-image", label)
     _assert_archive_first(current, retired, sources)
@@ -237,20 +251,22 @@ def test_a_retired_debian_container_has_its_archive_before_the_runtime_installs_
 
 
 def _dry_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str) -> tuple[Any, int]:
-    """A dry run of the fixture's base and instance images with its Debian
+    """A dry run of the copy's base and instance images with its Debian
     builder (Debian 12 on disk) moved to this version: the run's summary,
-    and how many times the run asked the Debian type for its lines."""
+    and how many times the run asked the Debian type for that builder's
+    lines."""
     asked = 0
     answer = DebianOsBuilderModel.package_sources_commands
 
     def counted(self: DebianOsBuilderModel) -> list[str]:
         nonlocal asked
-        asked += 1
+        if self.get_name() == DEBIAN_BUILDER:
+            asked += 1
         return answer(self)
     monkeypatch.setattr(DebianOsBuilderModel, "package_sources_commands", counted)
-    run = FixtureRun(tmp_path / version, monkeypatch)
+    run = FixtureRun(tmp_path / version, monkeypatch, config_root=debian_copy(tmp_path / version))
     try:
-        run.ctx.os_builders["my-deb-12"].model.family_version = version
+        run.ctx.os_builders[DEBIAN_BUILDER].model.family_version = version
         return run.run(["base-image", "instance-image"], apply=False), asked
     finally:
         run.restore_cwd()
