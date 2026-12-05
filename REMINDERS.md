@@ -97,13 +97,13 @@ specification 010's research R-names has placed that elsewhere.
 
 - After specification 008: (open)
 
-### The Okta repository's specification 002: names on a machine, and Okta's ids
+### The Okta repository's specification 003: names on a machine, and Okta's ids
 
 **Raise once the release carrying specification 010 is out** (contract
 0.5.1, on TestPyPI). The operator's decision of 2026-11-22 (spec 010's D3): after a
 live, read-only look at one enrolled machine (`getent group 180007`,
 `getent group sft_coops_user`, `grep sft_ /etc/group /etc/passwd`),
-specify in cs-image-system-okta the naming rules (one name per gid on an
+specify in cs-image-system-okta (its specification 003; renumbered 2026-12-04 from 002, which the installable rule took) the naming rules (one name per gid on an
 Okta machine: the POSIX delegate's group beside the agent's `sft_` group;
 what persists) and the Okta plugin's id claims and pool (its attribute
 options, read-only), against contract 0.5.1.
@@ -127,7 +127,18 @@ family's own specification. Record the outcome below.
 
 **The outcome.**
 
-- (open)
+- 2026-12-05: done in each family's own repository, under its own
+  specification (the operator's "B"). The Google Cloud family adopted Spec
+  Kit for it (its constitution 1.0.0, derived from this one's 1.4.0) and
+  wrote its specification 001; the Okta plugin wrote its 002. Each carries
+  its own `scripts/installable` (the same `uv` question as `index-knows
+  --installable`): `just init` (CI) waits on the lock's TestPyPI versions,
+  `just lock` on the floors, `just lock-upgrade` on the ranges as written
+  and then on what it locked, the release on the floors before its bump,
+  and `just published <version>` after the tag's push. Both complete and
+  merged (the Google Cloud family's `5d90678`; the Okta plugin's
+  `95b294f` and `96435c8`); no release needed. Their first real floor move
+  and release record SC-001 and SC-002 there.
 
 ## Before 1.0
 
