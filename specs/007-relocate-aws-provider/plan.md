@@ -296,6 +296,22 @@ change, and the expected column is restated from that figure.
 | Contract protocol members | 0 changed | 0 | none |
 | Golden files (shared) | 101 | 43, plus what the second docker runtime adds | none expected beyond the second docker runtime's files, read file by file |
 
+**Restated after phase 1 (T025, 2026-12-05)**, measured on the branch by
+the same method at `0c0f192a` (the full acceptance tests green):
+workspace packages 18; source lines 53,172 (+1,483); test lines 55,919
+(+6,189); tests 2,302 (+148); shared golden 101 (unchanged); core golden
+60 (+28, the double's, read file by file in T014). The growth so far is
+the test support the move needs and was under-estimated:
+
+| Measure | After phase 1 | Expected after phase 3 (from 2026-12-05's figure) | Reason for any growth |
+| --- | --- | --- | --- |
+| Workspace packages | 18 | 15 | none |
+| Source lines | 53,172 | −2,200 to −2,500 (to about 49,400) | The AWS family's 3,778 leave (its `testing.py` with them); what stays and grows is test support the core proofs need: the cloud runtime double (402 lines, the kit), its roots (525, `tofu-roots`' test support), the docker family's in-process daemon (+366 in its `testing.py`); the double alone is over the plan's 150 to 500 because the operator chose the faithful design (R6 "Settled") and the reviewers' gaps (sessions, credentials, a share root, a runtime bake user) were filled in it |
+| Test lines | 55,919 | +4,000 to +5,000 | The re-vehicled cases are mostly docker or double twins of AWS originals kept as AWS-only until T053 removes them (116 marks); after T053 the AWS-only originals and the family's own 848 leave; the double's ~2,500 lines of core-suite cases are new |
+| Tests | 2,302 | +40 to +100 | The AWS family's 44 and the AWS-only cases leave at T053; the double's, the daemon's and the helpers' cases are new |
+| Contract protocol members | 0 changed | 0 | none |
+| Golden files (shared) | 101 | 43 | none: T015 added no file |
+
 The AWS family's repository starts from its one commit and holds what
 left here (3,624 source lines, the 739 lines of its own tests, the
 AWS-only files), plus its pipeline tests, fixture, golden, tooling
