@@ -30,3 +30,13 @@ def test_a_starter_declaring_an_absent_extra_is_selected_out(monkeypatch):
 def test_each_starter_needs_at_least_one_extra():
     for name in starters.STARTERS:
         assert support.extras_a_starter_needs(name), name     # every starter declares a provider
+
+
+def test_a_word_is_read_with_its_classification(monkeypatch):
+    """An executable's ``type: tofu`` names a version checker, not the AWS
+    family's instance builder: a word maps to an extra only under the
+    classification its plugin registers it for (spec 007, research R9)."""
+    assert support.extras_a_starter_needs("standard-docker") == {"docker"}
+    assert "aws" not in support.extras_a_starter_needs("standard-gce")
+    monkeypatch.setattr(support, "installed_extras", lambda: {"docker"})
+    assert "standard-docker" in support.starters_this_workspace_renders()

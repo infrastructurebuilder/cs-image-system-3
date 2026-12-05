@@ -12,7 +12,7 @@ Revised 2026-12-05: the names are spec 016's, the index is TestPyPI
 | --- | --- | --- |
 | Distributions | `cs-image-system-aws-runtime-plugin`, `cs-image-system-aws-tofu-ebs-instance-plugin`, `cs-image-system-aws-state-plugin` | Names, import packages, entry points unchanged by the move |
 | Version | one number for all three, its own line from 0.2.0; only its third number moves after | Above every version either index holds (0.1.17.dev1 on TestPyPI, 0.1.12 on PyPI, on 2026-12-05); released to TestPyPI only until 1.0 |
-| SDK dependencies | contract (`>=0.5,<0.6`), kit and Terraform libraries (`>=0.2,<0.3`) | Ranges only |
+| SDK dependencies | contract (`>=0.5,<0.6`), kit (`>=0.2.6,<0.3`) and Terraform libraries (`>=0.2.5,<0.3`), floors at the releases it is built against (T005) | Ranges only |
 | Internal dependency | `aws-tofu-ebs-instance-plugin` on `aws-runtime-plugin` | Exact, at the family's number |
 | Test dependencies | the test kit and the core plugins its fixture declares, from TestPyPI by the range of the system's line, in its workspace's dev group | Never another provider family; never the Okta plugin |
 | Test stubs | `cs_image_system.aws_runtime.testing`, shipped in the runtime package | Used by its own suite, by this repository's `tests/cloud_starters`, and by the Okta plugin's instance suite (research R15) |

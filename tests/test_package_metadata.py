@@ -230,8 +230,11 @@ def contract_range(contract_version: str) -> str:
 #: ones proven to stand alone at both ends of that range
 #: (`just test-docker-alone`, `just test-terraform-alone`), and the Google
 #: Cloud family, which ranged on the SDK it is now tested against from its
-#: own repository (spec 005).
-SDK_BY_RANGE = {"cs-image-system-docker-plugin", "cs-image-system-tofu-roots"}
+#: own repository (spec 005); and the AWS family, ranged before it leaves
+#: for a repository of its own (spec 007, T005).
+SDK_BY_RANGE = {"cs-image-system-docker-plugin", "cs-image-system-tofu-roots",
+                "cs-image-system-aws-runtime-plugin", "cs-image-system-aws-tofu-ebs-instance-plugin",
+                "cs-image-system-aws-state-plugin"}
 #: the SDK's two version lines; members of one line pin each other exactly
 SDK_VERSION_LINES = ({"cs-image-system-base"}, {"cs-image-system-hashicorp-utils", "cs-image-system-tofu-roots"})
 
