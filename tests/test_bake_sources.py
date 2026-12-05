@@ -25,7 +25,19 @@ from pathlib import Path
 
 import pytest
 import yaml
-from harness import FixtureRun, copy_config, load_context, stub_environment
+from harness import (
+    DOCKER,
+    DOCKER_BASE,
+    DOCKER_DIGEST,
+    DOCKER_IMAGE,
+    DOCKER_IMAGE_BUILDER,
+    FixtureRun,
+    copy_config,
+    declare_docker_base,
+    declare_docker_image,
+    load_context,
+    stub_environment,
+)
 
 
 def _edit(path: Path, fn) -> None:
@@ -39,6 +51,7 @@ def _runtime(data: dict, name: str) -> dict:
 
 
 def test_ena_and_sriov_reach_the_amazon_ebs_source_when_declared(tmp_path: Path, monkeypatch):
+    """AWS-only (specification 007): the AWS runtime's own fields in its amazon-ebs source."""
     root = copy_config(tmp_path)
     _edit(root / "cfg" / "runtime-builders.yml",
           lambda d: _runtime(d, "aws-east2-runtime").update(ena_support=True, sriov_support=False))
@@ -52,6 +65,7 @@ def test_ena_and_sriov_reach_the_amazon_ebs_source_when_declared(tmp_path: Path,
 
 
 def test_security_group_ids_is_refused(tmp_path: Path, monkeypatch):
+    """AWS-only (specification 007): the refusal is the AWS runtime model's own."""
     root = copy_config(tmp_path)
     _edit(root / "cfg" / "runtime-builders.yml",
           lambda d: _runtime(d, "aws-east2-runtime")["networking"].update(security_group_ids=["sg-1"]))
@@ -64,13 +78,18 @@ def test_security_group_ids_is_refused(tmp_path: Path, monkeypatch):
 def test_the_image_query_never_rewrites_the_entrys_own_query(tmp_path: Path, monkeypatch):
     import copy as _copy
 
-    from cs_image_system.aws_runtime.aws_utils import translate_image_query
+    from cs_image_system.docker_runtime.docker_runtime_builders import translate_image_query
+    root = copy_config(tmp_path)
+    _edit(root / "cfg" / "os-builders.yml",
+          lambda d: _osb_entry(d, DOCKER_BASE, DOCKER_IMAGE_BUILDER).update(
+              query={"publisher": ["library"], "name": "almalinux", "architecture": "x86_64"}))
     stub_environment(monkeypatch)
-    ctx = load_context(copy_config(tmp_path))
-    osb = ctx.os_builders["basic-rhel-9"]
+    ctx = load_context(root)
+    osb = ctx.os_builders[DOCKER_BASE]
     entry = next(e for e in osb.get_configs_for_image_builders().values()
-                 if e.get_image_builder() == "pckr-ebs-ans")
+                 if e.get_image_builder() == DOCKER_IMAGE_BUILDER)
     before = _copy.deepcopy(dict(entry.query))
+    assert before                                       # the entry declares a query of its own
     translate_image_query(entry.image_query())          # the effective query is a new object
     translate_image_query(entry.image_query())
     assert dict(entry.query) == before
@@ -85,23 +104,31 @@ def _osb_entry(data: dict, osb: str, image_builder: str) -> dict:
     return next((e for e in o["runtimes"] if e.get("image_builder") == image_builder), o["runtimes"][0])
 
 
+#: the digest reference an entry pins in the docker cases: not the one the docker stub's query answers
+PINNED = "almalinux@sha256:" + "a" * 64
+
+
 def test_an_entry_image_id_pins_the_vendor_image_and_skips_the_query(tmp_path: Path, monkeypatch):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
+    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
     root = copy_config(tmp_path)
     _edit(root / "cfg" / "os-builders.yml",
-          lambda d: _osb_entry(d, "basic-rhel-9", "pckr-ebs-ans").update(image_id="ami-0pinnedvendor0"))
+          lambda d: _osb_entry(d, DOCKER_BASE, DOCKER_IMAGE_BUILDER).update(image_id=PINNED))
     asked: list[str] = []
+    queried: list[str] = []
 
     def by_id(self, entry, image_id):
         asked.append(image_id)
-        return (image_id, "amazon", {"ImageId": image_id, "RootDeviceName": "/dev/sda1"})
+        return (image_id, "library", {"Id": "sha256:" + "b" * 64, "RepoDigests": [image_id]})
     run = FixtureRun(tmp_path, monkeypatch, config_root=root)
-    monkeypatch.setattr(AwsCloudBuilder, "query_provider_image_by_id", by_id)
+    monkeypatch.setattr(DockerContainerBuilder, "query_provider_image_by_id", by_id)
+    monkeypatch.setattr(DockerContainerBuilder, "query_provider_image",
+                        lambda self, osb: queried.append(osb.get_name()) or (DOCKER_DIGEST, "library", {}))
     try:
         assert run.run(["base-image"], apply=False).ok
-        assert asked == ["ami-0pinnedvendor0"]
-        src = "".join(p.read_text() for p in run.generated.rglob("*source-basic-rhel-9*.pkr.hcl"))
-        assert "ami-0pinnedvendor0" in src, src[:300]
+        assert asked == [PINNED]
+        assert queried == []                            # the pin skips the query
+        src = "".join(p.read_text() for p in run.generated.rglob(f"*source-{DOCKER_BASE}*.pkr.hcl"))
+        assert PINNED in src, src[:300]
     finally:
         run.restore_cwd()
 
@@ -109,7 +136,7 @@ def test_an_entry_image_id_pins_the_vendor_image_and_skips_the_query(tmp_path: P
 def test_image_name_on_an_entry_is_refused(tmp_path: Path, monkeypatch):
     root = copy_config(tmp_path)
     _edit(root / "cfg" / "os-builders.yml",
-          lambda d: _osb_entry(d, "basic-rhel-9", "pckr-ebs-ans").update(image_name="RHEL-9*"))
+          lambda d: _osb_entry(d, DOCKER_BASE, DOCKER_IMAGE_BUILDER).update(image_name="almalinux:10"))
     stub_environment(monkeypatch)
     with pytest.raises(Exception) as exc:
         load_context(root)
@@ -117,6 +144,26 @@ def test_image_name_on_an_entry_is_refused(tmp_path: Path, monkeypatch):
 
 
 def test_the_entry_disk_size_is_the_bake_disk_and_the_fingerprints(tmp_path: Path, monkeypatch):
+    """The core rule on docker: the entry's disk over the OS builder's, and
+    the OS builder's where its entry names none (a second docker base)."""
+    from cs_image_system.base.lineage import bake_disk_size
+    root = copy_config(tmp_path)
+    _edit(root / "cfg" / "os-builders.yml",
+          lambda d: _osb_entry(d, DOCKER_BASE, DOCKER_IMAGE_BUILDER).update(default_primary_disk_size=150))
+    declare_docker_base(root, "deb12-container")
+    run = FixtureRun(tmp_path, monkeypatch, config_root=root)
+    try:
+        ctx = run.ctx
+        assert bake_disk_size(ctx, ctx.os_builders[DOCKER_BASE], DOCKER) == 150
+        assert bake_disk_size(ctx, ctx.os_builders["deb12-container"], DOCKER) == 200   # the OS builder's
+        assert run.run(["base-image"], apply=False).ok
+    finally:
+        run.restore_cwd()
+
+
+def test_the_entry_disk_size_reaches_the_amazon_ebs_source(tmp_path: Path, monkeypatch):
+    """AWS-only (specification 007): the original of the case above, whose
+    amazon-ebs ``volume_size`` line is the AWS family's own emission."""
     from cs_image_system.base.lineage import bake_disk_size
     root = copy_config(tmp_path)
     _edit(root / "cfg" / "os-builders.yml",
@@ -137,12 +184,13 @@ def test_the_entry_disk_size_is_the_bake_disk_and_the_fingerprints(tmp_path: Pat
 def test_an_entry_config_reaches_its_own_templates(tmp_path: Path, monkeypatch):
     root = copy_config(tmp_path)
     _edit(root / "cfg" / "os-builders.yml",
-          lambda d: _osb_entry(d, "basic-rhel-9", "pckr-ebs-ans").update(
+          lambda d: _osb_entry(d, DOCKER_BASE, DOCKER_IMAGE_BUILDER).update(
               config={"label": "from-the-entry"}, description="bake {{ config.label }}"))
     stub_environment(monkeypatch)
     ctx = load_context(root)
-    osb = ctx.os_builders["basic-rhel-9"]
-    entry = list(osb.get_configs_for_image_builders().values())[0]
+    osb = ctx.os_builders[DOCKER_BASE]
+    entry = next(e for e in osb.get_configs_for_image_builders().values()
+                 if e.get_image_builder() == DOCKER_IMAGE_BUILDER)
     assert entry.get_description() == "bake from-the-entry"
     assert entry.get_config() == {"label": "from-the-entry"}
 
@@ -151,7 +199,7 @@ def test_an_unsupported_rhel_major_is_refused_at_load_whatever_the_policy(tmp_pa
     root = copy_config(tmp_path)
 
     def edit(d):
-        o = next(x for x in d["os_builders"] if x["name"] == "basic-rhel-9")
+        o = next(x for x in d["os_builders"] if x["name"] == DOCKER_BASE)
         o["family_version"] = "7"
         o["update"] = {"policy": "none"}
     _edit(root / "cfg" / "os-builders.yml", edit)
@@ -163,19 +211,24 @@ def test_an_unsupported_rhel_major_is_refused_at_load_whatever_the_policy(tmp_pa
 
 # ------------------------------------------------------ packer variables
 
+#: a second docker instance image, declared in a copy beside the fixture's
+SECOND = "imgfile-container-b"
+
+
 def _image_vars(root: Path, image: str, variables: dict) -> None:
     def edit(d):
         next(i for i in d["images"] if i["name"] == image)["variables"] = variables
-    _edit(root / "images" / "image1.yaml", edit)
+    _edit(root / "images" / "image5.yaml", edit)
 
 
 def test_image_variables_become_packer_variables(tmp_path: Path, monkeypatch):
     root = copy_config(tmp_path)
-    _image_vars(root, "imgfile-basic-dask", {"dask_flavor": "standard", "workers": 4, "gpu": False})
+    _image_vars(root, DOCKER_IMAGE, {"dask_flavor": "standard", "workers": 4, "gpu": False})
     run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     try:
         assert run.run(["base-image", "instance-image"], apply=False).ok
-        text = "".join(p.read_text() for p in run.generated.rglob("*-vars.pkr.hcl") if "instance-image" in str(p))
+        text = "".join(p.read_text() for p in run.generated.rglob("*-vars.pkr.hcl")
+                       if "instance-image" in str(p) and DOCKER_IMAGE_BUILDER in str(p))
         assert 'variable "dask_flavor"' in text and 'default = "standard"' in text, text
         assert 'variable "workers"' in text and "type = number" in text and "default = 4" in text, text
         assert 'variable "gpu"' in text and "default = false" in text, text
@@ -196,8 +249,9 @@ def test_an_image_variable_packer_cannot_take_is_refused(key, value, needle):
 
 def test_two_images_giving_one_variable_the_same_value_declare_it_once(tmp_path: Path, monkeypatch):
     root = copy_config(tmp_path)
-    _image_vars(root, "imgfile-basic-dask", {"flavour": "same"})
-    _image_vars(root, "imgfile-data-science", {"flavour": "same"})
+    declare_docker_image(root, SECOND)
+    _image_vars(root, DOCKER_IMAGE, {"flavour": "same"})
+    _image_vars(root, SECOND, {"flavour": "same"})
     run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     try:
         assert run.run(["base-image", "instance-image"], apply=False).ok
@@ -207,8 +261,9 @@ def test_two_images_giving_one_variable_the_same_value_declare_it_once(tmp_path:
 
 def test_two_images_giving_one_variable_different_values_are_refused(tmp_path: Path, monkeypatch):
     root = copy_config(tmp_path)
-    _image_vars(root, "imgfile-basic-dask", {"flavour": "a"})
-    _image_vars(root, "imgfile-data-science", {"flavour": "b"})
+    declare_docker_image(root, SECOND)
+    _image_vars(root, DOCKER_IMAGE, {"flavour": "a"})
+    _image_vars(root, SECOND, {"flavour": "b"})
     run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     try:
         summary = run.run(["base-image", "instance-image"], apply=False)

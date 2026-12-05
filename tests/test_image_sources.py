@@ -18,6 +18,11 @@ as package data (``image_source_entries()`` on each runtime builder class),
 merged by family; the core names no runtime, and the stand-in block the
 modification tests read is keyed by the one runtime that offers a local
 test target (``local_test_target()``).
+
+The core's rules are proven on the docker runtime and, where a rule needs
+a runtime type that is not the stand-in beside it, on the test kit's
+cloud double declared beside docker (specification 007); the cases marked
+AWS-only read the AWS family's own catalog part or its own words.
 """
 from __future__ import annotations
 
@@ -27,12 +32,28 @@ from pathlib import Path
 
 import pytest
 import yaml
-from harness import FIXTURE_CONFIG, copy_config, load_context, stub_environment
+from harness import (
+    CLOUD_BASE,
+    DOCKER_BASE,
+    DOCKER_DIGEST,
+    DOCKER_IMAGE,
+    FIXTURE_CONFIG,
+    copy_config,
+    declare_cloud_double,
+    declare_docker_base,
+    equip_docker_2,
+    load_context,
+    stub_cloud_double,
+    stub_environment,
+)
 
 from cs_image_system.contract.image import QUERY_KEYS, ImageQuery
+from cs_image_system.system.testing import cloud_double
 
 AWS_RUNTIME = "aws-east2-runtime"
 ALMA_AWS_ACCOUNT = "764336703387"
+#: the docker base's entry on the fixture's docker image builder
+DOCKER_ENTRY = "docker-rh10"
 
 
 def _words(line: str) -> set[str]:
@@ -60,11 +81,37 @@ def _edit_os_builders(root: Path, change) -> None:
     p.write_text(yaml.safe_dump(doc, sort_keys=False))
 
 
+def _edit_image_sources(root: Path, change) -> None:
+    p = root / "cfg" / "image-sources.yml"
+    doc = yaml.safe_load(p.read_text())
+    change(doc["image_sources"])
+    p.write_text(yaml.safe_dump(doc, sort_keys=False))
+
+
+def _tree_entry(entries: list, family: str) -> dict:
+    return next(e for e in entries if e["family"] == family)
+
+
 @pytest.fixture
 def ctx(tmp_path, monkeypatch):
     stub_environment(monkeypatch)
     c = load_context(copy_config(tmp_path))
     yield c
+
+
+@pytest.fixture
+def ctx_beside_the_double(tmp_path, monkeypatch):
+    """A copy with the test kit's cloud double declared beside docker: an OS
+    builder (``CLOUD_BASE``) on a runtime type that is not the stand-in, and
+    the fixture's custom family given a block of that type in the tree's
+    layer (the frozen fixture gives it the AWS family's alone)."""
+    root = copy_config(tmp_path)
+    declare_cloud_double(root)
+    _edit_image_sources(root, lambda entries: _tree_entry(entries, "rhel-from-fixture")["sources"].update(
+        {cloud_double.CLOUD: {"publisher": ["self"], "name": "fixture-rhel10-golden-*"}}))
+    stub_cloud_double(monkeypatch)
+    stub_environment(monkeypatch)
+    yield load_context(root)
 
 
 # ------------------------------------------------------------- the vocabulary
@@ -134,6 +181,27 @@ IS_BEFORE_THE_SPLIT = {"alma-linux": "rhel", "rocky-linux": "rhel", "centos-stre
 
 
 def test_the_split_catalog_merges_back_to_exactly_what_the_one_file_held():
+    """The docker runtime's part, alone, is exactly the docker rows the one
+    file held: none lost, none invented, none counted twice."""
+    from cs_image_system.base.image_sources import packaged_default_entries
+    from cs_image_system.engine.loader import installed_registry
+    ours = {word: cls for word, cls in installed_registry().runtime_builder_classes().items() if word == "docker"}
+    rows = [row for row in CATALOG_BEFORE_THE_SPLIT if row[2] == "docker"]
+    entries = packaged_default_entries(ours)
+    merged = {(e.family, tuple(e.versions), rt) for e in entries for rt in e.sources}
+    assert len(rows) == 8
+    assert merged == {(f, v, rt) for f, v, rt, _ in rows}
+    assert sum(len(e.sources) for e in entries) == 8                        # no block counted twice
+    for f, v, rt, q in rows:
+        entry = next(e for e in entries if e.family == f and tuple(e.versions) == v)
+        assert entry.sources[rt] == q, (f, v, rt)
+        assert entry.is_ == IS_BEFORE_THE_SPLIT.get(f), f
+        assert entry.description, (f, v)                     # every family keeps a description
+
+
+def test_the_split_catalog_with_the_aws_part_merges_back_to_exactly_what_the_one_file_held():
+    """AWS-only (specification 007): the AWS runtime's part merged with
+    docker's, against the one file's every row."""
     from cs_image_system.base.image_sources import packaged_default_entries
     from cs_image_system.engine.loader import installed_registry
     ours = {word: cls for word, cls in installed_registry().runtime_builder_classes().items() if word in ("aws", "docker")}
@@ -175,13 +243,13 @@ def test_the_stand_in_runtime_is_the_one_that_offers_a_local_target():
     installed = installed_registry()
     assert stand_in_runtime_type(installed.runtime_builder_classes()) == "docker"
     # a registry holding no runtime that offers one: no stand-in at all
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    assert stand_in_runtime_type({"aws": AwsCloudBuilder}) is None
+    cloud = cloud_double.CloudDouble                       # a runtime with no local target
+    assert stand_in_runtime_type({cloud_double.CLOUD: cloud}) is None
     assert stand_in_runtime_type({}) is None
     # a merged catalog from one runtime alone carries only its blocks
     from cs_image_system.base.image_sources import packaged_default_entries
-    only_aws = packaged_default_entries({"aws": AwsCloudBuilder})
-    assert {rt for e in only_aws for rt in e.runtime_types()} == {"aws"}
+    only_cloud = packaged_default_entries({cloud_double.CLOUD: cloud})
+    assert {rt for e in only_cloud for rt in e.runtime_types()} == {cloud_double.CLOUD}
     assert ImageSourceCatalog(installed).stand_in_block("debian", "12") is not None
 
 
@@ -206,7 +274,24 @@ def test_a_conflict_between_two_runtimes_parts_is_said_and_a_disputed_block_is_n
     assert merge_entries([("beta", b), ("alpha", a)])[0].runtime_types() == ["beta"]
 
 
-def test_the_tree_layer_lands_on_the_releases_and_a_version_on_the_generic(ctx):
+def test_the_tree_layer_lands_on_the_releases_and_a_version_on_the_generic(tmp_path, monkeypatch):
+    from cs_image_system.base.image_sources import container_reference
+    root = copy_config(tmp_path)
+    # the tree narrows the release's debian block for docker, as the fixture's layer does for AWS
+    _edit_image_sources(root, lambda entries: _tree_entry(entries, "debian")["sources"].update(
+        {"docker": {"publisher": ["mirror.example"], "name": "debian", "version": "{version}-slim"}}))
+    stub_environment(monkeypatch)
+    cat = load_context(root).image_sources   # the run's: the tree's layer over the release's
+    debian = cat.block("debian", "12", "docker")
+    assert debian is not None and debian.publisher == ("mirror.example",)                 # the tree's layer
+    assert debian.name == "debian" and container_reference(debian) == "mirror.example/debian:12-slim"
+    assert container_reference(_block(cat, "rhel", "9", "docker")) == "rockylinux:9"      # the generic answers
+    assert container_reference(_block(cat, "rhel", "10", "docker")) == "almalinux:10"     # the version entry lands
+
+
+def test_the_tree_layer_lands_on_the_aws_part_and_a_version_on_the_generic(ctx):
+    """AWS-only (specification 007): the fixture's layer over the AWS
+    runtime's part, and the AWS part's generic rhel block."""
     from cs_image_system.base.image_sources import container_reference
     cat = ctx.image_sources   # the run's: the tree's layer over the release's
     debian = cat.block("debian", "12", "aws")
@@ -217,17 +302,19 @@ def test_the_tree_layer_lands_on_the_releases_and_a_version_on_the_generic(ctx):
     assert _block(cat, "rhel", "10", "aws").name == "RHEL-10*x86_64*"                      # the generic still answers
 
 
-def test_a_family_is_what_the_catalog_says_it_is(ctx):
+def test_a_family_is_what_the_catalog_says_it_is(ctx_beside_the_double):
     from cs_image_system.base.image_sources import container_reference
     from cs_image_system.engine.mod_tests import test_image_for
-    model = ctx.os_builders["basic-rh-10"].model
+    ctx = ctx_beside_the_double
+    model = ctx.os_builders[DOCKER_BASE].model
     assert model.get_vendor_family() == "alma-linux" and model.get_family() == "rhel"
     assert type(model).families() == ("rhel", "alma-linux", "rocky-linux", "centos", "centos-stream")
-    assert test_image_for(ctx, ctx.images_map["imgfile-basic-dask"]) == "almalinux:10"
+    assert test_image_for(ctx, ctx.images_map[DOCKER_IMAGE]) == "almalinux:10"
     cat = ctx.image_sources
-    # the fixture's custom family: treated as rhel, queried its own way, tested as what it is
+    # the fixture's custom family: treated as rhel, queried its own way on a runtime that is not the
+    # stand-in, tested as what it is
     assert cat.effective_family("rhel-from-fixture", "10") == "rhel"
-    assert _block(cat, "rhel-from-fixture", "10", "aws").name == "fixture-rhel10-golden-*"
+    assert _block(cat, "rhel-from-fixture", "10", cloud_double.CLOUD).name == "fixture-rhel10-golden-*"
     assert cat.block("rhel-from-fixture", "10", "docker") is None
     stand_in = cat.stand_in_block("rhel-from-fixture", "10")
     assert stand_in is not None and container_reference(stand_in) == "almalinux:10"
@@ -243,7 +330,28 @@ def test_container_references():
 
 
 # ------------------------------------------------------------------- the stack
-def test_the_effective_query_is_the_catalog_under_the_declarations(ctx):
+def test_the_effective_query_is_the_catalog_under_the_declarations(tmp_path, monkeypatch):
+    root = copy_config(tmp_path)
+    # a second docker base whose entry declares a query and owners, as basic-rhel-9's AWS entry does
+    declare_docker_base(root, "rh9-container", family="rhel", family_version=9, os_type="rhel")
+    _edit_os_builders(root, lambda entries: next(e for e in entries if e["name"] == "rh9-container")["runtimes"][0]
+                      .update(owners=["quay.io/rockylinux"], query={"filters": {"name": "rockylinux"}, "version": "9.5"}))
+    stub_environment(monkeypatch)
+    ctx = load_context(root)
+    docker = _entry(ctx, DOCKER_BASE, DOCKER_IMAGE_BUILDER)
+    assert docker.runtime_type() == "docker"
+    assert docker.image_query().to_mapping() == {"name": "almalinux", "publisher": ["library"], "version": "10"}
+    # a declared query lands on the catalog's block; declared owners replace its publisher
+    rhel9 = _entry(ctx, "rh9-container", DOCKER_IMAGE_BUILDER)
+    assert rhel9.image_query().to_mapping() == {"name": "rockylinux", "publisher": ["quay.io/rockylinux"],
+                                                "version": "9.5"}
+    assert dict(rhel9.query) == {"filters": {"name": "rockylinux"}, "version": "9.5"}   # as declared
+    assert rhel9.get_query() == rhel9.image_query().to_mapping()
+
+
+def test_the_effective_query_is_the_aws_part_under_the_declarations(ctx):
+    """AWS-only (specification 007): the AWS runtime's part under the
+    fixture's AWS entries."""
     aws = _entry(ctx, "basic-rh-10", "pckr-ebs-ans")
     assert aws.runtime_type() == "aws"
     assert aws.image_query().to_mapping() == {"name": "AlmaLinux OS 10*x86_64*", "publisher": [ALMA_AWS_ACCOUNT],
@@ -257,6 +365,7 @@ def test_the_effective_query_is_the_catalog_under_the_declarations(ctx):
 
 
 def test_the_aws_runtime_translates_the_query_into_its_own_words(ctx):
+    """AWS-only (specification 007): the AWS runtime's own words."""
     aws = ctx.runtime_builders[AWS_RUNTIME]
     native = aws.translate_image_query(_entry(ctx, "basic-rh-10", "pckr-ebs-ans").image_query())
     assert native == {"owners": [ALMA_AWS_ACCOUNT],
@@ -271,14 +380,34 @@ def test_the_aws_runtime_translates_the_query_into_its_own_words(ctx):
 def test_the_fingerprint_hashes_the_effective_query(ctx):
     from cs_image_system.base.lineage import _vendor_source
     # the base image exists only after a resolution; the hash reads the OS builder by the image's name
-    base = type("BaseImageStandIn", (), {"get_name": lambda self: "basic-rh-10"})()
-    source = _vendor_source(ctx, base, AWS_RUNTIME)
+    base = type("BaseImageStandIn", (), {"get_name": lambda self: DOCKER_BASE})()
+    source = _vendor_source(ctx, base, DOCKER_RUNTIME)
     assert source["family"] == "alma-linux"
-    assert source["runtime_source"]["query"] == _entry(ctx, "basic-rh-10", "pckr-ebs-ans").image_query().to_mapping()
+    assert source["runtime_source"]["query"] == _entry(ctx, DOCKER_BASE, DOCKER_IMAGE_BUILDER).image_query().to_mapping()
 
 
 # ----------------------------------------------------------------- validation
-def test_validate_prints_every_resolved_query_in_both_vocabularies(ctx, caplog):
+def test_validate_prints_every_resolved_query_in_both_vocabularies(tmp_path, monkeypatch, caplog):
+    from cs_image_system.engine.commands.validate import check_image_sources
+    root = copy_config(tmp_path)
+    # docker OS builders beside the fixture's one: its entry on the second docker runtime, and two more bases
+    equip_docker_2(root, image=False, storage=False, instance=False)
+    declare_docker_base(root, "deb12-container")
+    declare_docker_base(root, "rocky9-container", family="rocky-linux", family_version=9, os_type="rhel")
+    stub_environment(monkeypatch)
+    ctx = load_context(root)
+    with caplog.at_level(logging.INFO, logger="cs_image_system.engine.commands.validate"):
+        assert check_image_sources(ctx) == []
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("image source:")]
+    assert any(ln.startswith("image source:") and f"'{DOCKER_BASE}'" in ln and DOCKER_RUNTIME in ln and "name=almalinux" in ln
+               and "'reference': 'almalinux:10'" in ln for ln in lines), lines
+    declared = {rt["name"] for rt in yaml.safe_load((FIXTURE_CONFIG / "cfg" / "runtime-builders.yml").read_text())["runtime_builders"]}
+    named = {ln.split(" on runtime ")[1].split(" ")[0] for ln in lines}
+    assert len(lines) >= 4 and named <= declared and DOCKER_RUNTIME in named, lines   # one line per (OS builder, runtime)
+
+
+def test_validate_prints_every_resolved_aws_query_in_both_vocabularies(ctx, caplog):
+    """AWS-only (specification 007): the AWS runtime's words in the line."""
     from cs_image_system.engine.commands.validate import check_image_sources
     with caplog.at_level(logging.INFO, logger="cs_image_system.engine.commands.validate"):
         assert check_image_sources(ctx) == []
@@ -301,25 +430,28 @@ def _errors(tmp_path, monkeypatch, change) -> list[str]:
 
 def test_validate_refuses_an_unknown_key_by_name_and_place(tmp_path, monkeypatch):
     def change(entries):
-        rh = next(e for e in entries if e["name"] == "basic-rh-10")
-        next(r for r in rh["runtimes"] if r["name"] == "aws-my-rhel8")["query"] = {"filters": {"totally_custom": "x"}}
+        rh = next(e for e in entries if e["name"] == DOCKER_BASE)
+        next(r for r in rh["runtimes"] if r["name"] == DOCKER_ENTRY)["query"] = {"filters": {"totally_custom": "x"}}
     errors = _errors(tmp_path, monkeypatch, change)
-    assert len(errors) == 1 and "totally_custom" in errors[0] and "runtime entry aws-my-rhel8" in errors[0]
+    assert len(errors) == 1 and "totally_custom" in errors[0] and f"runtime entry {DOCKER_ENTRY}" in errors[0]
 
 
 def test_validate_refuses_an_entry_with_no_source_at_all(tmp_path, monkeypatch):
     def change(entries):
-        entries.append({"name": "mystery", "type": "rhel", "family": "nobody-knows", "family_version": "10",
-                        "runtimes": [{"name": "aws-mystery", "image_builder": "pckr-ebs-ans"}]})
+        entries.append({"name": "mystery", "identity_types": ["posix"], "storage_types": ["volume"], "type": "rhel",
+                        "family": "nobody-knows", "family_version": "10",
+                        "runtimes": [{"name": "docker-mystery", "image_builder": DOCKER_IMAGE_BUILDER}]})
     errors = _errors(tmp_path, monkeypatch, change)
     assert len(errors) == 1 and "'mystery'" in errors[0] and "no image source" in errors[0]
-    assert "no `aws` block for family 'nobody-knows' 10" in errors[0] and "cfg/image-sources.yml" in errors[0]
+    assert "no `docker` block for family 'nobody-knows' 10" in errors[0] and "cfg/image-sources.yml" in errors[0]
 
 
 def test_a_pinned_entry_needs_no_query(tmp_path, monkeypatch):
     def change(entries):
-        entries.append({"name": "pinned", "type": "rhel", "family": "nobody-knows", "family_version": "10",
-                        "runtimes": [{"name": "aws-pinned", "image_builder": "pckr-ebs-ans", "image_id": "ami-0123456789abcdef0"}]})
+        entries.append({"name": "pinned", "identity_types": ["posix"], "storage_types": ["volume"], "type": "rhel",
+                        "family": "nobody-knows", "family_version": "10",
+                        "runtimes": [{"name": "docker-pinned", "image_builder": DOCKER_IMAGE_BUILDER,
+                                      "image_id": DOCKER_DIGEST}]})
     assert _errors(tmp_path, monkeypatch, change) == []
 
 
@@ -329,15 +461,16 @@ def test_the_type_is_defaulted_from_what_the_family_is(tmp_path, monkeypatch):
     from cs_image_system.default_os_plugin.rhel_type import RhelOsBuilderModel
     stub_environment(monkeypatch)
     root = copy_config(tmp_path)
+    declare_docker_base(root, "deb12-container")
 
     def change(entries):
         for e in entries:
-            if e["name"] in ("basic-rh-10", "my-deb-12"):
+            if e["name"] in (DOCKER_BASE, "deb12-container"):
                 del e["type"]
     _edit_os_builders(root, change)
     c = load_context(root)
-    assert isinstance(c.os_builders["basic-rh-10"].model, RhelOsBuilderModel)      # alma-linux IS rhel
-    assert isinstance(c.os_builders["my-deb-12"].model, DebianOsBuilderModel)
+    assert isinstance(c.os_builders[DOCKER_BASE].model, RhelOsBuilderModel)      # alma-linux IS rhel
+    assert isinstance(c.os_builders["deb12-container"].model, DebianOsBuilderModel)
 
 
 def test_a_type_that_does_not_serve_the_family_is_refused(tmp_path, monkeypatch):
@@ -345,7 +478,7 @@ def test_a_type_that_does_not_serve_the_family_is_refused(tmp_path, monkeypatch)
     root = copy_config(tmp_path)
 
     def change(entries):
-        next(e for e in entries if e["name"] == "basic-rh-10")["type"] = "debian"
+        next(e for e in entries if e["name"] == DOCKER_BASE)["type"] = "debian"
     _edit_os_builders(root, change)
     with pytest.raises(Exception, match="family 'alma-linux' is 'rhel'.*which type 'debian' does not serve"):
         load_context(root)
@@ -357,8 +490,8 @@ def test_a_family_nobody_serves_needs_a_declared_type(tmp_path, monkeypatch):
 
     def change(entries):
         entries.append({"name": "mystery", "family": "nobody-knows", "family_version": "1",
-                        "runtimes": [{"name": "aws-mystery", "image_builder": "pckr-ebs-ans",
-                                      "query": {"name": "mystery-*", "publisher": ["self"]}}]})
+                        "runtimes": [{"name": "docker-mystery", "image_builder": DOCKER_IMAGE_BUILDER,
+                                      "query": {"name": "mystery", "publisher": ["library"]}}]})
     _edit_os_builders(root, change)
     with pytest.raises(Exception, match="declare `type`"):
         load_context(root)
@@ -634,7 +767,8 @@ def test_the_stand_in_named_by_a_namespace_not_its_own_cannot_serve(named: str, 
 
 
 @pytest.mark.parametrize("named, serves", [("docker-runtime/docker", True), ("nobody/docker", False)])
-def test_validate_reads_a_named_stand_in_with_the_registrys_namespaces(ctx, caplog, named: str, serves: bool):
+def test_validate_reads_a_named_stand_in_with_the_registrys_namespaces(ctx_beside_the_double, caplog, named: str,
+                                                                        serves: bool):
     """``validate`` reads the run's named stand-in with the registry's
     namespaces (T034, T045): named under its own namespace the docker
     runtime is the stand-in, and every OS builder's stand-in line names
@@ -642,16 +776,18 @@ def test_validate_reads_a_named_stand_in_with_the_registrys_namespaces(ctx, capl
     under one that is not its own it is not taken, no line names them,
     and nothing is refused for it. Read on the OS builders with no entry
     on the docker image builder (pckr-docker), whose other lines never
-    name a stand-in image."""
+    name a stand-in image: among them the cloud double's, on a runtime
+    type that is not the stand-in."""
     from cs_image_system.base.image_sources import container_reference
     from cs_image_system.engine.commands.validate import check_image_sources
+    ctx = ctx_beside_the_double
     ctx.image_sources.named_stand_in = QUALIFIED_DOCKER
     images: dict[str, str | None] = {}
     for name, osb in ctx.os_builders.items():
         if all(e.get_image_builder() != DOCKER_IMAGE_BUILDER for e in osb.get_configs_for_image_builders().values()):
             block = ctx.image_sources.stand_in_block(osb.model.get_vendor_family(), osb.model.get_family_version())
             images[name] = container_reference(block) if block is not None else None
-    assert images and all(images.values()), images
+    assert images and all(images.values()) and CLOUD_BASE in images, images
     ctx.image_sources.named_stand_in = named
     caplog.clear()
     with caplog.at_level(logging.INFO):
