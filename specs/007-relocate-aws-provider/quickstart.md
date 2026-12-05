@@ -8,7 +8,9 @@ anything or stands up anything in a cloud. Every box runs on your local
 machine. Steps 1 and 2 run in a fresh clone of the AWS family's
 repository; steps 3 to 5 at this repository's root on
 `feature/007-relocate-aws-provider`; step 6 at the reference
-configuration's root.
+configuration's root. Revised 2026-12-05: the package names are spec
+016's, releases are on TestPyPI (spec 013), and a take waits until the
+release installs (spec 015).
 
 ## What each step proves
 
@@ -23,7 +25,8 @@ configuration's root.
 
 ## Step 1: the AWS family alone
 
-About 10 minutes. Needs no AWS session.
+About 10 minutes. Needs no AWS session. `just init` waits until the
+lock's TestPyPI versions install (the installable rule, research R14).
 
 ```sh
 # step 1 -- box 1 of 1 -- v1
@@ -49,11 +52,11 @@ Expect every leg reported as passed, and `full-test: passed` last.
 
 ## Step 3: this repository without the AWS family
 
-About 30 minutes in all.
+About 15 minutes in all.
 
 ```sh
-# step 3 -- box 1 of 3 -- v2
-grep -rln "aws_runtime\|tf_ebs_instance_plugin\|tf_s3_state_plugin" --include='*.py' packages src tests scripts | grep -v '^tests/cloud_starters/'; echo "searched"
+# step 3 -- box 1 of 3 -- v3
+grep -rln "aws_runtime\|aws_tofu_ebs_instance_plugin\|aws_state_plugin" --include='*.py' packages src tests scripts | grep -v '^tests/cloud_starters/'; echo "searched"
 ```
 
 Expect the single line `searched`. `tests/cloud_starters` is left out
@@ -61,13 +64,13 @@ on purpose: it imports the cloud families' own test stubs, and runs only
 with them layered in from the index (step 4).
 
 ```sh
-# step 3 -- box 2 of 3 -- v1
-uv pip list 2>/dev/null | grep -c "aws-runtime-plugin\|tf-ebs-instance-plugin\|tf-s3-state-plugin"
+# step 3 -- box 2 of 3 -- v2
+uv pip list 2>/dev/null | grep -c "aws-runtime-plugin\|aws-tofu-ebs-instance-plugin\|aws-state-plugin"
 ```
 
 Expect `0`: the venv `just init` made holds none of the three.
 
-About 25 minutes.
+About 8 to 12 minutes.
 
 ```sh
 # step 3 -- box 3 of 3 -- v2
@@ -87,17 +90,17 @@ clouds are stubbed.
 just test-cloud-starters
 ```
 
-Expect every case to pass under the strict session, `standard-aws` and
-`standard-aws-posix` among them; an absent family fails, it never
-skips.
+Expect every case to pass under the strict session, `standard-gce`,
+`standard-aws`, `standard-aws-posix` and `complete` among them; an
+absent family fails, it never skips.
 
 ## Step 5: a release here leaves the AWS family alone
 
 Under a minute. Nothing is published.
 
 ```sh
-# step 5 -- box 1 of 1 -- v2
-just build && ls dist | grep -c "aws_runtime\|tf_ebs\|tf_s3"
+# step 5 -- box 1 of 1 -- v3
+just build && ls dist | grep -c "aws_runtime\|aws_tofu_ebs\|aws_state"
 ```
 
 Expect `0`.
@@ -109,11 +112,10 @@ its drift check always does (gate on 40 minutes).
 
 **YOUR DECISION**: this reads the reference with the AWS family
 installed from its release, by the reference's own pin. Take the release
-with `just take <version>` first (default: the phase 3 release). If the
-take stops because PyPI has not listed the release yet, run
-`UV_REFRESH=1 just take <version>` a few minutes later. Name the
-installed release as the command: a development checkout's venv does
-not hold the families the reference declares.
+with `just take <version>` first (default: the phase 3 release); it
+waits until the release installs from TestPyPI. Name the installed
+release as the command: a development checkout's venv does not hold the
+families the reference declares.
 
 ```sh
 # step 6 -- box 1 of 1 -- v2

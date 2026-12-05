@@ -8,8 +8,16 @@ reference configuration on 2026-11-19), **re-read** (seen again on
 answer in the spec's Clarifications or to a **YOUR DECISION**) or
 **chosen** (this plan's, with the alternatives). The two decisions the
 first plan left open (R6, R7) are decided. The revision of 2026-11-21
-leaves five open, each with its default, listed in the plan's
-"Decisions in this plan".
+left five open; the operator answered them that day (the plan's
+"Operator decisions of 2026-11-21").
+
+**Re-read 2026-12-05** marks what was seen again after specs 008 to 017
+landed, before any work on this specification. Package names are
+today's throughout (spec 016 renamed two of the three; the plan's note
+of 2026-12-04). The revision adds R14 (Spec Kit and the installable
+rule in the AWS family's repository) and R15 (the Okta plugin's copy of
+the AWS stubs), and leaves two actions open, the operator's, listed in
+the plan's "Decisions in this plan".
 
 ## R1. The order of work, reused from spec 005
 
@@ -22,16 +30,20 @@ leaves five open, each with its default, listed in the plan's
    (`cs_image_system.aws_runtime.testing`), the test kit's double grows
    (R6), the starters' selection is fixed (R9), and the core's tests
    that run through AWS move onto their new vehicles (R5 to R7). This
-   repository releases (its next 0.1 version), which also gives spec
-   008's instance suite the AWS stubs it now copies.
+   repository releases (its next 0.1 version, to TestPyPI), which also
+   gives spec 008's instance suite the AWS stubs it now copies (R15).
 2. **There, stand alone, then release.** History carried by `git
    filter-repo`; the AWS family's own fixture, golden, harness, CI and
-   release in `infrastructurebuilder/cs-image-system-aws`; its first
-   release, 0.2.0, above every version the index holds (0.1.12 today).
+   release in `infrastructurebuilder/cs-image-system-aws`, with Spec Kit
+   and the installable rule (R14); its first release, 0.2.0, to
+   TestPyPI, above every version either index holds (0.1.17.dev1 on
+   TestPyPI, 0.1.12 on PyPI, on 2026-12-05).
 3. **Here, remove, then release.** The three packages and the shared
    suite's AWS parts leave; the `aws` and `all` extras name the AWS
    family by a range; the released-elsewhere mechanism takes it (R12).
-4. **The reference** takes that release; its drift check exits 0.
+4. **The reference** takes that release; its drift check exits 0. The
+   Okta plugin's repository replaces its copy of the AWS stubs (R15)
+   once phase 1's release is on TestPyPI; it may run at any point after.
 5. **Done**: convergence, the quickstart walk, the merges, the status
    lines (the plan's "Definition of done").
 
@@ -67,8 +79,8 @@ today at the workspace's 0.1.12, twelve releases each on PyPI.
 | Distribution | Import package | Entry points | Package data |
 | --- | --- | --- | --- |
 | `cs-image-system-aws-runtime-plugin` | `cs_image_system.aws_runtime` | runtime `aws_plugin`; bootstrap `aws`; modules | `tfmodules/` (5 modules, 19 files), `data/image-sources.yml` |
-| `cs-image-system-tf-ebs-instance-plugin` | `cs_image_system.tf_ebs_instance_plugin` | instance `tf-ebs-instance-plugin` (words `tofu`, `tf-aws*`) | none |
-| `cs-image-system-tf-s3-state-plugin` | `cs_image_system.tf_s3_state_plugin` | state `tf_s3_state_plugin` (word `s3`) | none |
+| `cs-image-system-aws-tofu-ebs-instance-plugin` | `cs_image_system.aws_tofu_ebs_instance_plugin` | instance `aws-tofu-ebs-instance-plugin` (words `tofu`, `tf-aws*`) | none |
+| `cs-image-system-aws-state-plugin` | `cs_image_system.aws_state_plugin` | state `aws_state_plugin` (word `s3`) | none |
 
 Source: 21 files, 3,632 lines; their own tests: 31 in 651 lines. One
 edge: `tf_storage_builder.py` imports `aws_runtime.aws_utils`. The
@@ -76,7 +88,7 @@ contract is already a range (`>=0.5,<0.6`); the pins on `base`,
 `hashicorp-utils` and `tofu-roots` are exact at 0.2.1 (**re-read**; they
 were 0.2.0 when this was first written, and moved at release 0.1.12);
 phase 1 makes them `>=0.2,<0.3`, as the Google Cloud family declares.
-`tf-ebs-instance-plugin`'s pin on `aws-runtime-plugin` stays exact, at
+`aws-tofu-ebs-instance-plugin`'s pin on `aws-runtime-plugin` stays exact, at
 the AWS family's number.
 
 **Noted** (**read**): the word `tofu` is the AWS family's instance
@@ -84,6 +96,18 @@ builder and version checker; the docker family registers its checker
 under `tofu-docker`. A tree that names an executable of `type: tofu`
 must still resolve once the AWS family is gone; phase 1 proves it on
 docker's fixture.
+
+**Re-read** 2026-12-05: the three distributions are at the workspace's
+0.1.17.dev1, released to TestPyPI since spec 013 (PyPI's last is
+0.1.12). Spec 016 renamed two of them (the table above is today's);
+their entry points are runtime `aws_plugin`, bootstrap `aws`, modules,
+instance `aws-tofu-ebs-instance-plugin` and state `aws_state_plugin`.
+Source: 21 files, 3,624 lines; their own tests: 33 in 739 lines. The
+pins are exact on `base==0.2.6`, `hashicorp-utils==0.2.5` and
+`tofu-roots==0.2.5` (the kit and the Terraform line moved apart at
+0.1.17.dev1); the contract is still `>=0.5,<0.6` (the contract at
+0.5.5). Phase 1 makes the three pins `>=0.2,<0.3`, as the Google Cloud
+family declares them.
 
 **Re-read**: the same word misleads a test helper here (R9):
 `tests/starter_support.py` maps every `type:` word to an extra without
@@ -110,6 +134,12 @@ admission (spec 005's T056): IAM writes and secrets are the operator's
 (**YOUR DECISION**, default: set before the first dispatch of its `live`
 job; the default branch set to `develop`).
 
+**Re-read** 2026-12-05: unchanged. One commit (`88cdab3`, "first
+commit") on `develop` and `main`, both pushed; public; GitHub's default
+branch is still `main`, though the operator answered on 2026-11-21 that
+it becomes `develop` (**YOUR DECISION**, default: the operator sets it
+before phase 2's first push). No trusted publisher names it yet (R11).
+
 ## R5. The core's tests move onto the docker family
 
 **Decision** (**decided**, Q2: A): the core's behaviours proven through
@@ -126,7 +156,7 @@ left out; a test is a `def test_`):
 
 | Dependence on the AWS family | Files | Tests |
 | --- | --- | --- |
-| Import its code (`aws_runtime`, `tf_ebs_instance_plugin`, `tf_s3_state_plugin`), `tests/harness.py` left out | 46 | 526 |
+| Import its code (`aws_runtime`, `aws_tofu_ebs_instance_plugin`, `aws_state_plugin`), `tests/harness.py` left out | 46 | 526 |
 | Name the fixture's AWS entries without importing it (`aws-east2-runtime`, `aws-east1`, `pckr-ebs-ans`, `some-other-builder`, `open-tofu`, `aws-ebs`, `aws-efs`, `aws-s3`, `s3-east2`, `test2`, `tf-aws*`) | 34 | 363 |
 | Together: the files phase 1 reads one by one | 80 | 889 |
 | Use the harness only, over the fixture whose defaults are AWS's | about 54 | about 290 |
@@ -150,6 +180,23 @@ and R6 (a)):
 | T040 | `test_nested_run_in_this_process`, `test_two_runs_in_one_process_share_nothing` | docker: `docker-fixture` and `docker-volume`; a `docker-cycle-decommission` overlay in place of `aws-cycle-decommission.yaml` |
 | T046 | the overlay case of `test_decommission` | docker, on that overlay |
 | T074 | `test_instance_roots`' plan-only ephemeral, `test_pins_per_runtime`'s second runtime | docker: `tofu-docker`'s roots; the second docker runtime |
+
+**Re-read** 2026-12-05 (187 tracked test files under `tests/`, 1,698
+tests; fixtures and goldens left out; the names searched now include
+`aws-tofu-ebs-instance` and `aws-state`):
+
+| Dependence on the AWS family | Files | Tests |
+| --- | --- | --- |
+| Import its code (`aws_runtime`, `aws_tofu_ebs_instance_plugin`, `aws_state_plugin`), `tests/harness.py` left out | 45 | 495 |
+| Name the fixture's AWS entries without importing it | 44 | 503 |
+| Together: the files phase 1 reads one by one | 89 | 998 |
+| Use the harness only, over the fixture whose defaults are AWS's | 65 | 395 |
+
+Files added since 2026-11-21 are among them
+(`test_posix_registry`, spec 010; `test_quickstart_script`, spec 002;
+`test_qualified_builder_words`, spec 009), and the wider name search
+finds files the first count did not (`test_registration_namespaces`).
+Phase 1's first task writes the table file by file, from these lists.
 
 Each file's vehicle is recorded as its task completes; where docker
 lacks a capability a case asks for, the case goes to the double (R6),
@@ -210,6 +257,11 @@ lines, the type word `test-double`) is a container runtime on the kit's
 fixture (`packages/system/tests/fixture`) declares it as its one runtime
 and no storage builder, and `just test-core` runs that suite with no
 provider installed.
+
+**Re-read** 2026-12-05: unchanged. `double.py` is 143 lines, its type
+word `test-double`, a container runtime; the kit's `testing` package
+gained nothing for this since. The docker family still lacks each
+capability in the table.
 
 **How** (**chosen**):
 
@@ -304,6 +356,16 @@ from the index). This specification's phase 3 may now remove the cloud
 runtime those proofs rode on here; the order of (a) above holds once spec
 008 is merged.
 
+**Re-read** 2026-12-05: spec 008 is complete (merged 2026-11-23, its
+quickstart walked 2026-12-04, converged). The shared fixture's groups
+are POSIX (`group-builders.yml` declares only `posix` builders); both
+workflows' `live` gate holds `AWS_ROLE_ARN` alone (its T043 removed the
+Okta triple). The Okta plugin's repository takes the AWS family from
+TestPyPI (`cs-image-system-aws-runtime-plugin>=0.1.13.dev1,<0.3`, the
+two renamed packages `>=0.1.17.dev1,<0.3`) and still carries the
+temporary copy of the stubs (R15). Nothing of R7 is left for this
+specification but R15.
+
 ## R8. The reference configuration needs the AWS family whole
 
 **Read**: every root of the reference keeps its state in S3 (its
@@ -325,6 +387,13 @@ from PyPI with no further change. The test of the widened edge case is
 `tests/test_extras.py::test_validate_names_the_missing_extra_in_one_line`,
 which spec 005 proved on a copy of the fixture given a `gcloud` runtime;
 phase 3 adds the same case for an `s3` backend.
+
+**Re-read** 2026-12-05: the reference's `.csis-version` is 0.1.17.dev1;
+`s3-east2` is still its default backend; its `just extras` maps `aws`,
+`s3`, `tf-aws*` and `tofu` to the `aws` extra, which the move leaves
+true. `with-released-families` now layers in the Okta plugin too (spec
+008), so the reference's commands here need no change for the AWS
+family beyond R12.
 
 ## R9. Starters
 
@@ -368,6 +437,17 @@ changing what it does (FR-012), so the defect goes with it to the AWS
 family's repository, named in its README, and waits until its code is
 touched for another reason.
 
+**Re-read** 2026-12-05: the defect is still in `tests/starter_support.py`
+(`extras_a_starter_needs` looks a word up without its classification;
+`tofu` is still one of the `aws` extra's words in
+`src/cs_image_system/extras.py`). `tests/cloud_starters/` holds
+`standard-gce`'s case, `standard-aws`'s (as the Okta starter: spec 008
+put it there, since its groups name the Okta plugin, released elsewhere)
+and `complete`'s two. So `standard-aws` is already checked there, with
+the AWS family taken from the workspace; phase 3 takes it from the index
+instead, and adds `standard-aws-posix`, which today renders in the
+default collection.
+
 ## R10. Live jobs and the runner image
 
 ~~**Chosen**: `fixture-live` keeps its AWS identity for the starters'
@@ -397,6 +477,12 @@ holds the job's commands. Removing the repository secret and the role's
 trust of this repository are the operator's (**YOUR DECISION**,
 default: after the phase 3 release reaches `main`, as spec 005's were).
 
+**Re-read** 2026-12-05: the Okta triple is gone from both gates (spec
+008's T043); the gate holds `HAVE_AWS_ROLE_ARN` alone, then the
+federated-credentials step, the `[noaa]` shim and `just fixture-live`.
+When phase 3 removes them, the `live` job runs on every push with no
+gate, as written above.
+
 ## R11. Versions and installing
 
 **Chosen**: the AWS family's own line starts at **0.2.0**, as the
@@ -404,6 +490,9 @@ Google Cloud family's did; the system's `aws` and `all` extras name it
 by `>=0.2,<0.3` (FR-010). Its first release cuts the number the
 manifests already carry, which spec 005's fixed release script now
 handles.
+
+**Withdrawn** 2026-12-05: "PyPI only", below. Spec 013 sends every
+release of every repository to TestPyPI until the operator declares 1.0.
 
 **Re-read** 2026-11-21: the Google Cloud family's `scripts/release`
 commits only when the bump or the lock changed something and tags in
@@ -416,6 +505,39 @@ The AWS family's pipeline suite takes the system's test kit and the core
 plugins its fixture declares by the range of the system's line, in its
 workspace's dev group, as the Google Cloud family's does.
 
+**Re-read** 2026-12-05 (**chosen**, replacing the index above): the AWS
+family releases to **TestPyPI** only, by trusted publishing when its tag
+is pushed (`.github/workflows/publish.yml`, the `testpypi` environment),
+as the Google Cloud family's 0.2.1 to 0.2.3 did. Its root manifest takes
+every name of the system from TestPyPI (`testpypi` sources and an
+`index-pins` group), every third-party name from PyPI, as the Google
+Cloud family's does, and its dev group takes the test kit and the core
+plugins by the range of the system's line from the release phase 1
+cuts. This repository's release probe (`released_elsewhere_or_refuse`)
+asks TestPyPI (`with-released-families --check test`) for each extra's
+range, and the release pins each such extra at its newest there
+(`pin_released_families`); so phase 3's release refuses until 0.2.0 is
+on TestPyPI.
+
+The line starts at **0.2.0**, as the Google Cloud family's and the Okta
+plugin's did, above every version either index holds; after it, only
+its third number moves.
+
+**The publishers** (**read** 2026-12-05): the three names exist on
+TestPyPI (`cs-image-system-aws-runtime-plugin` with 49 releases,
+`cs-image-system-aws-tofu-ebs-instance-plugin` and
+`cs-image-system-aws-state-plugin` with 0.1.17.dev1), published by this
+repository's workflow. The AWS family's first release is therefore not
+a new project, and spec 016's trap (a pending publisher cannot create a
+project when the same workflow also uploads existing ones) does not
+arise. Its workflow can publish to them only once each project names
+`infrastructurebuilder/cs-image-system-aws`, `publish.yml` and the
+`testpypi` environment as a trusted publisher (**YOUR DECISION**: the
+operator adds the three before the AWS family's first tag is pushed;
+this repository's publisher on them stays unless the operator removes
+it). The names on PyPI (twelve releases each of the old three names,
+none of the two new ones) are untouched until 1.0.
+
 ## R12. The released-elsewhere mechanism takes the AWS family
 
 **Read** 2026-11-21: spec 005 built one mechanism for a family released
@@ -424,17 +546,17 @@ second copy.
 
 | Part | Today | Phase 3 |
 | --- | --- | --- |
-| `scripts/with-released-families` | `RELEASED_ELSEWHERE = ("gcloud",)`; `--print`, `--check` (TestPyPI or PyPI) | `("gcloud", "aws")` (spec 008 adds `okta`); its docstring names the families |
-| `Justfile` `init` | `uv sync --all-extras --no-extra gcloud --no-extra all` | `--no-extra aws` added, and its comment |
+| `scripts/with-released-families` | `RELEASED_ELSEWHERE = ("gcloud", "okta")` (spec 008 added `okta`); `--print`, `--check`, `--pinned` | `("gcloud", "okta", "aws")`; its docstring names the families |
+| `Justfile` `init` | `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all` | `--no-extra aws` added, and its comment |
 | `scripts/release.py` `SYNC` and its messages | the same rule | the same addition; `tests/test_release_script.py` |
 | `Justfile` `gcloud-with` (private) | prints the `--with` options | renamed `families-with` (**chosen**: it layers in more than one family); `publish-starters` and `test-cloud-starters` call it |
 | `tests/test_with_released_families.py` | asserts `("gcloud",)` | the new tuple |
 | `tests/test_package_metadata.py` `RELEASED_ELSEWHERE` | the Google Cloud family's names, by `>=0.2,<0.3` | the AWS family's names too |
 | `tests/test_extras.py` `ELSEWHERE` | `{"gcloud": "infrastructurebuilder/cs-image-system-google-cloud"}` | `"aws": "infrastructurebuilder/cs-image-system-aws"` added; the missing-extra case for an `s3` backend (R8) |
 | `tests/test_release_whole.py` | the release builds and publishes none of the Google Cloud family | none of the AWS family either |
-| the release's probe | `released_elsewhere_or_refuse` asks PyPI for each range | unchanged code; it now asks for the AWS family's range too, so the phase 3 release refuses until 0.2.0 is on PyPI |
+| the release's probe | `released_elsewhere_or_refuse` asks TestPyPI for each range (spec 013) and refuses an exact pin | unchanged code; it now asks for the AWS family's range too, so the phase 3 release refuses until 0.2.0 is on TestPyPI |
 | `publish-starters` | layers the families in from the index | unchanged code |
-| `tests/cloud_starters/`, `just test-cloud-starters` | `complete`, `standard-gce` | `standard-aws`, `standard-aws-posix` added (R9) |
+| `tests/cloud_starters/`, `just test-cloud-starters` | `complete`, `standard-gce`, `standard-aws` (the Okta starter) | `standard-aws-posix` added; `standard-aws` takes the AWS family from the index (R9) |
 
 The sync rule's other trap (spec 005's T049): `uv sync --all-extras`
 alone would install the AWS family from the index into this venv once
@@ -462,3 +584,86 @@ its extra names a range; every sync names the rule.
   the reference's `develop` CI fails without it.
 - **The AWS session never lasts 60 minutes**: a box that needs it is
   gated on 40, and a release re-logs in midway.
+
+**Re-read** 2026-12-05:
+
+- The SDK READMEs still name the AWS family; the kit is at 0.2.6 and the
+  Terraform line at 0.2.5, so phase 3's bumps take them to 0.2.7 and
+  0.2.6 (`just sdk-bump kit last`, `just sdk-bump terraform last`, with
+  `BUMPVERSION_ALLOW_DIRTY=true` when the tree is dirty). The engine's
+  README (spec 011) also names the family; the engine is on the
+  system's line, so it needs no bump of its own. The contract's README
+  still names `cs-image-system-aws-runtime-plugin` only as a namespace
+  example, true after the move, and is left alone.
+- **Withdrawn**: "a take right after an upload can outrun PyPI". Spec
+  015 makes the release walk wait until what it published installs, and
+  `just take` with it; no `UV_REFRESH=1` is needed.
+- The walk here is `just release <version> [--full]`, then the tag's
+  push publishes and `just release-watch <version>` follows every run
+  it started. The AWS family's is the Google Cloud family's: `just
+  release <version>`, then `just published <version>` (R14).
+- Logins are refreshed automatically; a box that needs the AWS session
+  still says so.
+
+## R14. Spec Kit and the installable rule in the AWS family's repository
+
+**Read** 2026-12-05: since spec 005, the Google Cloud family's
+repository gained two things a family repository now has:
+
+- **Spec Kit** (2026-12-04, the operator's word: "make the google cloud
+  a speckit-enabled repo"): `.specify/` with a constitution 1.0.0
+  derived from this repository's 1.4.0 and fitted to one family of
+  three packages (its Sync Impact Report names the source), the plan,
+  spec and tasks templates, `.claude/skills/speckit-*`, and
+  `specs/README.md` with the index this repository keeps.
+- **The installable rule** (its spec 001, complete 2026-12-05):
+  `scripts/installable` asks uv, afresh and installing nothing, whether
+  requirements resolve from the release's index form (exit 0
+  installable, 1 not yet, 2 TestPyPI silent, 3 refused), and `--wait
+  <minutes>` asks every 30 seconds until two yes answers in a row. `just
+  init` waits on the lock's TestPyPI versions, `just lock` on the root
+  manifest's floors, `just lock-upgrade` on the ranges and then the new
+  lock, the release on the floors before its bump, and `just published
+  <version>` on the three packages for up to 60 minutes;
+  `tests/tooling/test_installable.py` holds it.
+
+**Decision** (**chosen**): phase 2 copies both from the Google Cloud
+family's repository as it stands, names changed (`gcloud` to `aws`, the
+three distributions), and nothing else redesigned: the constitution as
+1.0.0 of `cs-image-system-aws`, derived from this repository's 1.4.0 the
+same way; `specs/README.md` with no row until that repository's first
+specification; `scripts/installable` and its recipes and tests
+verbatim but for the names.
+
+**Alternatives considered**: a family repository without Spec Kit
+(rejected: the operator made the Google Cloud family's one before its
+next specification, and the AWS family would be the one repository that
+cannot be specified the same way); a shared copy of `installable`
+fetched from one place (rejected: each family repository stands alone,
+spec 005's rule, and the script is small).
+
+## R15. The Okta plugin's copy of the AWS stubs
+
+**Read** 2026-12-05: the Okta plugin's repository keeps
+`tests/instance/aws_stubs.py`, marked TEMPORARY: "a copy of the AWS
+stubs of cs-image-system-3's shared harness ... kept here until spec
+007's phase 1 publishes `cs_image_system.aws_runtime.testing`, which
+replaces this file". Its instance suite (`test_golden`,
+`test_login_proof`, `test_posix_identity`, `starter/test_standard_aws`)
+and `tests/test_aws_only_in_instance.py` use it.
+
+**Decision** (**chosen**): once phase 1's release is on TestPyPI, a
+follow-up in the Okta plugin's repository, on a feature branch of its
+own there, removes the copy, imports the stubs from
+`cs_image_system.aws_runtime.testing`, raises the floor of its
+`cs-image-system-aws-runtime-plugin` requirement to that release, and
+says in its comments where the AWS family now lives. Its ranges already
+reach `<0.3`, so the AWS family's 0.2.0 needs no change there. It needs
+no release of the Okta plugin (its test dependencies only), as spec
+016's follow-up there needed none.
+
+**Alternatives considered**: leaving the copy (rejected: it is marked
+temporary for this specification, and two copies of the stubs drift);
+doing it in phase 2 against the AWS family's 0.2.0 (rejected: phase 1's
+release already publishes the stubs, and the earlier the copy goes, the
+shorter it can drift).
