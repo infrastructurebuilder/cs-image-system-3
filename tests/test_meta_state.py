@@ -22,7 +22,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from harness import FixtureRun, copy_config, modules_beside
+from harness import DOCKER_INSTANCE_BUILDER, DOCKER_STORAGE_BUILDER, FixtureRun, copy_config, modules_beside
 
 # module sources are filesystem paths (relative or absolute); provider
 # sources ("hashicorp/aws") are registry addresses and are not paths.
@@ -48,13 +48,18 @@ def relocated(tmp_path, monkeypatch):
 def test_module_sources_resolve_from_every_workspace_depth(relocated):
     assert relocated.run("all", apply=False).ok
     sources = 0
+    roots: set[str] = set()
     for tf in relocated.generated.rglob("*.tf"):
         for m in SOURCE_LINE.finditer(tf.read_text()):
             target = (tf.parent / m.group(1)).resolve()
             assert target.is_dir(), f"{tf}: module source {m.group(1)} does not resolve"
             assert target.parent == (relocated.config_root.parent / "tfmodules").resolve()
             sources += 1
-    assert sources >= 7  # storages + instances (the fixture's POSIX identity emits no root)
+            roots.add(tf.relative_to(relocated.generated).parts[1])
+    # storages + instances (the fixture's POSIX identity emits no root): the docker volume's root and the docker
+    # instance root carry them at two depths of their own (spec 007: the floor stated from the docker emission)
+    assert {DOCKER_STORAGE_BUILDER, DOCKER_INSTANCE_BUILDER} <= roots, roots
+    assert sources >= 2
 
 
 def test_absolute_and_remote_module_sources_pass_through(relocated):

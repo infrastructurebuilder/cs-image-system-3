@@ -9,10 +9,15 @@ Each plugin declares its modules directory through the contract's
 into a tree with a stamp per copy, refreshes only unmodified copies and
 refuses an edited one by name; ``config: module_sources`` names a source
 for one module at a time and keeps an edit past a refresh.
+
+The installed modules these cases read are the docker family's and the
+engine's (specification 007). The cases marked AWS-only read the AWS
+family's own modules, and go to the AWS family's repository.
 """
 from __future__ import annotations
 
 from importlib.metadata import entry_points
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -26,40 +31,70 @@ from cs_image_system.engine import modules as m
 from cs_image_system.system.cli import app
 
 EXPECTED = {
-    "aws-runtime": {"aws_instance", "aws_storage_ebs", "aws_storage_efs", "aws_storage_s3", "bootstrap_aws"},
     # the docker package is one distribution (cs-image-system-docker-plugin), and a module's namespace is
     # its distribution's; the package's REGISTRATIONS keep the namespaces docker-runtime and tf-docker
     "docker": {"docker_container", "docker_volume"},
     "engine": {"bootstrap_github"},                      # the engine's bootstrap module, shipped by the engine (spec 011)
 }
+#: the AWS family's own modules, while it is installed here (AWS-only, specification 007; T040 carries the
+#: cases that read them, and they leave the installed count with the family)
+AWS_EXPECTED = {
+    "aws-runtime": {"aws_instance", "aws_storage_ebs", "aws_storage_efs", "aws_storage_s3", "bootstrap_aws"},
+}
+AWS_PACKAGE = "cs_image_system.aws_runtime"
 #: the content hash of `bootstrap_github` as every tree's stamp of it carries: the move to the engine
 #: (specification 011) changed where it ships, never its files
 BOOTSTRAP_GITHUB_HASH = "sha256:88a02015d96db7965f395d10dac820d172748bdddae42f073c6a8088a84e9634"
-# every module the installed plugins ship
-TOTAL = sum(len(names) for names in EXPECTED.values())
+# every module the installed plugins ship: the AWS family's count only while it is installed here, so the
+# docker cases' counts hold when it leaves
+AWS_INSTALLED = find_spec(AWS_PACKAGE) is not None
+TOTAL = sum(len(names) for names in (*EXPECTED.values(), *(AWS_EXPECTED.values() if AWS_INSTALLED else ())))
 
 
 # ------------------------------------------------------------ the declaration
 
-def test_every_plugin_ships_its_modules_under_its_namespace():
+def _by_namespace() -> dict[str, set[str]]:
     installed = m.installed_modules()
     by_namespace: dict[str, set[str]] = {}
     for name, source in installed.items():
         by_namespace.setdefault(source.namespace, set()).add(name)
         assert source.name == name and source.path.is_dir() and any(source.path.glob("*.tf")), name
         assert source.version and source.distribution.startswith("cs-image-system")
-    assert by_namespace == EXPECTED
     assert list(installed) == sorted(installed), "deterministic, sorted by name"
+    return by_namespace
+
+
+def test_every_plugin_ships_its_modules_under_its_namespace():
+    by_namespace = _by_namespace()
+    assert {ns: names for ns, names in by_namespace.items() if ns not in AWS_EXPECTED} == EXPECTED
+
+
+# AWS-only (specification 007): the AWS family's own modules, under its namespace; T040 carries it.
+def test_the_aws_family_ships_its_modules_under_its_namespace():
+    by_namespace = _by_namespace()
+    assert {ns: names for ns, names in by_namespace.items() if ns in AWS_EXPECTED} == AWS_EXPECTED
+
+
+def _resolves(ep) -> None:
+    package, sep, dirname = ep.value.partition(":")
+    assert sep and dirname == "tfmodules", ep.value
+    from importlib.resources import files
+    assert Path(str(files(package) / dirname)).is_dir(), ep.value
 
 
 def test_every_entry_point_value_resolves_to_an_existing_directory():
-    eps = list(entry_points(group=MODULES_ENTRY_POINT_GROUP))
+    eps = [e for e in entry_points(group=MODULES_ENTRY_POINT_GROUP) if not e.value.startswith(AWS_PACKAGE)]
     assert len(eps) == len(EXPECTED), [e.value for e in eps]
     for ep in eps:
-        package, sep, dirname = ep.value.partition(":")
-        assert sep and dirname == "tfmodules", ep.value
-        from importlib.resources import files
-        assert Path(str(files(package) / dirname)).is_dir(), ep.value
+        _resolves(ep)
+
+
+# AWS-only (specification 007): the AWS family's own entry point; T040 carries it.
+def test_the_aws_entry_point_value_resolves_to_an_existing_directory():
+    eps = [e for e in entry_points(group=MODULES_ENTRY_POINT_GROUP) if e.value.startswith(AWS_PACKAGE)]
+    assert len(eps) == len(AWS_EXPECTED), [e.value for e in eps]
+    for ep in eps:
+        _resolves(ep)
 
 
 
@@ -164,8 +199,16 @@ def test_materialise_writes_and_stamps_every_module(tmp_path: Path):
         assert m.content_hash(dest / name) == stamp.hash
         assert {p.name for p in (dest / name).iterdir()} == {p.name for p in source.path.iterdir()
                                                                 if p.name not in (".DS_Store", "__pycache__")} | {m.STAMP_FILE}
-    assert (dest / "aws_instance" / m.STAMP_FILE).read_text().splitlines()[0] == "plugin: aws-runtime"
+    assert (dest / "docker_volume" / m.STAMP_FILE).read_text().splitlines()[0] == "plugin: docker"
     assert report.lines()[0].startswith(f"modules: {TOTAL} written, 0 refreshed")
+    assert "modules: docker_volume: written from the release" in report.lines()
+
+
+# AWS-only (specification 007): the AWS family's module stamped with its namespace; T040 carries it.
+def test_materialise_stamps_the_aws_module_with_its_plugin(tmp_path: Path):
+    dest = tmp_path / "tfmodules"
+    report = m.materialise_modules(dest)
+    assert (dest / "aws_instance" / m.STAMP_FILE).read_text().splitlines()[0] == "plugin: aws-runtime"
     assert "modules: aws_instance: written from the release" in report.lines()
 
 
@@ -239,14 +282,14 @@ def test_a_moved_modules_copy_is_restamped_its_files_untouched_and_the_report_na
 def test_an_edited_copy_survives_a_refresh_and_is_named_even_with_force(tmp_path: Path):
     dest = tmp_path / "tfmodules"
     m.materialise_modules(dest)
-    copy = dest / "aws_instance"
+    copy = dest / "docker_container"
     (copy / "main.tf").write_text("# the team's edit\n")
     for force in (False, True):
         report = m.materialise_modules(dest, force=force)
-        assert not report.ok and report.refused == ["aws_instance"]
+        assert not report.ok and report.refused == ["docker_container"]
         assert (copy / "main.tf").read_text() == "# the team's edit\n"
-        line = next(x for x in report.lines() if x.startswith("modules: REFUSED aws_instance"))
-        assert "config: module_sources (aws_instance: <path or URL>)" in line and "delete the copy" in line
+        line = next(x for x in report.lines() if x.startswith("modules: REFUSED docker_container"))
+        assert "config: module_sources (docker_container: <path or URL>)" in line and "delete the copy" in line
     assert len(report.kept) == TOTAL - 1
 
 
@@ -275,14 +318,14 @@ def test_an_unstamped_different_copy_is_refused_without_force_and_replaced_with_
 
 def test_an_overridden_module_is_skipped_and_only_narrows(tmp_path: Path):
     dest = tmp_path / "tfmodules"
-    report = m.materialise_modules(dest, overrides=["aws_instance"], only=["aws_instance", "docker_volume"])
-    assert report.ok and report.skipped == ["aws_instance"] and report.written == ["docker_volume"]
-    assert not (dest / "aws_instance").exists() and (dest / "docker_volume" / "main.tf").is_file()
-    (dest / "aws_instance").mkdir()
-    (dest / "aws_instance" / "main.tf").write_text("# the team's own module\n")
-    again = m.materialise_modules(dest, overrides=m.declared_overrides(tmp_path) + ["aws_instance"], force=True)
-    assert again.ok and again.skipped == ["aws_instance"]
-    assert (dest / "aws_instance" / "main.tf").read_text() == "# the team's own module\n"
+    report = m.materialise_modules(dest, overrides=["docker_container"], only=["docker_container", "docker_volume"])
+    assert report.ok and report.skipped == ["docker_container"] and report.written == ["docker_volume"]
+    assert not (dest / "docker_container").exists() and (dest / "docker_volume" / "main.tf").is_file()
+    (dest / "docker_container").mkdir()
+    (dest / "docker_container" / "main.tf").write_text("# the team's own module\n")
+    again = m.materialise_modules(dest, overrides=m.declared_overrides(tmp_path) + ["docker_container"], force=True)
+    assert again.ok and again.skipped == ["docker_container"]
+    assert (dest / "docker_container" / "main.tf").read_text() == "# the team's own module\n"
 
 
 def test_content_hash_ignores_the_stamp_and_follows_the_files(tmp_path: Path):
@@ -307,7 +350,8 @@ def test_the_command_lists_and_writes(tmp_path: Path):
     listed = CliRunner().invoke(app, ["modules"])
     assert listed.exit_code == 0, listed.output
     lines = listed.output.strip().splitlines()
-    assert len(lines) == TOTAL and lines[0].startswith("aws_instance  aws-runtime ")
+    ours = [line for line in lines if line.split()[0] not in AWS_EXPECTED["aws-runtime"]]   # the AWS family's apart
+    assert len(lines) == TOTAL and ours[0].startswith("bootstrap_github  engine ")
     assert all(Path(line.split("  ")[-1]).is_dir() for line in lines)
     dest = tmp_path / "tfmodules"
     written = CliRunner().invoke(app, ["modules", "--write", str(dest)])
@@ -316,6 +360,14 @@ def test_the_command_lists_and_writes(tmp_path: Path):
     (dest / "bootstrap_github" / "main.tf").write_text("# edited\n")
     refused = CliRunner().invoke(app, ["modules", "--write", str(dest), "--force"])
     assert refused.exit_code == 1 and "REFUSED bootstrap_github" in refused.output
+
+
+# AWS-only (specification 007): the command lists the AWS family's module first, with its namespace; T040
+# carries it.
+def test_the_command_lists_the_aws_module_with_its_namespace():
+    listed = CliRunner().invoke(app, ["modules"])
+    assert listed.exit_code == 0, listed.output
+    assert listed.output.strip().splitlines()[0].startswith("aws_instance  aws-runtime ")
 
 
 # ------------------------------------------------------------ the dry run's copy

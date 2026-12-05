@@ -21,26 +21,45 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from harness import copy_config, load_context, stub_environment
+from harness import DOCKER_BASE, copy_config, declare_docker_base, load_context, stub_environment
 
 from cs_image_system.base.models.os_builder_runtime_config import OSBuilderBaseImageBuilderSubconfig
 from cs_image_system.contract.constants import VCT
 from cs_image_system.contract.core import NameTypedProtocol
 from cs_image_system.engine import orchestrator
 
+#: a second docker OS builder, declared in the test's copy
+SECOND_DOCKER_BASE = "deb12-container"
+
 
 def _entries(ctx) -> list[tuple[Any, OSBuilderBaseImageBuilderSubconfig]]:
     return [(osb, entry) for osb in ctx.os_builders.values() for entry in osb.get_runtimes()]
 
 
+def _second_docker_base_the_default(root: Path) -> None:
+    """The copy gains a second docker OS builder with an entry, and it is
+    the default OS builder (spec 007: the docker bases alone show the rule)."""
+    import yaml
+    path = root / "cfg" / "os-builders.yml"
+    doc = yaml.safe_load(path.read_text())
+    for osb in doc["os_builders"]:
+        osb.pop("is_default", None)
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    declare_docker_base(root, SECOND_DOCKER_BASE, is_default=True)
+
+
 def test_each_entry_names_its_own_os_builder_after_the_load(tmp_path: Path, monkeypatch):
     stub_environment(monkeypatch)
-    ctx = load_context(copy_config(tmp_path))
+    root = copy_config(tmp_path)
+    _second_docker_base_the_default(root)
+    ctx = load_context(root)
     entries = _entries(ctx)
 
-    # the fixture holds entries under more than one OS builder, and one of
-    # them is the default, so a defaulted parent would be wrong for the rest
-    assert len({osb.get_name() for osb, _ in entries}) > 1
+    # the docker bases hold entries under more than one OS builder, and one
+    # of them is the default, so a defaulted parent would be wrong for the rest
+    docker = {osb.get_name(): osb for osb, _ in entries if osb.get_name() in (DOCKER_BASE, SECOND_DOCKER_BASE)}
+    assert len(docker) > 1
+    assert docker[SECOND_DOCKER_BASE].model.is_default and not docker[DOCKER_BASE].model.is_default
     for osb, entry in entries:
         assert entry.type_ == osb.get_name(), entry.name
         assert entry.model_id == osb.global_id, entry.name

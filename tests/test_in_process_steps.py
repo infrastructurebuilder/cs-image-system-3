@@ -34,7 +34,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
-from harness import FixtureRun
+from harness import DOCKER_IMAGE, DOCKER_STORAGE_BUILDER, FixtureRun, copy_config
 
 from cs_image_system.contract.constants import SYSTEM_CLI
 from cs_image_system.contract.lifecycle import ExecutionLifecyclePhase
@@ -294,8 +294,24 @@ def _execute_refusing_the_system_while_applying(monkeypatch, journal: list[str])
     return state
 
 
+def _release_declared_on_docker_alone(tmp_path: Path) -> Path:
+    """A copy of the fixture whose one declared release is the docker
+    image's (spec 007): the AWS image that declares it in the fixture gives
+    it up, so the release lifecycle's deferred step is docker's."""
+    import yaml
+    root = copy_config(tmp_path)
+    for path in sorted((root / "images").glob("*.yaml")):
+        doc = yaml.safe_load(path.read_text())
+        for image in doc.get("images") or []:
+            image.pop("release", None)
+            if image["name"] == DOCKER_IMAGE:
+                image["release"] = {"model": "default"}
+        path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    return root
+
+
 def test_a_real_run_executes_its_deferred_system_steps_in_process(tmp_path, monkeypatch):
-    run = FixtureRun(tmp_path, monkeypatch, dry_run=False)
+    run = FixtureRun(tmp_path, monkeypatch, dry_run=False, config_root=_release_declared_on_docker_alone(tmp_path))
     try:
         _execute_refusing_the_system_while_applying(monkeypatch, run.journal)
         _refuse_spawning_the_system(monkeypatch)
@@ -320,6 +336,9 @@ def test_a_real_run_executes_its_deferred_system_steps_in_process(tmp_path, monk
         # the root's directory, relative to the lifecycle's generation directory
         wd = next(w for _, a, w in steps if a[0] == "gate-plan")
         assert wd is not None and not wd.is_absolute() and wd.name.endswith("-generation"), wd
+        # the docker volume's root is among the gated ones (spec 007: it stays when the AWS roots go)
+        gated = [w for _, a, w in steps if a[0] == "gate-plan"]
+        assert any(w is not None and DOCKER_STORAGE_BUILDER in w.parts for w in gated), gated
     finally:
         run.restore_cwd()
 
@@ -329,7 +348,7 @@ def test_the_real_runner_releases_in_process_over_the_loaded_context(tmp_path, m
     deferred ``release --declared`` runs the command in this process and
     prints its verdict; the loader is not called again."""
     from cs_image_system.system import cli
-    run = FixtureRun(tmp_path, monkeypatch, dry_run=False)
+    run = FixtureRun(tmp_path, monkeypatch, dry_run=False, config_root=_release_declared_on_docker_alone(tmp_path))
     try:
         _execute_refusing_the_system_while_applying(monkeypatch, run.journal)
         _refuse_spawning_the_system(monkeypatch)

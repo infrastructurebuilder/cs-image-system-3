@@ -10,6 +10,10 @@ requirement; `validate` says once what it checked, and a provider without
 an executable is information, never a warning apiece. The fixture declares
 a checked requirement for every tool it names.
 
+The core's lookup rule is proven on the docker family's checker and the
+core's own (specification 007). The cases marked AWS-only prove the AWS
+family's own checker of `aws-cli`, and go to the AWS family's repository.
+
 history: bundle II item 5, III item 1.
 """
 from __future__ import annotations
@@ -29,10 +33,13 @@ CANNED = {
     "open-tofu-1": ("tofu", '{"terraform_version": "1.12.6", "platform": "darwin_amd64", "provider_selections": {}}', ">1,<2", "1.12.6"),
     "ansible-playbook": ("executable", "ansible-playbook [core 2.21.3]\n  config file = None", ">=2.16", "2.21.3"),
     "bash": ("executable", "GNU bash, version 5.3.15(1)-release (x86_64-apple-darwin23.6.0)", ">=5", "5.3.15"),
-    "aws-cli": ("executable", "aws-cli/2.36.33 Python/3.14.7 Darwin/24.6.0 source/x86_64", ">=2.32", "2.36.33"),
     "docker": ("executable", "Docker version 29.4.0, build 9d7ad9f", ">=24", "29.4.0"),
     "yq": ("executable", "yq (https://github.com/mikefarah/yq/) version v4.53.6", ">=4.5", "4.53.6"),
     "jq": ("executable", "jq-1.8.2", ">=1.7", "1.8.2"),
+}
+#: the AWS family's own tool, read by its own checker (AWS-only, specification 007; T040 carries it)
+AWS_CANNED = {
+    "aws-cli": ("executable", "aws-cli/2.36.33 Python/3.14.7 Darwin/24.6.0 source/x86_64", ">=2.32", "2.36.33"),
 }
 
 
@@ -52,34 +59,52 @@ def _fake(tmp_path: Path, name: str, output: str) -> str:
     return str(script)
 
 
-def test_a_checker_is_found_by_name_then_type_then_the_generic_default(plugins):
+def _checker(plugins, name: str, type_: str) -> str:
     from cs_image_system.base.models.executable import ExecutableModel
     from cs_image_system.engine.commands.validate import version_checker_for
-    def checker(name: str, type_: str) -> str:
-        found = version_checker_for(ExecutableModel(name=name, type_=type_), plugins)
-        assert found is not None, name
-        return found.__name__
-    found = {name: checker(name, type_)
+    found = version_checker_for(ExecutableModel(name=name, type_=type_), plugins)
+    assert found is not None, name
+    return found.__name__
+
+
+def test_a_checker_is_found_by_name_then_type_then_the_generic_default(plugins):
+    found = {name: _checker(plugins, name, type_)
              for name, type_ in (("packer", "executable"), ("packer-1.9.4", "packer"), ("open-tofu-1", "tofu"),
-                                 ("aws-cli", "executable"), ("ansible-playbook", "executable"),
+                                 ("ansible-playbook", "executable"),
                                  ("bash", "executable"), ("jq", "executable"), ("docker", "executable"))}
     assert found == {"packer": "PackerVersionChecker", "packer-1.9.4": "PackerVersionChecker",
                      "open-tofu-1": "TofuVersionChecker",
-                     "aws-cli": "AwsCLIVersionChecker", "ansible-playbook": "AnsibleVersionChecker",
+                     "ansible-playbook": "AnsibleVersionChecker",
                      "bash": "BashVersionChecker", "jq": "GenericVersionChecker", "docker": "DockerCLIVersionChecker"}
 
 
-@pytest.mark.parametrize("name", sorted(CANNED))
-def test_each_checker_reads_its_tools_version_and_judges_the_requirement(plugins, tmp_path, name):
+# AWS-only (specification 007): the AWS family's own checker of `aws-cli`, found by the tool's name; T040
+# carries it. The core rule (a name's own checker before the generic default) is proven above on docker's.
+def test_the_aws_cli_is_found_by_name_before_the_generic_default(plugins):
+    assert _checker(plugins, "aws-cli", "executable") == "AwsCLIVersionChecker"
+
+
+def _reads_and_judges(plugins, tmp_path: Path, name: str, canned: tuple[str, str, str, str]) -> None:
     from cs_image_system.base.models.executable import ExecutableModel
     from cs_image_system.engine.commands.validate import check_single_version
-    type_, output, requirement, version = CANNED[name]
+    type_, output, requirement, version = canned
     binary = _fake(tmp_path, name, output)
     checked: list[str] = []
     assert check_single_version(ExecutableModel(name=name, type_=type_, binary=binary, version=requirement), plugins, checked=checked) == []
     assert checked == [f"{name} {version} ok ({requirement})"]
     (error,) = check_single_version(ExecutableModel(name=name, type_=type_, binary=binary, version=f">{version}"), plugins)
     assert f"{name} {version}" in str(error) and f">{version}" in str(error)
+
+
+@pytest.mark.parametrize("name", sorted(CANNED))
+def test_each_checker_reads_its_tools_version_and_judges_the_requirement(plugins, tmp_path, name):
+    _reads_and_judges(plugins, tmp_path, name, CANNED[name])
+
+
+# AWS-only (specification 007): the AWS family's own checker reads `aws-cli`'s version; T040 carries it.
+@pytest.mark.parametrize("name", sorted(AWS_CANNED))
+def test_the_aws_checker_reads_its_tools_version_and_judges_the_requirement(plugins, tmp_path, name):
+    _reads_and_judges(plugins, tmp_path, name, AWS_CANNED[name])
 
 
 def test_a_missing_binary_an_unparsable_version_and_no_requirement(plugins, tmp_path, caplog):

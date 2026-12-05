@@ -7,9 +7,9 @@ registry's runtime namespaces under their name and aliases; registering the
 SAME instance again is no collision, another instance under one of those
 keys is.
 
-* after a load of the fixture (whose runtimes carry aliases), each runtime
-  builder model and each runtime builder registers again, and each of its
-  keys still finds it;
+* after a load of the fixture (its two docker runtimes, the second given
+  aliases in the test's copy), each runtime builder model and each runtime
+  builder registers again, and each of its keys still finds it;
 * a copy of a runtime builder model or of a runtime builder (another
   instance with the same name and aliases) collides;
 * an instance classified as a cloud or a container model or builder (also
@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from harness import copy_config, load_context, stub_environment
+from harness import DOCKER, DOCKER_2, copy_config, load_context, stub_environment
 from pydantic.dataclasses import dataclass
 
 from cs_image_system.base.models.builder_model import NameTyped
@@ -57,15 +57,32 @@ def _keys(inst: Any) -> set[str]:
     return {model.get_name(), *model.get_aliases()}
 
 
+#: the docker runtimes the cases read (spec 007: in place of the AWS runtimes and their aliases)
+DOCKER_RUNTIMES = (DOCKER, DOCKER_2)
+#: what the copy gives the second docker runtime, which the fixture declares with no alias
+DOCKER_2_ALIASES = ["second-daemon", "csis-fixture-2"]
+
+
+def _name(inst: Any) -> str:
+    return getattr(inst, "model", inst).get_name()
+
+
 @pytest.fixture
 def ctx(tmp_path: Path, monkeypatch):
+    """The fixture copy, its second docker runtime carrying aliases."""
+    import yaml
     stub_environment(monkeypatch)
-    return load_context(copy_config(tmp_path))
+    root = copy_config(tmp_path)
+    path = root / "cfg" / "runtime-builders.yml"
+    doc = yaml.safe_load(path.read_text())
+    next(r for r in doc["runtime_builders"] if r["name"] == DOCKER_2)["aliases"] = DOCKER_2_ALIASES
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    return load_context(root)
 
 
 @pytest.mark.parametrize("namespace", [VCT.RUNTIME_BUILDER_MODEL, VCT.RUNTIME_BUILDER])
 def test_the_same_runtime_instance_registers_again(ctx, namespace: VCT):
-    runtimes = _unique(ctx.reg.instances[namespace])
+    runtimes = [inst for inst in _unique(ctx.reg.instances[namespace]) if _name(inst) in DOCKER_RUNTIMES]
     assert len(runtimes) >= 2
     assert any(_keys(inst) - {getattr(inst, "model", inst).get_name()} for inst in runtimes)
 
@@ -79,7 +96,7 @@ def test_the_same_runtime_instance_registers_again(ctx, namespace: VCT):
 
 @pytest.mark.parametrize("namespace", [VCT.RUNTIME_BUILDER_MODEL, VCT.RUNTIME_BUILDER])
 def test_another_instance_under_a_runtimes_name_collides(ctx, namespace: VCT):
-    original = _unique(ctx.reg.instances[namespace])[0]
+    original = next(inst for inst in _unique(ctx.reg.instances[namespace]) if _name(inst) == DOCKER)
     other = copy.copy(original)
     assert other is not original
 

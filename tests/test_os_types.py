@@ -20,7 +20,7 @@ import re
 import subprocess
 
 import pytest
-from harness import FixtureRun, os_type_for_family
+from harness import DOCKER_STORAGE_BUILDER, FixtureRun, os_type_for_family
 
 OTHER_MANAGERS = re.compile(r"(?<![a-z0-9])(yum|dnf|apt-get|apt|dpkg|rpm)(?![a-z0-9])")
 
@@ -108,11 +108,33 @@ def test_every_types_package_check_stops_a_bake_and_names_the_package(family):
 # ------------------------------------------------------------ the alpine proof
 def test_an_alpine_image_bakes_through_the_hooks(fixture_run):
     """What the fixture's plugins would bake for an alpine base image: the
-    posix group's and the ebs storage's prerequisites (nothing to install:
-    no manager at all), the efs and s3 storages' (apk lines), the AWS
-    runtime's session agent (refused: no apk exists), and the declared
-    package tests (apk's own test).
-    Nothing says yum, dnf, apt, dpkg or rpm."""
+    posix group's and the docker volume's prerequisites (nothing to install:
+    no manager at all), and the declared package tests (apk's own test).
+    Nothing says yum, dnf, apt, dpkg or rpm. A storage type whose
+    prerequisites install packages, and a session agent baked per family,
+    are proven on the test kit's cloud double in the core's own suite
+    (packages/system/tests/test_cloud_double_t022c.py, specification 007)."""
+    from cs_image_system.base.image_tests import declared_test_commands
+    ctx = fixture_run.ctx
+    alpine = os_type_for_family("alpine")
+    posix = ctx.group_builders["posix-local"]
+    volume = ctx.storage_builders[DOCKER_STORAGE_BUILDER]
+    for b in (posix, volume):
+        lines = b.base_image_prerequisites("alpine") + b.verify_commands("alpine")
+        _says_only_apk(lines)
+        assert not any("apk" in l for l in lines), "nothing to install: no package line at all"
+    # the declared package tests
+    checks = declared_test_commands({"packages": ["nfs-utils"]}, os_type=alpine)
+    assert checks == [alpine.package_present_check("nfs-utils")]
+    assert "apk info -e nfs-utils" in checks[0]
+    _says_only_apk(checks)
+    # the local modification tests' ansible preparation
+    assert alpine.ansible_python_install_command() == "command -v python3 >/dev/null 2>&1 || apk add --no-cache python3"
+
+
+# AWS-only (specification 007): the AWS storages' own alpine lines (ebs: nothing; efs: nfs-utils; s3: curl and
+# unzip) and the AWS runtime's refusal of an agent Amazon ships no apk of; T040 carries it.
+def test_the_aws_storages_and_agent_bake_through_the_alpine_hooks(fixture_run):
     from cs_image_system.base.image_tests import declared_test_commands
     ctx = fixture_run.ctx
     alpine = os_type_for_family("alpine")

@@ -11,6 +11,10 @@ load of the fixture prints no warning; the ansible playbooks belong to the
 items, never to the builder; a storage that names no bucket takes its
 builder's.
 
+The foreign-key case breaks the docker container (specification 007); the
+case marked AWS-only proves the S3 storage builder's own default, and goes
+to the AWS family's repository.
+
 history: bundle II items 2 and 5, III items 2, 3 and 4, VI item 2.
 """
 from __future__ import annotations
@@ -19,7 +23,7 @@ import logging
 
 import pytest
 import yaml
-from harness import FIXTURE_CONFIG, FixtureRun, copy_config
+from harness import DOCKER_INSTANCE, FIXTURE_CONFIG, FixtureRun, copy_config
 
 # ------------------------------------------- a modification with nothing to modify with
 
@@ -79,7 +83,7 @@ def test_the_fixture_resolves_every_foreign_key_and_an_unknown_one_is_refused(tm
     root = copy_config(tmp_path / "broken")
     p = root / "instances" / "instances.yaml"
     d = yaml.safe_load(p.read_text())
-    d["instances"][0]["image"] = "no-such-image"
+    next(i for i in d["instances"] if i["name"] == DOCKER_INSTANCE)["image"] = "no-such-image"   # docker's (spec 007)
     p.write_text(yaml.safe_dump(d, sort_keys=False))
     broken = FixtureRun(tmp_path / "broken", monkeypatch, config_root=root)
     errors = [str(e) for e in check_foreign_keys(broken.ctx)]
@@ -90,6 +94,7 @@ def test_the_fixture_resolves_every_foreign_key_and_an_unknown_one_is_refused(tm
 
 # ------------------------------------------------------------ defaults
 
+# AWS-only (specification 007): the S3 storage builder's own default bucket; T040 carries it.
 def test_the_builders_bucket_is_the_default_for_storages_naming_none(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from typing import Any, cast

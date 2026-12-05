@@ -502,15 +502,32 @@ def test_the_collector_pulls_the_declared_backends_from_the_context(tmp_path, mo
     ctx = load_context(root)
     col = terraform_collector(ctx)
     assert terraform_collector(ctx) is col, "one collector per run context"
-    declared = {b.type for b in col._backends.values()}
-    assert {"s3", "local"} <= declared, declared
+    # the core's own backends, two of one type (spec 007: the s3 backends that showed a second type are AWS's)
+    local = {n: b for n, b in col._backends.items() if b.type == "local"}
+    assert {"local-dev", "local-2"} <= set(local), col._backends
     default = col.resolve_backend(None)
     assert default is not None and default.is_default
+    assert default is local["local-dev"] and not local["local-2"].is_default, "the default is the declared one"
     col.reset()
     assert col.resolve_backend(None) is None, "a reset collector pulls nothing on its own"
-    for name in ("local-state-plugin", "aws-state-plugin", "gcloud-state-plugin"):
+    for name in ("local-state-plugin", "gcloud-state-plugin"):
         for source in (REPO / "packages" / name / "src").rglob("*.py"):
             assert "hashicorp_utils" not in source.read_text(), source.relative_to(REPO)
+
+
+# AWS-only (specification 007): the AWS state plugin's s3 backends are pulled beside the core's `local`
+# ones, and that plugin imports nothing of hashicorp-utils for it; T040 carries it.
+def test_the_collector_pulls_the_s3_backends_beside_the_local_ones(tmp_path, monkeypatch):
+    from harness import copy_config, stub_environment
+
+    from cs_image_system.hashicorp_utils.collector import terraform_collector
+    monkeypatch.setenv("CSIS_CONFIG_IDENTITY", str(FIXTURE_CONFIG / ".age-identity"))
+    stub_environment(monkeypatch)
+    col = terraform_collector(load_context(copy_config(tmp_path)))
+    declared = {b.type for b in col._backends.values()}
+    assert {"s3", "local"} <= declared, declared
+    for source in (REPO / "packages" / "aws-state-plugin" / "src").rglob("*.py"):
+        assert "hashicorp_utils" not in source.read_text(), source.relative_to(REPO)
 
 
 def test_the_core_imports_nothing_of_the_terraform_libraries():
