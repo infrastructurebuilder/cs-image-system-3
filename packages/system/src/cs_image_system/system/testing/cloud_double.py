@@ -506,6 +506,9 @@ class DiskRoot(_Builtin, TofuStorageBuilderBase[DiskModel]):
         found = self._lookup(storage)
         if not found or not found.get("present", True):
             return False
+        volume = account().volumes.get(str(found["id"]))
+        if volume is not None:                       # the disk itself carries the id from now on
+            volume.setdefault("tags", {}).update({k: str(v) for k, v in tags.items()})
         account().retags.append(("storage", str(found["id"]), dict(tags)))
         return True
 
@@ -611,6 +614,9 @@ class BucketRoot(_Builtin, TofuStorageBuilderBase[BucketModel]):
         found = self._lookup(storage)
         if not found or not found.get("present", True):
             return False
+        bucket = account().buckets.get(storage.get_name())
+        if bucket is not None:                       # the bucket itself carries the id from now on
+            bucket.setdefault("tags", {}).update({k: str(v) for k, v in tags.items()})
         account().retags.append(("storage", storage.get_name(), dict(tags)))
         return True
 

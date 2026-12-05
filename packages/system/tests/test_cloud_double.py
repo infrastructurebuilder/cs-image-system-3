@@ -415,7 +415,9 @@ def test_relabel_gives_the_id_to_a_standing_disk_and_machine_that_lack_it(cloud)
     done = relabel(run.ctx, RUNTIME)
     assert done and all(r.retagged for r in done)
     assert account.machines[MACHINE][0].tags["csis_config"] == OURS
-    assert ("storage", "vol-standing") in {(kind, ident) for kind, ident, _tags in account.retags}
+    assert account.volumes["vol-standing"]["tags"]["csis_config"] == OURS
+    assert account.buckets[OBJECTS]["tags"]["csis_config"] == THEIRS                  # theirs, untouched
+    assert relabel_plan(run.ctx, RUNTIME) == []                                       # now ours: nothing to relabel
 
 
 def test_another_configurations_machine_is_not_ours_to_read_stop_or_retag(cloud):

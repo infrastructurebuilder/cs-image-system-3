@@ -8,9 +8,11 @@ drives the lifecycle runner and the state tools of
 delegates to the engine, the kit or a plugin.
 
 Licensed under Apache-2.0. Requires Python 3.13 or later. Declared
-dependencies ([`pyproject.toml`](pyproject.toml)): `cs-image-system-base`
-and `cs-image-system-engine` (each pinned exactly: the engine at the
-workspace's version, the kit at its own), `typer`,
+dependencies ([`pyproject.toml`](pyproject.toml)): `cs-image-system-base`,
+`cs-image-system-engine` and `cs-image-system-tofu-roots` (each pinned
+exactly: the engine at the workspace's version, the kit and the Terraform
+library at their own; the test kit's cloud double subclasses the Terraform
+library's neutral roots, spec 007), `typer`,
 `rich`, `PyYAML` and `packaging`
 (`init-config` compares release versions with it). The entry point is
 `cs_image_system.system.cli:app` (a Typer application); `python -m

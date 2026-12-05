@@ -22,7 +22,6 @@ from harness import FixtureRun, copy_config
 
 from cs_image_system.contract.names import super_safe_name
 
-
 #: the s3 backend this tree makes its default (the one the AWS instance root names)
 S3_DEFAULT = "s3-east2"
 

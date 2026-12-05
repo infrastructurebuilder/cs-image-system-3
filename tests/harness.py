@@ -65,12 +65,15 @@ from cs_image_system.system.testing import (
 from cs_image_system.tofu_roots import testing as roots_testing
 
 __all__ = [
+    "DOCKER",
+    "DOCKER_2",
     "DOCKER_DIGEST",
     "FIXED_CHECKED_AT",
     "FIXED_NOW",
     "FIXED_RUN_ID",
     "FIXED_TIMESTAMP",
     "FIXTURE_CONFIG",
+    "LOCAL_2",
     "REPO",
     "VENDOR_AMI",
     "VPCS",

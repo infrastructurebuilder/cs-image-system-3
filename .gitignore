@@ -31,3 +31,6 @@ tfplan
 *.tfstate.backup
 REEXAMINE*
 TODO2.md
+
+# agent worktrees (a workflow agent that edits or runs anything works in its own git worktree)
+.claude/worktrees/

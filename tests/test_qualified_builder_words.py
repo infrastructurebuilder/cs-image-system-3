@@ -48,7 +48,7 @@ KINDS: dict[str, VCT] = {
 IGNORED = {"run-summary.json", "runs.yaml", "runtime-facts.yaml"}
 #: the shared fixture's local state backend, which the docker family's roots are bound to
 LOCAL_DEV = "local-dev"
-#: its second local backend, which nothing binds; qualified too where the twin
+#: its second local backend, which no root uses; qualified too where the twin
 #: registers `local`, since its bare word would then be ambiguous
 LOCAL_2 = "local-2"
 TWIN = "twin"
