@@ -11,6 +11,14 @@ no plugin renders is refused, never skipped; the login proof asks the
 group's builder for its checks. OPA's steps moved to the Okta plugin
 unchanged to the byte -- the golden is that proof, since every machine's
 user-data hash is recorded.
+
+The accounts sent to a launched machine, and the login proof's skip, run on
+the fixture's container (``container-test`` on ``docker-fixture``, already
+POSIX-owned by ``pxgroup``), over the docker runtime's session (``exec``)
+and power state, faked at its seam. The AWS tunnel's words are the AWS
+runtime's own; a login through a runtime's tunnel (an SSH proxy command,
+which a container has none of) is proven in the core's own suite, on the
+test kit's cloud double (``packages/system/tests/test_cloud_double_t019.py``).
 """
 from __future__ import annotations
 
@@ -329,36 +337,35 @@ def test_a_posix_group_member_without_a_posix_account_is_refused(tmp_path, monke
     assert len(errors) == 1 and errors[0].startswith("posix group pxextra: wren_whiskey") and "`type: posix`" in errors[0]
 
 
+#: the machine the accounts go to: the fixture's container, whose image
+#: (imgfile-container) pxgroup owns and whose storage allows pxgroup
+CONTAINER = "container-test"
+
+
 class _Session:
-    """The AWS runtime's power state and session command, faked."""
+    """The docker runtime's power state and session command (``exec``), faked."""
 
     def __init__(self, monkeypatch, *, state="running", rc=0, out="posix accounts: in place\n"):
-        from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
+        from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
         self.sent: list[tuple[str, str]] = []
-        monkeypatch.setattr(AwsCloudBuilder, "can_query_instance_power_state", lambda s: True)
-        monkeypatch.setattr(AwsCloudBuilder, "query_instance_power_state", lambda s, n: state)
-        monkeypatch.setattr(AwsCloudBuilder, "run_session_command",
+        monkeypatch.setattr(DockerContainerBuilder, "can_query_instance_power_state", lambda s: True)
+        monkeypatch.setattr(DockerContainerBuilder, "query_instance_power_state", lambda s, n: state)
+        monkeypatch.setattr(DockerContainerBuilder, "run_session_command",
                             lambda s, n, script, timeout=300: self.sent.append((n, script)) or (rc, out))
 
 
 def _posix_instance_run(tmp_path, monkeypatch, prepare=None):
-    """A fixture copy whose `test` instance is a machine of imgfile-posix
-    (no storages: pxgroup is allowed on none), launched; ``prepare(root)``
-    adjusts the copy first."""
+    """A fixture copy whose container (a machine of the POSIX-owned
+    imgfile-container) is launched; ``prepare(root)`` adjusts the copy
+    first."""
     from tests.harness import FixtureRun, copy_config
     root = copy_config(tmp_path)
     if prepare is not None:
         prepare(root)
-    path = root / "instances" / "instances.yaml"
-    data = yaml.safe_load(path.read_text())
-    inst = next(i for i in data["instances"] if i["name"] == "test")
-    inst["image"] = "imgfile-posix"
-    inst.pop("storages", None)
-    path.write_text(yaml.safe_dump(data, sort_keys=False))
     run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     ms = run.ctx.meta_state
-    ms.record_launch_params("test", dict(ms.launch_params().get("test") or {"hostname": "test", "group": "pxgroup"})
-                            | {"launched": True})
+    ms.record_launch_params(CONTAINER, dict(ms.launch_params().get(CONTAINER)
+                                            or {"hostname": CONTAINER, "group": "pxgroup"}) | {"launched": True})
     run.ctx.config["apply_instances"] = True
     return run
 
@@ -370,7 +377,7 @@ def test_a_launched_running_machine_of_a_posix_group_gets_its_accounts(tmp_path,
     run = _posix_instance_run(tmp_path, monkeypatch)
     try:
         accounts_reconcile.reconcile_accounts(run.ctx, Lifecycle.INSTANCE_IMAGE)
-        assert [n for n, _ in session.sent] == ["test"]
+        assert [n for n, _ in session.sent] == [CONTAINER]
         sent = session.sent[0][1]
         assert sent.startswith("sudo bash -s <<'CSIS_ACCOUNTS'\n") and sent.rstrip().endswith("CSIS_ACCOUNTS")
         assert "useradd -m -u 3201" in sent and "groupadd -g 3101 pxgroup" in sent
@@ -388,7 +395,7 @@ def test_no_accounts_are_sent_when_they_should_not_be(tmp_path, monkeypatch, why
         lifecycle = Lifecycle.BASE_IMAGE if why == "wrong lifecycle" else Lifecycle.INSTANCE_IMAGE
         if why == "not launched":
             ms = run.ctx.meta_state
-            ms.record_launch_params("test", dict(ms.launch_params()["test"]) | {"launched": False})
+            ms.record_launch_params(CONTAINER, dict(ms.launch_params()[CONTAINER]) | {"launched": False})
         if why == "applies off":
             run.ctx.config["apply_instances"] = False
         accounts_reconcile.reconcile_accounts(run.ctx, lifecycle)
@@ -465,36 +472,12 @@ def test_the_proof_checks_key_tunnel_login_and_group_in_that_order(monkeypatch):
     assert outside[-1]["name"] == "in its group" and not outside[-1]["ok"]
 
 
-def _with_proof_user(root):
-    path = root / "groups" / "users.yaml"
-    text = path.read_text()
-    old = "  - name: unity_uniform\n    type: posix-users\n"
-    assert old in text
-    path.write_text(text.replace(old, old + "    is_service_account: true\n"))
-
-
-def test_verify_login_proves_a_posix_machine_as_its_proof_user(tmp_path, monkeypatch):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    from cs_image_system.engine.commands import login_proof as lp
-    _Session(monkeypatch)
-    _Ssh(monkeypatch)
-    monkeypatch.setattr(AwsCloudBuilder, "ssh_proxy_command", lambda s, n: ["aws", "ssm", "start-session", "--target", "i-0abc"])
-    monkeypatch.setenv("CSIS_PROOF_SSH_KEY", PROOF_PEM)
-    run = _posix_instance_run(tmp_path, monkeypatch, prepare=_with_proof_user)
-    try:
-        rec = lp.prove_login(run.ctx, next(i for i in run.ctx.instances if i.get_name() == "test"))
-        assert rec["ok"] and rec["as"] == "proof key" and rec["group"] == "pxgroup", rec
-        assert [c["name"] for c in rec["checks"]] == ["proof key", "tunnel", "login", "in its group"]
-    finally:
-        run.restore_cwd()
-
-
 def test_a_posix_group_without_a_proof_user_is_skipped_naming_why(tmp_path, monkeypatch):
     from cs_image_system.engine.commands import login_proof as lp
     _Session(monkeypatch)
     run = _posix_instance_run(tmp_path, monkeypatch)
     try:
-        rec = lp.prove_login(run.ctx, next(i for i in run.ctx.instances if i.get_name() == "test"))
+        rec = lp.prove_login(run.ctx, next(i for i in run.ctx.instances if i.get_name() == CONTAINER))
         assert rec["skipped"] and "has no posix proof user" in rec["checks"][0]["detail"], rec
     finally:
         run.restore_cwd()

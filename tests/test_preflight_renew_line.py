@@ -84,6 +84,18 @@ def test_a_command_already_in_the_note_is_not_said_twice():
     assert info.line(NOW, expected=30).count(RENEW) == 1
 
 
+def test_a_plugins_renew_command_reaches_the_line_of_its_absent_session(monkeypatch):
+    """What a plugin puts in ``renew`` reaches the line, through the same
+    ``_from_status`` the preflight builds every line with: the docker
+    plugin's, whose session is its daemon answering (none answers: absent)."""
+    from cs_image_system.docker_runtime import docker_runtime_builders as drb
+    monkeypatch.setattr(drb, "probe_daemon", lambda binary, env, timeout=20: (False, "no daemon answers"))
+    status = drb.DockerContainerBuilder.session_status({}, {})
+    assert status is not None
+    info = preflight._from_status("docker-fixture", "docker", status)
+    assert not info.present and status.renew and status.renew in info.line(NOW, expected=30)
+
+
 def test_the_aws_plugins_absent_session_carries_its_login_through_the_line(tmp_path):
     """What the AWS plugin puts in ``renew`` reaches the line (no profile at all: absent)."""
     from cs_image_system.aws_runtime import session as aws_session

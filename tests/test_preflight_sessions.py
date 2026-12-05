@@ -6,15 +6,14 @@
 
 Static keys (a profile without SSO, keys in the environment) are present
 and NOT JUDGED; a value is never printed; a fixed expiry and a credential
-that renews itself are judged as before.
+that renews itself are judged as before. Here, the AWS plugin's own
+reading of static keys; the preflight command's refusal to close green
+over a session it cannot judge is proven in the core's own suite, on the
+test kit's cloud double (``packages/system/tests/test_cloud_double_t019.py``).
 
 history: bundle XII item 17.
 """
 from __future__ import annotations
-
-from typer.testing import CliRunner
-
-runner = CliRunner()
 
 
 def test_static_keys_are_present_and_not_judged(tmp_path):
@@ -35,24 +34,3 @@ def test_static_keys_are_present_and_not_judged(tmp_path):
     # the judged kinds are unchanged: a fixed expiry, a credential that renews itself (and was checked)
     assert preflight.SessionInfo("r", "aws", "p", datetime.now(timezone.utc)).judged
     assert preflight.SessionInfo("r", "some-cloud", "token", None, "refreshes itself", renews=True).judged
-
-
-def test_preflight_never_closes_green_over_keys_it_cannot_judge(monkeypatch, tmp_path):
-    import json
-
-    from harness import FIXTURE_CONFIG, stub_environment
-
-    from cs_image_system.docker_runtime import docker_runtime_builders as drb
-    from cs_image_system.system.cli import app
-    stub_environment(monkeypatch)                  # `preflight` loads the tree (no cloud); the harness opens it
-    # a docker runtime's "session" is its daemon answering; this test is about keys, so the fixture's daemon answers
-    monkeypatch.setattr(drb, "probe_daemon", lambda binary, env, timeout=20: (True, "answers: engine 29.0 (api 1.51)"))
-    adc = tmp_path / "adc.json"
-    adc.write_text(json.dumps({"type": "authorized_user"}))
-    monkeypatch.delenv("AWS_PROFILE", raising=False)
-    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIA-test")
-    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(adc))
-    result = runner.invoke(app, ["--root-dir", str(FIXTURE_CONFIG), "preflight"])
-    assert result.exit_code == 0, result.output                       # present: exit 0, by the contract (no cloud call)
-    assert "NOT JUDGED" in result.output, result.output
-    assert "every session present" not in result.output, "a key it could not judge is never a green close"

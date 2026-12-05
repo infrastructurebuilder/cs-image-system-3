@@ -9,8 +9,11 @@ The tests here hold the three rules that make that true -- "cannot answer" is
 not "stopped", off is not drift, and a machine started for a bounded task goes
 back off even when the task explodes.
 
-The clouds are faked at the plugin seam: what is under test is the vocabulary
-and the rules, not boto3.
+The runtimes are faked at the plugin seam: what is under test is the
+vocabulary and the rules, not a provider's client. The state query's rules
+run on the fixture's container (``container-test`` on ``docker-fixture``),
+whose runtime answers a power state and a boot image of its own; the two
+EC2 mapping cases are the AWS runtime's own words.
 """
 from __future__ import annotations
 
@@ -20,7 +23,7 @@ import pytest
 
 from cs_image_system.base import power_state as ps
 from cs_image_system.engine import state_query as sq
-from tests.harness import FixtureRun
+from tests.harness import DOCKER_IMAGE, DOCKER_INSTANCE, DOCKER_STORAGE, FixtureRun, docker_build, docker_id
 
 # --------------------------------------------------------- the vocabulary
 
@@ -164,16 +167,28 @@ def test_provider_running_is_not_reachable():
 
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch):
+    """The fixture run; the container's storage has stood since an earlier
+    run applied it, so the only note the query can make of the container
+    is about its power state."""
     run = FixtureRun(tmp_path, monkeypatch)
+    run.ctx.meta_state.record_storage_transition(DOCKER_STORAGE, None, "active", "run-before")
     try:
         yield run
     finally:
         run.restore_cwd()
 
 
-def _aws_runtime(ctx) -> str:
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    return sorted(n for n, b in ctx.runtime_builders.items() if isinstance(b, AwsCloudBuilder))[0]
+#: the instance the state query is asked about: the fixture's container
+INSTANCE = DOCKER_INSTANCE
+
+
+def _probes(monkeypatch, *, boot: str | None, power: str | None) -> None:
+    """The docker runtime's boot-image and power-state probes answer ``boot``
+    and ``power`` (None: the probe could not answer)."""
+    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    monkeypatch.setattr(DockerContainerBuilder, "query_instance_boot_image", lambda self, n: boot)
+    monkeypatch.setattr(DockerContainerBuilder, "can_query_instance_power_state", lambda self: True)
+    monkeypatch.setattr(DockerContainerBuilder, "query_instance_power_state", lambda self, n: power)
 
 
 def test_a_stopped_instance_is_a_note_not_unavailable(world, monkeypatch):
@@ -181,22 +196,17 @@ def test_a_stopped_instance_is_a_note_not_unavailable(world, monkeypatch):
     machine exactly as it did for an unreachable cloud, so the report said
     'the provider could not answer' about a decision the operator had made
     deliberately."""
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
     ctx = world.ctx
-    rt = _aws_runtime(ctx)
-    ctx.meta_state.add_build({"build_id": "ami-x", "series": "imgfile-coops-model", "runtime": rt,
-                              "name": "n", "parent": "external", "input_fingerprint": "f", "run": "r",
-                              "capabilities": {}, "mods": [], "chain": []})
-    ctx.meta_state.bind_instance("test", "ami-x", "run-x")
-    ctx.meta_state.record_launch_params("test", {"launched": True})     # a machine that was launched
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_boot_image", lambda self, n: None)
-    monkeypatch.setattr(AwsCloudBuilder, "can_query_instance_power_state", lambda self: True)
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_power_state", lambda self, n: ps.STOPPED)
+    build = docker_id("x")
+    ctx.meta_state.add_build(docker_build(DOCKER_IMAGE, build))
+    ctx.meta_state.bind_instance(INSTANCE, build, "run-x")
+    ctx.meta_state.record_launch_params(INSTANCE, {"launched": True})     # a machine that was launched
+    _probes(monkeypatch, boot=None, power=ps.STOPPED)
 
     report = sq.query_state(ctx)
-    assert not [d for d in report.drift if d.kind == "instance" and d.name == "test"]
-    assert not [u for u in report.unavailable if "instances/test" in u]
-    note = [n for n in report.notes if "instances/test" in n]
+    assert not [d for d in report.drift if d.kind == "instance" and d.name == INSTANCE]
+    assert not [u for u in report.unavailable if f"instances/{INSTANCE}" in u]
+    note = [n for n in report.notes if f"instances/{INSTANCE}" in n]
     assert note and "STOPPED" in note[0]
     assert "still stand" in note[0]
     assert "notes" in report.as_dict()
@@ -206,21 +216,16 @@ def test_a_stopped_instance_is_a_note_not_unavailable(world, monkeypatch):
 def test_an_unreachable_cloud_is_still_unavailable(world, monkeypatch):
     """The other half of the same rule: silence must not be dressed up as a
     deliberate power state."""
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
     ctx = world.ctx
-    rt = _aws_runtime(ctx)
-    ctx.meta_state.add_build({"build_id": "ami-y", "series": "imgfile-coops-model", "runtime": rt,
-                              "name": "n", "parent": "external", "input_fingerprint": "f", "run": "r",
-                              "capabilities": {}, "mods": [], "chain": []})
-    ctx.meta_state.bind_instance("test", "ami-y", "run-y")
-    ctx.meta_state.record_launch_params("test", {"launched": True})
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_boot_image", lambda self, n: None)
-    monkeypatch.setattr(AwsCloudBuilder, "can_query_instance_power_state", lambda self: True)
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_power_state", lambda self, n: None)
+    build = docker_id("y")
+    ctx.meta_state.add_build(docker_build(DOCKER_IMAGE, build))
+    ctx.meta_state.bind_instance(INSTANCE, build, "run-y")
+    ctx.meta_state.record_launch_params(INSTANCE, {"launched": True})
+    _probes(monkeypatch, boot=None, power=None)
 
     report = sq.query_state(ctx)
-    assert [u for u in report.unavailable if "instances/test" in u]
-    assert not [n for n in report.notes if n.startswith("instances/test:")]
+    assert [u for u in report.unavailable if f"instances/{INSTANCE}" in u]
+    assert not [n for n in report.notes if n.startswith(f"instances/{INSTANCE}:")]
 
 
 def test_a_pending_replacement_is_a_note_not_drift_in_the_strict_query(world, monkeypatch):
@@ -229,28 +234,23 @@ def test_a_pending_replacement_is_a_note_not_drift_in_the_strict_query(world, mo
     the machine. The strict query used to call that `changed` drift and so
     refused the very launch that finishes the procedure (cloud-launch's
     preflight, seen live). Without the marker it is drift again."""
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
     ctx = world.ctx
     ms = ctx.meta_state
-    rt = _aws_runtime(ctx)
-    for b in ("ami-old", "ami-new"):
-        ms.add_build({"build_id": b, "series": "imgfile-coops-model", "runtime": rt, "name": b,
-                      "parent": "external", "input_fingerprint": "f", "run": "r",
-                      "capabilities": {}, "mods": [], "chain": []})
-    ms.bind_instance("test", "ami-old", "run-x")
-    ms.record_launch_params("test", {"launched": True})
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_boot_image", lambda self, n: "ami-old")
-    monkeypatch.setattr(AwsCloudBuilder, "can_query_instance_power_state", lambda self: True)
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_power_state", lambda self, n: ps.RUNNING)
-    assert not [d for d in sq.query_state(ctx).drift if d.kind == "instance" and d.name == "test"]
+    old, new = docker_id("old"), docker_id("new")
+    for b in (old, new):
+        ms.add_build(docker_build(DOCKER_IMAGE, b))
+    ms.bind_instance(INSTANCE, old, "run-x")
+    ms.record_launch_params(INSTANCE, {"launched": True})
+    _probes(monkeypatch, boot=old, power=ps.RUNNING)               # docker's boot image: the container's `.Image`
+    assert not [d for d in sq.query_state(ctx).drift if d.kind == "instance" and d.name == INSTANCE]
 
-    ms.move_pin("instance", "test", "ami-new", "run-y")          # what `upgrade instance` does
-    assert "test" in ms.pending_replacements()
+    ms.move_pin("instance", INSTANCE, new, "run-y")               # what `upgrade instance` does
+    assert INSTANCE in ms.pending_replacements()
     report = sq.query_state(ctx)
-    assert not [d for d in report.drift if d.kind == "instance" and d.name == "test"]
-    note = [n for n in report.notes if "instances/test" in n and "PENDING" in n]
-    assert note and "ami-old" in note[0] and "ami-new" in note[0]
+    assert not [d for d in report.drift if d.kind == "instance" and d.name == INSTANCE]
+    note = [n for n in report.notes if f"instances/{INSTANCE}" in n and "PENDING" in n]
+    assert note and old in note[0] and new in note[0]
 
-    ms.clear_pending_replacement("test")                         # the marker gone, the mismatch is drift
-    drift = [d for d in sq.query_state(ctx).drift if d.kind == "instance" and d.name == "test"]
-    assert drift and drift[0].drift == sq.DRIFT_CHANGED and "ami-new" in drift[0].detail
+    ms.clear_pending_replacement(INSTANCE)                         # the marker gone, the mismatch is drift
+    drift = [d for d in sq.query_state(ctx).drift if d.kind == "instance" and d.name == INSTANCE]
+    assert drift and drift[0].drift == sq.DRIFT_CHANGED and new in drift[0].detail
