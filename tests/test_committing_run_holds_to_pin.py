@@ -32,7 +32,7 @@ from importlib import metadata
 from pathlib import Path
 
 import pytest
-from harness import copy_config, load_context, stub_environment, tree
+from harness import DOCKER, DOCKER_BASE, copy_config, docker_id, load_context, stub_environment, tree
 from typer.testing import CliRunner
 
 from cs_image_system.engine import pinned_release
@@ -337,9 +337,10 @@ def test_the_help_of_a_disposal_offers_no_such_flag(monkeypatch):
 
 # ------------------------------------------------ a restamp of lineage, and a disposal
 
-RUNTIME = "aws-east2-runtime"
-SERIES = "basic-rh-10"
-HEAD_BUILD = "build-with-an-older-fingerprint"
+#: the fixture's docker runtime and its docker base, whose computed fingerprint is not the seeded one
+RUNTIME = DOCKER
+SERIES = DOCKER_BASE
+HEAD_BUILD = docker_id("build-with-an-older-fingerprint")
 OLDER_FINGERPRINT = "0" * 64
 
 
@@ -412,12 +413,13 @@ def test_a_dry_restamp_over_a_pinned_tree_is_not_checked(recorded_tree, monkeypa
 
 def test_a_committing_disposal_is_not_held_to_the_pin(recorded_tree, monkeypatch):
     """A disposal records what was removed, whatever code removed it."""
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
+    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
     root = _pin(recorded_tree)
     _recorded_head(root)
     head = _committed(root)
     removed: list[str] = []
-    monkeypatch.setattr(AwsCloudBuilder, "dispose_image", lambda self, build_id: removed.append(build_id) or True)
+    monkeypatch.setattr(DockerContainerBuilder, "dispose_image",
+                        lambda self, build_id: removed.append(build_id) or True)
     _installed_is(monkeypatch, CHECKOUT_AT_THE_PIN)
     result = _invoke(root, "--no-dry-run", "dispose", "image", HEAD_BUILD, "--commit")
     assert result.exit_code == 0, result.output

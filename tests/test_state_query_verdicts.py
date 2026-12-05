@@ -23,7 +23,7 @@ import pytest
 
 from cs_image_system.engine import state_query as sq
 from cs_image_system.engine.read_models import identity_read_model
-from tests.harness import FixtureRun
+from tests.harness import DOCKER_IMAGE, DOCKER_INSTANCE, DOCKER_STORAGE, FixtureRun, docker_id
 
 # captured at import, before the harness's stub replaces it on the class
 
@@ -130,25 +130,30 @@ def test_an_absent_object_is_missing_but_not_hard_and_silence_is_nothing():
 # ------------------------------------------------------- the notes
 
 def test_a_pinned_instance_never_launched_is_a_note_and_the_cloud_is_not_asked(run, monkeypatch):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
+    """On the fixture's docker runtime: container-test pinned to a docker
+    build, and the daemon's boot-image query is what would be asked."""
+    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
     ctx = run.ctx
-    rt = sorted(n for n, b in ctx.runtime_builders.items() if isinstance(b, AwsCloudBuilder))[0]
-    ctx.meta_state.add_build({"build_id": "ami-fresh", "series": "imgfile-coops-model", "runtime": rt,
+    rt = sorted(n for n, b in ctx.runtime_builders.items() if isinstance(b, DockerContainerBuilder))[0]
+    fresh = docker_id("fresh")
+    ctx.meta_state.add_build({"build_id": fresh, "series": DOCKER_IMAGE, "runtime": rt,
                               "name": "n", "parent": "external", "input_fingerprint": "f", "run": "r",
                               "capabilities": {}, "mods": [], "chain": []})
-    ctx.meta_state.bind_instance("test", "ami-fresh", "run-x")      # a bake binds the pin; nothing launched
+    ctx.meta_state.bind_instance(DOCKER_INSTANCE, fresh, "run-x")   # a bake binds the pin; nothing launched
 
     def asked(self, name):
         raise AssertionError(f"the cloud was asked about {name}")
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_boot_image", asked)
+    monkeypatch.setattr(DockerContainerBuilder, "query_instance_boot_image", asked)
     report = sq.query_state(ctx)
-    assert not [u for u in report.unavailable if "instances/test" in u]
-    note = [n for n in report.notes if "instances/test" in n]
-    assert note and "launched" in note[0] and "ami-fresh" in note[0], report.notes
+    assert not [u for u in report.unavailable if f"instances/{DOCKER_INSTANCE}" in u]
+    note = [n for n in report.notes if f"instances/{DOCKER_INSTANCE}" in n]
+    assert note and "launched" in note[0] and fresh in note[0], report.notes
 
 
 def test_the_state_query_notes_an_instance_whose_storage_root_has_no_state_yet(run):
+    """container-test mounts container_data, whose docker-volume root has
+    no state yet on local-dev."""
     report = sq.query_state(run.ctx)
     notes = [n for n in report.notes if "no state yet" in n]
     assert notes, report.notes
-    assert any("mnt_data" in n for n in notes), notes
+    assert any(DOCKER_STORAGE in n for n in notes), notes
