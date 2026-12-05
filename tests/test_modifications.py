@@ -26,11 +26,20 @@ form and the on-image bundle.
 Origins: gate 8 (DESIGN §3M2), EXPLORE "Locally Installing Modifications"
 and "Generation of Idempotent Script-based Modifications".
 
+Shown on docker (specification 007): the fixture's ``imgfile-container``,
+baked by ``pckr-docker``, carries an ansible item (``container-ansible``)
+and a bash item (``container-shell``). The bash item in the fixture has
+inline lines only, so where a case needs a script file and an ``ensure:``
+form the test's copy gives it both (``_mods_tree``: the ansible item
+first, then the bash item with a script file, inline lines and
+``ensure``) and declares a second docker image with an ansible item of
+its own. The packer plugin and the mod builders emit the same on any
+runtime.
+
 history: stage 63 items 15 and 16 and the ansible/bash dead-code items.
 """
 from __future__ import annotations
 
-import json
 import re
 import subprocess
 from pathlib import Path
@@ -38,41 +47,87 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from harness import FixtureRun, copy_config, load_context, stub_environment
+from harness import (
+    DOCKER_IMAGE,
+    DOCKER_IMAGE_BUILDER,
+    FixtureRun,
+    copy_config,
+    declare_docker_image,
+    docker_id,
+    docker_manifest,
+    load_context,
+    stub_environment,
+)
 
-BUILD = Path("instance-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl")
+BUILD = Path("instance-image/pckr-docker/image-generation/block-000/pckr-docker-image-generation-block-000-build.pkr.hcl")
+#: the docker image's two items, and a second docker image's ansible item (the copy's)
+ANSIBLE_ITEM, BASH_ITEM = "container-ansible", "container-shell"
+SCIENCE_IMAGE, SCIENCE_ITEM = "imgfile-container-science", "container-science-setup"
+#: a build of the docker image
+BUILT = docker_id("build imgfile-container")
+
+
+def _mods_tree(root: Path) -> None:
+    """The docker image's items in the copy: the ansible item, then a bash
+    item with a script file, inline lines and an ``ensure:`` form; and a
+    second docker image with an ansible item of its own."""
+    p = root / "images" / "image5.yaml"
+    data = yaml.safe_load(p.read_text())
+    image = next(i for i in data["images"] if i["name"] == DOCKER_IMAGE)
+    image["modifications"] = [
+        {"name": ANSIBLE_ITEM, "type": "ansible-default", "playbooks": ["setup_dask.yml"]},
+        {"name": BASH_ITEM, "type": "bash-remote",
+         "script": ["echo 'derivative setup'",
+                    "sudo mkdir -p /opt/derivative && echo 1.0.0 | sudo tee /opt/derivative/VERSION"],
+         "scripts": ["mod_image.sh"],
+         "ensure": {"packages": ["git"],
+                    "files": [{"path": "/etc/derivative.conf", "content": "version=1.0.0\n", "mode": "0644"}],
+                    "commands": [{"run": "sudo mkdir -p /opt/derivative/data",
+                                  "unless": "test -d /opt/derivative/data"}]},
+         "config": {"derivative_version": "1.0.0"}},
+    ]
+    p.write_text(yaml.safe_dump(data, sort_keys=False))
+    declare_docker_image(root, SCIENCE_IMAGE, modifications=[
+        {"name": SCIENCE_ITEM, "type": "ansible-default", "playbooks": ["setup_data_science.yml"]}])
 
 
 @pytest.fixture
 def fixture_run(tmp_path, monkeypatch):
-    run = FixtureRun(tmp_path, monkeypatch)
+    root = copy_config(tmp_path)
+    _mods_tree(root)
+    run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     yield run
     run.restore_cwd()
 
 
-def _dask_section(build: str) -> str:
-    """Everything emitted for imgfile-basic-dask (up to the next image's mods)."""
-    start = build.index("# Modifications for dask-setup-jeffy")
-    end = build.index("# Modifications for data-science-setup")
+def _image_section(build: str) -> str:
+    """Everything emitted for imgfile-container (up to the next image's mods)."""
+    start = build.index(f"# Modifications for {ANSIBLE_ITEM}")
+    end = build.index(f"# Modifications for {SCIENCE_ITEM}")
     return build[start:end]
+
+
+def _instance_builds(run: FixtureRun) -> str:
+    """Every docker instance-image build file the run wrote."""
+    return "".join(p.read_text() for p in (run.generated / "instance-image" / DOCKER_IMAGE_BUILDER).rglob("*build.pkr.hcl"))
 
 
 def test_both_modification_kinds_are_emitted_as_provisioners(fixture_run):
     assert fixture_run.run(["instance-image"], apply=False).ok
     build = (fixture_run.generated / BUILD).read_text()
-    sect = _dask_section(build)
+    sect = _image_section(build)
     # ansible
     assert 'provisioner "ansible" {' in sect and 'playbook_file = "setup_dask.yml"' in sect
     # bash: the mod's script file and its inline lines are two shell
     # provisioners (packer forbids scripts+inline in one block), files first;
     # the image's identity activation is a separate, later shell provisioner
     assert sect.count("(shell)") == 1
-    assert "# Modifications for derivative-setup of type bash-remote (shell)" in sect
+    assert f"# Modifications for {BASH_ITEM} of type bash-remote (shell)" in sect
     assert sect.index("(shell)") < sect.index("identity activation")
     mod_blocks = sect[sect.index("(shell)"):sect.index("identity activation")]
     assert mod_blocks.count('provisioner "shell" {') == 2
     assert mod_blocks.index("scripts = [") < mod_blocks.index("inline = [")
-    assert 'only = ["amazon-ebs.imgfile-basic-dask"]' in sect
+    assert f'only = ["docker.{DOCKER_IMAGE}"]' in sect
     assert 'scripts = ["mod_image.sh"]' in sect
     assert "sudo mkdir -p /opt/derivative" in sect
     assert "echo 'derivative setup'" in sect
@@ -87,10 +142,10 @@ def test_both_modification_kinds_are_emitted_as_provisioners(fixture_run):
 
 def test_unknown_modification_type_is_a_hard_failure(tmp_path, monkeypatch):
     root = copy_config(tmp_path)
-    p = root / "images" / "image1.yaml"
+    p = root / "images" / "image5.yaml"
     data = yaml.safe_load(p.read_text())
-    dask = next(i for i in data["images"] if i["name"] == "imgfile-basic-dask")
-    dask["modifications"][1]["type"] = "powershell-remote"
+    image = next(i for i in data["images"] if i["name"] == DOCKER_IMAGE)
+    next(m for m in image["modifications"] if m["name"] == BASH_ITEM)["type"] = "powershell-remote"
     p.write_text(yaml.safe_dump(data, sort_keys=False))
     with pytest.raises(KeyError, match="powershell-remote"):
         FixtureRun(tmp_path, monkeypatch, config_root=root)
@@ -106,41 +161,45 @@ def test_bash_item_requires_script_or_scripts():
     assert m.scripts == ["copied/a.sh"]
 
 
-def test_lineage_records_both_mods_with_content_hashes(fixture_run):
-    assert fixture_run.run(["instance-image"], apply=False).ok
-    ctx = fixture_run.ctx
+def _bake(run: FixtureRun) -> None:
+    """The docker bake's manifest (the image's committed id), read by pckr-docker as a finished bake reads it."""
     from cs_image_system.contract.lifecycle import ExecutionLifecyclePhase
     from cs_image_system.contract.lifecycles import Lifecycle
-    d = fixture_run.generated / BUILD.parent
-    (d / "manifest.json").write_text(json.dumps({"last_run_uuid": "u", "builds": [
-        {"name": "imgfile-basic-dask", "packer_run_uuid": "u", "artifact_id": "us-east-2:ami-0dask0001"}]}))
-    ctx.current_lifecycle = Lifecycle.INSTANCE_IMAGE
-    ctx.image_builders["pckr-ebs-ans"].post_finalize_phase(ExecutionLifecyclePhase.IMAGE_GENERATION)
-    ctx.current_lifecycle = None
+    docker_manifest(run, "instance-image", {DOCKER_IMAGE: BUILT}, run_uuid="u")
+    run.ctx.current_lifecycle = Lifecycle.INSTANCE_IMAGE
+    run.ctx.image_builders[DOCKER_IMAGE_BUILDER].post_finalize_phase(ExecutionLifecyclePhase.IMAGE_GENERATION)
+    run.ctx.current_lifecycle = None
+
+
+def test_lineage_records_both_mods_with_content_hashes(fixture_run):
+    assert fixture_run.run(["instance-image"], apply=False).ok
+    _bake(fixture_run)
     build = next(b for b in yaml.safe_load((fixture_run.meta_state / "lineage.yaml").read_text())["builds"]
-                 if b["build_id"] == "ami-0dask0001")
+                 if b["build_id"] == BUILT)
     mods = {m["name"]: m for m in build["mods"]}
-    assert mods["dask-setup-jeffy"]["operation"] == "ansible"
-    assert mods["derivative-setup"]["operation"] == "bash"
-    assert mods["derivative-setup"]["type"] == "bash-remote"
-    assert re.fullmatch(r"[0-9a-f]{64}", mods["derivative-setup"]["content_hash"])
-    assert mods["derivative-setup"]["content_hash"] != mods["dask-setup-jeffy"]["content_hash"]
+    assert mods[ANSIBLE_ITEM]["operation"] == "ansible"
+    assert mods[BASH_ITEM]["operation"] == "bash"
+    assert mods[BASH_ITEM]["type"] == "bash-remote"
+    assert re.fullmatch(r"[0-9a-f]{64}", mods[BASH_ITEM]["content_hash"])
+    assert mods[BASH_ITEM]["content_hash"] != mods[ANSIBLE_ITEM]["content_hash"]
 
 
 # ------------------------------------------------- the local modification bundle
 
-BLOCK = Path("instance-image/pckr-ebs-ans/image-generation/block-000")
+BLOCK = Path("instance-image/pckr-docker/image-generation/block-000")
+#: the bundle's item directories, in the order the image declares them
+DIRS = [f"01-{ANSIBLE_ITEM}", f"02-{BASH_ITEM}"]
 
 
 def test_bundle_is_staged_and_installed(fixture_run):
     assert fixture_run.run(["base-image", "instance-image"], apply=False).ok
-    bundle = fixture_run.generated / BLOCK / "csis-mods" / "imgfile-basic-dask"
+    bundle = fixture_run.generated / BLOCK / "csis-mods" / DOCKER_IMAGE
     assert (bundle / "csis-mods").is_file()
     dirs = sorted(p.name for p in bundle.iterdir() if p.is_dir())
-    assert dirs == ["01-dask-setup-jeffy", "02-derivative-setup"]
-    assert (bundle / "01-dask-setup-jeffy" / "setup_dask.yml").is_file()
-    assert "ansible-playbook -i localhost, -c local 'setup_dask.yml'" in (bundle / "01-dask-setup-jeffy" / "run.sh").read_text()
-    d2 = bundle / "02-derivative-setup"
+    assert dirs == DIRS
+    assert (bundle / DIRS[0] / "setup_dask.yml").is_file()
+    assert "ansible-playbook -i localhost, -c local 'setup_dask.yml'" in (bundle / DIRS[0] / "run.sh").read_text()
+    d2 = bundle / DIRS[1]
     assert (d2 / "mod_image.sh").is_file() and (d2 / "inline.sh").is_file()
     run_sh = (d2 / "run.sh").read_text()
     assert "sh 'mod_image.sh'" in run_sh and "sh ./inline.sh" in run_sh
@@ -149,22 +208,22 @@ def test_bundle_is_staged_and_installed(fixture_run):
     assert sorted(m["files"]) == ["inline.sh", "mod_image.sh"]
     index = yaml.safe_load((bundle / "MANIFEST.yaml").read_text())
     assert [x["dir"] for x in index["mods"]] == dirs
-    build = (fixture_run.generated / BLOCK / "pckr-ebs-ans-image-generation-block-000-build.pkr.hcl").read_text()
-    assert 'source      = "csis-mods/imgfile-basic-dask/"' in build
+    build = (fixture_run.generated / BUILD).read_text()
+    assert f'source      = "csis-mods/{DOCKER_IMAGE}/"' in build
     assert "sudo mv /tmp/csis-mods /opt/csis/mods" in build
     assert "/usr/local/bin/csis-mods" in build
     # installed after the image's own mods and its activation
-    sect = build[build.index('only = ["amazon-ebs.imgfile-basic-dask"]'):]
-    assert sect.index("identity activation for owning group 'coops'") \
-        < sect.index("local modification bundle for imgfile-basic-dask")
+    sect = build[build.index(f'only = ["docker.{DOCKER_IMAGE}"]'):]
+    assert sect.index("identity activation for owning group 'pxgroup'") \
+        < sect.index(f"local modification bundle for {DOCKER_IMAGE}")
     # base images carry no bundle
-    assert "csis-mods" not in (fixture_run.generated / "base-image" / "pckr-ebs-ans" / "image-generation" / "block-000"
-                               / "pckr-ebs-ans-image-generation-block-000-build.pkr.hcl").read_text()
+    assert "csis-mods" not in (fixture_run.generated / "base-image" / DOCKER_IMAGE_BUILDER / "image-generation"
+                               / "block-000" / f"{DOCKER_IMAGE_BUILDER}-image-generation-block-000-build.pkr.hcl").read_text()
 
 
 def test_runner_script_lists_and_reruns_in_order(fixture_run, tmp_path):
     assert fixture_run.run(["instance-image"], apply=False).ok
-    bundle = fixture_run.generated / BLOCK / "csis-mods" / "imgfile-basic-dask"
+    bundle = fixture_run.generated / BLOCK / "csis-mods" / DOCKER_IMAGE
     # replace the real run.sh wrappers with journaling stubs and exercise the runner
     journal = tmp_path / "journal"
     for d in bundle.iterdir():
@@ -172,18 +231,18 @@ def test_runner_script_lists_and_reruns_in_order(fixture_run, tmp_path):
             (d / "run.sh").write_text(f"#!/bin/sh\necho {d.name} >> '{journal}'\n")
     env = {"CSIS_MODS_ROOT": str(bundle), "PATH": "/usr/bin:/bin"}
     out = subprocess.run(["sh", str(bundle / "csis-mods"), "list"], env=env, capture_output=True, text=True, check=True)
-    assert out.stdout.split() == ["01-dask-setup-jeffy", "02-derivative-setup"]
+    assert out.stdout.split() == DIRS
     subprocess.run(["sh", str(bundle / "csis-mods"), "rerun"], env=env, check=True)
-    assert journal.read_text().split() == ["01-dask-setup-jeffy", "02-derivative-setup"]
+    assert journal.read_text().split() == DIRS
     journal.unlink()
-    subprocess.run(["sh", str(bundle / "csis-mods"), "rerun", "derivative-setup"], env=env, check=True)
-    assert journal.read_text().split() == ["02-derivative-setup"]
+    subprocess.run(["sh", str(bundle / "csis-mods"), "rerun", BASH_ITEM], env=env, check=True)
+    assert journal.read_text().split() == [DIRS[1]]
     assert subprocess.run(["sh", str(bundle / "csis-mods"), "bogus"], env=env, capture_output=True).returncode == 2
 
 
 def test_ensure_generates_guarded_shell(fixture_run):
     assert fixture_run.run(["instance-image"], apply=False).ok
-    build = (fixture_run.generated / BLOCK / "pckr-ebs-ans-image-generation-block-000-build.pkr.hcl").read_text()
+    build = (fixture_run.generated / BUILD).read_text()
     assert "rpm -q" in build and "dnf -y install" in build          # packages guarded by a query
     assert "cmp -s /tmp/.csis-ensure '/etc/derivative.conf'" in build   # files replaced only when different
     assert "( test -d /opt/derivative/data ) >/dev/null 2>&1 || { sudo mkdir -p /opt/derivative/data; }" in build
@@ -207,20 +266,13 @@ def test_idempotence_is_declared_and_recorded():
 
 def test_lineage_records_idempotence_and_bundle(fixture_run):
     assert fixture_run.run(["instance-image"], apply=False).ok
-    ctx = fixture_run.ctx
-    from cs_image_system.contract.lifecycle import ExecutionLifecyclePhase
-    from cs_image_system.contract.lifecycles import Lifecycle
-    (fixture_run.generated / BLOCK / "manifest.json").write_text(json.dumps({"last_run_uuid": "u", "builds": [
-        {"name": "imgfile-basic-dask", "packer_run_uuid": "u", "artifact_id": "us-east-2:ami-0dask0001"}]}))
-    ctx.current_lifecycle = Lifecycle.INSTANCE_IMAGE
-    ctx.image_builders["pckr-ebs-ans"].post_finalize_phase(ExecutionLifecyclePhase.IMAGE_GENERATION)
-    ctx.current_lifecycle = None
+    _bake(fixture_run)
     build = next(b for b in yaml.safe_load((fixture_run.meta_state / "lineage.yaml").read_text())["builds"]
-                 if b["build_id"] == "ami-0dask0001")
+                 if b["build_id"] == BUILT)
     assert build["local_mods"] is True
     mods = {m["name"]: m for m in build["mods"]}
-    assert mods["dask-setup-jeffy"]["idempotent"] == "ansible"
-    assert mods["derivative-setup"]["idempotent"] == "unknown"   # ensure + free-form lines
+    assert mods[ANSIBLE_ITEM]["idempotent"] == "ansible"
+    assert mods[BASH_ITEM]["idempotent"] == "unknown"   # ensure + free-form lines
 
 
 # ------------------------------------------------- an alias on a modification's type
@@ -237,17 +289,17 @@ def _alias_the_bash_item(root: Path) -> None:
             for mod in image.get("modifications") or []:
                 if mod.get("type") == "bash-remote":
                     mod["type"] = "bash"            # the fixture builder's alias
-    _edit_yaml(root / "images" / "image1.yaml", edit)
+    _edit_yaml(root / "images" / "image5.yaml", edit)
 
 
 def test_an_alias_on_a_modification_type_is_rewritten_to_the_builders_name(tmp_path: Path, monkeypatch):
     root = copy_config(tmp_path)
     _alias_the_bash_item(root)
-    assert "type: bash\n" in (root / "images" / "image1.yaml").read_text()
+    assert "type: bash\n" in (root / "images" / "image5.yaml").read_text()
     stub_environment(monkeypatch)
     ctx = load_context(root)
     mods: list[Any] = [m for image in ctx.images for m in (image.modifications or [])
-                       if not isinstance(m, dict) and m.get_name() == "derivative-setup"]
+                       if not isinstance(m, dict) and m.get_name() == BASH_ITEM]
     assert mods, "the fixture's bash item is gone"
     assert {m.get_type() for m in mods} == {"bash-remote"}
 
@@ -359,7 +411,7 @@ def test_ansible_strings_are_escaped_and_the_user_override_wins(tmp_path: Path, 
     run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     try:
         assert run.run(["base-image", "instance-image"], apply=False).ok
-        text = "".join(p.read_text() for p in run.generated.rglob("*build.pkr.hcl") if "instance-image" in str(p))
+        text = _instance_builds(run)
         assert '"motd=\\"hello\\""' in text, "a quote inside an argument is escaped"
         assert 'user = "deployer"' in text and 'user = "packer"' not in text, "configuration_user wins"
     finally:
@@ -370,10 +422,10 @@ def test_a_missing_playbook_is_refused_at_generation(tmp_path: Path, monkeypatch
     root = copy_config(tmp_path)
 
     def edit(d):
-        dask = next(i for i in d["images"] if i["name"] == "imgfile-basic-dask")
-        mod = next(m for m in dask["modifications"] if m.get("playbooks"))
+        image = next(i for i in d["images"] if i["name"] == DOCKER_IMAGE)
+        mod = next(m for m in image["modifications"] if m.get("playbooks"))
         mod["playbooks"] = ["no-such-playbook.yml"]
-    _edit(root / "images" / "image1.yaml", edit)
+    _edit(root / "images" / "image5.yaml", edit)
     run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     try:
         summary = run.run(["base-image", "instance-image"], apply=False)
@@ -402,7 +454,7 @@ def test_bash_configuration_user_runs_the_lines_as_that_user(tmp_path: Path, mon
     run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     try:
         assert run.run(["base-image", "instance-image"], apply=False).ok
-        text = "".join(p.read_text() for p in run.generated.rglob("*build.pkr.hcl") if "instance-image" in str(p))
+        text = _instance_builds(run)
         assert "sudo su - modder -c" in text, "the shell provisioner runs the item as the user"
     finally:
         run.restore_cwd()
@@ -421,11 +473,13 @@ def test_bash_extra_arguments_is_refused():
 
 
 def test_the_on_image_bundle_replays_the_ensure_lines_first(tmp_path: Path, monkeypatch):
-    run = FixtureRun(tmp_path, monkeypatch)
+    root = copy_config(tmp_path)
+    _mods_tree(root)
+    run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     try:
         assert run.run(["base-image", "instance-image"], apply=False).ok
-        scripts = [p for p in run.generated.rglob("inline.sh") if "derivative-setup" in str(p)]
-        assert scripts, "the bundle carries the derivative-setup item"
+        scripts = [p for p in (run.generated / BLOCK).rglob("inline.sh") if BASH_ITEM in str(p)]
+        assert scripts, f"the bundle carries the {BASH_ITEM} item"
         body = scripts[0].read_text()
         assert "for p in git;" in body and body.index("for p in git;") < body.index("echo 'derivative setup'"), body
     finally:
