@@ -55,7 +55,17 @@ from typing import Any, NamedTuple
 import pytest
 import typer
 import yaml
-from harness import FIXED_NOW, FIXED_RUN_ID, FixtureRun, copy_config, stub_environment, tree
+from harness import (
+    DOCKER,
+    DOCKER_INSTANCE,
+    DOCKER_STORAGE_BUILDER,
+    FIXED_NOW,
+    FIXED_RUN_ID,
+    FixtureRun,
+    copy_config,
+    stub_environment,
+    tree,
+)
 from stubbed_cli_child import Clock
 from typer.testing import CliRunner
 
@@ -68,9 +78,10 @@ from cs_image_system.engine.commands import run_lifecycles
 TESTS = Path(__file__).resolve().parent
 CHILD = TESTS / "stubbed_cli_child.py"
 
-RUNTIME = "aws-east2-runtime"                     # the runtime the tests declare ephemeral
+RUNTIME = DOCKER                                  # the runtime the tests declare ephemeral (docker's: spec 007)
 SCRATCH = "scratch"                               # the storage only an overlay declares
-BUILDER = "aws-ebs"                               # the storage builder that owns it
+BUILDER = DOCKER_STORAGE_BUILDER                  # the storage builder that owns it (docker-volume)
+LAUNCHED = DOCKER_INSTANCE                        # the machine the outer run drew an alias for
 ROOT_DIRECTORY = f"{BUILDER}/storage-generation"   # its root, as a step's directory
 WHITELISTED = ["--allow-destroy", f"module.storage_{SCRATCH}"]
 TEARDOWN = ["run", "storage", "--only", "none", "--no-state-query", "--no-commit"]
@@ -89,7 +100,7 @@ class Tree(NamedTuple):
 
 
 def _tree(tmp_path: Path, name: str) -> Tree:
-    """A copy of the fixture whose AWS runtime is ephemeral, with the two
+    """A copy of the fixture whose docker runtime is ephemeral, with the two
     overlays beside it: one declares a storage there, one carries the apply
     flag alone."""
     root = copy_config(tmp_path, name)
@@ -100,7 +111,8 @@ def _tree(tmp_path: Path, name: str) -> Tree:
             runtime["ephemeral"] = True
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
     scratch = root / "overlays" / "scratch.yaml"
-    scratch.write_text(yaml.safe_dump({"storages": [{"name": SCRATCH, "type": BUILDER, "groups": ["coops"]}]}))
+    scratch.write_text(yaml.safe_dump({"storages": [{"name": SCRATCH, "type": BUILDER, "runtime": RUNTIME,
+                                                     "groups": ["coops"]}]}))
     knobs = root / "overlays" / "knobs.yaml"
     knobs.write_text(yaml.safe_dump({"config": {"apply_storage": [RUNTIME]}}))
     return Tree(root, scratch, knobs)
@@ -434,8 +446,8 @@ def test_the_two_runs_keep_their_own_records_and_their_own_alias_draws(tmp_path,
         # a name the OUTER run drew for a machine it has not launched: its to give back, at its own end
         pool = alias_pool.pool_path(where.root)
         pool.write_text("amber\nbirch\n")
-        drawn = alias_pool.draw(pool, taken_by="instance test as test-001", run_id=run.ctx.run_id)
-        alias_pool.drawn_this_run(run.ctx)["test"] = str(drawn)
+        drawn = alias_pool.draw(pool, taken_by=f"instance {LAUNCHED} as {LAUNCHED}-001", run_id=run.ctx.run_id)
+        alias_pool.drawn_this_run(run.ctx)[LAUNCHED] = str(drawn)
         summary = _run_it(run)
         assert summary.ok, summary.error
         nested = steps.nested
@@ -452,7 +464,7 @@ def test_the_two_runs_keep_their_own_records_and_their_own_alias_draws(tmp_path,
         assert json.loads((run.generated / "run-summary.json").read_text())["run_id"] == FIXED_RUN_ID
         # --- the outer run's draw was still its own while the nested run ended, and went back at the outer's end
         assert steps.before is not None and steps.after is not None
-        assert steps.after[1]["alias draws"] == steps.before[1]["alias draws"] == {"test": "amber"}
+        assert steps.after[1]["alias draws"] == steps.before[1]["alias draws"] == {LAUNCHED: "amber"}
         assert alias_pool.drawn_this_run(nested) == {}
         assert alias_pool.drawn_this_run(run.ctx) == {}
         assert alias_pool.free_names(pool) == ["amber", "birch"]
