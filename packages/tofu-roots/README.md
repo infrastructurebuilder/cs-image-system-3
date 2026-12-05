@@ -15,7 +15,13 @@ lives.
 
 **This is a library, not a plugin.** It registers no model and no builder
 of its own: no tree writes a `type:` that names a class of this package,
-and the bases have no `csis_name()`. What it does declare is one entry
+and the bases have no `csis_name()`. The one exception is test support
+that never reaches a real installation's registry: the roots of the test
+kit's cloud double ([`double_roots.py`](src/cs_image_system/tofu_roots/double_roots.py),
+reached through [`testing.py`](src/cs_image_system/tofu_roots/testing.py))
+have `type:` words, but no entry point names them; a test hands them to
+the kit's stub, which registers them for that test alone (see
+[Tests](#tests)). What it does declare is one entry
 point, `cs_image_system.plugins.hooks`, through which the core discovers
 the [run hooks](#the-run-hooks) that check and record state locations; a
 tree with no terraform roots installs the same hooks and they find
@@ -64,6 +70,8 @@ that.
 | [`tofu_instance_builder.py`](src/cs_image_system/tofu_roots/tofu_instance_builder.py) | `TofuInstanceBuilderBase`, the provider-neutral instance root, and `TofuVersionChecker`, the version checker for OpenTofu. |
 | [`tofu_storage_builder.py`](src/cs_image_system/tofu_roots/tofu_storage_builder.py) | `TofuStorageBuilderBase`, the provider-neutral storage root; `RecordedStorage`, the stand-in for a storage known only from meta-state; the accessors `storage_groups()` and `storage_public_read()`. |
 | [`hooks.py`](src/cs_image_system/tofu_roots/hooks.py) | The run hooks: `state_location_problems` (the validator), `record_state_locations` (after a lifecycle generates), `lifecycle_state_bindings` (the state-isolation evidence), and `initialize()`, the entry point that hands them to the core. |
+| [`testing.py`](src/cs_image_system/tofu_roots/testing.py) | Test support, imported by no run: `stub(monkeypatch)`, which reports every storage of every storage root absent instead of reading live state, for a stubbed run over a fixture that declares a storage root; and, from `double_roots.py`, what a test needs of the cloud double's roots: `cloud_roots(monkeypatch)`, `roots_account()`, `RootsAccount`, `CloudDoubleRootsMetadata` and the words `ROOTS`, `DISK`, `BUCKET`, `NAMESPACE` and `CLI`. |
+| [`double_roots.py`](src/cs_image_system/tofu_roots/double_roots.py) | The roots of the test kit's cloud double, on the two bases: the instance root `tofu-test-cloud` (one module call per machine); the storage root `test-cloud-disk` (zonal, single-attach, archived to a snapshot by name and restored from it); the storage root `test-cloud-bucket` (regional, non-POSIX, with a data lifecycle, wiped before it is destroyed); their models and metadata (namespace `testing`); and `RootsAccount`, the in-memory volumes, snapshots and buckets their lookups and relabelling read, a fresh one per test. Their modules (`tfmodules/test_cloud_*`) exist nowhere: they are emitted and planned in stubbed runs, never applied. |
 
 Nothing in this package writes files of its own accord. The roots return
 their HCL and their scripts as assets; the runner writes them.
@@ -504,10 +512,33 @@ and are pinned in the workspace's suite,
 [`tests/test_roots_with_a_state_backend.py`](../../tests/test_roots_with_a_state_backend.py). The terraform roots have no unit test of
 their own here: their behaviour is pinned through the root plugins that
 subclass them (their module-call tests), through the golden emission of
-the frozen fixture ([tests/test_golden.py](../../tests/test_golden.py))
-and through the neutral-root test
-([tests/test_neutral_tofu_root.py](../../tests/test_neutral_tofu_root.py)),
-which holds the import graph, the declared dependencies and an isolated
+the frozen fixture ([tests/test_golden.py](../../tests/test_golden.py)),
+through the core's own suite, and through the neutral-root test
+([tests/test_neutral_tofu_root.py](../../tests/test_neutral_tofu_root.py)).
+
+The core's own suite (`just test-core`, with no provider installed)
+proves the core's storage and instance rules on the test kit's cloud
+double, whose roots are this package's test support
+([`double_roots.py`](src/cs_image_system/tofu_roots/double_roots.py),
+reached through [`testing.py`](src/cs_image_system/tofu_roots/testing.py)),
+so the ordering the two bases emit stays proven in this repository with no
+provider: a disk's snapshot before its whitelisted destroy and its restore
+after the apply, a bucket's wipe before its whitelisted destroy, the
+launch bindings of an attached disk, lifecycle rules reaching the module
+call, relabelling a storage in place
+([packages/system/tests/test_cloud_double.py](../system/tests/test_cloud_double.py)),
+and the double's whole emission in the core golden
+([packages/system/tests/test_core_golden.py](../system/tests/test_core_golden.py)).
+This package imports nothing of the engine, whose loader registers
+plugins, and the test kit imports nothing of this package, so neither
+registers the roots alone: a test module, which may import both, hands
+`testing.cloud_roots` to the kit's cloud double
+(`cloud_double.with_roots(roots_testing.cloud_roots)` among its stubs),
+and the kit's stub registers what it answers, the word `tofu-test-cloud`
+and `CloudDoubleRootsMetadata`, for that test alone, after the roots have
+taken a fresh `RootsAccount`. The neutral-root test
+([tests/test_neutral_tofu_root.py](../../tests/test_neutral_tofu_root.py))
+holds the import graph, the declared dependencies and an isolated
 install to the rule that no root plugin depends on another provider's
 root. The run hooks are exercised by the workspace suite's state-location
 tests ([tests/test_state_locations.py](../../tests/test_state_locations.py)):
@@ -518,9 +549,15 @@ always has it).
 
 ## Prerequisites and integration
 
-**This is a library, not a plugin.** Nothing here answers a `type:`,
-nothing here loads configuration, and no configuration file names this
-package; its one entry point is the hook set above. It is installed as a
+**This is a library, not a plugin.** Nothing here answers a `type:` in a
+real installation (the cloud double's roots answer theirs only inside a
+test that registers them), nothing here loads configuration, and no
+configuration file names this package; its one entry point is the hook
+set above. The test support needs what a test run has: a pytest
+`monkeypatch` handed to `stub` and `cloud_roots` (pytest itself is not a
+declared dependency; only a test calls them), and, to register the
+double's roots, the test kit of `cs-image-system-system`, which the test
+installs, not this package. It is installed as a
 workspace member from the root [pyproject.toml](../../pyproject.toml) by
 `just init`. A root plugin that releases with the workspace pins it
 exactly, at the terraform libraries' own version; a provider that stands
@@ -727,6 +764,15 @@ and the [system CLI](../system/src/cs_image_system/system/cli.py)).**
 | `state-migration finish` | the begin record exists | the move recorded in meta-state and the location record moved |
 | `apply -input=false tfplan` | tofu's own | the runner stops on failure; the after-apply hooks never run |
 
+**In a test run (the cloud double's roots).** The bucket root checks a
+storage's declared `lifecycle` at `validate`: a map of only
+`transition_days`, `tier` and `expire_days`, each count a positive
+integer, and a `tier` of `cool` or `cold` when `transition_days` is set;
+each fault is a validation error naming the storage. The disk refuses
+nothing of its own: the archive and single-attach refusals are the
+core's, which the double's answers (`supports_archive`,
+`attachment_cardinality`) let the core's suite prove.
+
 **Not checked here.** The comparison of the tool's version with the
 entry's requirement (the base library's version-check machinery, fed by
 `TofuVersionChecker` here); everything the collectors check as a root
@@ -770,4 +816,5 @@ is the symptom, what it means and what to do.
 | `apply-check: no cfg/_config.yml found from the working directory up; refusing to apply` (exit 3) | the runner runs outside a configuration tree | run it from its own directory in the tree (`final_execution.sh` does) |
 | `apply-check: overlay <path> is gone; refusing to apply` (exit 3) | an overlay the run was generated under was deleted | restore it or regenerate |
 | `state backup for workspace '<ws>' REFUSED: <dir> is not an initialised terraform root` / `... the location holds no state, yet a state rm is due` (exit 1) | the backup that precedes a `state rm` cannot see the state | the root's init failed or bound to an empty location; nothing was removed; fix the binding, rerun |
+| a test over the core fixture fails to load, naming `tofu-test-cloud`, `test-cloud-disk` or `test-cloud-bucket` as a `type:` nothing registers | the test registered the kit's cloud double without its roots (`cloud_double.stub` alone), so the fixture's roots and storages name words no registry holds | hand the kit's run `cloud_double.with_roots(roots_testing.cloud_roots)` instead, with `roots_testing` imported from `cs_image_system.tofu_roots.testing` |
 | a migrating runner stops after `plan -detailed-exitcode` with exit 2 | the plan at the new location is not clean | OPERATIONS "Where state lives": the move is accepted only clean; the backup is beside the root, the old location untouched |

@@ -26,6 +26,7 @@ from cs_image_system.base.registry import Registry
 from cs_image_system.system import testing as kit
 from cs_image_system.system.cli import app
 from cs_image_system.system.testing import cloud_double, double
+from cs_image_system.tofu_roots import testing as roots_testing
 
 FIXTURE = Path(__file__).resolve().parent / "fixture"
 
@@ -34,7 +35,8 @@ FIXTURE = Path(__file__).resolve().parent / "fixture"
 def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A private copy of the core fixture, with the core's stubs and the
     two doubles in place for the commands the test invokes."""
-    kit.stub_core(monkeypatch, FIXTURE / kit.IDENTITY_FILE, (double.stub, cloud_double.stub))
+    kit.stub_core(monkeypatch, FIXTURE / kit.IDENTITY_FILE,
+                  (double.stub, cloud_double.with_roots(roots_testing.cloud_roots)))
     monkeypatch.setattr(Registry, "runtime_builder_classes",
                         lambda self: {double.DOUBLE: double.DoubleRuntimeBuilder})
     return kit.copy_fixture(FIXTURE, tmp_path)

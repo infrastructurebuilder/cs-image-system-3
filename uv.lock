@@ -992,7 +992,6 @@ source = { editable = "packages/system" }
 dependencies = [
     { name = "cs-image-system-base" },
     { name = "cs-image-system-engine" },
-    { name = "cs-image-system-tofu-roots" },
     { name = "packaging" },
     { name = "pydantic" },
     { name = "pyyaml" },
@@ -1009,7 +1008,6 @@ testing = [
 requires-dist = [
     { name = "cs-image-system-base", editable = "packages/base" },
     { name = "cs-image-system-engine", editable = "packages/engine" },
-    { name = "cs-image-system-tofu-roots", editable = "packages/tofu-roots" },
     { name = "packaging", specifier = ">=26.2" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pytest", marker = "extra == 'testing'", specifier = ">=8.3" },

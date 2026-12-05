@@ -29,7 +29,18 @@ LIBRARY = "cs_image_system.tofu_roots"
 #: module -> the names a plugin may import from it
 NAMES: dict[str, tuple[str, ...]] = {
     "cs_image_system.tofu_roots": ("testing",),
-    "cs_image_system.tofu_roots.testing": ("stub",),
+    "cs_image_system.tofu_roots.testing": (
+        "BUCKET",
+        "CLI",
+        "DISK",
+        "NAMESPACE",
+        "ROOTS",
+        "CloudDoubleRootsMetadata",
+        "RootsAccount",
+        "cloud_roots",
+        "roots_account",
+        "stub",
+    ),
     "cs_image_system.tofu_roots.roots": ("TerraformRootMixin",),
     "cs_image_system.tofu_roots.tofu_instance_builder": ("TofuInstanceBuilderBase", "TofuVersionChecker"),
     "cs_image_system.tofu_roots.tofu_models": ("TofuInstanceBuilderModelBase", "TofuStorageBuilderModelBase", "VariablesT"),

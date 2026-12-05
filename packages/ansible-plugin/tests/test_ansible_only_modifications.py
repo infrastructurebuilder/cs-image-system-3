@@ -18,6 +18,7 @@ import yaml
 
 from cs_image_system.system import testing as kit
 from cs_image_system.system.testing import cloud_double, double
+from cs_image_system.tofu_roots import testing as roots_testing
 
 os_type_for_family = kit.os_type_for_family
 
@@ -54,7 +55,8 @@ def test_a_dry_generation_emits_an_ansible_item_per_modification_and_the_provisi
     root = kit.copy_fixture(CORE_FIXTURE, tmp_path)
     kept = ansible_only(root)
     assert kept, "the fixture declares no ansible modification"
-    run = kit.Run(tmp_path, monkeypatch, fixture=CORE_FIXTURE, stubs=(double.stub, cloud_double.stub), config_root=root)
+    run = kit.Run(tmp_path, monkeypatch, fixture=CORE_FIXTURE,
+                  stubs=(double.stub, cloud_double.with_roots(roots_testing.cloud_roots)), config_root=root)
     try:
         assert set(run.ctx.mod_builders) == {ANSIBLE}
         summary = run.run(["instance-image"], apply=False)

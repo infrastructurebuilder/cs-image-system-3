@@ -14,9 +14,6 @@ requires-python = ">=3.13"
 dependencies = [
     "cs-image-system-base==0.2.6",
     "cs-image-system-engine==0.1.17.dev1",
-    # the test kit's cloud double (testing/cloud_double.py) emits its instance and storage roots
-    # through the neutral roots, so their archive, wipe and whitelist ordering stays proven by the core
-    "cs-image-system-tofu-roots==0.2.5",
     "typer>=0.26",
     "rich>=15.0",
     "PyYAML>=6.0",

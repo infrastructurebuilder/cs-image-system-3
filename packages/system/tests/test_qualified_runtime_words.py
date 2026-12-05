@@ -28,6 +28,7 @@ from cs_image_system.contract.model_config import CSIS_MODEL_CONFIG
 from cs_image_system.engine import loader
 from cs_image_system.system import testing as kit
 from cs_image_system.system.testing import cloud_double, double
+from cs_image_system.tofu_roots import testing as roots_testing
 
 FIXTURE = Path(__file__).resolve().parent / "fixture"
 WORD = "rt"
@@ -90,7 +91,7 @@ class TwoMetadata(AbstractPluginMetadata):
 def _stub(monkeypatch: Any) -> None:
     """Add the two plugins to the ones every registry is loaded with, for
     the test's length, beside the cloud double the core fixture also declares."""
-    cloud_double.stub(monkeypatch)
+    cloud_double.stub(monkeypatch, roots=roots_testing.cloud_roots)
     discovered = loader._discovered_plugins
 
     def with_both() -> tuple[loader.DiscoveredPlugin, ...]:

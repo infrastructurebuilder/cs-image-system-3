@@ -9,9 +9,13 @@ show, proven on the test kit's cloud double with no provider installed
 The core fixture declares the double beside the container double: the
 runtime ``aloft`` (``test-cloud``), an instance root, a zonal single-attach
 disk that can be archived (``aloft_data``) and a non-POSIX bucket with a
-data lifecycle (``aloft_bucket``). The double's account lives in the
-process; each test seeds it after its run is made, through
-``cloud_double.account()``.
+data lifecycle (``aloft_bucket``). The runtime is the test kit's; its
+roots are the Terraform library's test support
+(``cs_image_system.tofu_roots.testing``), which the kit never imports and
+this test module hands to the kit's stub. The double's account lives in the
+process, in two parts; each test seeds them after its run is made, through
+``cloud_double.account()`` (networks, machines, images, sessions) and
+``roots_testing.roots_account()`` (volumes, snapshots, buckets).
 
 Each case says which row of R6 it proves: archive and restore with their
 transitions; the single-attach refusal; a bucket's wipe before its destroy
@@ -36,6 +40,7 @@ from cs_image_system.engine import loader
 from cs_image_system.engine.read_models import record_storage_transitions
 from cs_image_system.system import testing as kit
 from cs_image_system.system.testing import cloud_double, double
+from cs_image_system.tofu_roots import testing as roots_testing
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "fixture"
@@ -155,7 +160,8 @@ def cloud(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         root = kit.copy_fixture(FIXTURE, tmp_path, f"config-{len(runs)}")
         if mutate is not None:
             mutate(root)
-        stubs = () if runs else (double.stub, cloud_double.stub)   # the doubles are registered once per test
+        stubs = () if runs else (double.stub,                      # the doubles are registered once per test
+                                 cloud_double.with_roots(roots_testing.cloud_roots))
         run = kit.Run(tmp_path, monkeypatch, fixture=FIXTURE, stubs=stubs, config_root=root, dry_run=dry_run)
         runs.append(run)
         return run
@@ -251,7 +257,7 @@ def test_an_archived_disks_lookup_reads_the_archive_not_the_disk(cloud):
     run = cloud(lambda root: _record(root, DATA, "archived", {"builder": DISK, "type": "disk"}))
     builder = run.ctx.storage_builders[DISK]
     storage = _the(run, DATA)
-    account = cloud_double.account()
+    account = roots_testing.roots_account()
     account.volumes["vol-standing"] = {"id": "vol-standing", "name": DATA, "tags": {}}
     account.snapshots[builder.archive_name(storage)] = {"id": "snap-1", "tags": {}}
     found = builder.query_state()[DATA]
@@ -284,7 +290,7 @@ def test_destroying_a_bucket_wipes_it_before_the_whitelisted_destroy(cloud):
     summary = run.run(["storage"], apply=False)
     assert summary.ok, summary.validation_errors or summary.error
     lines = _commands(run, BUCKET)
-    wipe = _index(lines, f"{cloud_double.CLI} bucket wipe {OBJECTS}")
+    wipe = _index(lines, f"{roots_testing.CLI} bucket wipe {OBJECTS}")
     assert wipe < _index(lines, "gate-plan")
     assert f"--allow-destroy module.storage_{OBJECTS}" in _gate(lines)
     assert "--allow-destroy" not in _gate(_commands(run, DISK))
@@ -299,7 +305,7 @@ def test_an_undeclared_bucket_is_a_whitelisted_destroy_with_its_wipe(cloud):
     summary = run.run(["storage"], apply=True)
     assert summary.ok, summary.validation_errors or summary.error
     lines = _commands(run, BUCKET)
-    assert _index(lines, f"{cloud_double.CLI} bucket wipe {OBJECTS}") < _index(lines, "gate-plan")
+    assert _index(lines, f"{roots_testing.CLI} bucket wipe {OBJECTS}") < _index(lines, "gate-plan")
     assert f"--allow-destroy module.storage_{OBJECTS}" in _gate(lines)
     ms = run.ctx.meta_state
     run.ctx.config["apply_storage"] = [DISK]                  # another root applied
@@ -318,7 +324,7 @@ def test_a_bucket_lookup_reads_its_own_bucket_and_leaves_another_configurations_
     run = cloud(second)
     assert run.run(["storage"], apply=False).ok
     builder = run.ctx.storage_builders[BUCKET]
-    account = cloud_double.account()
+    account = roots_testing.roots_account()
     account.buckets["aloft_more"] = {"tags": {"csis_config": OURS}}
     found = builder.query_state()
     assert found["aloft_more"]["present"] and not found[OBJECTS]["present"]
@@ -360,7 +366,7 @@ def test_the_state_query_reports_a_declared_lifecycle_the_bucket_lacks(cloud):
     from cs_image_system.engine.state_query import DRIFT_STALE, storage_drift
     run = cloud(lambda root: _record(root, OBJECTS, "active", {"builder": BUCKET, "type": "bucket"}))
     builder = run.ctx.storage_builders[BUCKET]
-    account = cloud_double.account()
+    account = roots_testing.roots_account()
     account.buckets[OBJECTS] = {"tags": {"csis_config": OURS}, "rules": []}
     drift = storage_drift(run.ctx, {OBJECTS: builder.query_state()[OBJECTS]})
     assert [(d.name, d.drift) for d in drift] == [(OBJECTS, DRIFT_STALE)]
@@ -404,9 +410,9 @@ def test_a_declared_zone_reaches_the_disks_module_call(cloud):
 def test_relabel_gives_the_id_to_a_standing_disk_and_machine_that_lack_it(cloud):
     from cs_image_system.engine.commands.relabel import relabel, relabel_plan
     run = cloud(dry_run=False)
-    account = cloud_double.account()
-    account.volumes["vol-standing"] = {"id": "vol-standing", "name": DATA, "tags": {}}
-    account.buckets[OBJECTS] = {"tags": {"csis_config": THEIRS}}
+    account, storages = cloud_double.account(), roots_testing.roots_account()
+    storages.volumes["vol-standing"] = {"id": "vol-standing", "name": DATA, "tags": {}}
+    storages.buckets[OBJECTS] = {"tags": {"csis_config": THEIRS}}
     account.machines[MACHINE] = [cloud_double.Machine(id="m-1", image="img-1")]
     run.ctx.meta_state.record_launch_params(MACHINE, {"launched": True, "hostname": "aloft-one-001"})
     plan = relabel_plan(run.ctx, RUNTIME)
@@ -415,8 +421,8 @@ def test_relabel_gives_the_id_to_a_standing_disk_and_machine_that_lack_it(cloud)
     done = relabel(run.ctx, RUNTIME)
     assert done and all(r.retagged for r in done)
     assert account.machines[MACHINE][0].tags["csis_config"] == OURS
-    assert account.volumes["vol-standing"]["tags"]["csis_config"] == OURS
-    assert account.buckets[OBJECTS]["tags"]["csis_config"] == THEIRS                  # theirs, untouched
+    assert storages.volumes["vol-standing"]["tags"]["csis_config"] == OURS
+    assert storages.buckets[OBJECTS]["tags"]["csis_config"] == THEIRS                 # theirs, untouched
     assert relabel_plan(run.ctx, RUNTIME) == []                                       # now ours: nothing to relabel
 
 
@@ -611,12 +617,13 @@ def test_an_undeclared_storage_type_breaks_the_cycle(cloud):
 # ------------------------------------------------------------- the double itself
 
 def test_the_cloud_double_keeps_to_the_contract_and_is_never_installed():
-    runtime, roots = cloud_double.CloudDoubleMetadata(), cloud_double.CloudDoubleRootsMetadata()
+    runtime, roots = cloud_double.CloudDoubleMetadata(), roots_testing.CloudDoubleRootsMetadata()
     for group, md in (("runtime", runtime), ("instance", roots)):
         loader.check_conformance(cloud_double.CLOUD, md)
         loader.check_group(cloud_double.CLOUD, group, [md])
         loader.check_kinds(cloud_double.CLOUD, [md])
     words = {key.name for key in loader.installed_registry().registration_keys()}
-    assert not words & {cloud_double.CLOUD, cloud_double.ROOTS, cloud_double.DISK, cloud_double.BUCKET}
+    assert not words & {cloud_double.CLOUD, roots_testing.ROOTS, roots_testing.DISK, roots_testing.BUCKET}
     points = [ep for ep in importlib.metadata.entry_points() if ep.group.startswith("cs_image_system")]
-    assert points and not [ep for ep in points if cloud_double.__name__ in ep.value]
+    modules = (cloud_double.__name__, roots_testing.__name__, roots_testing.CloudDoubleRootsMetadata.__module__)
+    assert points and not [ep for ep in points if any(m in ep.value for m in modules)]
