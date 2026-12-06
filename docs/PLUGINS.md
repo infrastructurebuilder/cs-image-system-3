@@ -4,10 +4,16 @@ The uv workspace is the packages under `packages/`. Each has its own
 README that describes it on its own terms: what it registers, its models
 and how they extend the base models, its builder's hooks, what it emits,
 and one example configuration. The core and the CLI are packages too.
-The tables below also list the Google Cloud family's three packages
-(`gcloud-runtime-plugin`, `gcloud-tofu-plugin`, `gcloud-state-plugin`), because a
-tree uses them like any other plugin; they are not in `packages/`. They
-live in the Google Cloud family's own repository,
+The tables below also list the AWS family's three packages
+(`aws-runtime-plugin`, `aws-tofu-ebs-instance-plugin`, `aws-state-plugin`),
+because a tree uses them like any other plugin; they are not in
+`packages/`. They live in the AWS family's own repository,
+[cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws),
+which builds, tests and releases them on a version line of their own,
+and their links below point there. The tables list the Google Cloud
+family's three packages (`gcloud-runtime-plugin`, `gcloud-tofu-plugin`,
+`gcloud-state-plugin`) the same way and for the same reason: they live in
+the Google Cloud family's own repository,
 [cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud),
 which builds, tests and releases them on a version line of their own,
 and their links below point there. The tables list the Okta identity
@@ -25,15 +31,16 @@ every plugin that needs no provider account -- and an extra per provider
 `'cs-image-system[aws]==<version>'` adds one (see "Installing a release"
 in [OPERATIONS.md](OPERATIONS.md); the table from a `type:` word to its
 extra is `cs_image_system.extras`, the umbrella's one module). In this
-tree the `[gcloud]` and `[all]` extras name the Google Cloud family by the
-range of its own line rather than by a `==` pin, since it is released from
-its own repository, and the `[okta]` and `[all]` extras name the Okta
-plugin the same way (`>=0.2,<0.3`); a release pins each exactly, in its
+tree the `[aws]` and `[all]` extras name the AWS family by the range of
+its own line rather than by a `==` pin, since it is released from its own
+repository; the `[gcloud]` and `[all]` extras name the Google Cloud family
+the same way, and the `[okta]` and `[all]` extras the Okta plugin
+(`>=0.2,<0.3` for each); a release pins each exactly, in its
 commit and its tag, at the newest TestPyPI release inside the range, and
 puts the range back in the commit after. The workspace's `just init` therefore syncs every
-extra but those three, and the commands that load a tree declaring the
-Google Cloud family or the Okta plugin layer it in from the index for that
-command alone. How an operator installs either is stated once, in
+extra but those four, and the commands that load a tree declaring the
+AWS family, the Google Cloud family or the Okta plugin layer it in from
+the index for that command alone. How an operator installs any of them is stated once, in
 ["Installing a release"](OPERATIONS.md#installing-a-release). The dummy plugin
 and the
 contract example plugin are workspace-only: classified `Private :: Do
@@ -48,7 +55,7 @@ series by every package but the umbrella, which pins it exactly. The SDK's libra
 together) each keep a version line of their own: the core and the
 plugins that release with it pin them exactly, and a provider that
 stands alone, as the docker provider does, names them by a range. The
-Google Cloud family and the Okta plugin, each released from its own
+AWS family, the Google Cloud family and the Okta plugin, each released from its own
 repository, name the contract, the kit and the terraform libraries by
 ranges too, and the umbrella names each by a range in turn in this tree,
 pinned exactly by each release (above).
@@ -80,7 +87,7 @@ declares `other`).
 
 | Package | Kind | `type:` keys it answers to |
 | --- | --- | --- |
-| [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md) | runtime | `aws` |
+| [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md), in the AWS family's repository | runtime | `aws` |
 | [gcloud-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/README.md), in the Google Cloud family's repository | runtime | `gcloud` |
 | [docker-plugin](../packages/docker-plugin/README.md) | runtime; instance and storage builders | `docker` (a durable host's container daemon, reached through the Docker Engine API); `tofu-docker` (containers through OpenTofu's `kreuzwerker/docker` provider) and `tf-docker-volume` (named volumes); a subclass of tofu-roots' neutral roots, with no dependency on the AWS root |
 | [default-os-plugin](../packages/default-os-plugin/README.md) | OS families | the family names an OS builder declares |
@@ -89,9 +96,9 @@ declares `other`).
 | [bash-mod-plugin](../packages/bash-mod-plugin/README.md) | modifications | `bash-remote` (script, scripts, ensure) |
 | [okta-opa-plugin](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md), in the Okta identity plugin's repository | groups and users | the OPA group builder, the managed and read-only user builders |
 | [posix-identity-plugin](../packages/posix-identity-plugin/README.md) | groups and users | `posix` (a group and a user builder: POSIX accounts with declared ids) |
-| [aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md) | instances and storages | the AWS terraform roots: `tofu` (instances) and `tf-aws-ebs`, `tf-aws-efs`, `tf-aws-s3` (storages); a subclass of tofu-roots' neutral roots with the `aws` provider |
+| [aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md), in the AWS family's repository | instances and storages | the AWS terraform roots: `tofu` (instances) and `tf-aws-ebs`, `tf-aws-efs`, `tf-aws-s3` (storages); a subclass of tofu-roots' neutral roots with the `aws` provider |
 | [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md), in the Google Cloud family's repository | instances and storages | the GCE terraform roots: `tofu-gce` (instances) and `tf-gcp-pd`, `tf-gcp-filestore`, `tf-gcp-gcs` (storages); a subclass of tofu-roots' neutral roots with the `google` provider, with no dependency on the AWS root |
-| [aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md) | state backends | `s3` |
+| [aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md), in the AWS family's repository | state backends | `s3` |
 | [contract-example-plugin](../packages/contract-example-plugin/README.md) | state backends | `inmem` (OpenTofu's in-memory state; the proof of the contract: written against the contract and nothing else, never a backend for a real tree) |
 | [local-state-plugin](../packages/local-state-plugin/README.md) | state backends | `local` (a state file on disk) |
 | [gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md), in the Google Cloud family's repository | state backends | `gcs` (a Google Cloud Storage bucket) |
@@ -133,8 +140,8 @@ inherits it from its distribution: the distribution name with the
 package names its two namespaces itself (`docker-runtime` for the
 runtime, `tf-docker` for the roots), as they were when it was two
 packages, so a tree that wrote a qualified word still loads. The
-packages above (the Google Cloud family's three and the Okta plugin
-among them, each from its own repository) therefore register as `aws-runtime`, `gcloud-runtime`,
+packages above (the AWS family's three, the Google Cloud family's three
+and the Okta plugin among them, each from its own repository) therefore register as `aws-runtime`, `gcloud-runtime`,
 `docker-runtime`, `tf-docker`, `default-os`, `packer`, `ansible`,
 `bash-mod`, `okta-opa`, `posix-identity`, `aws-tofu-ebs-instance`, `gcloud-tofu`,
 `aws-state`, `contract-example`, `local-state`, `gcloud-state` and
@@ -169,9 +176,11 @@ plugin's model that names instances is marked with
 to be read the same way (the okta group builder's `posix` is).
 
 The three terraform root plugins (`aws-tofu-ebs-instance-plugin`,
-`gcloud-tofu-plugin`, `docker-plugin`; the Google Cloud family's
-`gcloud-tofu-plugin` from its own repository, which depends on the released
-`tofu-roots` by a range) share one implementation of the
+`gcloud-tofu-plugin`, `docker-plugin`; the AWS family's
+`aws-tofu-ebs-instance-plugin` and the Google Cloud family's
+`gcloud-tofu-plugin` come from their families' own repositories, and
+each depends on the released `tofu-roots` by a range) share one
+implementation of the
 root: the provider-neutral bases in
 [tofu-roots](../packages/tofu-roots/README.md#the-terraform-roots)
 own the workspace, the variables, the state binding, the module calls,

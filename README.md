@@ -5,10 +5,13 @@
 A plugin-based, configuration-driven system that turns one YAML tree into
 infrastructure-as-code for identities, storages, base images and instance
 images, and applies it through gates, on AWS, on GCE and on a docker host.
-GCE is reached through the Google Cloud family of plugins, which is
-released from its own repository
-([cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud))
-and installed with the `[gcloud]` extra.
+AWS and GCE are each reached through a family of plugins released from
+its own repository: the AWS family from
+[cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws),
+installed with the `[aws]` extra, and the Google Cloud family from
+[cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud),
+installed with the `[gcloud]` extra. The docker host's plugins are in
+this repository.
 Its purpose is scientific compute: machine images that are correct for a
 given HPC model, formally released, whose users log in through Okta
 Privileged Access.
@@ -69,15 +72,17 @@ describes them together). `uv tool install
 cs-image-system` installs the core and the plugins marked **bare**, each
 provider's plugins come with the extra marked beside them (`[aws]`,
 `[gcloud]`, `[docker]`, `[okta]`; `[all]` is every one), and the two
-marked **never published** are workspace-only. The Google Cloud family's
-three plugins and the Okta identity plugin are listed below too, but they
-are not in `packages/`: the Google Cloud family lives in
+marked **never published** are workspace-only. The AWS family's three
+plugins, the Google Cloud family's three and the Okta identity plugin are
+listed below too, but they are not in `packages/`: the AWS family lives in
+[cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws),
+the Google Cloud family in
 [cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud)
 and the Okta plugin in
 [cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta).
-Each is released there on a version line of its own, and the `[gcloud]`,
-`[okta]` and `[all]` extras name them by that line's range, so this
-workspace's venv holds neither ("Installing a release" in
+Each is released there on a version line of its own, and the `[aws]`,
+`[gcloud]`, `[okta]` and `[all]` extras name them by that line's range, so
+this workspace's venv holds none of them ("Installing a release" in
 [docs/OPERATIONS.md](docs/OPERATIONS.md#installing-a-release) says how an
 operator installs them). The core (all **bare**):
 
@@ -102,7 +107,7 @@ operator installs them). The core (all **bare**):
 The plugins, discovered through Python entry points, one package each:
 
 - [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md) — the `aws`
-  runtime: profiles, regions, VPCs and subnets. `[aws]`
+  runtime: profiles, regions, VPCs and subnets. `[aws]`, in the AWS family's own repository
 - [gcloud-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/README.md) — the
   `gcloud` runtime: projects, zones and networks. `[gcloud]`, in the Google Cloud family's own repository
 - [docker-plugin](packages/docker-plugin/README.md) — the
@@ -121,11 +126,11 @@ The plugins, discovered through Python entry points, one package each:
 - [posix-identity-plugin](packages/posix-identity-plugin/README.md) —
   POSIX groups and users on the machines, with declared ids. **bare**
 - [aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md) —
-  the OpenTofu instance and storage builders for AWS. `[aws]`
+  the OpenTofu instance and storage builders for AWS. `[aws]`, in the AWS family's own repository
 - [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) — the OpenTofu
   instance and storage builders for Google Cloud. `[gcloud]`, in the Google Cloud family's own repository
 - [aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md) — the `s3`
-  state backend. `[aws]`
+  state backend. `[aws]`, in the AWS family's own repository
 - [gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md) — the `gcs`
   state backend. `[gcloud]`, in the Google Cloud family's own repository
 - [local-state-plugin](packages/local-state-plugin/README.md) — the
@@ -150,22 +155,25 @@ declared through the `cs_image_system.modules` entry point);
 <dir>` writes them into a tree.
 `tests/` is the suite, with the frozen fixture configuration under
 `tests/fixtures/config/` and the golden emission under
-`tests/fixtures/golden/`; both declare AWS and docker only, and their
+`tests/fixtures/golden/`; both declare docker alone (its runtime, its
+container and volume builders, and bakes in containers), and their
 groups and users are POSIX ones with literal gids, so the golden holds no
-Okta identity root. The Google Cloud family's fixture and golden are in
-its own repository, and the Okta plugin's instance suite, with its own
-fixture and golden, is in the Okta plugin's.
+Okta identity root. The AWS family's fixture and golden are in its own
+repository, as are the Google Cloud family's, and the Okta plugin's
+instance suite, with its own fixture and golden, is in the Okta plugin's.
 `docs/examples/` holds the five starter
 configuration repositories the release ships and `init-config` writes
 out: `complete`, `standard-aws`, `standard-aws-posix`, `standard-docker`
-and `standard-gce`. Two of them, `standard-gce` and `complete`, declare
-the Google Cloud family, and `standard-aws`, `standard-gce` and
-`complete` declare Okta groups; the tests of `standard-gce`,
-`standard-aws` and `complete` are under `tests/cloud_starters/`, which
-`just test-cloud-starters` runs with the Google Cloud family and the Okta
-plugin layered in from the package index for that run alone: a
-`full-test` leg and a step of CI's `live` job, never part of `just test`,
-whose runs hold no Google Cloud or Okta package. The reference configuration is its own
+and `standard-gce`. Three of them, `standard-aws`, `standard-aws-posix`
+and `complete`, declare the AWS family; two, `standard-gce` and
+`complete`, declare the Google Cloud family; and `standard-aws`,
+`standard-gce` and `complete` declare Okta groups. Only `standard-docker`
+is tested with this workspace alone. The tests of the other four are
+under `tests/cloud_starters/`, which `just test-cloud-starters` runs with
+the AWS family, the Google Cloud family and the Okta plugin layered in
+from the package index for that run alone: a `full-test` leg and a step
+of CI's `live` job, never part of `just test`, whose runs hold no package
+of a family released elsewhere. The reference configuration is its own
 repository, `cs-image-system-testconfig`, which stands alone with its own
 `Justfile` and CI; it is checked out beside this one (`CSIS_CONFIG_ROOT`
 overrides) for the system's own live proofs only, and the tests never
