@@ -37,7 +37,8 @@ SKELETON_JUSTFILE = REPO / "docs/examples/_skeleton/Justfile"
 #: the extras whose plugins are released from a repository of their own and are not installed in this
 #: workspace: their words stay in the table (so a tree that declares them is told which extra to install),
 #: and the family's own repository holds them equal to its registrations
-ELSEWHERE = {"gcloud": "infrastructurebuilder/cs-image-system-google-cloud",
+ELSEWHERE = {"aws": "infrastructurebuilder/cs-image-system-aws",
+             "gcloud": "infrastructurebuilder/cs-image-system-google-cloud",
              "okta": "infrastructurebuilder/cs-image-system-okta"}
 runner = CliRunner()
 

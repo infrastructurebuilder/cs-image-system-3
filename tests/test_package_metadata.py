@@ -71,8 +71,9 @@ EXTRA_DISTRIBUTIONS = {
 }
 #: the distributions released from a repository of their own, on their own version line: the umbrella's
 #: extras name them by the range of that line, which a bump never moves (spec 005: the Google Cloud family;
-#: spec 008: the Okta identity plugin)
-RELEASED_ELSEWHERE = {name: ">=0.2,<0.3" for name in EXTRA_DISTRIBUTIONS["gcloud"] | EXTRA_DISTRIBUTIONS["okta"]}
+#: spec 008: the Okta identity plugin; spec 007: the AWS family)
+RELEASED_ELSEWHERE = {name: ">=0.2,<0.3" for name in EXTRA_DISTRIBUTIONS["aws"] | EXTRA_DISTRIBUTIONS["gcloud"]
+                      | EXTRA_DISTRIBUTIONS["okta"]}
 
 
 def _project(path: Path) -> dict:
@@ -381,7 +382,7 @@ def test_the_root_is_the_core_and_each_provider_is_an_extra():
     assert not (set(siblings) & provided), "a package is both a dependency and an extra's"
     assert set(siblings) | (provided - set(RELEASED_ELSEWHERE)) == _published()
     assert not (set(RELEASED_ELSEWHERE) & _published()), "a distribution released elsewhere is published here"
-    assert len(_published()) == 16 and len(siblings) == 12 and len(provided) == 8
+    assert len(_published()) == 13 and len(siblings) == 12 and len(provided) == 8
     providers = ("cs-image-system-aws-", "cs-image-system-gcloud-", "cs-image-system-docker-", "cs-image-system-okta-")
     assert not any(n for n in siblings if "runtime" in n or n.startswith(providers)), "the bare install carries a provider"
     names = {i["name"]: i for i in root["tool"]["uv"]["index"]}
