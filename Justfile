@@ -24,8 +24,8 @@ default:
 # recipe that drives one depends on config-guard. It stands alone: its own
 # Justfile drives its cycles; the recipes here read it for the system's own proofs.
 config_root := env("CSIS_CONFIG_ROOT", justfile_directory() + "/../cs-image-system-testconfig")
-# the reference declares the Google Cloud family, which this venv does not hold: it is layered in from the
-# index for each command (scripts/with-released-families)
+# the reference declares the Google Cloud and AWS families, which this venv does not hold: they are layered
+# in from the index for each command (scripts/with-released-families)
 live_cli := "uv run --no-sync python scripts/with-released-families cs-image-system --root-dir " + quote(config_root)
 # The branch a release is cut on: ONE branch, named here, never a walk or feature branch. `main`:
 # develop is where work is done and main is where releases live. Before a release main takes
