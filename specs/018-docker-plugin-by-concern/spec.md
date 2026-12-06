@@ -1,0 +1,289 @@
+# Feature Specification: The docker plugin registers storage, images and instances apart, and image work has a kind of its own
+
+**Feature Directory**: `specs/018-docker-plugin-by-concern`
+
+**Feature Branch**: `feature/018-docker-plugin-by-concern` (to be created from `develop` when planning starts, after specification 007's phase 3 merges)
+
+**Created**: 2026-12-06
+
+**Status**: Drafted, 2026-12-06, with its three questions answered the same day (Clarifications)
+
+**Input**: User description: "Refactor docker plugin for storage, images, and instances." (the operator, 2026-12-06)
+
+**Users served**: a plugin author, who maintains the docker plugin and
+writes the next runtime (Azure, and the image builders getting
+repositories of their own), and should find each of storage, images and
+instances in one place, registered by itself; operators and an adopting
+team, whose configurations keep working with no change of their words
+or their emission.
+
+**Advances (GOALS.md)**: "Be entirely plugin-based": image work becomes
+a plugin kind of its own instead of a duty every runtime carries, so a
+runtime and the images it holds are separate plugins that communicate
+through the contract. It also serves "Manage images of target systems"
+and "Manage storage of various types" by giving each its own registered
+part in the docker plugin.
+
+## Clarifications
+
+### Session 2026-12-06
+
+- Q: What shape should the docker plugin end in? → A: Three
+  registrations in one package: storage, images and instances each
+  register under a namespace of their own, in the one distribution
+  `cs-image-system-docker-plugin`; qualified `type:` words change and the
+  former ones are refused.
+- Q: Where does the docker image-bake source (the Packer `docker` source
+  and its tag post-processor) live? → A: It stays the docker plugin's, in
+  its images part; the Packer builder keeps asking for the source blocks,
+  as it does today, and never learns the docker source itself.
+- Q: What does the images registration hold, since the contract has no
+  image plugin kind? → A: Image work is split from the runtime: the
+  contract gains an image-provider kind, the image work moves out of the
+  docker runtime into the images registration, and the runtime keeps the
+  daemon (the place).
+- Q: How does the new kind come in, under the patch-only rule (only the
+  third number moves) and the families' contract range (`>=0.5,<0.6`)? →
+  A: Additively: the contract's 0.5 line gains the image-provider kind
+  beside the runtime's own image hooks. The docker plugin and the test
+  double move to it here; the AWS and Google Cloud families keep answering
+  image work through their runtimes until their own repositories move
+  them; removing the runtime-held path is a later specification, at a
+  contract middle-number bump the operator calls.
+
+## Why
+
+The docker plugin is one distribution with two halves, and neither half
+follows the three things the system manages. The runtime half's one
+runtime builder does three jobs: it reaches the daemon (the place), it
+manages images (finding a source image, listing, inventory, retagging,
+disposing, releasing, and the Packer source a bake uses), and it answers
+for instances (a container's tags, power state, sessions, identity and
+verification). The roots half registers the instance root and the volume
+root together, under one namespace, `tf-docker`. Someone changing how
+docker handles volumes, images or containers reads all of it to find
+their part.
+
+Image work is also the one concern the contract gives no plugin kind of
+its own: every runtime must carry it. The image builders are getting
+repositories of their own (the Packer and mkosi plugins), and a third
+cloud (Azure) is coming; each new runtime would copy the same mixing.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Each concern in its own registered part (Priority: P1)
+
+A plugin author opens the docker plugin to change how it handles
+volumes, images or containers, and finds that concern in one part with
+its own registration and namespace: `docker-storage` for the volume
+root, `docker-images` for image work, `docker-instances` for the
+container root, beside the runtime, `docker-runtime`, which is only the
+daemon.
+
+**Why this priority**: this is the refactor asked for.
+
+**Independent Test**: the installed plugin's registrations list the four
+namespaces, each holding only its own concern; the runtime answers no
+image question; every existing configuration's emission is unchanged.
+
+**Acceptance Scenarios**:
+
+1. **Given** the docker plugin installed, **When** its registrations are
+   listed, **Then** they are `docker-runtime` (the runtime `docker`),
+   `docker-images` (the image provider for the `docker` runtime),
+   `docker-instances` (the instance root `tofu-docker`) and
+   `docker-storage` (the storage root `tf-docker-volume`).
+2. **Given** the docker runtime, **When** the system asks for image work
+   on it (a source image, a listing, the inventory, a retag, a disposal, a
+   release, a bake's source blocks), **Then** the docker images
+   registration answers it, and the runtime builder holds none of it.
+3. **Given** a bake on a docker runtime, **When** the Packer builder asks
+   for its source and post-processor blocks, **Then** it gets them from
+   the docker images part, as before, byte for byte.
+
+---
+
+### User Story 2 - Configurations keep their words and their emission (Priority: P1)
+
+An operator or an adopting team runs the system after the change with
+the same configuration.
+
+**Why this priority**: a refactor that moves anything an operator wrote
+or the system emits is not a refactor.
+
+**Independent Test**: the docker plugin's fixture and the shared fixture
+load, validate and emit byte-identical to their golden; a configuration
+writing a former qualified word is refused in one line.
+
+**Acceptance Scenarios**:
+
+1. **Given** a configuration that writes the bare words `docker`,
+   `tofu-docker` and `tf-docker-volume`, **When** it is loaded,
+   validated and run dry, **Then** it behaves and emits exactly as before.
+2. **Given** a configuration that writes `docker-runtime/docker`,
+   **When** it is loaded, **Then** it loads as before (the runtime's
+   namespace does not move).
+3. **Given** a configuration that writes `tf-docker/tofu-docker` or
+   `tf-docker/tf-docker-volume`, **When** it is loaded, **Then** it is
+   refused in one line naming the words now registered
+   (`docker-instances/tofu-docker`, `docker-storage/tf-docker-volume`),
+   as the system already refuses a renamed plugin's former namespace, and
+   nothing is generated or applied.
+
+---
+
+### User Story 3 - Image work is a kind any runtime can use (Priority: P2)
+
+A plugin author writing a runtime (Azure next) gives its image work to
+an image provider of its own instead of the runtime builder, and a
+runtime that has not moved keeps working.
+
+**Why this priority**: the kind is what lets the next runtime start
+separated; the families must not break while they have not moved.
+
+**Independent Test**: the test double's images are served by an image
+provider of its own; the AWS and Google Cloud families, unchanged,
+install beside the new system release and pass their own acceptance
+tests.
+
+**Acceptance Scenarios**:
+
+1. **Given** a runtime with an image provider registered for it,
+   **When** the system needs image work on that runtime, **Then** it asks
+   the image provider.
+2. **Given** a runtime with no image provider registered (the AWS and
+   Google Cloud families as released), **When** the system needs image
+   work, **Then** it asks the runtime as it does today, and the result is
+   the same.
+3. **Given** two image providers registered for one runtime, **When** the
+   configuration is loaded, **Then** it is refused in one line naming both.
+
+### Edge Cases
+
+- A family's released runtime pins the contract `>=0.5,<0.6`: the new
+  kind arrives on the same line, so it installs with the system's next
+  release unchanged.
+- The image-bake source still reaches the Packer builder through the
+  image work; when the Packer plugin leaves for its own repository it
+  asks the image provider, not the runtime, and never names docker.
+- The instance-side questions a runtime answers (a container's power
+  state, sessions, identity, verification) stay runtime questions in the
+  contract; in the docker plugin they live in its instances part, but
+  they are answered for the runtime. Giving them a kind of their own is
+  not part of this specification.
+- The terraform modules (`docker_container`, `docker_volume`) stay
+  package data of the one distribution, listed by `cs-image-system
+  modules` as before.
+- The bootstrap interview's container-host section is the runtime's and
+  does not move.
+- Specification 007 is still in progress and changes the test double and
+  the core fixture; this specification starts after its phase 3 merges.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**The docker plugin**
+
+- **FR-001**: The docker plugin MUST remain one distribution,
+  `cs-image-system-docker-plugin`, installed by the `docker` extra.
+- **FR-002**: It MUST register four parts, each under its own namespace:
+  the runtime `docker` (`docker-runtime`), the image provider for the
+  `docker` runtime (`docker-images`), the instance root `tofu-docker`
+  (`docker-instances`) and the storage root `tf-docker-volume`
+  (`docker-storage`).
+- **FR-003**: The runtime part MUST hold only what reaches and describes
+  the daemon (its address, its environment, its session status, its
+  version check, its local stand-in); every piece of image work MUST be in
+  the images part; the instance root and the container-side answers MUST be
+  in the instances part; the volume root MUST be in the storage part.
+- **FR-004**: The Packer source and post-processor blocks for a docker
+  bake MUST come from the images part, byte-identical to today's.
+- **FR-005**: The bare words `docker`, `tofu-docker` and
+  `tf-docker-volume`, and the qualified `docker-runtime/docker`, MUST load
+  as before; `tf-docker/tofu-docker` and `tf-docker/tf-docker-volume` MUST
+  be refused at load in one line naming the registered words, with nothing
+  generated or applied.
+- **FR-006**: The docker plugin's golden and the shared golden MUST be
+  byte-identical after the change, read file by file; only a file that
+  names a moved namespace may change.
+
+**The contract and the core**
+
+- **FR-007**: The contract MUST gain an image-provider kind: a plugin that
+  answers image work for a named runtime. The addition MUST be additive
+  (the contract's third number moves) and MUST NOT remove or alter any
+  runtime hook.
+- **FR-008**: The system MUST send image work for a runtime to its image
+  provider when one is registered, and to the runtime itself when none
+  is; two providers for one runtime MUST be refused at load.
+- **FR-009**: The test double MUST serve its images through an image
+  provider of its own, so the core's tests prove both paths (a runtime
+  with an image provider: the double; a runtime without one: a case the
+  core's tests keep).
+- **FR-010**: The SDK (the kit and the Terraform line) MUST offer the base
+  an image provider is written against, as an addition to its declared
+  surface (third number).
+
+**Proof and statements**
+
+- **FR-011**: This repository's acceptance tests (`just test`) and the
+  docker plugin's own (`just test-docker-alone`, both ends of its SDK
+  ranges) MUST pass.
+- **FR-012**: The AWS and Google Cloud families, unchanged, MUST install
+  with the release carrying this change and pass their own acceptance
+  tests.
+- **FR-013**: Every statement this change makes false (the docker
+  plugin's README, the design's description of the runtime's duties, the
+  contract's and kit's surface documents, the operations guide's plugin
+  list) MUST be corrected in the same change.
+
+### Key Entities
+
+- **The runtime**: the daemon as a place; its address, environment,
+  session status, version check and local stand-in.
+- **The image provider**: the plugin that answers image work for one
+  runtime: source images, listing, inventory, retagging, disposal,
+  release, the bake's source blocks, image naming rules.
+- **The instance root**: containers as OpenTofu module calls, and the
+  answers about a running container.
+- **The storage root**: volumes as OpenTofu module calls.
+- **A namespace**: the prefix of a qualified `type:` word, one per
+  registration.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: The docker runtime builder holds zero image-work hooks;
+  every one is answered by the docker images registration.
+- **SC-002**: The installed docker plugin lists exactly four
+  registrations, each under its own namespace, and each part's code
+  imports nothing of another part but the shared docker naming rules.
+- **SC-003**: The docker plugin's golden and the shared golden are
+  byte-identical before and after (zero files changed), and the two
+  former qualified words are refused in one line each.
+- **SC-004**: `just test` and `just test-docker-alone` pass; the core's
+  tests cover image work served by an image provider and by a runtime
+  without one.
+- **SC-005**: The released AWS and Google Cloud families install with
+  the system release carrying this change, with zero changes of theirs,
+  and their acceptance tests pass.
+
+## Assumptions
+
+- The patch-only rule holds: the contract, the SDK and the system each
+  move by their third number; nothing removed from a declared surface.
+- The image provider is found for its runtime by the runtime's type; a
+  configuration writes no new word for it.
+- The docker naming rules (tag, repository and label rules) are shared by
+  the images, instances and storage parts and stay one module the three
+  import.
+- The instance-side runtime hooks keep their place in the contract; a
+  kind of their own, like the removal of the runtime-held image path, is
+  for a later specification.
+- The AWS and Google Cloud families move their image work to the new kind
+  under their own repositories' specifications, when the operator asks;
+  this specification only keeps them working.
+- No release of the former distributions changes; the docker plugin is
+  released with the system, as now.
