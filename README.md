@@ -101,7 +101,7 @@ operator installs them). The core (all **bare**):
 
 The plugins, discovered through Python entry points, one package each:
 
-- [aws-runtime-plugin](packages/aws-runtime-plugin/README.md) — the `aws`
+- [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md) — the `aws`
   runtime: profiles, regions, VPCs and subnets. `[aws]`
 - [gcloud-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/README.md) — the
   `gcloud` runtime: projects, zones and networks. `[gcloud]`, in the Google Cloud family's own repository
@@ -120,11 +120,11 @@ The plugins, discovered through Python entry points, one package each:
   OPA groups. `[okta]`, in the Okta identity plugin's own repository
 - [posix-identity-plugin](packages/posix-identity-plugin/README.md) —
   POSIX groups and users on the machines, with declared ids. **bare**
-- [aws-tofu-ebs-instance-plugin](packages/aws-tofu-ebs-instance-plugin/README.md) —
+- [aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md) —
   the OpenTofu instance and storage builders for AWS. `[aws]`
 - [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) — the OpenTofu
   instance and storage builders for Google Cloud. `[gcloud]`, in the Google Cloud family's own repository
-- [aws-state-plugin](packages/aws-state-plugin/README.md) — the `s3`
+- [aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md) — the `s3`
   state backend. `[aws]`
 - [gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md) — the `gcs`
   state backend. `[gcloud]`, in the Google Cloud family's own repository

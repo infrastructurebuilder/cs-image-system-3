@@ -786,7 +786,7 @@ failure's symptom, its meaning and what to do.
 - [cs-image-system-tofu-roots](../tofu-roots/README.md#the-terraform-roots):
   the provider-neutral terraform roots this plugin subclasses, their
   hooks and the version checker.
-- [cs-image-system-aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md):
+- [cs-image-system-aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md):
   the AWS root on the same bases, for comparison; not a dependency.
 - `tfmodules/docker_container`, `tfmodules/docker_volume`: the modules.
 - `docs/OPERATIONS.md`: the cycle, power states and generations.

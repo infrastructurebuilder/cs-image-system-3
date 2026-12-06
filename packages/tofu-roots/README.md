@@ -26,7 +26,7 @@ point, `cs_image_system.plugins.hooks`, through which the core discovers
 the [run hooks](#the-run-hooks) that check and record state locations; a
 tree with no terraform roots installs the same hooks and they find
 nothing to say. The three provider root plugins
-([aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md) for AWS,
+([aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md) for AWS,
 [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) for Google Cloud, in its own repository and installed with the `gcloud` extra,
 [docker-plugin](../docker-plugin/README.md) for a container
 daemon) subclass the two bases, and the identity roots of
@@ -268,7 +268,7 @@ what the module call carries, how the launch script reaches the machine,
 which address a replacement or a detach names. So the root lives here,
 once, as two provider-neutral bases, and a provider's root plugin
 subclasses a base and answers its hooks. The three root plugins
-([aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md)
+([aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md)
 for AWS, [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) for Google Cloud, in its own repository,
 [docker-plugin](../docker-plugin/README.md) for a container
 daemon) are each such a subclass, and no root plugin depends on another
@@ -583,7 +583,7 @@ are the ones the operator sees fail.
 - **`rm` on `PATH`.** Step 1 of every gated sequence is `rm -f tfplan`.
 - **The state backend's own prerequisites.** The bucket, the AWS profile,
   the lock service and the credentials belong to the state plugin whose
-  kind renders the backend file ([aws-state-plugin](../aws-state-plugin/README.md),
+  kind renders the backend file ([aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md),
   [local-state-plugin](../local-state-plugin/README.md),
   [gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md)). This package only
   writes what the kind returns into `.tfbackend.hcl` and hands the file
@@ -607,7 +607,7 @@ are the ones the operator sees fail.
 
 **What depends on the roots.** The three provider root plugins subclass
 `TofuInstanceBuilderBase` and `TofuStorageBuilderBase` and register
-`TofuVersionChecker`: [aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md)
+`TofuVersionChecker`: [aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md)
 (AWS, which also depends on `aws-runtime-plugin` for its boto3 session),
 [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) (Google Cloud) and
 [docker-plugin](../docker-plugin/README.md) (a container daemon).

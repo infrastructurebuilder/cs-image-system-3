@@ -1359,9 +1359,9 @@ itself needs is short.
   `gcloud-tofu-plugin`, are in its own repository, from which it is
   released):
   [ansible-plugin](../ansible-plugin/README.md),
-  [aws-runtime-plugin](../aws-runtime-plugin/README.md),
-  [aws-state-plugin](../aws-state-plugin/README.md),
-  [aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md),
+  [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md),
+  [aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md),
+  [aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md),
   [bash-mod-plugin](../bash-mod-plugin/README.md),
   [contract-example-plugin](../contract-example-plugin/README.md),
   [default-os-plugin](../default-os-plugin/README.md),

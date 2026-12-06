@@ -1402,13 +1402,13 @@ repository, so their links go to their READMEs there.
   [configuration](../packages/tofu-roots/README.md#configuration-reference) ·
   [tests](../packages/tofu-roots/README.md#what-it-tests-and-verifies) ·
   [failures](../packages/tofu-roots/README.md#when-it-fails)
-- [aws-runtime-plugin](../packages/aws-runtime-plugin/README.md): the AWS
+- [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md): the AWS
   cloud context: credentials, network discovery, the image query, power
   state and identity hooks, SSM sessions, retention.
-  [prerequisites](../packages/aws-runtime-plugin/README.md#prerequisites-and-integration) ·
-  [configuration](../packages/aws-runtime-plugin/README.md#configuration-reference) ·
-  [tests](../packages/aws-runtime-plugin/README.md#what-it-tests-and-verifies) ·
-  [failures](../packages/aws-runtime-plugin/README.md#when-it-fails)
+  [prerequisites](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md#prerequisites-and-integration) ·
+  [configuration](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md#configuration-reference) ·
+  [tests](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md#what-it-tests-and-verifies) ·
+  [failures](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md#when-it-fails)
 - [gcloud-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/README.md): the
   GCE context: ADC and impersonation, IAP sessions, labels, the cost
   posture.
@@ -1472,28 +1472,28 @@ repository, so their links go to their READMEs there.
   [configuration](../packages/posix-identity-plugin/README.md#configuration-reference) ·
   [tests](../packages/posix-identity-plugin/README.md#what-it-tests-and-verifies) ·
   [failures](../packages/posix-identity-plugin/README.md#when-it-fails)
-- [aws-tofu-ebs-instance-plugin](../packages/aws-tofu-ebs-instance-plugin/README.md):
+- [aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md):
   terraform/tofu-backed instances and storages on AWS: the instance root, EBS, EFS and S3,
   attachments, detaches, archives, the gate's whitelist, the release
   grace's evidence.
-  [prerequisites](../packages/aws-tofu-ebs-instance-plugin/README.md#prerequisites-and-integration) ·
-  [configuration](../packages/aws-tofu-ebs-instance-plugin/README.md#configuration-reference) ·
-  [tests](../packages/aws-tofu-ebs-instance-plugin/README.md#what-it-tests-and-verifies) ·
-  [failures](../packages/aws-tofu-ebs-instance-plugin/README.md#when-it-fails)
+  [prerequisites](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md#prerequisites-and-integration) ·
+  [configuration](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md#configuration-reference) ·
+  [tests](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md#what-it-tests-and-verifies) ·
+  [failures](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md#when-it-fails)
 - [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md): the GCE instance and
   storage pieces.
   [prerequisites](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md#prerequisites-and-integration) ·
   [configuration](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md#configuration-reference) ·
   [tests](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md#what-it-tests-and-verifies) ·
   [failures](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md#when-it-fails)
-- [aws-state-plugin](../packages/aws-state-plugin/README.md),
+- [aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md),
   [local-state-plugin](../packages/local-state-plugin/README.md),
   [gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md): where a root's
   state lives, and how it moves.
-  [s3: prerequisites](../packages/aws-state-plugin/README.md#prerequisites-and-integration) ·
-  [s3: configuration](../packages/aws-state-plugin/README.md#configuration-reference) ·
-  [s3: tests](../packages/aws-state-plugin/README.md#what-it-tests-and-verifies) ·
-  [s3: failures](../packages/aws-state-plugin/README.md#when-it-fails) ·
+  [s3: prerequisites](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md#prerequisites-and-integration) ·
+  [s3: configuration](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md#configuration-reference) ·
+  [s3: tests](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md#what-it-tests-and-verifies) ·
+  [s3: failures](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md#when-it-fails) ·
   [local: configuration](../packages/local-state-plugin/README.md#configuration-reference) ·
   [local: failures](../packages/local-state-plugin/README.md#when-it-fails) ·
   [gcs: configuration](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md#configuration-reference) ·
