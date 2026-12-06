@@ -653,7 +653,9 @@ def test_a_release_here_builds_and_publishes_none_of_the_google_cloud_family():
     elsewhere = {canonicalize_name(r.split(">")[0].split("<")[0].split("=")[0])
                  for r in _script("with-released-families").requirements()}
     assert elsewhere == {"cs-image-system-gcloud-runtime-plugin", "cs-image-system-gcloud-tofu-plugin",
-                         "cs-image-system-gcloud-state-plugin", "cs-image-system-okta-opa-plugin"}
+                         "cs-image-system-gcloud-state-plugin", "cs-image-system-okta-opa-plugin",
+                         "cs-image-system-aws-runtime-plugin", "cs-image-system-aws-tofu-ebs-instance-plugin",
+                         "cs-image-system-aws-state-plugin"}                     # spec 007: the AWS family too
     published = {canonicalize_name(tomllib.loads(p.read_text())["project"]["name"])
                  for p in _script("release.py").published_members(repo)}
     probed = {canonicalize_name(n) for n in _script("publish-target-ready").projects(repo)}

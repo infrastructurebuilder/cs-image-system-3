@@ -54,8 +54,9 @@ release is in ``FULL_PROOF_PATHS``, or the take pushes the reference's
 and why -- never a refusal, and not said under ``--full``. From
 ``develop``, the move: the release branch checked out and fast-forwarded to
 ``develop`` (refused, on ``develop``, when it cannot be); the resync of the
-venv (``uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all``: a branch switch and a moved lock leave the
-venv behind the checkout); then the probes that need the venv (it is in
+venv (``uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws
+--no-extra all``: a branch switch and a moved lock leave the venv behind the
+checkout); then the probes that need the venv (it is in
 step with the lock; every package whose version the release does not move
 is fresh on TestPyPI or held there as this tree's build; every family
 released elsewhere is named by a range in the tree, never by an exact pin a
@@ -234,7 +235,8 @@ SURFACE = ("a declared surface of the SDK and its baseline disagree (above): an 
            "recorded (`just surface-record`) -- nothing was changed")
 DEVELOP = "develop"
 REMOTE = "origin"
-SYNC = ("uv", "sync", "--all-extras", "--no-extra", "gcloud", "--no-extra", "okta", "--no-extra", "all")
+SYNC = ("uv", "sync", "--all-extras", "--no-extra", "gcloud", "--no-extra", "okta", "--no-extra", "aws",
+        "--no-extra", "all")
 #: the dry form's lines, after "release: ": one per branch move, push and resync the real form would make
 WOULD = "dry -- would run: {command}"
 #: the refusals of the move from develop, after "release: "
@@ -254,12 +256,12 @@ LEVEL_WITH_ORIGIN = "{remote} holds no commit the local {branches} lacks (fetche
 TAGS_BEHIND = "local annotated tags {remote} lacks stay behind (the ending pushes v{version} alone): {tags}"
 TAGS_UNASKED = ("`git ls-remote --tags {remote}` failed ({reason}), so the local tags {remote} lacks are not named; "
                 "the ending pushes v{version} alone")
-SYNC_FAILED = "`uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all` failed (above) -- nothing was changed"
+SYNC_FAILED = "`uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all` failed (above) -- nothing was changed"
 #: what a refusal or a failure before the bump adds, after "release: ", once the release had moved the checkout
 BACK = "the checkout is back on {branch}, and {cut} is where it was"
 NOT_BACK = "the checkout could not return to {branch} (git checkout {branch}, above); it is on {cut}"
 #: the dry form's venv verdict when it is behind: the real form syncs before it asks
-VENV_WILL_SYNC = "the venv is behind the checkout; the real form syncs it (uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all) before it asks"
+VENV_WILL_SYNC = "the venv is behind the checkout; the real form syncs it (uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all) before it asks"
 #: a failed step of the ending, after "<who>: ": the version is committed and tagged here, and published only
 #: by its tag's push, which may be the step that failed or one that went through before it (``tag``, read
 #: from origin); the one command that finishes it skips what is done, so it is safe to run again
@@ -281,7 +283,7 @@ RESTORE_FAILED = ("{version} is committed and tagged v{version} here, but `{fail
                   "`{finish}` finishes it")
 #: the closing line: what was pushed, the branch the checkout ends on, and the push that publishes
 RELEASED = ("release: {version} is committed, tagged v{version} and pushed: {pushed}; the checkout is on {branch} "
-            "with its venv synced (uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all); the tag's "
+            "with its venv synced (uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all); the tag's "
             "push publishes it to TestPyPI by trusted publishing (`just release-watch {version}` waits on the runs)")
 #: the take's own environment: a tree's take is the recipe of the release it is on, and uv answers an install
 #: from the index page it cached before the upload unless told to ask afresh; every recipe's install honours it
@@ -868,10 +870,10 @@ class Family:
         """First scripts/with-released-families --pinned: the tree names each family released from its own
         repository by a range, never by an exact pin a release left behind (``pin_released_families`` leaves an
         exact pin as it finds it, so such a tree would ship that version again); a pin is refused by name.
-        Then --check test, its lines said: every range by which the umbrella's
-        extras name a family released from its own repository (the Google Cloud family, the Okta plugin) holds a
-        release on TestPyPI, where the families release until 1.0 and where the release pins each extra at its
-        newest (``pin_released_families``). Exit 1 is a range nothing on TestPyPI meets (the extra could not be
+        Then --check test, its lines said: every range by which the umbrella's extras name a family released
+        from its own repository (the Google Cloud family, the Okta plugin, the AWS family) holds a release on
+        TestPyPI, where the families release until 1.0 and where the release pins each extra at its newest
+        (``pin_released_families``). Exit 1 is a range nothing on TestPyPI meets (the extra could not be
         pinned nor installed); any other failure is refused as "could not ask" (exit 2), never guessed."""
         pinned = self.run(["uv", "run", "--no-sync", "python", str(HERE / "with-released-families"), "--pinned"],
                           cwd=self.root)

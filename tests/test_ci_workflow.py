@@ -34,7 +34,7 @@ REPO =Path(__file__).resolve().parents[1]
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 
 # steps that are environment or transport plumbing rather than the system
-_PLUMBING = ("Gate on", "Name the federated", "Place the tools")
+_PLUMBING = ("Place the tools",)
 
 
 def _workflow() -> dict:
@@ -80,29 +80,29 @@ def test_verify_is_the_bar_and_needs_nothing():
     assert "if" not in verify                                             # every push and PR
 
 
-def test_live_proves_the_fixture_read_only_and_is_gated():
+def test_live_proves_the_fixture_read_only_with_no_cloud_identity():
     wf = _workflow()
     on = wf.get("on") or wf.get(True) or {}                               # YAML 1.1 reads `on:` as True
     assert isinstance(on, dict) and "schedule" in on and "workflow_dispatch" in on
     live = wf["jobs"]["live"]
     assert live["needs"] == "verify"
     assert "pull_request" in live["if"]
-    assert live["permissions"] == {"id-token": "write", "contents": "read", "packages": "read"}   # packages: the runner image's pull
-    gate = next(s for s in live["steps"] if s.get("id") == "gate")
-    assert "AWS_ROLE_ARN" in yaml.safe_dump(gate["env"])
-    # the fixture's identity is POSIX (spec 008): no Okta credential anywhere in the job
-    for secret in ("OKTA_API_PRIVATE_KEY", "TF_VAR_NOS_KEY", "TF_VAR_NOS_SECRET"):
-        assert secret not in yaml.safe_dump(live), secret
+    assert live["permissions"] == {"contents": "read", "packages": "read"}   # packages: the runner image's pull
+    # the fixture declares no cloud runtime since the AWS family left (spec 007, research R10): no gate, no
+    # federated identity, no profile shim; and its identity is POSIX (spec 008): no Okta credential either
+    job = yaml.safe_dump({k: v for k, v in live.items() if k != "container"})
+    for gone in ("AWS_ROLE_ARN", "AWS_REGION", "aws-actions/", "noaa", "~/.aws", "id-token",
+                 "OKTA_API_PRIVATE_KEY", "TF_VAR_NOS_KEY", "TF_VAR_NOS_SECRET"):
+        assert gone not in job, gone
+    assert "secrets." not in job                                          # the image's optional password alone
+    assert not any(s.get("id") == "gate" for s in live["steps"])
     # the fixture's identity is committed beside it: no identity secret here
     assert "CSIS_CONFIG_IDENTITY" not in yaml.safe_dump(live)
-    # the gate is run by test_a_gate_fails_on_a_missing_or_empty_secret_naming_it; the starters that need every
-    # provider run before it, with the Google Cloud family from the index (spec 005)
+    # the starters that need every provider, with the families released elsewhere from the index (specs 005, 007)
     commands = [run for name, run in _run_steps(live) if not name.startswith(_PLUMBING)]
     assert commands == ["just init", "just test-cloud-starters", "just fixture-live"]
-    creds = [s for s in live["steps"] if (s.get("uses") or "").startswith("aws-actions/")]
-    assert [c["with"]["role-to-assume"] for c in creds] == ["${{ secrets.AWS_ROLE_ARN }}"]
     proof = next(s for s in live["steps"] if "run" in s and s["run"].strip() == "just fixture-live")
-    assert "env" not in proof                                             # no credential but the AWS role's
+    assert "env" not in proof                                             # no credential at all
     # the tools validate checks for come with the runner image, placed where
     # the fixture's executables.yml pins them; nothing installs them on the runner any more
     image = str((live.get("container") or {}).get("image", ""))
@@ -201,12 +201,12 @@ def _jobs(workflow: str) -> dict:
     return yaml.safe_load((REPO / ".github" / "workflows" / workflow).read_text())["jobs"]
 
 
-@pytest.mark.parametrize(("workflow", "job", "secret"), [("ci.yml", "live", "AWS_ROLE_ARN"),
-                                                         ("ci-from-scratch.yml", "live", "AWS_ROLE_ARN"),
-                                                         ("publish.yml", "starters", "STARTER_PUSH_TOKEN")])
+@pytest.mark.parametrize(("workflow", "job", "secret"), [("publish.yml", "starters", "STARTER_PUSH_TOKEN")])
 def test_a_gate_fails_on_a_missing_or_empty_secret_naming_it(tmp_path, workflow, job, secret):
     """FR-005, contracts/ci-gate.md: where the job runs, a secret missing or empty fails its gate by name, and
-    no step after it waits on the gate's word (a failed gate fails the job; nothing skips and reads green)."""
+    no step after it waits on the gate's word (a failed gate fails the job; nothing skips and reads green).
+    The `live` jobs held such a gate on AWS_ROLE_ARN until the AWS family left (spec 007, research R10); they
+    need no secret now and have none (test_live_runs_in_this_repository_alone_with_no_gate)."""
     body = _jobs(workflow)[job]
     gate = next(s for s in body["steps"] if s.get("id") == "gate")
     assert _run_step(tmp_path, body, gate, {secret: "arn-or-token"}) == (0, "")
@@ -218,10 +218,12 @@ def test_a_gate_fails_on_a_missing_or_empty_secret_naming_it(tmp_path, workflow,
 
 
 @pytest.mark.parametrize("workflow", ["ci.yml", "ci-from-scratch.yml"])
-def test_live_runs_in_this_repository_alone_with_the_starters_outside_its_gate(workflow):
+def test_live_runs_in_this_repository_alone_with_no_gate(workflow):
     """FR-005: a fork (or a pull request) never runs `live`, so it shows skipped, not green; in this repository it
-    runs on every other trigger. `just test-cloud-starters` needs no secret and runs before the gate; the
-    credentials and the fixture's proof come after it."""
+    runs on every other trigger. Since the AWS family left (spec 007, research R10) the fixture declares no cloud
+    runtime, so the job takes no cloud identity and has no gate: nothing in it names a secret (ci.yml's runner
+    image password, in the container block, aside), no step is conditional or tolerated, and the starters run
+    before the fixture's proof."""
     live = _jobs(workflow)["live"]
 
     def runs(event: str, repository: str = THIS) -> bool:
@@ -229,13 +231,16 @@ def test_live_runs_in_this_repository_alone_with_the_starters_outside_its_gate(w
     assert all(runs(event) for event in ("push", "schedule", "workflow_dispatch"))
     assert not runs("pull_request") and not runs("push", "someone/fork")
     steps = live["steps"]
+    assert "id-token" not in live["permissions"] and "env" not in live
+    assert not any(s.get("id") == "gate" or (s.get("uses") or "").startswith("aws-actions/") for s in steps)
+    assert "secrets." not in yaml.safe_dump(steps)
+    assert [s.get("name") for s in steps if "if" in s or s.get("continue-on-error")] == []
+    assert not live.get("continue-on-error")
 
     def at(found) -> int:
         return next(i for i, s in enumerate(steps) if found(s))
-    gate = at(lambda s: s.get("id") == "gate")
-    assert at(lambda s: str(s.get("run", "")).strip() == "just test-cloud-starters") < gate
-    assert gate < at(lambda s: (s.get("uses") or "").startswith("aws-actions/"))
-    assert gate < at(lambda s: str(s.get("run", "")).strip() == "just fixture-live")
+    assert at(lambda s: str(s.get("run", "")).strip() == "just test-cloud-starters") \
+        < at(lambda s: str(s.get("run", "")).strip() == "just fixture-live")
 
 
 def test_the_from_scratch_tool_placement_fails_naming_a_tool_it_cannot_find(tmp_path):

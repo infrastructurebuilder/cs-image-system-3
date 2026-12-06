@@ -10,15 +10,15 @@ name: CI
 # no provider installed, then the kit alone, `terraform-alone` the two terraform libraries' own
 # tests with nothing but themselves and `docker-alone` the docker family's own
 # tests in an environment that holds only that package; `quickstart` runs the
-# quickstart page's own commands on a clean machine; `live` proves the system against real clouds
+# quickstart page's own commands on a clean machine; `live` proves the system
 # over the FROZEN FIXTURE, read-only. A pushed `v*` tag is published by its
 # own workflow, publish.yml (TestPyPI, by trusted publishing); nothing here
 # uploads. The reference configuration (cs-image-system-testconfig) is driven, recorded and
 # performed by its OWN workflow, from the release; nothing here reads it. The
-# job that reaches a cloud (`live`) runs in this repository alone, never for a
-# pull request or in a fork (there it shows skipped, not green), and needs the
-# secret AWS_ROLE_ARN: missing or empty, the job FAILS, naming it, and nothing
-# after its gate runs. The jobs that prove a part alone, and the quickstart, have no
+# `live` job runs in this repository alone, never for a pull request or in a
+# fork (there it shows skipped, not green); it needs no secret and no cloud
+# identity, since the fixture declares no cloud runtime (spec 007, research
+# R10), so it has no gate. The jobs that prove a part alone, and the quickstart, have no
 # gate and no condition: they need no secret, and each fails unless its
 # tests or steps ran.
 on:
@@ -180,13 +180,12 @@ jobs:
         run: just quickstart-table check
 
   live:
-    # The system's live proof over the frozen fixture: the fixture
-    # names the real account's networks and project, so
-    # with the read-only AWS identity `just fixture-live` validates it online, dry-runs
+    # The system's live proof over the frozen fixture: `just fixture-live` validates it
+    # online (no cloud: the fixture declares no cloud runtime), dry-runs
     # every lifecycle over a private copy (state query off: the fixture's
     # declarations are synthetic) and runs its modification tests under docker.
     # Reads only; never --no-dry-run. Pushes and the nightly schedule in this repository,
-    # never pull requests and never a fork (forks carry no secrets): there it shows skipped, not green.
+    # never pull requests and never a fork: there it shows skipped, not green.
     needs: verify
     if: github.repository == 'infrastructurebuilder/cs-image-system-3' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
@@ -207,10 +206,7 @@ jobs:
       options: -v /var/run/docker.sock:/var/run/docker.sock
     permissions:
       packages: read          # the runner image is pulled with this job's token: a permissions block without it reads as none
-      id-token: write          # OIDC federation for the read-only cloud roles
       contents: read
-    env:
-      AWS_REGION: us-east-2
     steps:
       - name: Check out the system
         uses: actions/checkout@v5
@@ -219,41 +215,12 @@ jobs:
         run: just init
 
       - name: The starters that need every provider
-        # needs no secret, so it runs before the gate. The Google Cloud family is released from its own
-        # repository and is not in this venv: the recipe layers it in from the index; the starters'
-        # clouds are stubbed (spec 005, R11)
+        # needs no secret. The Google Cloud and AWS families are released from their own repositories
+        # and are not in this venv: the recipe layers them in from the index; the starters'
+        # clouds are stubbed (spec 005, R11; spec 007, R9)
         run: just test-cloud-starters
 
-      - name: Gate on the live secrets
-        id: gate
-        env:
-          HAVE_AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN != '' }}
-        run: |
-          # A secret that is missing and one that is empty read the same here (''): either fails the
-          # job, naming it, and the steps below do not run. The fixture's age identity is committed
-          # beside it, so no identity secret is needed here.
-          if [ "$HAVE_AWS_ROLE_ARN" != true ]; then
-            echo "live: FAILED -- AWS_ROLE_ARN is missing or empty (a federated READ-ONLY AWS role: EC2 describe for validate --online)"
-            exit 1
-          fi
-
-      - name: Federated AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Name the federated credentials as the configuration's profile
-        # The fixture's runtimes declare `credentials.profile_name: noaa`. botocore
-        # drops the environment credential provider whenever a profile is named
-        # explicitly, so the profile itself must carry the federated keys the
-        # step above exported (temporary, one hour).
-        run: |
-          mkdir -p ~/.aws
-          printf '[profile noaa]\nregion = %s\n' "$AWS_REGION" > ~/.aws/config
-          printf '[noaa]\naws_access_key_id = %s\naws_secret_access_key = %s\naws_session_token = %s\n' \
-            "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" "$AWS_SESSION_TOKEN" > ~/.aws/credentials
-          chmod 600 ~/.aws/credentials
-
-      - name: The fixture against the clouds
+      - name: The fixture's live proof
+        # needs no secret: the fixture's age identity is committed beside it, and the fixture
+        # declares no cloud runtime (spec 007, R10)
         run: just fixture-live
