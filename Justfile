@@ -44,10 +44,11 @@ release_branch := "main"
 export TF_PLUGIN_CACHE_DIR := justfile_directory() / ".tofu-plugin-cache"
 
 # One-time setup: the toolchain and every workspace package (idempotent). Every extra but
-# `gcloud`, `okta` and `all`: the Google Cloud family and the Okta plugin are released from their
-# own repositories, and this repository's tests pass without them (specs 005 and 008)
+# `gcloud`, `okta`, `aws` and `all`: the Google Cloud family, the Okta plugin and the AWS family
+# are released from their own repositories, and this repository's tests pass without them
+# (specs 005, 008 and 007)
 init:
-	@uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all
+	@uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all
 	@mkdir -p "$TF_PLUGIN_CACHE_DIR"
 	@just hooks
 
@@ -86,8 +87,8 @@ full-test *WORDS:
 # newest fully proven release (its tag's message says `fully proven: full-test`) is one only the
 # full proof exercises, one line says a full proof is probably needed and why; it never refuses.
 # Then from develop the checkout of `release_branch` and its fast-forward to develop,
-# `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all`, the venv's probes
-# (the own versions and the families released elsewhere asked of TestPyPI, the surfaces,
+# `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all`, the
+# venv's probes (the own versions and the families released elsewhere asked of TestPyPI, the surfaces,
 # docker), the gate; then what can change while the gate runs is asked AGAIN, in this order:
 # origin fetched (a commit pushed there meanwhile refuses), the live configuration's preflight (with
 # `--full`, or under `release-take`, whose take needs its sessions), the soonest-expiring session's
@@ -158,8 +159,8 @@ release-watch version:
 
 # What a release needs and its gate only finds out twenty minutes in, asked first and in one
 # line each, before anything changes: the venv is in step with the lock (`uv sync --all-extras
-# --no-extra gcloud --no-extra okta --no-extra all --check`), because every recipe runs `uv run
-# --no-sync` and a venv behind the checkout answers with stale metadata; every package whose
+# --no-extra gcloud --no-extra okta --no-extra aws --no-extra all --check`), because every recipe
+# runs `uv run --no-sync` and a venv behind the checkout answers with stale metadata; every package whose
 # version the release does not move (the bump's `glob_exclude`: the contract, the kit and the two
 # terraform libraries) is either not on TestPyPI or held there as this tree's build, file for file
 # (scripts/own-versions-current), because an index never takes a second build under one version
