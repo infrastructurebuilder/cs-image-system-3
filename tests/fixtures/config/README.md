@@ -6,10 +6,18 @@ a cloud changed, and no run ever commits into it.
 
 - It carries **no `meta-state/`** (records of live cloud resources) and no
   generated output; `tests/harness.py:copy_config` copies it into a
-  temporary directory for every test. Its instance subjects (`test`,
-  `test2` and `container-test`) are declared in
-  `instances/instances.yaml`; none is ephemeral here, and a test that wants
-  ephemerality declares it.
+  temporary directory for every test. Its instance subject,
+  `container-test`, is declared in `instances/instances.yaml`; it is not
+  ephemeral here, and a test that wants ephemerality declares it.
+- It declares nothing of the AWS family. Its AWS declarations (the `aws`
+  runtimes, the `packer-ebs` image builders, the `tofu` instance builder,
+  the `tf-aws-*` storage builders, the `s3` state backends, the OS
+  builders and base images the AWS chains baked from, `images/image1.yaml`
+  to `image4.yaml`, the instances `test` and `test2`,
+  `storages/storage0.yaml` and `overlays/aws-cycle-decommission.yaml`)
+  left with the family for its own repository,
+  `infrastructurebuilder/cs-image-system-aws`, whose fixture carries them
+  (spec 007).
 - Its container runtime (`docker-fixture`, `cfg/runtime-builders.yml`) names
   a daemon that exists nowhere (`context: csis-fixture-daemon`); the
   harness stubs every daemon call, so the golden pins the docker emission
