@@ -31,7 +31,6 @@ from cs_image_system.engine.public_safe import (
 )
 
 PEM = "-----BEGIN " + "RSA PRIVATE KEY-----\nMIIE"
-AKIA = "AK" + "IA" + "ABCDEFGHIJKLMNOP"
 JWT = "ey" + "JhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0In0.abc"
 GH = "gh" + "p_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123"
 SLACK = "xo" + "xb-" + "1234567890-abcdefghij"
@@ -46,8 +45,9 @@ def rules(data: str, path: str = "generated/x.tf", allow=()) -> set[str]:
     return {f.rule for f in scan_bytes(data.encode(), path, allow)}
 
 
+# the scan's own shapes; a runtime plugin's own (the AWS family's access key) are its repository's to prove
 @pytest.mark.parametrize("text,rule", [
-    (PEM, "pem-private-key"), (AKIA, "aws-access-key"), (JWT, "jwt"), (GH, "github-token"),
+    (PEM, "pem-private-key"), (JWT, "jwt"), (GH, "github-token"),
     (SLACK, "slack-token"), (AGE_ID, "age-identity"),
     ("export TF_" + "VAR_nos_key=abcd1234", "tfvar-assignment"),
 ])
@@ -58,11 +58,11 @@ def test_every_hard_shape_is_refused_anywhere_including_prose_and_test_code(text
 
 
 @pytest.mark.parametrize("text", [
-    "AKIA is a prefix", "TF_" + "VAR_nos_key=$NOS_KEY", 'TF_' + 'VAR_x="${TOKEN}"',
+    "TF_" + "VAR_nos_key=$NOS_KEY", 'TF_' + 'VAR_x="${TOKEN}"',
     "eyJ short", "-----BEGIN PUBLIC KEY-----",
 ])
 def test_the_hard_rules_do_not_fire_on_the_negative_shapes(text):
-    assert not rules(text) & set(("pem-private-key", "aws-access-key", "jwt", "tfvar-assignment"))
+    assert not rules(text) & set(("pem-private-key", "jwt", "tfvar-assignment"))
 
 
 def test_addresses_and_high_entropy_strings_are_soft_findings_exempt_in_prose_and_test_code():
@@ -173,8 +173,8 @@ def test_the_meta_state_backstop_is_the_same_scanner():
     assert_public_safe({"fine": ["a", {"b": "c"}]})
     with pytest.raises(PublicSafeError, match="pem-private-key"):
         assert_public_safe({"key": PEM}, where="meta-state/pins.yaml")
-    with pytest.raises(PublicSafeError, match="aws-access-key"):
-        assert_public_safe([AKIA], where="state report")
+    with pytest.raises(PublicSafeError, match="github-token"):
+        assert_public_safe([GH], where="state report")
     assert_public_safe({"email": "pat.trip@vims.edu"})                # soft shapes are for the commit gate
 
 
@@ -201,5 +201,5 @@ def test_a_token_glued_to_a_word_still_fires_as_in_a_binary_plan():
 
 
 def test_the_finding_shows_only_the_head_of_a_value():
-    f = scan_bytes(f'x = "{AKIA}"'.encode(), "a.tf")[0]
-    assert isinstance(f, Finding) and f.excerpt == AKIA[:6] + "…" and AKIA not in str(f)
+    f = scan_bytes(f'x = "{GH}"'.encode(), "a.tf")[0]
+    assert isinstance(f, Finding) and f.excerpt == GH[:6] + "…" and GH not in str(f)
