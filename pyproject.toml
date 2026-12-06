@@ -40,17 +40,18 @@ dependencies = [
 # The extras: a provider's runtime plugin with its terraform-root and state-backend
 # plugins, and `all` for every provider. Every pin on a workspace package is == the workspace
 # version, so a bump moves them with the rest (the `=={current_version}"` rule below reads the
-# whole file); the Google Cloud family is released from its own repository
-# (cs-image-system-google-cloud) on its own version line, so it is named by a range a bump
-# never moves (a release pins it exactly in its commit and its tag, at its newest TestPyPI
-# release inside the range, and puts the range back in the commit after); the
+# whole file); the AWS and Google Cloud families and the Okta plugin are released from their
+# own repositories (cs-image-system-aws, cs-image-system-google-cloud, cs-image-system-okta)
+# on their own version lines, so each is named by a range a bump never moves (a release pins
+# it exactly in its commit and its tag, at its newest TestPyPI release inside the range, and
+# puts the range back in the commit after); the
 # docker extra is one package, the runtime and its roots together. The two
 # private plugins (dummy, contract-example) are in the dev group, never here.
 [project.optional-dependencies]
 aws = [
-    "cs-image-system-aws-runtime-plugin==0.1.18.dev1",
-    "cs-image-system-aws-tofu-ebs-instance-plugin==0.1.18.dev1",
-    "cs-image-system-aws-state-plugin==0.1.18.dev1",
+    "cs-image-system-aws-runtime-plugin>=0.2,<0.3",
+    "cs-image-system-aws-tofu-ebs-instance-plugin>=0.2,<0.3",
+    "cs-image-system-aws-state-plugin>=0.2,<0.3",
 ]
 gcloud = [
     "cs-image-system-gcloud-runtime-plugin>=0.2,<0.3",
@@ -64,9 +65,9 @@ okta = [
     "cs-image-system-okta-opa-plugin>=0.2,<0.3",
 ]
 all = [
-    "cs-image-system-aws-runtime-plugin==0.1.18.dev1",
-    "cs-image-system-aws-tofu-ebs-instance-plugin==0.1.18.dev1",
-    "cs-image-system-aws-state-plugin==0.1.18.dev1",
+    "cs-image-system-aws-runtime-plugin>=0.2,<0.3",
+    "cs-image-system-aws-tofu-ebs-instance-plugin>=0.2,<0.3",
+    "cs-image-system-aws-state-plugin>=0.2,<0.3",
     "cs-image-system-gcloud-runtime-plugin>=0.2,<0.3",
     "cs-image-system-gcloud-tofu-plugin>=0.2,<0.3",
     "cs-image-system-gcloud-state-plugin>=0.2,<0.3",
@@ -110,23 +111,23 @@ cs-image-system-contract = { workspace = true }
 cs-image-system-engine = { workspace = true }
 cs-image-system-contract-example-plugin = { workspace = true }
 cs-image-system-system = { workspace = true }
-cs-image-system-aws-runtime-plugin = { workspace = true }
 cs-image-system-packer-plugin = { workspace = true }
 cs-image-system-ansible-plugin = { workspace = true }
 cs-image-system-bash-mod-plugin = { workspace = true }
 cs-image-system-dummy-plugin = { workspace = true }
-cs-image-system-aws-tofu-ebs-instance-plugin = { workspace = true }
 cs-image-system-default-os-plugin = { workspace = true }
-cs-image-system-aws-state-plugin = { workspace = true }
 cs-image-system-hashicorp-utils = { workspace = true }
 cs-image-system-local-state-plugin = { workspace = true }
 cs-image-system-posix-identity-plugin = { workspace = true }
 cs-image-system-docker-plugin = { workspace = true }
 cs-image-system-tofu-roots = { workspace = true }
-# The names released from their own repositories (the Google Cloud family, the Okta
-# plugin) come from TestPyPI, where every release goes until 1.0 (specification 013):
+# The names released from their own repositories (the AWS and Google Cloud families, the
+# Okta plugin) come from TestPyPI, where every release goes until 1.0 (specification 013):
 # the lock takes each of them there and every other name from PyPI
 # (tests/test_index_pins.py holds it).
+cs-image-system-aws-runtime-plugin = { index = "testpypi" }
+cs-image-system-aws-tofu-ebs-instance-plugin = { index = "testpypi" }
+cs-image-system-aws-state-plugin = { index = "testpypi" }
 cs-image-system-gcloud-runtime-plugin = { index = "testpypi" }
 cs-image-system-gcloud-tofu-plugin = { index = "testpypi" }
 cs-image-system-gcloud-state-plugin = { index = "testpypi" }
@@ -223,10 +224,8 @@ testpaths = ["tests",
   "packages/engine/tests",
   "packages/system/tests",
    "packages/packer-plugin/tests",
-   "packages/aws-runtime-plugin/tests",
    "packages/ansible-plugin/tests",
    "packages/bash-mod-plugin/tests",
-   "packages/aws-tofu-ebs-instance-plugin/tests",
    "packages/default-os-plugin/tests",
    "packages/hashicorp-utils/tests",
    "packages/local-state-plugin/tests",
@@ -238,7 +237,6 @@ testpaths = ["tests",
    "packages/contract/tests",
    "packages/contract-example-plugin/tests",
    "packages/dummy-plugin/tests",
-   "packages/aws-state-plugin/tests"
    ]
 pythonpath = [
     "tests",
@@ -249,18 +247,15 @@ pythonpath = [
     "packages/contract-example-plugin/src",
     "packages/system/src",
     "packages/packer-plugin/src",
-    "packages/aws-runtime-plugin/src",
     "packages/ansible-plugin/src",
     "packages/bash-mod-plugin/src",
     "packages/dummy-plugin/src",
-    "packages/aws-tofu-ebs-instance-plugin/src",
     "packages/default-os-plugin/src",
     "packages/docker-plugin/src",
     "packages/hashicorp-utils/src",
     "packages/tofu-roots/src",
     "packages/local-state-plugin/src",
     "packages/posix-identity-plugin/src",
-    "packages/aws-state-plugin/src",
 ]
 # the strict session: a run that collected nothing or skipped anything fails (a skipped test is a test that
 # did not run); every run under these settings takes it, `just test`'s and each leg's that names a path here
@@ -343,9 +338,6 @@ extraPaths = [
     "tests",
     "src",
     "packages/ansible-plugin/src",
-    "packages/aws-runtime-plugin/src",
-    "packages/aws-state-plugin/src",
-    "packages/aws-tofu-ebs-instance-plugin/src",
     "packages/base/src",
     "packages/bash-mod-plugin/src",
     "packages/contract/src",
