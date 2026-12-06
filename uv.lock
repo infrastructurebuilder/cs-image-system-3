@@ -450,7 +450,7 @@ wheels = [
 
 [[package]]
 name = "cs-image-system"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "." }
 dependencies = [
     { name = "cs-image-system-ansible-plugin" },
@@ -556,7 +556,7 @@ dev = [
 
 [[package]]
 name = "cs-image-system-ansible-plugin"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "packages/ansible-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -646,7 +646,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-bash-mod-plugin"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "packages/bash-mod-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -678,7 +678,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-contract-example-plugin"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "packages/contract-example-plugin" }
 dependencies = [
     { name = "cs-image-system-contract" },
@@ -693,7 +693,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-default-os-plugin"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "packages/default-os-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -712,7 +712,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-docker-plugin"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "packages/docker-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -754,7 +754,7 @@ provides-extras = ["test"]
 
 [[package]]
 name = "cs-image-system-dummy-plugin"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "packages/dummy-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -771,7 +771,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-engine"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "packages/engine" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -867,7 +867,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-local-state-plugin"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "packages/local-state-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -902,7 +902,7 @@ wheels = [
 
 [[package]]
 name = "cs-image-system-packer-plugin"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "packages/packer-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -927,7 +927,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-posix-identity-plugin"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "packages/posix-identity-plugin" }
 dependencies = [
     { name = "cs-image-system-base" },
@@ -944,7 +944,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-system"
-version = "0.1.18.dev1"
+version = "0.1.19.dev1"
 source = { editable = "packages/system" }
 dependencies = [
     { name = "cs-image-system-base" },
