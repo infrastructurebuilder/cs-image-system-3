@@ -245,6 +245,8 @@ NEVER_UPLOADS = ("publish-dist", "uv publish", "just build", "just publish")
 
 SYNC = ["uv", "sync", "--all-extras", "--no-extra", "gcloud", "--no-extra", "okta", "--no-extra", "aws",
         "--no-extra", "all"]
+#: the venv probe the release asks first: the same rule, checked
+SYNC_CHECK = " ".join([*SYNC, "--check"])
 MOVE = [["git", "checkout", "main"], ["git", "merge", "--ff-only", "develop"]]
 ENDING_MAIN = [["git", "push", "origin", "main", "v0.1.1.dev1"], ["git", "checkout", "develop"],
                ["git", "merge", "--ff-only", "main"], ["git", "push", "origin", "develop"], SYNC]
@@ -360,7 +362,7 @@ def test_a_light_release_asks_the_venv_the_own_versions_testpypi_and_the_daemon_
     assert said == [f"release: {R.VENV_OK}", OWN_LINE, "release: docker answers"]
     assert shell.count("docker info") == 1 and shell.count("just preflight") == 0
     assert shell.count("session-minutes-left") == 0
-    assert shell.first("uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all --check") < shell.first(OWN)
+    assert shell.first(SYNC_CHECK) < shell.first(OWN)
     assert shell.texts()[shell.first(OWN)].endswith(f"scripts/{OWN} test --root {root}")
     assert shell.count(ELSEWHERE) == 1 and shell.count("with-released-families --check pypi") == 0
 
@@ -415,7 +417,7 @@ def test_a_family_released_elsewhere_that_testpypi_lacks_is_refused_before_the_g
 def test_a_stale_venv_is_refused_light_or_full_in_one_line(tmp_path: Path, full: bool):
     root = _system_repo(tmp_path)
     with pytest.raises(R.Refused) as e:
-        _family(root, FakeShell([("uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all --check", R.Done(1))])).probes(full)
+        _family(root, FakeShell([(SYNC_CHECK, R.Done(1))])).probes(full)
     assert e.value.code == 1 and "behind" in e.value.message and "just init" in e.value.message
 
 
@@ -555,7 +557,7 @@ def test_the_dry_form_prints_what_it_would_do_and_touches_nothing(tmp_path: Path
     env: dict[str, str] = {}
     assert _family(root, shell, env=env, said=said).release("patch", "yes") == 0
     # the dry form answers "would this release go through": the own-version probe runs in it too
-    assert shell.count(OWN) == 1 and shell.first("uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all --check") < shell.first(OWN)
+    assert shell.count(OWN) == 1 and shell.first(SYNC_CHECK) < shell.first(OWN)
     plan = _dry_plan(said)
     assert said.index(OWN_LINE) < said.index(plan)
     assert plan.startswith("release: dry") and "on main, 0.1.0 would become 0.1.1.dev1:" in plan
@@ -567,7 +569,7 @@ def test_the_dry_form_prints_what_it_would_do_and_touches_nothing(tmp_path: Path
         assert never not in plan, never
     assert _would_lines(said) == _would([SYNC, *ENDING_MAIN]) and _moves(shell) == []
     # the order: the index, then the tag, then the venv probe; nothing after the dry line
-    assert shell.first("publish-target-ready") < shell.first("uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all --check")
+    assert shell.first("publish-target-ready") < shell.first(SYNC_CHECK)
     assert "--refuse-held" in shell.texts()[shell.first("publish-target-ready")]
     for never in ("just test", "bump-my-version bump", "uv lock", *NEVER_UPLOADS):
         assert shell.count(never) == 0, never
@@ -599,7 +601,7 @@ def test_the_real_form_runs_the_lighter_check_bumps_commits_tags_and_uploads_not
     fam = _family(root, shell, said=said)
     assert fam.release("patch") == 0
     t = shell.texts()
-    order = [shell.first(n) for n in ("publish-target-ready", "uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all --check", OWN, ELSEWHERE,
+    order = [shell.first(n) for n in ("publish-target-ready", SYNC_CHECK, OWN, ELSEWHERE,
                                       "just surface-check", "docker info", "just test", "just test-quickstart",
                                       "bump-my-version bump patch", "uv lock", "git tag -a", "git push")]
     assert order == sorted(order), t                                       # the probes and the gate before anything moves
@@ -1026,7 +1028,7 @@ def test_from_develop_the_release_moves_to_main_cuts_pushes_and_comes_back(tmp_p
     assert _moves(shell) == [*MOVE, SYNC, *ENDING_MAIN]
     t = shell.texts()
     first_sync = t.index(" ".join(SYNC))
-    assert t.index(" ".join(MOVE[1])) < first_sync < shell.first("uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all --check") < shell.first(OWN)
+    assert t.index(" ".join(MOVE[1])) < first_sync < shell.first(SYNC_CHECK) < shell.first(OWN)
     assert shell.first("git tag -a") < t.index(" ".join(ENDING_MAIN[0])) and t[-1] == " ".join(SYNC)
     head = _git(root, "rev-parse", "HEAD")
     assert _head(root) == "develop" and _git(root, "log", "-1", "--format=%s") == "release 0.1.1.dev1"
@@ -1102,7 +1104,7 @@ def _sync_fails(cmd: list[str]):
 
 
 @pytest.mark.parametrize(("where", "answer", "code", "said"), [
-    ("the venv", ("uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all --check", R.Done(1)), 1, None),
+    ("the venv", (SYNC_CHECK, R.Done(1)), 1, None),
     ("the resync", ("uv sync", _sync_fails), 4, f"release: {R.SYNC_FAILED}"),
     ("a probe", (OWN, R.Done(1)), 1, f"release: {R.UNBUMPED}"),
     ("the bar", ("just test", R.Done(3)), 3, ""),
@@ -1255,7 +1257,7 @@ def test_the_dry_form_says_a_venv_behind_the_checkout_and_goes_on(tmp_path: Path
     """The real form syncs the venv before it asks, so the dry form says it is behind rather than refusing."""
     root = _system_repo(tmp_path, branch="develop", develop_ahead=True)
     said: list[str] = []
-    shell = FakeShell([("uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all --check", R.Done(1)), *_answers(root)])
+    shell = FakeShell([(SYNC_CHECK, R.Done(1)), *_answers(root)])
     assert _family(root, shell, said=said).release("patch", "yes") == 0
     assert f"release: {R.VENV_WILL_SYNC}" in said and f"release: {R.VENV_OK}" not in said
     assert _moves(shell) == [] and _head(root) == "develop"
