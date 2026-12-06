@@ -36,7 +36,7 @@ from Homebrew) and keep it ahead of `/bin/bash` on your `PATH`.
 # step 1 -- box 1 of 3 -- v1
 # About a minute on a fresh machine: uv fetches the packages and, if needed, Python 3.13
 uv tool install --upgrade --python 3.13 --index-url https://test.pypi.org/simple/ \
-  --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match 'cs-image-system[docker]==0.1.17.dev1'
+  --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match 'cs-image-system[docker]==0.1.18.dev1'
 uv tool install --upgrade 'ansible-core>=2.16'
 export PATH="$(uv tool dir --bin):$PATH"
 cs-image-system --version
