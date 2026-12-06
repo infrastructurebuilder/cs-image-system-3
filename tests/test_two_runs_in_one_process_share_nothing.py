@@ -101,7 +101,7 @@ def test_each_load_owns_its_registry_catalog_resolver_and_models(tmp_path, monke
         # --- every model and builder answers with its own run's
         for ctx in runs:
             models = _models(ctx)
-            assert len(models) > 50, len(models)
+            assert len(models) > 40, len(models)          # more than 50 until the AWS family left (spec 007)
             assert all(m._reg is ctx.reg for m in models)
             os_models = [m for m in models if isinstance(m, OsBuilderModel)]
             assert os_models and all(m._image_sources is ctx.image_sources for m in os_models)

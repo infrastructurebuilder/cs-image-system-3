@@ -96,9 +96,3 @@ def test_a_plugins_renew_command_reaches_the_line_of_its_absent_session(monkeypa
     assert not info.present and status.renew and status.renew in info.line(NOW, expected=30)
 
 
-def test_the_aws_plugins_absent_session_carries_its_login_through_the_line(tmp_path):
-    """What the AWS plugin puts in ``renew`` reaches the line (no profile at all: absent)."""
-    from cs_image_system.aws_runtime import session as aws_session
-    status = aws_session.session_status({}, environ={}, aws_dir_=tmp_path)
-    info = preflight._from_status("aws-main", "aws", status)
-    assert not info.present and status.renew and status.renew in info.line(NOW, expected=30)

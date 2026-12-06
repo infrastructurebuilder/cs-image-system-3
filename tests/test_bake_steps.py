@@ -47,7 +47,6 @@ from tests.harness import (
     stub_cloud_double,
     stub_environment,
 )
-from tests.starter_support import starters_this_workspace_renders
 
 REPO = Path(__file__).resolve().parent.parent
 RPM_BUSY = "error: can't create transaction lock on /usr/lib/sysimage/rpm/.rpm.lock (Resource temporarily unavailable)"
@@ -147,8 +146,7 @@ def test_the_settle_writes_the_runner_it_describes(tmp_path: Path):
     assert target.read_text() == "\n".join(bake_steps.step_runner_lines()) + "\n"
 
 
-# --------------------------------------------- the AWS runtime's fleet wait
-# AWS-only (specification 007): the four cases below prove the AWS runtime's own settle.
+# --------------------------------------------- a runtime's fleet wait (the AWS runtime's own is proven in its repository)
 
 def _shims(tmp_path: Path, scripts: dict[str, str]) -> Path:
     bin_dir = tmp_path / "bin"
@@ -158,75 +156,6 @@ def _shims(tmp_path: Path, scripts: dict[str, str]) -> Path:
         path.write_text("#!/bin/sh\n" + body)
         path.chmod(0o755)
     return bin_dir
-
-
-def _aws_settle(tmp_path: Path, monkeypatch) -> list[str]:
-    stub_environment(monkeypatch)
-    ctx = load_context(copy_config(tmp_path), dry_run=True)
-    rtb = ctx.runtime_builders["aws-east2-runtime"]
-    return rtb.bake_settle_commands("rhel")
-
-
-def _run_settle(tmp_path: Path, commands: list[str], *, uptime: str, worker_leaves_after: int | None,
-                worker: str = "/usr/bin/ssm-document-worker\0abc-123\0") -> tuple[subprocess.CompletedProcess[str], int]:
-    """The emitted loop against a stand-in /proc. `sleep` is a shim that counts
-    its calls and takes the worker away after `worker_leaves_after` of them."""
-    proc = tmp_path / "proc"
-    (proc / "4242").mkdir(parents=True)
-    (proc / "uptime").write_text(uptime)
-    (proc / "1").mkdir()
-    (proc / "1" / "cmdline").write_bytes(b"/usr/lib/systemd/systemd\0")
-    if worker_leaves_after is not None:
-        (proc / "4242" / "cmdline").write_bytes(worker.encode())
-    sleeps = tmp_path / "sleeps"
-    gone = "9999" if worker_leaves_after is None else str(worker_leaves_after)
-    bin_dir = _shims(tmp_path, {
-        "sudo": 'exec "$@"\n',
-        "sleep": f'echo x >> {sleeps}\n[ "$(wc -l < {sleeps})" -ge {gone} ] && rm -f {proc}/4242/cmdline\nexit 0\n',
-    })
-    script = "\n".join(commands).replace("/proc/", f"{proc}/")
-    done = subprocess.run(["sh", "-e", "-c", script], capture_output=True, text=True, timeout=60,
-                          env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"})
-    return done, (sleeps.read_text().count("x") if sleeps.is_file() else 0)
-
-
-def test_the_aws_settle_waits_while_systems_manager_runs_a_document(tmp_path: Path, monkeypatch):
-    """A document worker is on the machine for five checks, then gone: the
-    bake goes on three quiet checks later, and says how long it waited."""
-    done, sleeps = _run_settle(tmp_path, _aws_settle(tmp_path, monkeypatch), uptime="200.00 150.00\n",
-                               worker_leaves_after=5)
-    assert done.returncode == 0, done.stderr
-    assert sleeps == 8, "five busy checks, then three quiet ones"
-    assert "waited 80 seconds" in done.stdout
-
-
-def test_the_aws_settle_sees_the_agents_own_updater_too(tmp_path: Path, monkeypatch):
-    done, sleeps = _run_settle(tmp_path, _aws_settle(tmp_path, monkeypatch), uptime="200.00 150.00\n",
-                               worker_leaves_after=2,
-                               worker="/var/lib/amazon/ssm/update/amazon-ssm-agent-updater/3.3.1/updater\0-update\0")
-    assert done.returncode == 0 and sleeps == 5, done.stdout + done.stderr
-
-
-def test_the_aws_settle_does_not_judge_a_machine_that_only_just_booted(tmp_path: Path, monkeypatch):
-    """The associations start about forty seconds after launch: a machine
-    younger than the minimum age is never called quiet. (The stand-in clock
-    does not move, so the wait runs to its bound and says so.)"""
-    done, sleeps = _run_settle(tmp_path, _aws_settle(tmp_path, monkeypatch), uptime="20.00 5.00\n",
-                               worker_leaves_after=None)
-    assert done.returncode == 0, done.stderr
-    assert sleeps == 60, "the whole bound, ten seconds at a time"
-    assert "after 600 seconds" in done.stdout and "going on" in done.stdout
-
-
-def test_the_aws_settle_is_short_on_a_quiet_machine_and_does_not_find_itself(tmp_path: Path, monkeypatch):
-    """No worker, old enough: three checks. The search's own command line
-    carries the pattern and must not count as a worker."""
-    commands = _aws_settle(tmp_path, monkeypatch)
-    done, sleeps = _run_settle(tmp_path, commands, uptime="200.00 150.00\n", worker_leaves_after=None)
-    assert done.returncode == 0 and sleeps == 3, done.stdout + done.stderr
-    pattern = re.search(r"grep -Eaqs '([^']+)'", "\n".join(commands))
-    assert pattern, "the loop searches the process list"
-    assert not re.search(pattern.group(1), "\n".join(commands)), "the pattern does not match its own text"
 
 
 def test_a_runtime_without_session_manager_adds_no_wait():
@@ -292,13 +221,6 @@ def test_the_settle_writes_the_runner_and_does_not_use_it(builds: dict[str, str]
             assert "execute_command" not in block, f"{path}: the runner does not exist yet when the settle runs"
             assert f"sudo tee {bake_steps.STEP_RUNNER} >/dev/null <<'CSIS_STEP'" in block
             assert "cloud-init status --wait" in block
-
-
-def test_the_aws_bakes_wait_for_systems_manager(builds: dict[str, str]):
-    """AWS-only (specification 007): the AWS runtime's own settle."""
-    aws = "".join(t for p, t in builds.items() if "pckr-ebs-ans" in p)
-    assert aws
-    assert "Systems Manager" in aws and "ssm-document-work[e]r" in aws
 
 
 def test_every_package_step_the_system_emits_runs_through_the_runner(builds: dict[str, str]):
@@ -395,29 +317,3 @@ def test_a_starters_base_test_names_only_what_a_base_carries(starter: str):
         "a base test names a package only the image's playbook installs"
 
 
-@pytest.mark.parametrize("starter", [name for name in ("standard-aws", "standard-aws-posix")
-                                     if name in starters_this_workspace_renders()])
-def test_the_base_bake_itself_installs_what_the_starters_base_test_asserts(starter: str, tmp_path: Path, monkeypatch):
-    """Not a list in a test alone: the emitted base bake of the starter has a
-    step that installs the package its verification then asks for.
-
-    AWS-only (specification 007): it renders the two AWS starters."""
-    from tests.harness import drive_lifecycles
-    from tests.test_docs_examples import copy_example, stub_networks_from, stub_opa_credentials_from
-    stub_environment(monkeypatch)
-    root = copy_example(tmp_path, starter)
-    stub_networks_from(monkeypatch, root)
-    stub_opa_credentials_from(monkeypatch, root)
-    cwd = os.getcwd()
-    try:
-        ctx = load_context(root, dry_run=True)
-        assert drive_lifecycles(ctx, ["base-image"], apply=False).ok
-        text = "".join(p.read_text() for p in (root / "generated").rglob("*-build.pkr.hcl") if "base-image" in str(p))
-    finally:
-        os.chdir(cwd)
-    package = STARTER_BASE_PACKAGES[starter][0]
-    blocks = _provisioners(text)
-    verify = [b for c, b in blocks if "in-bake verification" in c]
-    installs = [b for c, b in blocks if "in-bake verification" not in c and re.search(r"\b(yum|dnf) install\b", b)]
-    assert verify and f"rpm -q {package}" in verify[0], "the verification asks for the package"
-    assert any(package in b for b in installs), f"no step of the base bake installs {package}"

@@ -12,8 +12,8 @@ back off even when the task explodes.
 The runtimes are faked at the plugin seam: what is under test is the
 vocabulary and the rules, not a provider's client. The state query's rules
 run on the fixture's container (``container-test`` on ``docker-fixture``),
-whose runtime answers a power state and a boot image of its own; the two
-EC2 mapping cases are the AWS runtime's own words.
+whose runtime answers a power state and a boot image of its own. How EC2's
+states map onto these words is proven in the AWS family's own repository.
 """
 from __future__ import annotations
 
@@ -51,29 +51,6 @@ def test_describe_names_a_stopped_machine_as_not_drift():
 
 
 # ------------------------------------------------------- provider mappings
-
-@pytest.mark.parametrize(("raw", "expected"), [
-    ("running", ps.RUNNING),
-    ("stopped", ps.STOPPED),
-    ("pending", ps.STARTING),
-    ("stopping", ps.STOPPING),
-    ("shutting-down", ps.STOPPING),
-    ("terminated", ps.ABSENT),
-])
-def test_ec2_states_map_onto_our_words(raw, expected):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    assert AwsCloudBuilder._EC2_POWER[raw] == expected
-
-
-def test_ec2_terminated_means_gone():
-    """The trap the shared vocabulary exists to defuse: on EC2 TERMINATED is
-    a machine that no longer exists, where another provider's same word can
-    be a machine that can be started again. A caller reading raw provider
-    spellings would get one of them backwards."""
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    assert AwsCloudBuilder._EC2_POWER["terminated"] == ps.ABSENT
-    assert not ps.exists(AwsCloudBuilder._EC2_POWER["terminated"])
-
 
 # ------------------------------------------------------- the bounded start
 

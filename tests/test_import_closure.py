@@ -42,7 +42,6 @@ SCC_ALL_MAX = 25
 # absent here may not appear, and a listed count may not grow
 CROSS_PLUGIN_MAX = {
     "tf_docker_plugin->docker_runtime": 1,      # two halves of one distribution (packages/docker-plugin)
-    "aws_tofu_ebs_instance_plugin->aws_runtime": 1,
 }
 
 

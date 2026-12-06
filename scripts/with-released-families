@@ -12,9 +12,9 @@ repositories layered in from the index.
     with-released-families --pinned
 
 A family released from a repository of its own (the Google Cloud family,
-spec 005; the Okta identity plugin, spec 008) is not in this workspace's
-venv: `just init` leaves its extra out, so this repository's tests pass
-without it. A command that loads a tree
+spec 005; the Okta identity plugin, spec 008; the AWS family, spec 007) is
+not in this workspace's venv: `just init` leaves its extra out, so this
+repository's tests pass without it. A command that loads a tree
 declaring it -- the reference configuration, a starter that needs every
 provider -- runs here as ``uv run --no-sync --with=<req> ... COMMAND``: the
 family is layered in for that command alone, by its extra's own requirements
@@ -67,7 +67,7 @@ from packaging.version import InvalidVersion, Version
 
 REPO = Path(__file__).resolve().parents[1]
 #: the root's extras whose distributions are released from their own repositories
-RELEASED_ELSEWHERE = ("gcloud", "okta")
+RELEASED_ELSEWHERE = ("gcloud", "okta", "aws")
 #: the workspace packages the released families depend on (every family manifest's own requirements on the
 #: system name these and no other), layered in from this checkout so the overlay never hides them
 CHECKOUT_SDK = ("cs-image-system-contract", "cs-image-system-base", "cs-image-system-hashicorp-utils",

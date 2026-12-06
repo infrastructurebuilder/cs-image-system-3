@@ -15,8 +15,7 @@ hook gives the name to the machine as an AltNames entry.
 The machines are the docker family's (specification 007): the fixture's
 container ``container-test`` (durable, on ``docker-fixture`` by
 ``tofu-docker``) and a second container of its image, ``container-peer``,
-over a copy that leaves out the AWS family's instances
-(``tests/test_posix_registry.py``).
+over the fixture copy ``tests/test_posix_registry.py`` makes.
 """
 from __future__ import annotations
 

@@ -16,8 +16,8 @@ The registry asked is the POSIX identity's own, kept in the
 configuration's records (``meta-state/servers.yaml``) and seeded by
 writing that record; nothing here touches the network. The machines are
 the docker family's (specification 007): the fixture's container
-``container-test`` and a second container of its image, over a copy that
-leaves out the AWS family's instances (``tests/test_posix_registry.py``).
+``container-test`` and a second container of its image, over the fixture
+copy ``tests/test_posix_registry.py`` makes.
 """
 from __future__ import annotations
 

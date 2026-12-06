@@ -80,7 +80,7 @@ def docker_overlay(root: Path, *, group: str = "pxgroup", host: str | None = Non
             entry["output_image_name"] = prefix
         d["os_builders"].append(entry)
     _edit(root / "cfg" / "os-builders.yml", osb)
-    _edit(root / "images" / "image4.yaml", lambda d: d["images"].append({
+    _edit(root / "images" / "image5.yaml", lambda d: d["images"].append({
         "name": IMAGE, "group": group, "source_image": BASE, "type": BUILDER,
         "runtimes": [{"image_builder": BUILDER, "machine_type": "medium" if machine_types else None}],
         "tests": {"services_enabled": ["chronyd"], "packages": ["git"]},
@@ -213,18 +213,6 @@ def test_preflight_reads_the_daemon_in_one_line(prepared, monkeypatch):
     monkeypatch.setattr(drb, "probe_daemon", lambda b, e, timeout=20: (False, "does not answer: no such context"))
     docker = [i for i in preflight.session_infos(ctx) if i.provider == "docker" and i.runtime == RUNTIME]
     assert docker and not docker[0].present and "does not answer" in docker[0].note
-
-
-# AWS-only (specification 007): the s3 backends' session is the AWS runtime's, read by the AWS state
-# plugin's hook through the runtime's; T040 carries it. The core rule is proven above on `local`.
-def test_the_s3_backends_ride_the_aws_runtimes_session_line(prepared, monkeypatch):
-    from cs_image_system.docker_runtime import docker_runtime_builders as drb
-    from cs_image_system.engine.commands import preflight
-    monkeypatch.setattr(drb, "probe_daemon", lambda b, e, timeout=20: (True, "answers: engine 29.8.2 (api 1.56)"))
-    infos = preflight.session_infos(load_context(prepared))
-    # the fixture's s3 backends share the runtimes' profile, so they ride in the one line per credential
-    # SOURCE, with their type word
-    assert any("state s3-" in i.runtime and "s3" in i.provider.split(", ") for i in infos), [i.runtime for i in infos]
 
 
 def test_the_loaded_configuration_preflights_the_daemon_too(prepared, monkeypatch):

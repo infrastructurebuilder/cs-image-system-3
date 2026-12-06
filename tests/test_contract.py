@@ -515,21 +515,6 @@ def test_the_collector_pulls_the_declared_backends_from_the_context(tmp_path, mo
             assert "hashicorp_utils" not in source.read_text(), source.relative_to(REPO)
 
 
-# AWS-only (specification 007): the AWS state plugin's s3 backends are pulled beside the core's `local`
-# ones, and that plugin imports nothing of hashicorp-utils for it; T040 carries it.
-def test_the_collector_pulls_the_s3_backends_beside_the_local_ones(tmp_path, monkeypatch):
-    from harness import copy_config, stub_environment
-
-    from cs_image_system.hashicorp_utils.collector import terraform_collector
-    monkeypatch.setenv("CSIS_CONFIG_IDENTITY", str(FIXTURE_CONFIG / ".age-identity"))
-    stub_environment(monkeypatch)
-    col = terraform_collector(load_context(copy_config(tmp_path)))
-    declared = {b.type for b in col._backends.values()}
-    assert {"s3", "local"} <= declared, declared
-    for source in (REPO / "packages" / "aws-state-plugin" / "src").rglob("*.py"):
-        assert "hashicorp_utils" not in source.read_text(), source.relative_to(REPO)
-
-
 def test_the_core_imports_nothing_of_the_terraform_libraries():
     """The two terraform libraries (the HCL and collector library, the
     OpenTofu roots) are built ON the core and never the other way: no source

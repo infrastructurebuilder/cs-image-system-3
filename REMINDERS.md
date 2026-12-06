@@ -144,6 +144,62 @@ family's own specification. Record the outcome below.
 
 Raised when the first 1.0 release is planned, not on a date.
 
+### Rename cs-image-system-3 back to cs-image-system
+
+**Raise when 1.0.0 is being prepared, before it is cut** (the operator,
+2026-12-06: "Remind me to rename cs-image-syste-3 back to
+cs-image-system once we're prepared to release 1.0.0"). The repository's
+`-3` is a working name; at 1.0 it takes the system's plain name back,
+as the family repositories take their `-plugin` names (the Okta
+plugin's specification 004, the AWS family's 001, the Google Cloud
+family's 002). The rename is the operator's to start, and likely wants a
+specification of its own like those three: the links and manifests that
+name the repository, the trusted publishers, the starters, the
+reference configuration, and whether the name `cs-image-system` is free
+on GitHub.
+
+- Before 1.0: (open)
+
+### Whether the contract, and other shared packages, get repositories of their own
+
+**Decide when 1.0.0 is being prepared, with the repository's rename
+above** (the operator, 2026-12-06: "should we consider moving the
+contract out of the cs-image-system-3 repo into its own repo so that it
+can move at a different pace", and the same question for
+`cs-image-system-hashicorp-utils` and
+`cs-image-system-default-os-plugin`). The answer that day was "not
+yet", for the reasons below; check each again when the question is
+raised.
+
+- **The contract.** It has its own version and every consumer names it
+  by range, so its version already moves apart from the system's. It
+  still changes with the core: of the 17 commits on `develop` that
+  changed its source between 2026-11-01 and 2026-12-06 (one squash per
+  specification), 16 also changed the engine or the kit, and
+  specification 018 adds a kind to it. In a repository of its own, each
+  such specification is two releases with the index's wait between
+  them. Reconsider when specifications stop changing it with the core,
+  or at the middle-number bump that removes the image work a runtime
+  holds (after 018). It cannot be released by itself today: only a
+  system `v*` tag publishes it. If a family is ever held up waiting for
+  a system release to get a contract addition, a contract-only release
+  from this repository is the smaller answer.
+- **`cs-image-system-hashicorp-utils`.** The likeliest to leave: it
+  imports only the contract, and the AWS, Google Cloud and Okta
+  repositories already name it by range. It shares the Terraform line's
+  version with `cs-image-system-tofu-roots`, which names it exactly, so
+  the two would leave together; the docker plugin, which stays, needs
+  both, and the core's test double keeps its roots in tofu-roots. Not
+  before the Packer plugin has moved and 018 is done, since both change
+  that line.
+- **`cs-image-system-default-os-plugin`.** The cheapest to move and the
+  least reason to: it has no outside vendor or account, and the core's
+  own fixture and every family's tests need it, so moving it would tie
+  the core's tests to an outside repository whose tests need the core
+  (what specification 007's phase 1 removed for AWS).
+
+- Before 1.0: (open)
+
 ### The four variable-override ignores left
 
 **Revisit before 1.0** (the operator, 2026-11-12, at hygiene bundle

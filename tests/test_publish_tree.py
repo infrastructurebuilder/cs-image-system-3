@@ -91,8 +91,8 @@ def test_an_exclusion_is_left_behind(source: Path, tmp_path: Path):
 
 
 def test_a_finding_refuses_the_tree_before_any_commit(source: Path, tmp_path: Path):
-    # an AWS access-key shape, concatenated so this test file itself stays clean
-    (source / "notes.txt").write_text("key " + "AKIA" + "IOSFODNN7EXAMPLE" + "\n")
+    # a GitHub token shape (the scan's own), concatenated so this test file itself stays clean
+    (source / "notes.txt").write_text("key " + "gh" + "p_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123" + "\n")
     _git(source, "add", "-A")
     _git(source, "commit", "-q", "-m", "oops")
     dest = tmp_path / "pub"

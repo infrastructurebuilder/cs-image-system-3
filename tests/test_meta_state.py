@@ -153,7 +153,7 @@ def test_meta_state_refuses_secrets():
     with pytest.raises(PublicSafeError):
         assert_public_safe({"key": "-----BEGIN " + "OPENSSH PRIVATE KEY-----\nabc"})
     with pytest.raises(PublicSafeError):
-        assert_public_safe(["AK" + "IAABCDEFGHIJKLMNOP"])
+        assert_public_safe(["gh" + "p_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123"])
     assert_public_safe({"name": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... user@host"})
 
 

@@ -6,16 +6,30 @@ a cloud changed, and no run ever commits into it.
 
 - It carries **no `meta-state/`** (records of live cloud resources) and no
   generated output; `tests/harness.py:copy_config` copies it into a
-  temporary directory for every test. Its instance subjects (`test`,
-  `test2` and `container-test`) are declared in
-  `instances/instances.yaml`; none is ephemeral here, and a test that wants
-  ephemerality declares it.
+  temporary directory for every test. Its instance subject,
+  `container-test`, is declared in `instances/instances.yaml`; it is not
+  ephemeral here, and a test that wants ephemerality declares it.
+- It declares nothing of the AWS family. Its AWS declarations (the `aws`
+  runtimes, the `packer-ebs` image builders, the `tofu` instance builder,
+  the `tf-aws-*` storage builders, the `s3` state backends, the OS
+  builders and base images the AWS chains baked from, `images/image1.yaml`
+  to `image4.yaml`, the instances `test` and `test2`,
+  `storages/storage0.yaml` and `overlays/aws-cycle-decommission.yaml`)
+  left with the family for its own repository,
+  `infrastructurebuilder/cs-image-system-aws`, whose fixture carries them
+  (spec 007).
 - Its container runtime (`docker-fixture`, `cfg/runtime-builders.yml`) names
   a daemon that exists nowhere (`context: csis-fixture-daemon`); the
   harness stubs every daemon call, so the golden pins the docker emission
   (the `pckr-docker` bake, the `tofu-docker` and `docker-volume` roots)
   without a daemon. Its files are `images/image5.yaml` and
   `storages/container.yaml`.
+- Its image `imgfile-container` declares a release, and a second image,
+  `imgfile-container-chained`, is built from it (`images/image5.yaml`), so
+  the golden pins the release lifecycle's run script and a second bake
+  block: emissions of the core and the Packer plugin, which left with the
+  AWS images that showed them and are shown on docker since (spec 007,
+  T097).
 - Its second container runtime (`docker-fixture-2`,
   `cfg/runtime-builders.yml`) names a second daemon that exists nowhere
   (`context: csis-fixture-daemon-2`) and binds the second local backend
@@ -31,10 +45,13 @@ a cloud changed, and no run ever commits into it.
   run terraform copy it).
 - The overlays under `overlays/` are test devices: nothing reads them
   unless an invocation names one with `--overlay`.
-- The four modification files at the root (`setup_dask.yml`,
-  `setup_data_science.yml`, `modify_image.yml`, `mod_image.sh`) are
-  provisioned content whose hash is part of image lineage: editing even a
-  comment in them moves the golden and, in a live tree, re-bakes images.
+- Of the four modification files at the root, the fixture's image
+  declares one, `setup_dask.yml`: it is provisioned content whose hash is
+  part of image lineage, so editing even a comment in it moves the golden
+  and, in a live tree, re-bakes images. `setup_data_science.yml` and
+  `mod_image.sh` are declared by tests in their own copies (the images
+  that declared them here left with the AWS family, spec 007), and
+  `modify_image.yml` by nothing; editing those moves no golden.
 
 The live configuration lives in its own repository
 (`cs-image-system-testconfig`, checked out beside this repo) and is what the

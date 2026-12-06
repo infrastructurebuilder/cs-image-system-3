@@ -19,7 +19,7 @@ design as built.
 | Purpose: an image correct for a given HPC model, formally released | The mechanisms that serve it (bake, test, release, pin an instance to a released build, log in through OPA) are built; how far the purpose itself stands is in [DESCRIPTION.md](DESCRIPTION.md), "Known limits". |
 | Debugging an image: stand it up as an instance and let someone log in; local administrative access on a base image, OS-independent | Every base image bakes a mandatory local admin user with operator-supplied public keys; `ssm` on AWS and `iap` on GCE are the session mechanisms, and a base image with neither fails validation (§2c, §2d N9, §3F1). |
 | Identity lifecycle; create-vs-read as separate plugins | The identity lifecycle packages the user and group builders. The okta plugin, released from its own repository ([cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta)) and installed with the `okta` extra, ships a managed (`okta-tf`) and a read-only (`okta-tf-ro`) variant of each; users are read-only and OPA groups are managed (§3D). The `posix` plugin, here, declares its groups and users with their ids (N20). Other providers are future plugins against the same seam. |
-| Storage lifecycle (S3, Azure Blob, GCS, local FS) | Storage builders exist for `ebs`, `efs` and `s3` (AWS), `pd`, `filestore` and `gcs` (GCP) and `volume` (a docker volume on a container runtime), each realized by a terraform module; access is group-based (§3E). Azure Blob and a bind-mounted local directory are future plugins. |
+| Storage lifecycle (S3, Azure Blob, GCS, local FS) | Storage builders exist for `ebs`, `efs` and `s3` (AWS), `pd`, `filestore` and `gcs` (GCP) and `volume` (a docker volume on a container runtime), each realized by a terraform module; access is group-based (§3E). The AWS builders are the AWS family's, released from its own repository ([cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws)) and installed with the `aws` extra; the GCP builders are the Google Cloud family's, released the same way ([cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud)) and installed with the `gcloud` extra; the docker volume is here. Azure Blob and a bind-mounted local directory are future plugins. |
 | Base vs instance images, OS-independent | Base images and instance images are distinct models: a base image is an OS builder, declared under `os_builders:` in `cfg/`; an instance image is an entry of the `images/` collection chained off one through `source_image` (a `base_images/` directory is read by nobody; [CONFIGURATION.md](CONFIGURATION.md) §1). Packer bakes both on the AWS, GCP and docker runtimes (a container image is committed into the daemon's store, §3F). An Azure image builder is a future plugin. |
 | The instance-image lifecycle includes *launching instances*; an instance image belongs to a group whose users have access | Instances belong to the instance-image lifecycle (§3A). An image has one owning group, its OPA label and policies baked in; the image's `sftd.tx.group` label follows every instance (§3F2), and `require_released_builds` holds an instance to released builds (§3F4). Read, write and execute access to the image artifact itself (sharing, launch permissions) is deferred (§3H). |
 | CLI-only, headless, CI/CD end-to-end | A typer CLI, dry-run by default, no interactive step anywhere; a failed run exits nonzero and writes a machine-readable summary (§3G). |
@@ -1203,7 +1203,13 @@ The GCE roots are the Google Cloud family's `gcloud-tofu-plugin`, which since
 released from the Google Cloud family's own repository,
 [cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud);
 it subclasses the same bases through the released `tofu-roots`, named by a
-range.
+range. The AWS roots are the AWS family's `aws-tofu-ebs-instance-plugin`,
+which since [specification 007](../specs/007-relocate-aws-provider/spec.md)
+is released the same way from the AWS family's own repository,
+[cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws),
+and subclasses the same bases through the released `tofu-roots`; the
+container roots (`docker-plugin`) are the only ones left in this
+repository.
 
 **Reversibility (the operator's condition), and the commitment.** The
 split may have had to be undone if it interfered with later work; what

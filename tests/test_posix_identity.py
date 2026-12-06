@@ -429,22 +429,6 @@ _ARMOUR = "OPENSSH PRIVATE KEY-----"
 PROOF_PEM = f"-----BEGIN {_ARMOUR}\nZmFrZQ==\n-----END {_ARMOUR}\n"
 
 
-def test_the_aws_tunnel_is_ssm_start_ssh_session_with_the_runtimes_region_and_profile(monkeypatch):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    from tests.harness import FIXTURE_CONFIG, load_context, stub_environment
-    stub_environment(monkeypatch)
-    ctx = load_context(FIXTURE_CONFIG)
-    rtb: Any = ctx.runtime_builders["aws-east2-runtime"]       # the AWS builder: its model has get_region
-    monkeypatch.setattr(AwsCloudBuilder, "running_instance_id", lambda s, n: "i-0abc" if n == "test" else None)
-    cmd = rtb.ssh_proxy_command("test") or []
-    assert cmd[:8] == ["aws", "ssm", "start-session", "--target", "i-0abc", "--document-name",
-                       "AWS-StartSSHSession", "--parameters"]
-    assert "portNumber=%p" in cmd and cmd[cmd.index("--region") + 1] == str(rtb.model.get_region())
-    profile = rtb.model.get_credentials().get("profile_name")
-    assert (cmd[cmd.index("--profile") + 1] == profile) if profile else "--profile" not in cmd
-    assert rtb.ssh_proxy_command("not-running") is None
-
-
 class _Ssh:
     def __init__(self, monkeypatch, out="uid=3202(unity_uniform) gid=3202(unity_uniform) groups=3202(unity_uniform),3101(pxgroup)\n", rc=0):
         from cs_image_system.posix_identity_plugin import ssh_login

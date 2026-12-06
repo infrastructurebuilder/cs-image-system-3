@@ -24,8 +24,8 @@ default:
 # recipe that drives one depends on config-guard. It stands alone: its own
 # Justfile drives its cycles; the recipes here read it for the system's own proofs.
 config_root := env("CSIS_CONFIG_ROOT", justfile_directory() + "/../cs-image-system-testconfig")
-# the reference declares the Google Cloud family, which this venv does not hold: it is layered in from the
-# index for each command (scripts/with-released-families)
+# the reference declares the Google Cloud and AWS families, which this venv does not hold: they are layered
+# in from the index for each command (scripts/with-released-families)
 live_cli := "uv run --no-sync python scripts/with-released-families cs-image-system --root-dir " + quote(config_root)
 # The branch a release is cut on: ONE branch, named here, never a walk or feature branch. `main`:
 # develop is where work is done and main is where releases live. Before a release main takes
@@ -44,10 +44,11 @@ release_branch := "main"
 export TF_PLUGIN_CACHE_DIR := justfile_directory() / ".tofu-plugin-cache"
 
 # One-time setup: the toolchain and every workspace package (idempotent). Every extra but
-# `gcloud`, `okta` and `all`: the Google Cloud family and the Okta plugin are released from their
-# own repositories, and this repository's tests pass without them (specs 005 and 008)
+# `gcloud`, `okta`, `aws` and `all`: the Google Cloud family, the Okta plugin and the AWS family
+# are released from their own repositories, and this repository's tests pass without them
+# (specs 005, 008 and 007)
 init:
-	@uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all
+	@uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all
 	@mkdir -p "$TF_PLUGIN_CACHE_DIR"
 	@just hooks
 
@@ -86,8 +87,8 @@ full-test *WORDS:
 # newest fully proven release (its tag's message says `fully proven: full-test`) is one only the
 # full proof exercises, one line says a full proof is probably needed and why; it never refuses.
 # Then from develop the checkout of `release_branch` and its fast-forward to develop,
-# `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all`, the venv's probes
-# (the own versions and the families released elsewhere asked of TestPyPI, the surfaces,
+# `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all`, the
+# venv's probes (the own versions and the families released elsewhere asked of TestPyPI, the surfaces,
 # docker), the gate; then what can change while the gate runs is asked AGAIN, in this order:
 # origin fetched (a commit pushed there meanwhile refuses), the live configuration's preflight (with
 # `--full`, or under `release-take`, whose take needs its sessions), the soonest-expiring session's
@@ -158,8 +159,8 @@ release-watch version:
 
 # What a release needs and its gate only finds out twenty minutes in, asked first and in one
 # line each, before anything changes: the venv is in step with the lock (`uv sync --all-extras
-# --no-extra gcloud --no-extra okta --no-extra all --check`), because every recipe runs `uv run
-# --no-sync` and a venv behind the checkout answers with stale metadata; every package whose
+# --no-extra gcloud --no-extra okta --no-extra aws --no-extra all --check`), because every recipe
+# runs `uv run --no-sync` and a venv behind the checkout answers with stale metadata; every package whose
 # version the release does not move (the bump's `glob_exclude`: the contract, the kit and the two
 # terraform libraries) is either not on TestPyPI or held there as this tree's build, file for file
 # (scripts/own-versions-current), because an index never takes a second build under one version
@@ -545,7 +546,7 @@ preflight: config-guard
 
 # Regenerate a golden (a pinned emission) after an INTENTIONAL emission
 # change; read the rewritten files one by one before committing. SUITE is
-# `shared` (tests/fixtures/golden, every provider's emission; the default),
+# `shared` (tests/fixtures/golden, what the shared fixture emits; the default),
 # `core` (packages/system/tests/golden, what the core emits with no provider)
 # or `docker` (packages/docker-plugin/tests/golden, the docker family's own).
 [doc("Regenerate a golden after an INTENTIONAL emission change: `shared` (tests/fixtures/golden, the default), `core` (the core's own) or `docker` (the docker family's own); read the diff before committing")]
@@ -625,10 +626,11 @@ publish-starters dry="no":
 		[ -n "${STARTER_PUSH_TOKEN:-}" ] || { echo "publish-starters: STARTER_PUSH_TOKEN is not set -- the token that may push to the template repositories; nothing was published"; exit 2; }
 	fi
 	work=$(mktemp -d "${TMPDIR:-/tmp}/csis-starters.XXXXXX")
-	# a template carries the modules of the plugins installed where it is written: the Google Cloud
-	# family is not in this workspace's venv (spec 005), so it is layered in from the index for the
-	# writing alone (`gcloud-with`)
-	read -r -a with <<< "$(just gcloud-with)"
+	# a template carries the modules of the plugins installed where it is written: the families released
+	# from their own repositories (the Google Cloud family, the Okta plugin, the AWS family; specs 005,
+	# 008 and 007) are not in this workspace's venv, so they are layered in from the index for the
+	# writing alone (`families-with`)
+	read -r -a with <<< "$(just families-with)"
 	# every repository is read, and its tree built, gated and staged, before any is pushed: one that
 	# already holds v<version> on this release's tree, with main at or past it, is done (its main behind the
 	# tag -- a publish from before `--atomic` -- is moved there); one holding it on another tree refuses them all
@@ -707,11 +709,11 @@ clean-all: clean clean-venv
 	@rm -f uv.lock
 
 # The system's live proof over the FROZEN FIXTURE (what this repository's CI `live` job runs; the
-# reference configuration's own CI proves the live tree). With real sessions -- the fixture names the real
-# account's networks -- and the fixture's committed TEST identity: `validate --online` (the one
-# check that asks the clouds: each runtime's networking against its account, recorded in the fixture's
-# meta-state/runtime-facts.yaml for this run and removed again afterwards, since the frozen fixture carries
-# no meta-state), then a headless dry run --all over a private copy (the record copied along; the installed
+# reference configuration's own CI proves the live tree). With the fixture's committed TEST identity and
+# no cloud session: the fixture declares no cloud runtime since the AWS family left for its own repository
+# (spec 007, research R10), so nothing here asks a cloud. `validate --online` (each runtime's facts,
+# recorded in the fixture's meta-state/runtime-facts.yaml for this run and removed again afterwards, since
+# the frozen fixture carries no meta-state), then a headless dry run --all over a private copy (the record copied along; the installed
 # modules written beside it, as the fixture's module_source_base expects) with the state query off (the
 # fixture's declarations are synthetic; reality would read as drift), then the modification tests under
 # docker over the copy. Without docker the modification tests fail the run unless `without=docker` (the
@@ -729,7 +731,7 @@ fixture-live *WORDS:
 	export CSIS_CONFIG_IDENTITY="{{justfile_directory()}}/tests/fixtures/config/.age-identity"
 	status=0
 	had_meta_state=0; [ -d tests/fixtures/config/meta-state ] && had_meta_state=1
-	echo "fixture-live: validate the frozen fixture against the clouds (validate --online records its network facts)"
+	echo "fixture-live: validate the frozen fixture online (validate --online records its runtimes' facts)"
 	uv run cs-image-system --root-dir tests/fixtures/config validate --online || { echo "fixture-live: FAILED validate"; status=1; }
 	copy=$(mktemp -d "${TMPDIR:-/tmp}/csis-fixture-live.XXXXXX")
 	mkdir -p "$copy/x"
@@ -764,24 +766,28 @@ fixture-live *WORDS:
 	exit $status
 
 # The `uv run` options that layer the families released from their own repositories (the Google
-# Cloud family) in from the index for one command (scripts/with-released-families --print)
+# Cloud family, the Okta plugin, the AWS family) in from the index for one command
+# (scripts/with-released-families --print)
 [private]
-gcloud-with:
+families-with:
 	@uv run --no-sync python scripts/with-released-families --print
 
-# The starters that need every provider, the Google Cloud family's among them (tests/cloud_starters,
-# left out of the default collection; a `full-test` leg and a step of CI's `live` job, never `test`, whose
-# runs hold no Google Cloud package): the family is released from its own repository
-# and this workspace's venv does not hold it, so it is layered in from the index for this run alone
-# (scripts/with-released-families), under the strict session (pyproject.toml's pytest settings), so a family that is absent fails instead
-# of skipping (spec 005, research R11). The index (or uv's cache); no cloud session: the starters'
+# The starters that need every provider, the AWS and Google Cloud families' among them (tests/cloud_starters:
+# standard-aws, standard-aws-posix, standard-gce and complete, and the umbrella's table of `type:` words held
+# equal to what every family registers; left out of the default collection; a
+# `full-test` leg and a step of CI's `live` job, never `test`, whose runs hold no package of a family
+# released elsewhere): each such family (the AWS family, the Google Cloud family, the Okta plugin) is
+# released from its own repository and this workspace's venv does not hold it, so it is layered in from
+# the index for this run alone (`families-with`, scripts/with-released-families), under the strict session
+# (pyproject.toml's pytest settings), so a family that is absent fails instead of skipping (spec 005,
+# research R11; spec 007, research R9). The index (or uv's cache); no cloud session: the starters'
 # clouds are stubbed, as every starter test's are. A starter's runtimes name placeholder accounts,
 # so an installed command could not validate one without a real account's `validate --online`.
-[doc("The starters that need every provider (tests/cloud_starters), with the Google Cloud family from the index, strict; a full-test leg and CI live")]
+[doc("The starters that need every provider (tests/cloud_starters), with the families released elsewhere from the index, strict; a full-test leg and CI live")]
 test-cloud-starters:
 	#!/usr/bin/env bash
 	set -euo pipefail
-	read -r -a with <<< "$(just gcloud-with)"
+	read -r -a with <<< "$(just families-with)"
 	uv run --no-sync "${with[@]}" pytest tests/cloud_starters -q
 
 # Run the CLI against the reference configuration, e.g. `just cli validate`, `just cli config-drift`,

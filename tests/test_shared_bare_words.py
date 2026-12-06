@@ -173,15 +173,6 @@ def test_the_workspace_alone_prints_no_line():
     assert preflight.shared_bare_words(reg) == []
 
 
-# AWS-only (specification 007): the AWS instance root's plugin and docker's both register the tofu checker;
-# T040 carries it.
-def test_the_aws_and_docker_roots_share_the_tofu_checker_with_no_line():
-    reg = loader.installed_registry()
-    tofu = [k for k in reg.registration_keys(VCT.VERSION_CHECKER) if k.name == "tofu"]
-    assert {"aws-tofu-ebs-instance", "tf-docker"} <= {k.namespace for k in tofu}, tofu
-    assert preflight.shared_bare_words(reg) == []
-
-
 class _CheckerOne:
     @classmethod
     def csis_name(cls) -> str:

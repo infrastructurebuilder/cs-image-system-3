@@ -277,8 +277,14 @@ builder name and `<ph>` is `image-generation`.
 
 ## Emission
 
-Real file names from the golden emission under
-[tests/fixtures/golden/generated](../../tests/fixtures/golden/generated).
+Real file names from the AWS family's golden emission, in its own
+repository under
+[tests/golden/generated](https://github.com/infrastructurebuilder/cs-image-system-aws/tree/develop/tests/golden/generated):
+the AWS bakes show every file this builder writes. This repository's
+shared golden, under
+[tests/fixtures/golden/generated](../../tests/fixtures/golden/generated),
+holds the docker bakes alone (`pckr-docker`), since the AWS family moved
+to its own repository; the same files, with a `source "docker"` block.
 The base-image lifecycle emits under `base-image/`, the instance-image
 lifecycle under `instance-image/`.
 
@@ -287,12 +293,12 @@ images with no mutual dependencies):
 
 | File | Content |
 |---|---|
-| [pckr-ebs-ans-image-generation-block-000-build.pkr.hcl](../../tests/fixtures/golden/generated/base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl) | `build "pckr-ebs-ans-block-000"`; per image: OS update, admin user, `posix` prerequisites (the shadow tools and sudo, checked), `ebs`/`efs`/`s3` prerequisites, SSM agent, verification; then the manifest post-processor. |
-| [...-block-000-ebs-ansible-setup.pkr.hcl](../../tests/fixtures/golden/generated/base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-ebs-ansible-setup.pkr.hcl) | The `locals` block. |
-| [...-block-000-plugins.pkr.hcl](../../tests/fixtures/golden/generated/base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-plugins.pkr.hcl) | `required_plugins` `amazon` and `ansible`. |
-| [...-block-000-vars.pkr.hcl](../../tests/fixtures/golden/generated/base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-vars.pkr.hcl) | `release` and `base_image_version`. |
-| [...-source-basic-rh-10-block-000.pkr.hcl](../../tests/fixtures/golden/generated/base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-source-basic-rh-10-block-000.pkr.hcl), `-source-basic-rhel-9-`, `-source-my-deb-12-` | `data "amazon-ami"` (resolved image id) and `source "amazon-ebs"` (name, instance type, VPC, subnet, tags, SSM session interface, block device). |
-| [run-base-image.sh](../../tests/fixtures/golden/generated/base-image/run-base-image.sh) | `packer build .` in each block directory. |
+| [pckr-ebs-ans-image-generation-block-000-build.pkr.hcl](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl) | `build "pckr-ebs-ans-block-000"`; per image: OS update, admin user, `posix` prerequisites (the shadow tools and sudo, checked), `ebs`/`efs`/`s3` prerequisites, SSM agent, verification; then the manifest post-processor. |
+| [...-block-000-ebs-ansible-setup.pkr.hcl](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-ebs-ansible-setup.pkr.hcl) | The `locals` block. |
+| [...-block-000-plugins.pkr.hcl](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-plugins.pkr.hcl) | `required_plugins` `amazon` and `ansible`. |
+| [...-block-000-vars.pkr.hcl](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-vars.pkr.hcl) | `release` and `base_image_version`. |
+| [...-source-basic-rh-10-block-000.pkr.hcl](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-source-basic-rh-10-block-000.pkr.hcl), `-source-basic-rhel-9-`, `-source-my-deb-12-` | `data "amazon-ami"` (resolved image id) and `source "amazon-ebs"` (name, instance type, VPC, subnet, tags, SSM session interface, block device). |
+| [run-base-image.sh](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/base-image/run-base-image.sh) | `packer build .` in each block directory. |
 
 The GCE builder `pckr-gce-ans` emits the same set of files; this
 repository's fixture declares no GCE runtime, so they are pinned by the
@@ -305,21 +311,25 @@ Instance-image lifecycle, builder `pckr-ebs-ans`:
 
 | File | Content |
 |---|---|
-| [block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl](../../tests/fixtures/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl) | Four images: their modification provisioners (`ansible`, `shell`), identity activation, local bundle upload, verification. |
-| [block-000/...-source-imgfile-basic-dask-block-000.pkr.hcl](../../tests/fixtures/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-source-imgfile-basic-dask-block-000.pkr.hcl) | A `data "amazon-ami"` most-recent query on the parent series name (`basic-rh-10-aws-east2-runtime*`, owner `self`) and the `source "amazon-ebs"`. |
-| [block-000/csis-mods/imgfile-basic-dask/](../../tests/fixtures/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/csis-mods/imgfile-basic-dask/MANIFEST.yaml) | The local bundle: `csis-mods`, `MANIFEST.yaml`, `01-dask-setup-jeffy/`, `02-derivative-setup/`. |
+| [block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl) | Four images: their modification provisioners (`ansible`, `shell`), identity activation, local bundle upload, verification. |
+| [block-000/...-source-imgfile-basic-dask-block-000.pkr.hcl](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-source-imgfile-basic-dask-block-000.pkr.hcl) | A `data "amazon-ami"` most-recent query on the parent series name (`basic-rh-10-aws-east2-runtime*`, owner `self`) and the `source "amazon-ebs"`. |
+| [block-000/csis-mods/imgfile-basic-dask/](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/csis-mods/imgfile-basic-dask/MANIFEST.yaml) | The local bundle: `csis-mods`, `MANIFEST.yaml`, `01-dask-setup-jeffy/`, `02-derivative-setup/`. |
 | `block-000/setup_dask.yml`, `setup_data_science.yml`, `mod_image.sh`, `modify_image.yml` | Playbooks and scripts copied beside the root by the modification builders. |
-| [block-001/pckr-ebs-ans-image-generation-block-001-build.pkr.hcl](../../tests/fixtures/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-001/pckr-ebs-ans-image-generation-block-001-build.pkr.hcl) | The second block: `imgfile-basic-cloudflow`, whose `source_image` is built in block-000. |
-| [run-instance-image.sh](../../tests/fixtures/golden/generated/instance-image/run-instance-image.sh) | `packer build .` per block for `pckr-docker`, `pckr-ebs-ans` (two blocks) and `some-other-builder` (with its own executable, `packer-1.9.4`), before the instance roots' terraform commands. |
+| [block-001/pckr-ebs-ans-image-generation-block-001-build.pkr.hcl](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-001/pckr-ebs-ans-image-generation-block-001-build.pkr.hcl) | The second block: `imgfile-basic-cloudflow`, whose `source_image` is built in block-000. |
+| [run-instance-image.sh](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/instance-image/run-instance-image.sh) | `packer build .` per block for `pckr-ebs-ans` (two blocks) and `some-other-builder`, before the instance roots' terraform commands. This repository's [run-instance-image.sh](../../tests/fixtures/golden/generated/instance-image/run-instance-image.sh) does the same for `pckr-docker`. |
 
 ## Example configuration
 
 From
-[tests/fixtures/config/cfg/image-builders.yml](../../tests/fixtures/config/cfg/image-builders.yml),
-with a GCE builder beside the AWS one as a tree that also installs the
-Google Cloud family writes it (this repository's fixture declares no GCE
-runtime, so it holds `pckr-ebs-ans` and not `pckr-gce-ans`; the Google
-Cloud family's own fixture declares `pckr-gce-ans` in
+the AWS family's
+[`tests/fixture/cfg/image-builders.yml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/cfg/image-builders.yml),
+in its own repository, with a GCE builder beside the AWS one as a tree
+that installs both families writes it (the AWS family's fixture declares
+no GCE runtime, so it holds `pckr-ebs-ans` and not `pckr-gce-ans`; this
+repository's fixture, since the AWS family moved, holds `pckr-docker`
+alone, in
+[tests/fixtures/config/cfg/image-builders.yml](../../tests/fixtures/config/cfg/image-builders.yml);
+the Google Cloud family's own fixture declares `pckr-gce-ans` in
 [`tests/fixture/cfg/image-builders.yml`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/tests/fixture/cfg/image-builders.yml),
 in the Google Cloud family's repository):
 
@@ -351,8 +361,8 @@ image_builders:
 ```
 
 An instance image baked by both builders, as such a tree writes it
-(comments removed; this repository's
-[tests/fixtures/config/images/image1.yaml](../../tests/fixtures/config/images/image1.yaml)
+(comments removed;
+[the AWS family's tests/fixture/images/image1.yaml](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/images/image1.yaml)
 declares the same image with the `pckr-ebs-ans` entry alone, and its
 post-bake mount is `/mnt/data`):
 
@@ -461,7 +471,7 @@ nothing local.
 **The runtime's credentials and network (AWS, `packer-ebs`).** The bound
 runtime's `credentials` name the AWS profile the emitted `data
 "amazon-ami"` and `source "amazon-ebs"` blocks carry (`profile = "noaa"`
-in the golden), so the bake needs a live session for that profile (`aws
+in the AWS family's golden), so the bake needs a live session for that profile (`aws
 sso login --profile noaa`, or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`
 / `AWS_SESSION_TOKEN` in the environment; the session must outlive the
 bake, see [OPERATIONS.md](../../docs/OPERATIONS.md), "Credentials and
@@ -477,7 +487,7 @@ instance profile must exist and allow SSM, and the caller's role must be
 allowed `ssm:StartSession`. The vendor AMI is read through the AWS API at
 resolution time (the OS builder's declared source), so the AMI query
 permissions are needed before generation. Details and the exact fields:
-[aws-runtime-plugin](../aws-runtime-plugin/README.md).
+[aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md).
 
 **The runtime's credentials and network (GCE, `packer-gce`).** Application
 Default Credentials impersonating the runner service account (`gcloud
@@ -645,9 +655,10 @@ names its image, so this happens even when the two values agree.
   runner script's `packer build .` per block through the private mirror,
   then `post_finalize_phase` reads each block's `manifest.json`.
 - **One Packer executable vs another.** Each builder names its own
-  `executable`; the golden's `some-other-builder` bakes with
-  `packer-1.9.4` while `pckr-ebs-ans` uses `packer`. Both are
-  version-checked against their own entry's requirement.
+  `executable`; in the AWS family's fixture `some-other-builder` and
+  `pckr-ebs-ans` both name `packer`, but either could name another
+  `executables:` entry (a `packer-1.9.4`, say), and each builder's is
+  version-checked against its own entry's requirement.
 - **`base_image_version` set vs unset in the environment.** Only the
   unused `image_version` local changes. Nothing else in the emission
   reads it.
@@ -769,7 +780,9 @@ the build and the manifest read) shows there as unrecorded.
 parents, manifest parsing (last run only, region prefix stripped, missing
 and malformed manifests). The repository's tests cover the emission
 itself: the golden tree under
-[tests/fixtures/golden/generated](../../tests/fixtures/golden/generated),
+[tests/fixtures/golden/generated](../../tests/fixtures/golden/generated)
+(the docker bakes; the AWS bakes are the AWS family's golden's, in its
+own repository),
 the assertion enforcement, the local bundle, the GCE parity, and the
 encrypted-key emission.
 
@@ -848,7 +861,7 @@ chain's ROOT base family (`admin` for Debian, `ubuntu` for Ubuntu,
 bake-user order every source follows
 ([CONFIGURATION 5.1.1](../../docs/CONFIGURATION.md#511-the-bake-ssh-user));
 a bake as another user never authenticates. See
-[aws-runtime-plugin](../aws-runtime-plugin/README.md).
+[aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md).
 
 **First SSH to a GCE image refused after the bake.** The guest agent's
 first-boot cleanup of the bake's ssh user aborts its metadata key setup
@@ -926,7 +939,7 @@ Failures the code raises:
   [hashicorp_models.py](../hashicorp-utils/src/cs_image_system/hashicorp_utils/hashicorp_models.py)
   (`PackerPluginConfig`).
 - Runtime plugins that supply the source blocks:
-  [aws-runtime-plugin](../aws-runtime-plugin),
+  [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin),
   [gcloud-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/tree/develop/packages/gcloud-runtime-plugin).
 - Modification plugins whose provisioners land in the build file:
   [ansible-plugin](../ansible-plugin),

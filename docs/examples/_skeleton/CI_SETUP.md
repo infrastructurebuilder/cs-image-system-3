@@ -34,7 +34,15 @@ are refreshed after an upgrade with `cs-image-system init-config .
 --force`; the YAML is always yours.
 
 What each file and field means is in the system's
-[configuration reference](https://github.com/infrastructurebuilder/cs-image-system-3/blob/develop/docs/CONFIGURATION.md);
+[configuration reference](https://github.com/infrastructurebuilder/cs-image-system-3/blob/develop/docs/CONFIGURATION.md),
+except the fields of the families released from their own repositories,
+which that reference links: the AWS family's (the `aws` runtime, its
+roots and the `s3` backend) are in
+[its configuration reference](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/docs/CONFIGURATION.md),
+the Google Cloud family's in
+[its own](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/docs/CONFIGURATION.md),
+and the Okta plugin's in
+[its own](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/docs/CONFIGURATION.md);
 how a person works with such a repository day to day is its
 [daily driver](https://github.com/infrastructurebuilder/cs-image-system-3/blob/develop/docs/DAILY_DRIVER.md);
 the operating manual, section 3, describes the workflow job by job.
@@ -339,6 +347,10 @@ system's maintainers' duty, and how is in the daily driver's section
 ### 3.3 AWS
 
 Skip this section for a tree with no AWS runtime and no S3 state backend.
+Such a tree installs the AWS family, released from its own repository
+([cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws)),
+through the `aws` extra (section 2, step 1); the bootstrap's AWS section
+comes with it.
 
 **The OIDC identity provider**, once per account: IAM, Identity
 providers, add an OpenID Connect provider with provider URL
@@ -465,7 +477,11 @@ lags it until the bootstrap root is applied again; the state query says
 ### 3.4 GCP
 
 Skip this section for a tree with no GCE runtime and no `gcs` state
-backend.
+backend. Such a tree installs the Google Cloud family, released from its
+own repository
+([cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud)),
+through the `gcloud` extra (section 2, step 1); the bootstrap's GCP
+section comes with it.
 
 1. **A workload identity pool and a GitHub provider:**
 

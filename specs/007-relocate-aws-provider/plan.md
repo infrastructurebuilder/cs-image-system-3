@@ -312,6 +312,50 @@ the test support the move needs and was under-estimated:
 | Contract protocol members | 0 changed | 0 | none |
 | Golden files (shared) | 101 | 43 | none: T015 added no file |
 
+**Measured after phase 3 (T078, 2026-12-06)**, on
+`feature/007-remove-aws-provider` at `7e145bbe` by the same method (the
+test files are the tracked `*.py` under `tests` and `packages/*/tests`
+whose path holds neither `golden` nor `fixtures`; a test is a line
+that starts a `def test_`; this reading gives 53,172, 55,919 and 2,302
+at `0c0f192a`, the figures above):
+
+| Measure | Expected after phase 3 | Actual | Reason for any figure outside its range |
+| --- | --- | --- | --- |
+| Workspace packages | 15 | 15 | in range |
+| Source lines | −2,200 to −2,500 from 51,689 (to about 49,400) | 49,466 (−2,223; −3,706 from phase 1's 53,172) | in range |
+| Test lines | +4,000 to +5,000 from 49,730 | 52,276 (+2,546; −3,643 from phase 1's 55,919) | Below the range. The estimate was written before T040 counted what leaves: 131 AWS-only cases in 47 files and seven files whole (three carried whole by T029, four left with no case), where the plan had "about 6 AWS-only files"; T053 also removed the helpers those cases alone used. What grew stays: the double's and the daemon's cases |
+| Tests | +40 to +100 from 2,154 | 2,129 (−25; −173 from phase 1's 2,302) | Below the range, for the same reason: the 131 carried cases and the family's own 44 left, against the 148 that phase 1 added |
+| Contract protocol members | 0 | 1 added | T090 (decided by the operator on 2026-12-05, after this table was restated): the runtime protocol gained `vendor_image_keys()`, so that the engine names no provider's image key; contract 0.5.5 to 0.5.6 |
+| Golden files (shared) | 43 | 42 | One fewer: `generated/release/run-release.sh` left too, because the fixture's only image that declared a release was the AWS one (T052's record) |
+
+The core golden holds 60 files, as after phase 1.
+
+**After the converge run's tasks (T093 to T100, 2026-12-06)**, by the
+same method: source lines +3 (words in `extras.py`'s docstring, no
+code); test lines 52,282 (+6: the table's case for every family, less
+the helpers T100 removed); tests 2,130 (+1 by this count, which leaves
+out `tests/test_golden.py`'s new case with the other files whose path
+says golden); golden files (shared) 48 (+6); the core golden 60.
+
+The six golden files are growth, and this is its reason (Principle
+VII): T097, which the operator decided on 2026-12-06 ("T097: a"). The
+fixture's docker image declares a release and a second image is built
+from it, so the shared golden pins `generated/release/run-release.sh`
+and the five files of a second bake block
+(`instance-image/pckr-docker/image-generation/block-001/`) again, and
+`run-instance-image.sh` gains that block's line. Both are emissions of
+the core and the Packer plugin, not of a provider. With the AWS images
+gone they were pinned by the AWS family's golden alone, which meets a
+change to them only once the system's release is on the index. Each
+added file was read (Principle IV): the release script is byte for byte
+the one this golden held before T052; the block's setup, plugins and
+variables files differ from block-000's by the block's number alone;
+its build file carries the settle step, the owning group's activation
+and its verification for the second image, and no modification, since
+the image declares none; its source file bakes from the first image's
+series tag (`csis/fixture:imgfile-container-pckr-docker`) and labels the
+build's parent `series:imgfile-container`.
+
 The AWS family's repository starts from its one commit and holds what
 left here (3,624 source lines, the 739 lines of its own tests, the
 AWS-only files), plus its pipeline tests, fixture, golden, tooling
@@ -357,9 +401,12 @@ links into this repository's AWS packages
 (`packages/gcloud-runtime-plugin/README.md`,
 `packages/gcloud-tofu-plugin/README.md`,
 `packages/gcloud-state-plugin/README.md`) point at the AWS family's
-repository; they reach TestPyPI with that family's 0.2.4, which this
-specification cuts after the AWS family's 0.2.0 (SC-004: one release of
-each repository, cut without touching the other two).
+repository; they reach TestPyPI with that family's 0.2.4 (SC-004: one
+release of each repository, cut without touching the other two). This
+specification planned to cut that release itself; since 2026-12-06 it is
+the family's first release under its `gcp` names, cut by that
+repository's own specification 002 (the operator's decision there), and
+T085 waits for it.
 
 In the Okta plugin's repository: `tests/instance/aws_stubs.py`, the
 temporary copy of this harness's AWS stubs, gives way to
@@ -441,7 +488,8 @@ record of what was done and its evidence:
 4. The releases of research R1, each the operator's, each to TestPyPI:
    this repository's phase 1 release, the AWS family's 0.2.0, this
    repository's phase 3 release, and the Google Cloud family's 0.2.4
-   (its READMEs' links, and SC-004's third repository); every run each one starts passed (`just
+   (its READMEs' links, and SC-004's third repository; cut by that
+   repository's specification 002 as its first `gcp` release); every run each one starts passed (`just
    release-watch <version>` here, its own watch there); the reference
    has taken the phase 3 release (`just take <version>`) with its drift
    check green.

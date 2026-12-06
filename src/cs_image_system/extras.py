@@ -11,8 +11,17 @@ an extra of the umbrella package -- ``[aws]``, ``[gcloud]``, ``[docker]``,
 This module is the table that answers "which extra?" when the plugin is
 NOT installed, which is exactly when nothing else in the process can: the
 registry knows only the words the installed plugins registered. So the
-table is written out, statically, and a test regenerates it from the
-installed workspace's registry and holds the two equal; the starters'
+table is written out, statically. For the extras whose plugins are in
+this workspace (``docker``), a test regenerates it from the installed
+workspace's registry and holds the two equal. The ``aws``, ``gcloud`` and
+``okta`` extras install families released from repositories of their
+own (the AWS family from ``cs-image-system-aws``, the Google Cloud family
+from ``cs-image-system-google-cloud``, the Okta identity plugin from
+``cs-image-system-okta``), which this workspace does not hold: their
+words are kept here as those families register them, so that a tree
+declaring one is still told which extra to install, and a test that runs
+with the three layered in from the index (``tests/cloud_starters``)
+regenerates the whole table and holds it equal. The starters'
 ``Justfile`` carries the same words in its ``extras`` recipe, and another
 test holds that copy to this one.
 
@@ -93,7 +102,8 @@ def _words(extra: str, by_classification: dict[str, tuple[str, ...]]) -> dict[tu
 #: (classification value, bare ``type:`` word) -> the extra that installs the
 #: plugin registering it. Written out, never derived at run time: it must
 #: answer when the plugin is absent. ``tests/test_extras.py`` regenerates it
-#: from the installed workspace and fails when the two differ.
+#: from the installed workspace and fails when the two differ; with every
+#: family installed, ``tests/cloud_starters/test_extras_table.py`` does.
 WORDS: dict[tuple[str, str], str] = {
     **_words("aws", {
         "runtime_builder": ("aws",),

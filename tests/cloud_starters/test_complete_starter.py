@@ -4,17 +4,21 @@
 
 """The starters that declare a provider released elsewhere, with every provider installed.
 
-``standard-gce`` and ``complete`` declare the Google Cloud family, and
-``standard-aws`` and ``complete`` declare Okta groups: the family and the
-Okta identity plugin are released from their own repositories, so this
-workspace's venv holds neither, and ``tests/test_docs_examples.py`` cannot
-load these trees. These tests can: ``just test-cloud-starters`` runs them
-with the family and the plugin layered in from the index by the
-``gcloud`` and ``okta`` extras' ranges (spec 005, research R11; spec 008,
-T047), a ``full-test`` leg and a step of CI's ``live`` job. Each starter
-validates; ``standard-gce`` and ``standard-aws`` dry-run every lifecycle,
-``standard-aws``'s machine launching with the Okta plugin's enrollment step;
-``complete`` loads under each of its overlays and carries every variation.
+``standard-gce`` and ``complete`` declare the Google Cloud family,
+``standard-aws``, ``standard-aws-posix`` and ``complete`` the AWS family,
+and ``standard-aws`` and ``complete`` declare Okta groups: the two families
+and the Okta identity plugin are released from their own repositories, so
+this workspace's venv holds none of them, and
+``tests/test_docs_examples.py`` cannot load these trees. These tests can:
+``just test-cloud-starters`` runs them with the families and the plugin
+layered in from the index by the ``gcloud``, ``okta`` and ``aws`` extras'
+ranges (spec 005, research R11; spec 008, T047; spec 007, T065), a
+``full-test`` leg and a step of CI's ``live`` job. Each family's clouds are
+answered by its own testing module's stubs. Each starter validates;
+``standard-gce``, ``standard-aws`` and ``standard-aws-posix`` dry-run every
+lifecycle, ``standard-aws``'s machine launching with the Okta plugin's
+enrollment step; ``complete`` loads under each of its overlays and carries
+every variation.
 The Okta plugin asks only that its credentials be present at a load (spec
 008, T003), so the starters get dummy ones (``stub_opa_credentials_from``)
 and nothing reaches Okta. The default collection leaves
@@ -39,30 +43,50 @@ from test_docs_examples import (
 )
 
 
-def _gcloud(monkeypatch, root: Path) -> None:
-    """The Google Cloud family's own stubs over ``root``'s declarations, and
-    its network facts merged into the record the harness wrote for AWS."""
+def _aws(monkeypatch, root: Path):
+    """The AWS family's own stubs over ``root``'s declarations (its networks,
+    its vendor image query, its image listing, its session, EC2 itself),
+    retagging into the harness's journal; its testing module is returned."""
+    # the family is layered in by `just test-cloud-starters`; this venv does not hold it
+    from cs_image_system.aws_runtime import testing as aws_testing  # pyright: ignore[reportMissingImports]
+    from cs_image_system.aws_runtime.aws_runtime_builders import (  # pyright: ignore[reportMissingImports]
+        AwsCloudBuilder,
+    )
+    aws_testing.stub(monkeypatch, getattr(stub_environment, "retags", None))
+    aws_testing.stub_declared_networks(monkeypatch, _runtimes(root))
+    # `complete` pins one AWS base by its image id, which a dry run's resolution looks up by id;
+    # the stub answers the vendor query, so the lookup by id is answered here, as the pinned id itself
+    monkeypatch.setattr(AwsCloudBuilder, "query_provider_image_by_id",
+                        lambda self, os_builder, image_id: (str(image_id), "self", {}))
+    return aws_testing
+
+
+def _gcloud(monkeypatch, root: Path):
+    """The Google Cloud family's own stubs over ``root``'s declarations; its
+    testing module is returned."""
     # the family is layered in by `just test-cloud-starters`; this venv does not hold it
     from cs_image_system.gcloud_runtime import testing as gcloud_testing  # pyright: ignore[reportMissingImports]
     gcloud_testing.stub(monkeypatch)
     gcloud_testing.stub_declared_networks(monkeypatch, _runtimes(root))
+    return gcloud_testing
+
+
+def _record_facts(root: Path, *families) -> None:
+    """The record a real run's discovery would have written for ``root``:
+    each family's own runtimes' facts, by its testing module, merged into one."""
     path = record_network_facts(root)
-    aws = yaml.safe_load(path.read_text())["runtimes"]
-    gcloud_testing.record_runtime_facts(root, FIXED_CHECKED_AT)
-    gce = yaml.safe_load(path.read_text())["runtimes"]
-    path.write_text(yaml.safe_dump({"runtimes": {**aws, **gce}}, sort_keys=True, default_flow_style=False))
+    merged: dict = {}
+    for family in families:
+        family.record_runtime_facts(root, FIXED_CHECKED_AT)
+        merged.update(yaml.safe_load(path.read_text())["runtimes"])
+    path.write_text(yaml.safe_dump({"runtimes": merged}, sort_keys=True, default_flow_style=False))
 
 
 def _starter(tmp_path: Path, monkeypatch, rendered_starters: Path, name: str, overlays: tuple[str, ...] = ()):
     stub_environment(monkeypatch)
-    # `complete` pins one AWS base by its image id, which a dry run's resolution looks up by id;
-    # the harness answers the vendor query, so the lookup by id is answered here, as the pinned id itself
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    monkeypatch.setattr(AwsCloudBuilder, "query_provider_image_by_id",
-                        lambda self, os_builder, image_id: (str(image_id), "self", {}))
     root = copy_example(tmp_path, name, rendered_starters)
     stub_networks_from(monkeypatch, root)
-    _gcloud(monkeypatch, root)
+    _record_facts(root, _aws(monkeypatch, root), _gcloud(monkeypatch, root))
     stub_opa_credentials_from(monkeypatch, root)
     ctx = load_context(root, dry_run=True, overlays=[root / "overlays" / f"{o}.yaml" for o in overlays])
     return root, ctx
@@ -88,6 +112,24 @@ def test_a_google_cloud_starter_validates_and_dry_runs_every_lifecycle(tmp_path,
         emitted = {p.relative_to(root / "generated").parts[0] for p in (root / "generated").rglob("*") if p.is_file()}
         assert {"base-image", "instance-image"} <= emitted, sorted(emitted)
         assert any("gce" in str(p) for p in (root / "generated").rglob("*.tf")), "no Google Cloud root was emitted"
+    finally:
+        os.chdir(cwd)
+
+
+def test_the_aws_posix_starter_validates_and_dry_runs_every_lifecycle(tmp_path, monkeypatch, rendered_starters):
+    """Spec 007, T065: with the AWS family from the index, ``standard-aws-posix``
+    (the AWS starter with no Okta) validates and dry-runs every lifecycle on
+    the family's own stubs, emitting its AWS roots."""
+    cwd = os.getcwd()
+    try:
+        root, ctx = _starter(tmp_path, monkeypatch, rendered_starters, "standard-aws-posix")
+        assert _validation_errors(ctx) == []
+        assert {rt.model.type_ for rt in ctx.runtime_builders.values()} == {"aws"}
+        assert "okta" not in {gb.identity_type() for gb in ctx.group_builders.values()}
+        summary = drive_lifecycles(ctx, "all", apply=False)
+        assert summary.ok, summary.error
+        emitted = {p.relative_to(root / "generated").parts[0] for p in (root / "generated").rglob("*") if p.is_file()}
+        assert {"base-image", "instance-image"} <= emitted, sorted(emitted)
     finally:
         os.chdir(cwd)
 

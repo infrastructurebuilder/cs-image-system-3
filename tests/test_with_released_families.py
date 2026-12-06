@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """scripts/with-released-families: the one place that knows which of the
-umbrella's extras are released from their own repositories (spec 005), the
+umbrella's extras are released from their own repositories (spec 005; the
+AWS family joins the Google Cloud family and the Okta plugin in spec 007), the
 options that layer them in from the index for one command, and the two checks
 a release asks of it among its probes: that the tree names each family by a
 range, not by an exact pin a release left behind, and then that the index
@@ -39,8 +40,8 @@ W = _load()
 def test_the_requirements_are_the_released_elsewhere_extras_own():
     import tomllib
     extras = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]["optional-dependencies"]
-    assert W.RELEASED_ELSEWHERE == ("gcloud", "okta")
-    owned = extras["gcloud"] + extras["okta"]
+    assert W.RELEASED_ELSEWHERE == ("gcloud", "okta", "aws")
+    owned = extras["gcloud"] + extras["okta"] + extras["aws"]
     assert W.requirements() == owned
     assert W.with_options()[:len(owned)] == [f"--with={r}" for r in owned]
     printed = subprocess.run([sys.executable, str(SCRIPT), "--print"], capture_output=True, text=True, check=True)
@@ -123,13 +124,16 @@ def test_a_range_nothing_meets_is_exit_1_and_an_unasked_index_exit_2(manifest: P
 
 def test_pinned_names_the_requirements_that_are_exact_pins(manifest: Path, tmp_path: Path):
     """What a release refuses to start from: all of them in a release's own commit, none between releases.
-    The tree as it stands may be either (CI runs this on a release's tag), so the expectation is read from it."""
+    The tree as it stands may be either (CI runs this on a release's tag), so the expectation is read from it.
+    ``pinned`` names them in the manifest's order (the ``aws`` extra stands first), ``requirements`` in
+    ``RELEASED_ELSEWHERE``'s, so the two are compared as sets, each named once."""
     reqs = W.requirements(manifest)
     exact = [r for r in reqs if any(s.operator == "==" for s in W.Requirement(r).specifier)]
-    assert W.pinned(manifest) == exact
+    assert sorted(W.pinned(manifest)) == sorted(exact)
     (tmp_path / "released").mkdir()
     as_released = family_manifest(tmp_path / "released", W.requirements(), FAMILY_STATES[-1])
-    assert W.pinned(as_released) == W.requirements(as_released) and len(W.pinned(as_released)) == len(reqs)
+    assert sorted(W.pinned(as_released)) == sorted(W.requirements(as_released))
+    assert len(W.pinned(as_released)) == len(reqs)
     printed = subprocess.run([sys.executable, str(SCRIPT), "--pinned"], capture_output=True, text=True, check=True)
     assert printed.stdout.split() == W.pinned()
 
@@ -138,13 +142,15 @@ def test_a_pin_left_in_another_extra_alone_is_named(tmp_path: Path):
     """``all`` names each family too: a pin left there, with the family's own extra back on its range, is as
     stale and is named. A pin on a package that is no family's, and a wildcard, are not exact pins of one."""
     import json
-    extras = {"gcloud": ["fam-a>=0.2,<0.3"], "okta": ["fam-b>=0.2,<0.3"],
-              "all": ["fam-a>=0.2,<0.3", "fam-b==0.2.1", "other==1.0"], "more": ["fam-a==0.2.*", "Fam_B===0.2.0"]}
+    extras = {"gcloud": ["fam-a>=0.2,<0.3"], "okta": ["fam-b>=0.2,<0.3"], "aws": ["fam-c>=0.2,<0.3"],
+              "all": ["fam-a>=0.2,<0.3", "fam-b==0.2.1", "fam-c>=0.2,<0.3", "other==1.0"],
+              "more": ["fam-a==0.2.*", "Fam_B===0.2.0", "fam-c==0.2.0"]}
     manifest = tmp_path / "pyproject.toml"
     manifest.write_text("[project]\nname = \"x\"\n\n[project.optional-dependencies]\n"
                         + "".join(f"{name} = {json.dumps(members)}\n" for name, members in extras.items()))
-    assert W.requirements(manifest) == ["fam-a>=0.2,<0.3", "fam-b>=0.2,<0.3"]      # the families' own extras: ranges
-    assert W.pinned(manifest) == ["fam-b==0.2.1", "Fam_B===0.2.0"]
+    assert W.requirements(manifest) == ["fam-a>=0.2,<0.3", "fam-b>=0.2,<0.3",      # the families' own extras: ranges
+                                        "fam-c>=0.2,<0.3"]
+    assert W.pinned(manifest) == ["fam-b==0.2.1", "Fam_B===0.2.0", "fam-c==0.2.0"]
 
 
 def test_a_command_is_needed():

@@ -9,8 +9,8 @@ the starters carrying the module, the recipe and the ignore exception.
 
 The starter cases run over the docker starter, and the installed sections
 the core names beside its own are the docker section's (specification
-007). The cases marked AWS-only prove the AWS section's own secrets and
-variable, and go to the AWS family's repository.
+007). The AWS section's own secrets and variable are proven in the AWS
+family's own repository.
 """
 from __future__ import annotations
 
@@ -292,15 +292,6 @@ def test_the_secrets_keep_the_order_a_committed_root_has():
         "from_file FIRST", "from_output LATE late_out", "from_file LAST"]
 
 
-# AWS-only (specification 007): the installed AWS section's own secrets take their places ahead of the
-# core's; T040 carries it. The core order rule is proven above on the core's and the docker section's.
-def test_the_aws_sections_secrets_keep_their_places_ahead_of_the_cores():
-    from cs_image_system.engine.bootstrap.github import secrets_union
-    assert [s.name for s in secrets_union(bs.discover())] == [
-        "AWS_ROLE_ARN", "AWS_APPLY_ROLE_ARN",
-        "CSIS_CONFIG_IDENTITY", "DOCKER_HOST_SSH_KEY", "DOCKER_HOST_KNOWN_HOSTS", "CSIS_PROOF_SSH_KEY"]
-
-
 def test_the_actions_variables_are_the_union_of_the_wanted_sections_variables():
     """The core names the runtime to perform on and the runtimes to guard;
     a cloud's section declares the Actions variables its workflow reads,
@@ -329,14 +320,6 @@ def test_the_actions_variables_are_the_union_of_the_wanted_sections_variables():
     readme = files["README.md"]
     assert "Actions variables: PERFORM_RUNTIME=aws-east2-runtime, GUARD_RUNTIME=docker-host, ZETA_ZONE=z-1" in readme
     assert "REPLACE-ME: PERFORM_RUNTIME, GUARD_RUNTIME, ZETA_ZONE and ZETA_EMPTY are set" in readme
-
-
-# AWS-only (specification 007): the AWS section's own Actions variable; T040 carries it. The core rule (a
-# section's variables valued by its own answers) is proven above on a stand-in section.
-def test_the_aws_section_declares_the_region_variable_from_its_own_answer():
-    # the installed AWS section declares the region variable the AWS workflows read, from its own region answer
-    installed = {s.name: s for s in bs.discover()}
-    assert [(v.name, v.answer) for v in installed["aws"].variables] == [("AWS_REGION", "region")]
 
 
 def test_the_generated_root_validates_with_tofu(tmp_path: Path):
@@ -538,20 +521,6 @@ def test_public_safe_passes_over_a_generated_root(tmp_path: Path):
     out = bs.output_dir(root)
     files = [str(p.relative_to(root)) for p in out.rglob("*") if p.is_file()] + [bs.ANSWERS_FILE]
     assert scan_tree(root, files=files) == []
-
-
-# AWS-only (specification 007): on a tree that names the AWS family, a run asked for the GitHub
-# section alone says nothing of the AWS section's identity (its apply_env); T040 carries it. The
-# docker starter has no section with an apply_env beside GitHub's, so it cannot show this.
-def test_a_github_alone_run_says_nothing_of_the_aws_sections_identity(tmp_path: Path):
-    from typer.testing import CliRunner
-
-    from cs_image_system.system.cli import app
-    root = _starter_copy(tmp_path, "standard-aws-posix")
-    res = CliRunner().invoke(app, ["--root-dir", str(root), "bootstrap", "--quiet", "--section", "github"])
-    assert res.exit_code == 0, res.output
-    assert "sections wanted: github" in res.output and "export GITHUB_TOKEN" in res.output
-    assert "AWS_PROFILE" not in res.output     # GitHub alone
 
 
 def test_the_command_runs_without_loading_and_refuses_by_name_under_quiet(tmp_path: Path):

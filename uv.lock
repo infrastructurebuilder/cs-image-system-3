@@ -10,9 +10,6 @@ resolution-markers = [
 members = [
     "cs-image-system",
     "cs-image-system-ansible-plugin",
-    "cs-image-system-aws-runtime-plugin",
-    "cs-image-system-aws-state-plugin",
-    "cs-image-system-aws-tofu-ebs-instance-plugin",
     "cs-image-system-base",
     "cs-image-system-bash-mod-plugin",
     "cs-image-system-contract",
@@ -514,12 +511,12 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "cs-image-system-ansible-plugin", editable = "packages/ansible-plugin" },
-    { name = "cs-image-system-aws-runtime-plugin", marker = "extra == 'all'", editable = "packages/aws-runtime-plugin" },
-    { name = "cs-image-system-aws-runtime-plugin", marker = "extra == 'aws'", editable = "packages/aws-runtime-plugin" },
-    { name = "cs-image-system-aws-state-plugin", marker = "extra == 'all'", editable = "packages/aws-state-plugin" },
-    { name = "cs-image-system-aws-state-plugin", marker = "extra == 'aws'", editable = "packages/aws-state-plugin" },
-    { name = "cs-image-system-aws-tofu-ebs-instance-plugin", marker = "extra == 'all'", editable = "packages/aws-tofu-ebs-instance-plugin" },
-    { name = "cs-image-system-aws-tofu-ebs-instance-plugin", marker = "extra == 'aws'", editable = "packages/aws-tofu-ebs-instance-plugin" },
+    { name = "cs-image-system-aws-runtime-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-aws-runtime-plugin", marker = "extra == 'aws'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-aws-state-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-aws-state-plugin", marker = "extra == 'aws'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-aws-tofu-ebs-instance-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-aws-tofu-ebs-instance-plugin", marker = "extra == 'aws'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
     { name = "cs-image-system-base", editable = "packages/base" },
     { name = "cs-image-system-bash-mod-plugin", editable = "packages/bash-mod-plugin" },
     { name = "cs-image-system-contract", editable = "packages/contract" },
@@ -576,8 +573,8 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-aws-runtime-plugin"
-version = "0.1.18.dev1"
-source = { editable = "packages/aws-runtime-plugin" }
+version = "0.2.0"
+source = { registry = "https://test.pypi.org/simple/" }
 dependencies = [
     { name = "boto3" },
     { name = "botocore" },
@@ -588,54 +585,29 @@ dependencies = [
     { name = "python-hcl2" },
     { name = "pyyaml" },
 ]
-
-[package.optional-dependencies]
-test = [
-    { name = "pytest" },
+sdist = { url = "https://test-files.pythonhosted.org/packages/f9/e5/055f175b3294e286500113d170afd15bf5f9d846d858c4be1de990cd0e59/cs_image_system_aws_runtime_plugin-0.2.0.tar.gz", hash = "sha256:5428bb3fcf5de4cca72f88c1e4d636c5a6cab65c117de10dd0d9743be10ee25a", size = 104280, upload-time = "2026-12-06T11:33:08.182Z" }
+wheels = [
+    { url = "https://test-files.pythonhosted.org/packages/d6/76/b9674ad776834d659800bea741ff036a6dcb261310de7c7e8b9328632470/cs_image_system_aws_runtime_plugin-0.2.0-py3-none-any.whl", hash = "sha256:ff6de51944ec74625e4e3e39e577ef2ef5cc252890f47bef4294d8f97b729909", size = 90915, upload-time = "2026-12-06T11:33:04.369Z" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "boto3", specifier = ">=1.43" },
-    { name = "botocore", specifier = ">=1.43" },
-    { name = "cs-image-system-base", editable = "packages/base" },
-    { name = "cs-image-system-contract", editable = "packages/contract" },
-    { name = "cs-image-system-hashicorp-utils", editable = "packages/hashicorp-utils" },
-    { name = "pydantic", specifier = ">=2.13" },
-    { name = "pytest", marker = "extra == 'test'", specifier = ">=8.3" },
-    { name = "python-hcl2", specifier = ">=8.1" },
-    { name = "pyyaml", specifier = ">=6.0" },
-]
-provides-extras = ["test"]
 
 [[package]]
 name = "cs-image-system-aws-state-plugin"
-version = "0.1.18.dev1"
-source = { editable = "packages/aws-state-plugin" }
+version = "0.2.0"
+source = { registry = "https://test.pypi.org/simple/" }
 dependencies = [
     { name = "cs-image-system-base" },
     { name = "cs-image-system-contract" },
     { name = "pydantic" },
 ]
-
-[package.optional-dependencies]
-test = [
-    { name = "pytest" },
+sdist = { url = "https://test-files.pythonhosted.org/packages/0d/b8/82a99e1ce15b37013ddcb8657949ac08a6b7eed3e592a6e830a7451414e7/cs_image_system_aws_state_plugin-0.2.0.tar.gz", hash = "sha256:69e18255a44e9aea3ce017380af66c980b7fe3fde7a93289b23bd22cb23981d9", size = 40967, upload-time = "2026-12-06T11:33:08.95Z" }
+wheels = [
+    { url = "https://test-files.pythonhosted.org/packages/5c/41/35f8158648087fbcfe579291f3464238aea9d1d3041bce4219279d202199/cs_image_system_aws_state_plugin-0.2.0-py3-none-any.whl", hash = "sha256:775045475974f2ffc5bf5719d99cccff2da681781c26dec627ddaef445a18a96", size = 28205, upload-time = "2026-12-06T11:33:05.982Z" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "cs-image-system-base", editable = "packages/base" },
-    { name = "cs-image-system-contract", editable = "packages/contract" },
-    { name = "pydantic", specifier = ">=2.13" },
-    { name = "pytest", marker = "extra == 'test'", specifier = ">=8.3" },
-]
-provides-extras = ["test"]
 
 [[package]]
 name = "cs-image-system-aws-tofu-ebs-instance-plugin"
-version = "0.1.18.dev1"
-source = { editable = "packages/aws-tofu-ebs-instance-plugin" }
+version = "0.2.0"
+source = { registry = "https://test.pypi.org/simple/" }
 dependencies = [
     { name = "cs-image-system-aws-runtime-plugin" },
     { name = "cs-image-system-base" },
@@ -644,29 +616,14 @@ dependencies = [
     { name = "cs-image-system-tofu-roots" },
     { name = "pydantic" },
 ]
-
-[package.optional-dependencies]
-test = [
-    { name = "cs-image-system-aws-state-plugin" },
-    { name = "pytest" },
+sdist = { url = "https://test-files.pythonhosted.org/packages/bc/a5/a9d19ab1bd5108dd2234c042408fbce26d65ea3e8b4ba49666b1ee9fb472/cs_image_system_aws_tofu_ebs_instance_plugin-0.2.0.tar.gz", hash = "sha256:3bb2eb30bae622cd89c30b8b66eff516e41864408fd7209d398f1a7a1c0d7fa1", size = 89588, upload-time = "2026-12-06T11:33:09.642Z" }
+wheels = [
+    { url = "https://test-files.pythonhosted.org/packages/85/70/13f90812032731eb3e2b85d3f1573ca2e3f8af1747294523ad60639f40cc/cs_image_system_aws_tofu_ebs_instance_plugin-0.2.0-py3-none-any.whl", hash = "sha256:60544a0db74549d2de582d31bf0aae962f70b318bce52f44dcd450864f479c00", size = 55602, upload-time = "2026-12-06T11:33:06.916Z" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "cs-image-system-aws-runtime-plugin", editable = "packages/aws-runtime-plugin" },
-    { name = "cs-image-system-aws-state-plugin", marker = "extra == 'test'", editable = "packages/aws-state-plugin" },
-    { name = "cs-image-system-base", editable = "packages/base" },
-    { name = "cs-image-system-contract", editable = "packages/contract" },
-    { name = "cs-image-system-hashicorp-utils", editable = "packages/hashicorp-utils" },
-    { name = "cs-image-system-tofu-roots", editable = "packages/tofu-roots" },
-    { name = "pydantic", specifier = ">=2.13" },
-    { name = "pytest", marker = "extra == 'test'", specifier = ">=8.3" },
-]
-provides-extras = ["test"]
 
 [[package]]
 name = "cs-image-system-base"
-version = "0.2.7"
+version = "0.2.8"
 source = { editable = "packages/base" }
 dependencies = [
     { name = "age" },
@@ -891,7 +848,7 @@ wheels = [
 
 [[package]]
 name = "cs-image-system-hashicorp-utils"
-version = "0.2.6"
+version = "0.2.7"
 source = { editable = "packages/hashicorp-utils" }
 dependencies = [
     { name = "cs-image-system-contract" },
@@ -1019,7 +976,7 @@ provides-extras = ["testing"]
 
 [[package]]
 name = "cs-image-system-tofu-roots"
-version = "0.2.6"
+version = "0.2.7"
 source = { editable = "packages/tofu-roots" }
 dependencies = [
     { name = "cs-image-system-base" },

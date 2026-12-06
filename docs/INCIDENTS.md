@@ -702,11 +702,11 @@ completed before a failed bake are recorded anyway (a warning names them).
 `Timeout waiting for SSH` with `ssm error` row);
 [OPERATIONS.md](OPERATIONS.md) section 5, "Network" (the per-instance
 sizing sentence);
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (`t2.micro` out of memory) and its field table;
 [../packages/default-os-plugin/README.md](../packages/default-os-plugin/README.md)
 "When it fails" (the bake machine OOM-killed under `dnf update`);
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (a `t2.micro` OOM-killed the SSM agent);
 [../packages/base/README.md](../packages/base/README.md) "Failures that
 have happened" (the 2026-09-02 ledger-shape item).
@@ -841,7 +841,7 @@ else its name); a test holds it.
 **Date.** 2026-09-25.
 
 **Where it was told.**
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "two S3 storages on one builder"
 item).
 
@@ -861,7 +861,7 @@ outside the run's runtime scope; a test holds it.
 **Date.** 2026-09-25.
 
 **Where it was told.**
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "every scoped run logged" item).
 
 ### A modification declared with its builder's alias failed at generation
@@ -1006,7 +1006,7 @@ touched. Act on the reason; never switch the flag off.
 `is not a released build` row);
 [../packages/base/README.md](../packages/base/README.md) "Failures that
 have happened" (the 2026-09-22 `require_released_builds` item);
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "2026-09-20 and 2026-09-22" item).
 
 ### The release and retention runs left a stray tfvars file
@@ -1031,7 +1031,7 @@ older run is deleted by hand once.
 `never staging generated/.../instances.auto.tfvars` row);
 [../packages/base/README.md](../packages/base/README.md) "Failures that
 have happened" (the 2026-09-22 tfvars item);
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "until 2026-09-23" tfvars item).
 
 ### The network to Google timed out under the state query
@@ -1118,9 +1118,9 @@ image, end to end" (step 3, "what were five hand steps until
 "Failures that have happened" (the four 2026-09-22 items: no alias, the
 strict query refusing the upgrade, the gate and the attachment, the
 replaced machine's registration);
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the two 2026-09-22 items);
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "four traps" item);
 [../packages/okta-opa-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md)
 "When it fails" ("A replacement's old registration claimed the new
@@ -1349,7 +1349,7 @@ checks it and stops it again; the login proof starts nothing.
 `instance <x> verified` for a switched-off machine row);
 [../packages/base/README.md](../packages/base/README.md) "Failures that
 have happened" (the "stopped machine was reported" item);
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the 2026-09-21 item);
 [../packages/gcloud-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/v0.2.0/packages/gcloud-runtime-plugin/README.md)
 "When it fails" (the 2026-09-21 item).
@@ -1392,7 +1392,7 @@ meta-state by hand.
 "Failures that have happened" (the "pin outlived its instance" item);
 [../packages/system/README.md](../packages/system/README.md) "Seen live"
 (the 2026-09-20 item);
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "`coops-model` was destroyed through
 the gate" item).
 
@@ -1449,7 +1449,7 @@ filesystem is again unmountable: check the emitted storage `.tf` for
 **Date.** 2026-09-20.
 
 **Where it was told.**
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "no instance in the account could
 mount an EFS storage" item).
 
@@ -1503,7 +1503,7 @@ zones since.
 
 **Where it was told.** [../packages/base/README.md](../packages/base/README.md)
 "Failures that have happened" (the "zone change planned to DESTROY" item);
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "zone was inferred from the subnet"
 item).
 
@@ -1578,6 +1578,15 @@ or empty `AWS_ROLE_ARN` fails the job, naming it, and in a fork the job
 does not run. A configuration repository's workflow, from its starter,
 still gates as above.
 
+**Since specification 007 (2026-12-06).** This repository's own `live`
+jobs hold no cloud identity and no gate: the AWS family and the identity
+it needed left for the family's own repository, so the `AWS_ROLE_ARN`
+step is gone and nothing in the job can be skipped for a missing secret.
+The job proves the frozen fixture (`just fixture-live`) and the starters
+that need every provider on every push here; in a fork it still does
+not run. A configuration repository's workflow, from its starter, still
+gates as above.
+
 **Date.** 2026-09-16 (the okta-opa README's date; the system README
 says 2026-09-17).
 
@@ -1627,7 +1636,7 @@ system's form (`init -reconfigure -backend-config=<file>`), never
 **Date.** 2026-09-16.
 
 **Where it was told.**
-[../packages/tf-s3-state-plugin/README.md](../packages/tf-s3-state-plugin/README.md)
+[../packages/tf-s3-state-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-state-plugin/README.md)
 "When it fails" (the 2026-09-16 live-and-fixture item and the `Backend
 configuration changed` row);
 [../packages/hashicorp-utils/README.md](../packages/hashicorp-utils/README.md)
@@ -1656,7 +1665,7 @@ cache.
 
 **Where it was told.** [DAILY_DRIVER.md](DAILY_DRIVER.md) section 6 (the
 `--locked` row);
-[../packages/tf-s3-state-plugin/README.md](../packages/tf-s3-state-plugin/README.md)
+[../packages/tf-s3-state-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-state-plugin/README.md)
 "When it fails" (the "operator and fresh clone" item);
 [../packages/hashicorp-utils/README.md](../packages/hashicorp-utils/README.md)
 "When it fails" (the "fresh clone's runner" item);
@@ -1677,7 +1686,7 @@ reaches S3 is not dry: check `dry_run` in `generated/run-summary.json`.
 **Date.** 2026-09-15.
 
 **Where it was told.**
-[../packages/tf-s3-state-plugin/README.md](../packages/tf-s3-state-plugin/README.md)
+[../packages/tf-s3-state-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-state-plugin/README.md)
 "When it fails" (the 2026-09-15 CI item).
 
 ### CI was red for 245 runs on a missing key pair
@@ -1717,7 +1726,7 @@ naming `credentials.profile_nme`.
 **Date.** 2026-09-12.
 
 **Where it was told.**
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the 2026-09-12 item).
 
 ### The generated gitignore dropped a restated rule
@@ -1782,7 +1791,7 @@ plans), or launch with a pinned build.
 "When it fails" (the `family/imgfile-basic-dask` item);
 [../packages/tf-gcp-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/v0.2.0/packages/tf-gcp-plugin/README.md)
 "When it fails" (the `data.google_compute_image.family` item);
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the 2026-09-10 item).
 
 ### The first live post-bake suite failed on a placeholder playbook
@@ -1852,7 +1861,7 @@ error still raises.
 **Date.** 2026-09-10.
 
 **Where it was told.**
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the 2026-09-10 item).
 
 ### The modification tests had no container for EL 10
@@ -1947,7 +1956,7 @@ of the failed run are recorded and not repeated.
 expired session" item);
 [../packages/system/README.md](../packages/system/README.md) "Seen live"
 (the "2026-09-08 and 2026-09-09" item);
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the 2026-09-08 session item);
 [../packages/gcloud-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/v0.2.0/packages/gcloud-runtime-plugin/README.md)
 "When it fails" (the 2026-09-08 `No valid credential sources` item) and
@@ -1973,7 +1982,7 @@ before the after-apply hook that forgets the ephemeral ran.
 "Failures that have happened" (the "`verify assert` as the runner's last
 step" item); [../packages/system/README.md](../packages/system/README.md)
 "Seen live" (the 2026-09-09 `verify assert` item);
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "torn-down ephemeral kept its launch
 record" item).
 
@@ -2051,7 +2060,7 @@ disagree with its record. A `create_tags` or `setLabels` refusal in
 **Date.** 2026-09-08.
 
 **Where it was told.**
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the 2026-09-08 tags item);
 [../packages/gcloud-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/v0.2.0/packages/gcloud-runtime-plugin/README.md)
 "When it fails" (the `fingerprint differs` item).
@@ -2208,7 +2217,7 @@ deferred, and the state query reports `booted image <x> != pinned build
 **Date.** 2026-09-06 (seen 2026-09-05 and 06).
 
 **Where it was told.**
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "pin was re-bound" item);
 [../packages/base/README.md](../packages/base/README.md) "Failures that
 have happened" (the `instance_boot_drift` clause of the ledger-shape
@@ -2237,7 +2246,7 @@ run it again with the record intact if the record and the plan disagree.
 **Where it was told.** [../packages/base/README.md](../packages/base/README.md)
 "Failures that have happened" (the "decommissioning the last GCE
 instance" item);
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "tearing down the first GCE instance"
 item); [../packages/tf-gcp-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/v0.2.0/packages/tf-gcp-plugin/README.md)
 "When it fails" (the "undeclaring the last GCE instance" item).
@@ -2378,7 +2387,7 @@ the DEFAULT aws provider, which has no configuration.
 **Date.** 2026-09-04.
 
 **Where it was told.**
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the 2026-09-04 item).
 
 ### dnf 5 exited 1 on a package that was already current
@@ -2474,7 +2483,7 @@ cloud, not from the log line.
 **Date.** 2026-09-03 (seen 2026-09-02 and 03; the disposal 2026-09-09).
 
 **Where it was told.**
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the "orphan AMIs" item and the "first live AWS disposal"
 item).
 
@@ -2547,7 +2556,7 @@ NOW in <path>/cfg/_config.yml ... not applying.`
 
 **Where it was told.** [../packages/base/README.md](../packages/base/README.md)
 "Failures that have happened" (the 2026-09-02 recorder item);
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the 2026-09-02 `None -> active` item and
 the "`apply_*` flags gated generation only" item).
 
@@ -2593,7 +2602,7 @@ run or did not succeed; read the runner's output above the gate line.
 (the first item);
 [../packages/okta-opa-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md)
 "When it fails" ("A stale plan file passed the gate");
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "`gate-plan` accepted a stale
 planfile" item); [../packages/base/README.md](../packages/base/README.md)
 "Failures that have happened" (the `planfile_is_stale` clause of the
@@ -2616,7 +2625,7 @@ when every line above it succeeded).
 **Date.** 2026-09-02.
 
 **Where it was told.**
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "user-data died at `mkfs`" item);
 [OPERATIONS.md](OPERATIONS.md) section 5, "Network" (the by-id
 sentence); [../packages/base/README.md](../packages/base/README.md)
@@ -2637,7 +2646,7 @@ HARD-missing.
 **Date.** 2026-09-02 (seen 2026-08-31 to 2026-09-02).
 
 **Where it was told.**
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "S3 state query reported the system's
 own bucket" item).
 
@@ -2665,10 +2674,10 @@ lists.
 **Date.** 2026-09-02 (seen 2026-09-01 to 02).
 
 **Where it was told.**
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "default public IP" item and the
 "instances wore only the VPC default security group" item);
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the "`sft ssh` hung on the advertised private address"
 item); [OPERATIONS.md](OPERATIONS.md) section 5, "Network" (the
 no-public-IP and security-group bullets).
@@ -2729,7 +2738,7 @@ unset or the profile has no live session.
 **Date.** 2026-08-31.
 
 **Where it was told.**
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the first item).
 
 ### Every AWS bake timed out waiting for SSH
@@ -2750,7 +2759,7 @@ bake ran past `ssh_timeout = "15m"`, or the host is too small (see the
 **Date.** 2026-08-31.
 
 **Where it was told.**
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the "`Timeout waiting for SSH` on every bake" item).
 
 ### A Debian chain baked as ec2-user never authenticated
@@ -2772,7 +2781,7 @@ user brings it back.
 **Date.** 2026-08-31.
 
 **Where it was told.**
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the "Debian chain baked as `ec2-user`" item);
 [../packages/default-os-plugin/README.md](../packages/default-os-plugin/README.md)
 "When it fails" (the "`Timeout waiting for SSH` on a Debian-derived bake"
@@ -2797,7 +2806,7 @@ whose chain-root family is unknown still gets `/dev/sda1`.
 **Date.** 2026-08-31.
 
 **Where it was told.**
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the "two root-slot volumes" item);
 [../packages/default-os-plugin/README.md](../packages/default-os-plugin/README.md)
 "When it fails" (the "two root-slot volumes" item).
@@ -2815,7 +2824,7 @@ downloads to its own file name.
 **Date.** 2026-08-31 (undated in the record; among the first bakes).
 
 **Where it was told.**
-[../packages/aws-runtime-plugin/README.md](../packages/aws-runtime-plugin/README.md)
+[../packages/aws-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-runtime-plugin/README.md)
 "Seen live" (the `curl: (23)` item).
 
 ### A full upgrade severed the SSM build tunnel
@@ -2988,7 +2997,7 @@ arrives as a zip.
 **Date.** before 2026-09-16 (undated in the record).
 
 **Where it was told.**
-[../packages/tf-ebs-instance-plugin/README.md](../packages/tf-ebs-instance-plugin/README.md)
+[../packages/tf-ebs-instance-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/v0.2.0/packages/aws-tofu-ebs-instance-plugin/README.md)
 "Failures that have happened" (the "S3 prerequisite bake failed on
 RHEL-family images" item).
 
