@@ -103,11 +103,13 @@ runtime: each provider is an extra of it -- `[aws]`, `[gcloud]`,
 `[docker]`, `[okta]`, and `[all]` for every one -- and a tree needs the
 extras its `type:` words name (an AWS tree with Okta groups is
 `cs-image-system[aws,okta]`). Your tree's `Justfile` knows: `just extras`
-prints them, and `just take` installs with them. `[gcloud]` brings the
+prints them, and `just take` installs with them. `[aws]` brings the AWS
+family (the `aws` runtime, its OpenTofu instance and storage roots and
+the `s3` state backend), `[gcloud]` brings the
 Google Cloud family (the `gcloud` runtime, its GCE roots and the `gcs`
 state backend), and `[okta]` the Okta identity plugin (the `okta-tf` and
 `okta-tf-ro` group and user builders); each is released from its own
-repository on a version line of its own. You install either the same way
+repository on a version line of its own. You install any of them the same way
 as any other extra, and
 ["Installing a release" in OPERATIONS.md](OPERATIONS.md#installing-a-release)
 is the one place that says how, and how their versions are named and
@@ -265,6 +267,15 @@ is a validation failure too. Version checks are real: a CI failure naming a
 tool's version means the floor moved, not that the tool broke.
 
 ### 1.3 AWS, if you use the AWS runtime
+
+The AWS runtime, its OpenTofu instance and storage roots and the `s3`
+state backend are the AWS family's plugins, released from its own
+repository and installed with the `[aws]` extra (section 1.1;
+"Installing a release" in [OPERATIONS.md](OPERATIONS.md)). Each of its
+packages' READMEs (section 7 links them) gives the per-package detail,
+and its fields are in the
+[AWS family's own configuration reference](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/docs/CONFIGURATION.md).
+What AWS needs is below.
 
 | What | Why the system needs it | Where it is named |
 | --- | --- | --- |
@@ -534,7 +545,9 @@ above is the second way):
    repository: prefer the other two.
 
 `init-config` writes into the tree's `tfmodules/` the modules of the
-plugins that are installed, so make `standard-gce` or `complete`, which
+plugins that are installed, so make `standard-aws`, `standard-aws-posix`
+or `complete`, which declare the AWS family, from an install that
+carries the `[aws]` extra, and `standard-gce` or `complete`, which
 declare the Google Cloud family, from an install that carries the
 `[gcloud]` extra (section 1.1); the template repositories already carry
 those modules.
@@ -1041,8 +1054,9 @@ in `storage_types`; on each image that should exist there, a second
 declared on the new runtime (`runtime:` and the `type:` of its
 builder). Then the extra the new cloud's plugins come with (`just extras`
 reads it from the new `type:` words, and `just take` installs it; for GCE
-that is `[gcloud]`, the Google Cloud family from its own repository,
-section 1.1), the credentials of section 1.3 or 1.4, CI's secrets for
+that is `[gcloud]`, the Google Cloud family from its own repository, and
+for AWS `[aws]`, the AWS family from its own repository, section 1.1),
+the credentials of section 1.3 or 1.4, CI's secrets for
 the cloud ([CI_SETUP.md](examples/_skeleton/CI_SETUP.md), 3.3 or 3.4,
 and the bootstrap's section for it), and, for GCE, the runner service
 account's address allowed through `public_safe.allow`
@@ -1265,7 +1279,7 @@ its code is next changed.
 | --- | --- | --- |
 | `run --commit: REFUSED unpinned -- this tree pins cs-image-system <version> (.csis-version) and the system running is not that release installed from an index` (or the same under `lineage restamp --commit:`), exit 2, before anything is generated or, for a restamp, computed | a committing run (`just record`, `just run`, a `cloud-*` recipe that runs) or a committing `lineage restamp` was started by a command that is not the tree's pinned release: another version, or a development checkout (`CSIS` pointing at a system checkout's venv), whatever version the checkout says it is. The tree's CI installs the pin and would judge such a record BEHIND | record with the pinned release: `CSIS="$HOME/.local/bin/cs-image-system" just record`, after `just take <version>` if the tree should move; or go on deliberately with `CSIS_ALLOW_UNPINNED=1 just record` (section 1.1) |
 | `init: 'cs-image-system' is not runnable` | the release is not installed, or `CSIS` names a command that does not run | install the tree's release in the install form of section 1.1 (the index options, and `"cs-image-system[$(just extras)]==<version>"` with the version `.csis-version` names: without them uv installs PyPI's 0.1.12), or `export CSIS="uv run cs-image-system"` beside a pyproject that depends on it |
-| `runtime type 'gcloud' is registered by no installed plugin: install the extra: uv tool install --python 3.13 --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match 'cs-image-system[gcloud]==<the installed release>'` under `Validation failed with 1 error(s).` | the tree declares a `type:` word whose plugin comes with an extra the install left out (a bare `cs-image-system` carries no runtime; `gcloud` is the Google Cloud family's, released from its own repository and installed by that extra all the same, section 1.1) | the line's own command (it is the install form of section 1.1, at the release you have installed; a bare `uv tool install "cs-image-system[...]"` would install PyPI's 0.1.12); `just take` installs with the extras by itself |
+| `runtime type 'gcloud' is registered by no installed plugin: install the extra: uv tool install --python 3.13 --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match 'cs-image-system[gcloud]==<the installed release>'` under `Validation failed with 1 error(s).` | the tree declares a `type:` word whose plugin comes with an extra the install left out (a bare `cs-image-system` carries no runtime; `gcloud` is the Google Cloud family's, and `aws` and `s3` the AWS family's, each released from its own repository and installed by its extra all the same, section 1.1) | the line's own command (it is the install form of section 1.1, at the release you have installed; a bare `uv tool install "cs-image-system[...]"` would install PyPI's 0.1.12); `just take` installs with the extras by itself |
 | `preflight: a session is absent or has EXPIRED`; `Token has expired and refresh failed`; `the configuration cannot load: AWS refused the credentials (RequestExpired)` (from a real run's or `validate --online`'s networking check; a plain `validate`, a dry run and `preflight` load without a session) | the AWS portal session behind the profile ended (8h from a browser sign-in; less if the CLI token was minted mid-session); an `sso-session` profile's token lasts an hour and is judged only once it has lapsed, so a lapse mid-run is environmental, not a defect. `RequestExpired` is what temporary keys pasted into the shell or a credentials file say when they lapse, and `preflight` cannot see that coming: it reads no expiry for keys ([static keys](INCIDENTS.md#static-keys-lapsed-under-a-green-session-preflight), [the sso-session hour](INCIDENTS.md#an-sso-session-profile-was-read-as-absent-for-an-hour)) | `aws sso login --profile <profile>` for an SSO profile; FRESH keys for pasted ones (`aws sso login` does nothing for them); then re-run |
 | `preflight: N session(s) present; 1 NOT JUDGED (no expiry readable: ...)` in yellow, exit 0, in place of `every session present` | a session preflight can see but not time: static keys in a profile or in the environment. Present is all it can say without a cloud call, which it makes none of by design, and it says so rather than printing a green line over keys that may already have lapsed ([INCIDENTS.md](INCIDENTS.md#static-keys-lapsed-under-a-green-session-preflight)) | nothing, if you know the keys are fresh; if the next command says `RequestExpired`, fresh keys |
 | `runtime <gce> could not answer` under `unavailable:` | no Application Default Credentials, or they expired, or Google was unreachable | `gcloud auth application-default login --impersonate-service-account=...`; an `unavailable` line is not drift, but the strict query refuses on it |
@@ -1338,7 +1352,7 @@ its code is next changed.
 | `Build '<image>' errored after 20 minutes ...: Timeout waiting for SSH.` with `ssm error: ... StartSession, context canceled` | the bake machine booted and its SSM agent was Online, but packer's ssh session through SSM never opened: the bake host is a 1 GB machine (a t2.micro), too small for the image it boots; the same parent bakes on a t3.medium | give the bake host 4 GB: `machine_type: t3.medium` on the image's runtime entry, or the runtime's `default_machine_type` (the starters ship t3.medium). The builds that completed before the failure are recorded anyway, and a warning names them ([INCIDENTS.md](INCIDENTS.md#a-1-gb-bake-host-starved-the-package-manager-and-the-ssm-agent)) |
 | `foreign image <id>: ... tagged series=<s> run=<r> is not in lineage` | an image the system tagged and lineage does not record: a bake still running in another process (a strict query run by hand can race CI's `perform`), or one baked by a failed run on an old release that recorded nothing of a failed run | if a run is still baking, wait for it to finish and record. Otherwise `just cli state import --no-storages` adopts it ([INCIDENTS.md](INCIDENTS.md#an-image-the-system-tagged-was-not-in-lineage)), then `just record`; the adopted build counts as current, so it is not baked again |
 | `identity: group '<g>' was managed by the system but is missing from the YAML; groups never leave the configuration` | a group the system once managed was deleted from the YAML (removing a proof's declarations after the proof, say) | put the entry back with `unmanaged: true`; its members may go. The records stay, and its gid stays claimed by the name ([INCIDENTS.md](INCIDENTS.md#a-group-deleted-from-the-yaml-was-refused)) |
-| the `live` or `perform` job of a configuration repository green with `SKIPPED` in its summary | no secret was configured, so nothing ran (the starter's workflow gates so; this system's own repository fails its `live` job instead, naming `AWS_ROLE_ARN`, when the secret is missing or empty) | not a pass: set the secrets the workflow names ([INCIDENTS.md](INCIDENTS.md#three-green-ci-jobs-ran-nothing)) |
+| the `live` or `perform` job of a configuration repository green with `SKIPPED` in its summary | no secret was configured, so nothing ran (the starter's workflow gates so; this system's own repository's `live` job has no gate: since the AWS family left for its own repository its fixture declares no cloud runtime, so the job needs no secret and fails unless its steps ran) | not a pass: set the secrets the workflow names ([INCIDENTS.md](INCIDENTS.md#three-green-ci-jobs-ran-nothing)) |
 
 ## 7. Every plugin, in one paragraph each
 
@@ -1347,9 +1361,12 @@ Each README ends, after its own content, with the same four sections:
 and every variation), **What it tests and verifies**, **When it fails**. The
 four links after each paragraph go straight to them. The three core
 packages come first; a plugin is selected by the `type:` a builder entry
-declares. The Google Cloud family's three packages (`gcloud-runtime-plugin`,
-`gcloud-tofu-plugin`, `gcloud-state-plugin`) are released from its own
-repository, so their links go to their READMEs there.
+declares. The AWS family's three packages (`aws-runtime-plugin`,
+`aws-tofu-ebs-instance-plugin`, `aws-state-plugin`) are released from its
+own repository, and so are the Google Cloud family's three
+(`gcloud-runtime-plugin`, `gcloud-tofu-plugin`, `gcloud-state-plugin`)
+and the Okta identity plugin (`okta-opa-plugin`) from theirs, so their
+links go to their READMEs there.
 
 - [contract](../packages/contract/README.md): the plugin contract. The
   protocols a model and a builder satisfy, the constants and
@@ -1585,7 +1602,7 @@ runs the full proof instead, and before anything changes one line says
 when a full proof is probably needed and why (it never refuses). From
 `develop` the recipe checks out `main`, fast-forwards it to `develop`,
 syncs the venv (`uv sync --all-extras --no-extra gcloud --no-extra okta
---no-extra all`), cuts the release, pushes `main` with its tag, checks
+--no-extra aws --no-extra all`), cuts the release, pushes `main` with its tag, checks
 out `develop`, fast-forwards it to `main`, pushes it and syncs the venv
 again, so the release walk is the one command, and a login halfway
 through a `--full` release. Run from `main` it does the same without
