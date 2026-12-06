@@ -4257,15 +4257,22 @@ gh secret set STARTER_PUSH_TOKEN --repo <owner>/<repository>   # prompts; paste 
 
 `AWS_APPLY_ROLE_ARN`, `CSIS_CONFIG_IDENTITY` and `CSIS_CONFIG_PUSH_TOKEN`
 on this repository are read by nothing: this repository performs on no
-configuration. Nor is `AWS_ROLE_ARN`, the read-only role the `live` job
-federated while the frozen fixture declared AWS runtimes: since the AWS
-family left for its own repository (spec 007) the fixture declares no
-cloud runtime, so no workflow here names an AWS secret. Nor are `OKTA_API_PRIVATE_KEY`, `TF_VAR_NOS_KEY` and
+configuration. Nor are `OKTA_API_PRIVATE_KEY`, `TF_VAR_NOS_KEY` and
 `TF_VAR_NOS_SECRET`, which the `live` job read while the frozen fixture
 named the real OPA team: its groups are POSIX ones now, so no workflow
 here names an Okta or OPA secret. The Okta identity plugin's own
 repository reads the team's key pair in its dispatched lookup job
 alone.
+
+`AWS_ROLE_ARN` is not held here. The `live` job federated that read-only
+role while the frozen fixture declared AWS runtimes; since the AWS family
+left for its own repository (spec 007) the fixture declares no cloud
+runtime and no workflow here names an AWS secret, so the secret was
+removed and the role no longer trusts this repository. The family's
+repository holds the secret, for its own `live` job, and the role trusts
+that repository instead
+([its README](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/README.md#the-live-job-and-its-aws-identity),
+"The `live` job and its AWS identity").
 
 A configuration repository (the starter's names; the reference
 configuration uses them):
