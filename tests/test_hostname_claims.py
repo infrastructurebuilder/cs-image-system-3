@@ -14,7 +14,10 @@ than swallowed by ``hostnamectl ... || true`` at boot.
 
 The registry asked is the POSIX identity's own, kept in the
 configuration's records (``meta-state/servers.yaml``) and seeded by
-writing that record; nothing here touches the network.
+writing that record; nothing here touches the network. The machines are
+the docker family's (specification 007): the fixture's container
+``container-test`` and a second container of its image, over a copy that
+leaves out the AWS family's instances (``tests/test_posix_registry.py``).
 """
 from __future__ import annotations
 
@@ -28,8 +31,9 @@ from cs_image_system.contract.lifecycles import Lifecycle
 from cs_image_system.engine.commands import validate as validate_module
 from cs_image_system.engine.commands.validate import check_canonical_hostnames
 from cs_image_system.posix_identity_plugin.posix_builders import PosixGroupBuilder
-from tests.harness import FixtureRun
-from tests.posix_world import GROUP, IDENTITY, entry, launched, posix_world
+from tests.harness import DOCKER_IMAGE, FixtureRun
+from tests.posix_world import GROUP, IDENTITY
+from tests.test_posix_registry import SUBJECT, docker_copy, docker_world, entry, launched
 
 # ------------------------------------------------------------ step 3
 
@@ -57,7 +61,8 @@ def test_names_a_hostname_may_not_be_are_refused(name, fragment):
 
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch):
-    run = FixtureRun(tmp_path, monkeypatch, dry_run=False)   # the check reads the dry-run flag
+    run = FixtureRun(tmp_path, monkeypatch, dry_run=False,   # the check reads the dry-run flag
+                     config_root=docker_copy(tmp_path))
     try:
         yield run
     finally:
@@ -70,21 +75,22 @@ def test_the_fixture_instances_all_pass_and_a_bad_one_is_named(world, monkeypatc
     monkeypatch.setattr(validate_module, "canonical_hostname", lambda ctx, inst: f"{inst.get_name()}-{'x' * 70}")   # patched where it is read
     errs = [str(e) for e in check_canonical_hostnames(world.ctx)]
     assert errs and all("over the 63" in e for e in errs)
-    assert any("instance 'test'" in e for e in errs)
+    assert any(f"instance '{SUBJECT}'" in e for e in errs)
 
 
 # ------------------------------------------------------------ step 2
 # The registry is the POSIX identity's own record (`meta-state/servers.yaml`,
-# seeded by `seed_servers`); instance `test` is POSIX-owned (group pxgroup).
+# seeded by `seed_servers`); the container `container-test` is POSIX-owned (group pxgroup).
 
 @pytest.fixture
 def posix(tmp_path: Path, monkeypatch):
-    """A real run over a fixture copy whose `test` is POSIX-owned; call it
-    with the registry entries to record (a string: an unreadable record)."""
+    """A real run over the docker world, whose `container-test` is
+    POSIX-owned; call it with the registry entries to record (a string: an
+    unreadable record)."""
     runs: list[FixtureRun] = []
 
     def make(servers: Any = None) -> FixtureRun:
-        run, _asked = posix_world(tmp_path, monkeypatch, servers=servers)
+        run, _asked = docker_world(tmp_path, monkeypatch, servers=servers)
         runs.append(run)
         return run
     try:
@@ -123,12 +129,12 @@ def test_a_free_registry_lets_every_instance_through(posix):
 
 
 def test_an_unlaunched_instance_whose_name_is_taken_is_refused_naming_the_record(posix):
-    # since step 4 the new machine's name is test-001; a stale bare `test` is
-    # a different name (and would merely block the bare-name ALIAS)
+    # since step 4 the new machine's name is container-test-001; a stale bare
+    # `container-test` is a different name (and would merely block the bare-name ALIAS)
     ctx = posix([entry(id="772d4058", instance_id="772d4058", address="10.26.35.236")]).ctx
     errs = lp.validate_claimed_hostnames(ctx, _launchable(ctx))
     assert len(errs) == 1
-    assert "instance 'test'" in errs[0] and "772d4058 at 10.26.35.236" in errs[0]
+    assert f"instance '{SUBJECT}'" in errs[0] and "772d4058 at 10.26.35.236" in errs[0]
     assert "second machine" in errs[0]
 
 
@@ -153,7 +159,7 @@ def test_silence_is_a_refusal_not_a_free_name(posix):
 # ------------------------------------------------------------ step 1
 
 #: a machine launched under a declaration that no longer exists, and its entry
-GHOST = {"group": GROUP, "hostname": "ghost", "launched": True, "build": "unbound", "image": "imgfile-posix"}
+GHOST = {"group": GROUP, "hostname": "ghost", "launched": True, "build": "unbound", "image": DOCKER_IMAGE}
 GHOST_ENTRY = entry(id="772d4058", instance_id="772d4058", hostname="ghost", canonical_name="ghost",
                     instance="ghost")
 

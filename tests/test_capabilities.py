@@ -21,6 +21,17 @@ and launch parameters.
 
 History: gate 5 (DESIGN §4 phase F1+F2; N9, N11, N24, N26), stage 63
 low-hanging items 9 and 10.
+
+Vehicles (specification 007, T021): the core's rules are proven on the
+fixture's docker entries (the base ``rh10-container``, the image
+``imgfile-container`` of ``pxgroup``, the container ``container-test``
+mounting the volume ``container_data``), with a second docker base or
+image declared in a test's own copy where a rule needs two. What docker
+cannot show -- a runtime with no session, a baked session agent, a storage
+type's prerequisites, a block store's device and attachment -- is proven
+on the test kit's cloud double in
+``packages/system/tests/test_cloud_double_launch_and_capabilities.py``. The cases marked
+AWS-only prove the AWS family's own words and go to its repository (T040).
 """
 from __future__ import annotations
 
@@ -28,7 +39,30 @@ from pathlib import Path
 
 import pytest
 import yaml
-from harness import FixtureRun, copy_config, module_path, tree
+from harness import (
+    DOCKER_BASE,
+    DOCKER_IMAGE,
+    DOCKER_IMAGE_BUILDER,
+    DOCKER_INSTANCE,
+    DOCKER_INSTANCE_BUILDER,
+    DOCKER_STORAGE,
+    DOCKER_STORAGE_BUILDER,
+    FixtureRun,
+    copy_config,
+    declare_docker_base,
+    declare_docker_image,
+    docker_id,
+    module_path,
+    tree,
+)
+
+#: the docker instance root's directory and the files it emits for container-test
+DOCKER_ROOT_DIR = Path("instance-image") / DOCKER_INSTANCE_BUILDER / "instance-generation"
+DOCKER_MODULE = "tofu-docker-instance-generation-instance-container_test.tf"
+DOCKER_TEMPLATE = "launch-container_test.sh.tftpl"
+#: a second docker base declared in a copy (debian), and a second docker image
+OTHER_BASE = "deb-container"
+OTHER_IMAGE = "imgfile-container-coops"
 
 
 @pytest.fixture
@@ -73,21 +107,80 @@ def _set_runtime(root: Path, name: str, **fields) -> None:
     _write_yaml(p, data)
 
 
+def _builds(fixture_run, lifecycle: str) -> str:
+    """Every packer build file the docker image builder emitted for a lifecycle."""
+    root = fixture_run.generated / lifecycle / DOCKER_IMAGE_BUILDER / "image-generation"
+    files = sorted(root.rglob("*-build.pkr.hcl"))
+    assert files, f"no build under {root}"
+    return "\n".join(p.read_text() for p in files)
+
+
 def _base_build(fixture_run) -> str:
+    return _builds(fixture_run, "base-image")
+
+
+def _instance_build(fixture_run) -> str:
+    return _builds(fixture_run, "instance-image")
+
+
+def _aws_base_build(fixture_run) -> str:
     return (fixture_run.generated / "base-image" / "pckr-ebs-ans" / "image-generation" / "block-000"
             / "pckr-ebs-ans-image-generation-block-000-build.pkr.hcl").read_text()
 
 
-def _instance_build(fixture_run) -> str:
-    return (fixture_run.generated / "instance-image" / "pckr-ebs-ans" / "image-generation" / "block-000"
-            / "pckr-ebs-ans-image-generation-block-000-build.pkr.hcl").read_text()
+def _section(build: str, source: str) -> str:
+    """What the build's provisioners for one docker source carry."""
+    parts = build.split(f'only   = ["docker.{source}"]')
+    assert len(parts) > 1, f"no provisioner for docker.{source}"
+    return "".join(s.split("provisioner")[0] for s in parts[1:])
+
+
+def _second_base(root: Path, **fields) -> None:
+    declare_docker_base(root, OTHER_BASE, **fields)
 
 
 # ----------------------------------------------------------- base images
 
-def test_base_image_bakes_admin_user_and_declared_prerequisites_dormant(fixture_run):
+def test_base_image_bakes_admin_user_and_declared_prerequisites_dormant(tmp_path, monkeypatch):
+    """The admin user, the dormant prerequisites of the declared identity
+    type and the declared storage type's step, on the docker base; a second
+    base that declares no storage type bakes no storage step. (The
+    prerequisites a storage type declares are proven on the cloud double:
+    docker volumes declare none.)"""
+    fixture_run = _prepared(tmp_path, monkeypatch, lambda root: _second_base(root, storage_types=()))
+    try:
+        assert fixture_run.run(["base-image"], apply=False).ok
+        build = _base_build(fixture_run)
+        # admin user with the public key, sudo, no password
+        assert "useradd -m -s /bin/bash csisadmin" in build
+        # the key is declared encrypted, so the EMISSION carries its
+        # ciphertext; `materialize` puts the key itself in the private copy packer
+        # builds from, and nothing in the committed tree holds it
+        assert "ENC[age:" in build
+        assert "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPlaceholderKey" not in build
+        assert "NOPASSWD:ALL" in build
+        # the declared identity type's prerequisites (posix: checked, dormant)
+        assert "# identity type 'posix' prerequisites, dormant" in build
+        # the declared storage type's step on the base that declares it ...
+        ours = _section(build, DOCKER_BASE)
+        volume = fixture_run.ctx.storage_builders[DOCKER_STORAGE_BUILDER]
+        for line in volume.base_image_prerequisites("alma-linux"):
+            assert line in ours, line
+        assert f"({DOCKER_STORAGE_BUILDER})" in ours
+        # ... and nothing for the type the second base does not declare
+        assert "storage type 'volume'" not in _section(build, OTHER_BASE)
+        # activation NEVER happens on a base image
+        assert "groupadd -g" not in build and "identity activation" not in build
+    finally:
+        fixture_run.restore_cwd()
+
+
+def test_an_aws_base_image_bakes_its_storage_types_packages(fixture_run):
+    """AWS-only (specification 007, T040): the AWS storage types' package
+    words (amazon-efs-utils, awscli; nfs-common on Debian) on the AWS bases.
+    The rule is proven on docker and the cloud double."""
     assert fixture_run.run(["base-image"], apply=False).ok
-    build = _base_build(fixture_run)
+    build = _aws_base_build(fixture_run)
     # admin user with the public key, sudo, no password
     assert "useradd -m -s /bin/bash csisadmin" in build
     # the key is declared encrypted, so the EMISSION carries its
@@ -109,30 +202,37 @@ def test_base_image_bakes_admin_user_and_declared_prerequisites_dormant(fixture_
     assert "groupadd -g" not in build and "identity activation" not in build
 
 
-def test_a_base_image_declaring_posix_bakes_its_prerequisites_and_no_activation(fixture_run):
+def test_a_base_image_declaring_posix_bakes_its_prerequisites_and_no_activation(tmp_path, monkeypatch):
     """The prerequisites of a declared identity type are its plugin's, on each
-    base image that declares it (every base image of the fixture declares
-    posix), and nothing of any group is activated there."""
-    assert fixture_run.run(["base-image"], apply=False).ok
-    build = _base_build(fixture_run)
-    section = build[build.index("# identity type 'posix' prerequisites, dormant"):]
-    section = section[:section.index("\n  # ")]
-    assert "command -v groupadd >/dev/null && command -v useradd >/dev/null" in section
-    declaring = {o["name"] for o in yaml.safe_load((fixture_run.config_root / "cfg" / "os-builders.yml").read_text())
-                 ["os_builders"] if "posix" in (o.get("identity_types") or [])}
-    baked = set()
-    for part in build.split("# identity type 'posix' prerequisites, dormant")[1:]:
-        baked.add(part.split('only   = ["amazon-ebs.', 1)[1].split('"', 1)[0])
-    assert {"basic-rh-10", "basic-rhel-9"} <= baked and baked <= declaring, \
-        "only a base image declaring posix bakes its prerequisites"
-    # activation NEVER happens on a base image
-    assert "groupadd -g" not in build and "identity activation" not in build
+    base image that declares it (the docker base declares posix; a second
+    docker base declaring no identity type is baked beside it), and nothing
+    of any group is activated there."""
+    fixture_run = _prepared(tmp_path, monkeypatch, lambda root: _second_base(root, identity_types=()))
+    try:
+        assert fixture_run.run(["base-image"], apply=False).ok
+        build = _base_build(fixture_run)
+        section = build[build.index("# identity type 'posix' prerequisites, dormant"):]
+        section = section[:section.index("\n  # ")]
+        assert "command -v groupadd >/dev/null && command -v useradd >/dev/null" in section
+        declaring = {o["name"] for o in yaml.safe_load((fixture_run.config_root / "cfg" / "os-builders.yml")
+                                                       .read_text())["os_builders"]
+                     if "posix" in (o.get("identity_types") or [])}
+        baked = set()
+        for part in build.split("# identity type 'posix' prerequisites, dormant")[1:]:
+            baked.add(part.split('only   = ["docker.', 1)[1].split('"', 1)[0])
+        assert {DOCKER_BASE} <= baked and baked <= declaring, \
+            "only a base image declaring posix bakes its prerequisites"
+        assert OTHER_BASE not in declaring and OTHER_BASE not in baked and _section(build, OTHER_BASE)
+        # activation NEVER happens on a base image
+        assert "groupadd -g" not in build and "identity activation" not in build
+    finally:
+        fixture_run.restore_cwd()
 
 
 def test_declared_type_without_a_plugin_is_a_hard_failure(tmp_path, monkeypatch):
     run = _prepared(tmp_path, monkeypatch,
-                    lambda root: _set_os_builder(root, "basic-rh-10", identity_types=["posix", "ldap"],
-                                                 storage_types=["ebs", "lustre"]))
+                    lambda root: _set_os_builder(root, DOCKER_BASE, identity_types=["posix", "ldap"],
+                                                 storage_types=["volume", "lustre"]))
     try:
         summary = run.run(["base-image"], apply=False)
         assert not summary.ok
@@ -163,23 +263,14 @@ def test_malformed_key_is_refused(tmp_path, monkeypatch):
         run.restore_cwd()
 
 
-def test_no_key_and_no_session_is_a_dead_end(tmp_path, monkeypatch):
-    def mutate(root):
-        _set_config(root, admin_public_keys=[])
-        # the fixture declares SSM on aws-east2; the dead
-        # end needs NO session mechanism anywhere
-        for rt in ("aws-east2-runtime", "aws-east1", "west1"):
-            _set_runtime(root, rt, session_mechanism=None, session_instance_profile=None)
-    run = _prepared(tmp_path, monkeypatch, mutate)
-    try:
-        summary = run.run(["base-image"], apply=False)
-        assert not summary.ok
-        assert any("N9" in e for e in summary.validation_errors)
-    finally:
-        run.restore_cwd()
+# test_no_key_and_no_session_is_a_dead_end and
+# test_session_mechanism_is_a_debug_path_and_bakes_the_agent are proven on the
+# cloud double (packages/system/tests/test_cloud_double_launch_and_capabilities.py): a docker
+# runtime's session (`exec`) is always there.
 
-
-def test_session_mechanism_is_a_debug_path_and_bakes_the_agent(tmp_path, monkeypatch):
+def test_the_aws_session_mechanism_bakes_the_ssm_agent(tmp_path, monkeypatch):
+    """AWS-only (specification 007, T040): the AWS runtime's session words
+    (amazon-ssm-agent, iam_instance_profile)."""
     def mutate(root: Path):
         _set_config(root, admin_public_keys=[])
         for rt in ("aws-east2-runtime", "aws-east1", "west1"):
@@ -188,7 +279,7 @@ def test_session_mechanism_is_a_debug_path_and_bakes_the_agent(tmp_path, monkeyp
     try:
         summary = run.run(["base-image", "instance-image"], apply=False)
         assert summary.ok, summary.validation_errors
-        build = _base_build(run)
+        build = _aws_base_build(run)
         assert "amazon-ssm-agent" in build
         assert "systemctl enable amazon-ssm-agent" in build
         inst = tree(run.generated / "instance-image" / "open-tofu" / "instance-generation")
@@ -200,16 +291,20 @@ def test_session_mechanism_is_a_debug_path_and_bakes_the_agent(tmp_path, monkeyp
 
 
 def test_per_base_image_key_override(tmp_path, monkeypatch):
-    run = _prepared(tmp_path, monkeypatch, lambda root: _set_os_builder(
-        root, "basic-rh-10", admin_public_keys=["ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC override@rhel8"],
-        admin_user="ops"))
+    def mutate(root: Path) -> None:
+        _second_base(root)
+        _set_os_builder(root, DOCKER_BASE,
+                        admin_public_keys=["ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC override@rhel8"],
+                        admin_user="ops")
+    run = _prepared(tmp_path, monkeypatch, mutate)
     try:
         assert run.run(["base-image"], apply=False).ok
         build = _base_build(run)
         assert "useradd -m -s /bin/bash ops" in build
         assert "override@rhel8" in build          # an UNencrypted override is a literal
+        assert "override@rhel8" not in _section(build, OTHER_BASE)
         # the other base images keep the global list, which is encrypted
-        assert "ENC[age:" in build
+        assert "ENC[age:" in build and "ENC[age:" in _section(build, OTHER_BASE)
         assert "csis-admin-placeholder" not in build
     finally:
         run.restore_cwd()
@@ -217,91 +312,102 @@ def test_per_base_image_key_override(tmp_path, monkeypatch):
 
 # ------------------------------------------------------ instance images
 
-def test_instance_image_bakes_activation_for_its_own_group(fixture_run):
-    assert fixture_run.run(["instance-image"], apply=False).ok
-    build = _instance_build(fixture_run)
-    # imgfile-basic-dask belongs to coops (gid 3102); imgfile-data-science to stofs (gid 3103)
-    assert "groupadd -g 3102 coops" in build
-    assert "groupadd -g 3103 stofs" in build
-    dask = build[build.index("identity activation for owning group 'coops'"):].split("provisioner")[1]
-    assert 'only   = ["amazon-ebs.imgfile-basic-dask"]' in dask and "groupadd -g 3102 coops" in dask
-    # activation comes AFTER the image's modifications
-    assert build.index('playbook_file = "setup_dask.yml"') < build.index("groupadd -g 3102 coops")
+def test_instance_image_bakes_activation_for_its_own_group(tmp_path, monkeypatch):
+    # imgfile-container belongs to pxgroup (gid 3101); a second docker image,
+    # declared in the copy, to coops (gid 3102)
+    fixture_run = _prepared(tmp_path, monkeypatch, lambda root: declare_docker_image(root, OTHER_IMAGE, group="coops"))
+    try:
+        assert fixture_run.run(["instance-image"], apply=False).ok
+        build = _instance_build(fixture_run)
+        assert "groupadd -g 3101 pxgroup" in build
+        assert "groupadd -g 3102 coops" in build
+        coops = build[build.index("identity activation for owning group 'coops'"):].split("provisioner")[1]
+        assert f'only   = ["docker.{OTHER_IMAGE}"]' in coops and "groupadd -g 3102 coops" in coops
+        # activation comes AFTER the image's modifications
+        assert build.index('playbook_file = "setup_dask.yml"') < build.index("groupadd -g 3101 pxgroup")
+    finally:
+        fixture_run.restore_cwd()
 
 
 def test_an_instance_image_of_a_posix_group_bakes_its_own_groups_activation(fixture_run):
-    """imgfile-posix belongs to pxgroup (gid 3101): its bake makes that group
-    and no other image's bake does."""
+    """imgfile-container belongs to pxgroup (gid 3101): its bake makes that
+    group and no other image's bake does."""
     assert fixture_run.run(["instance-image"], apply=False).ok
     build = _instance_build(fixture_run)
     start = build.index("# identity activation for owning group 'pxgroup' (posix)")
     block = build[start:build.index("\n  # ", start)]
-    assert 'only   = ["amazon-ebs.imgfile-posix"]' in block
+    assert f'only   = ["docker.{DOCKER_IMAGE}"]' in block
     assert "groupadd -g 3101 pxgroup" in block
     assert build.count("groupadd -g 3101 pxgroup") == 1, "only the image pxgroup owns makes it"
     # activation is the image's own step, before its in-bake verification
-    assert start < build.index("in-bake verification for instance image imgfile-posix")
+    assert start < build.index(f"in-bake verification for instance image {DOCKER_IMAGE}")
 
 
 def test_undeclared_identity_type_breaks_the_cycle(tmp_path, monkeypatch):
     run = _prepared(tmp_path, monkeypatch,
-                    lambda root: _set_os_builder(root, "basic-rh-10", identity_types=[]))
+                    lambda root: _set_os_builder(root, DOCKER_BASE, identity_types=[]))
     try:
         summary = run.run(["instance-image"], apply=False)
         assert not summary.ok
-        assert any("'basic-rh-10'" in e and "identity type" in e for e in summary.validation_errors)
+        assert any(f"'{DOCKER_BASE}'" in e and "identity type" in e for e in summary.validation_errors)
     finally:
         run.restore_cwd()
 
 
 def test_undeclared_storage_type_breaks_the_cycle(tmp_path, monkeypatch):
-    # test2 (image imgfile-basic-dask <- basic-rh-10) mounts the ebs storage mnt_data
+    # container-test (image imgfile-container <- rh10-container) mounts the volume container_data
     run = _prepared(tmp_path, monkeypatch,
-                    lambda root: _set_os_builder(root, "basic-rh-10", storage_types=["efs", "s3"]))
+                    lambda root: _set_os_builder(root, DOCKER_BASE, storage_types=[]))
     try:
         summary = run.run(["instance-image"], apply=False)
         assert not summary.ok
-        assert any("'mnt_data'" in e and "'ebs'" in e and "'basic-rh-10'" in e for e in summary.validation_errors)
+        assert any(f"'{DOCKER_STORAGE}'" in e and "'volume'" in e and f"'{DOCKER_BASE}'" in e
+                   for e in summary.validation_errors), summary.validation_errors
     finally:
         run.restore_cwd()
 
 
 def test_capabilities_resolve_through_pins_to_the_stamped_build(tmp_path, monkeypatch):
-    """The YAML now declares ebs, but the pinned base build was stamped
+    """The YAML declares volume, but the pinned base build was stamped
     without it: the recorded artifact is the truth (N11)."""
+    build = docker_id("base rh10-container stamped without volume")
+
     def mutate(root: Path):
         ms = root / "meta-state"
         ms.mkdir(exist_ok=True)
         _write_yaml(ms / "lineage.yaml", {"builds": [{
-            "build_id": "ami-0base0001", "series": "basic-rh-10", "name": "basic-rh-10-x",
-            "capabilities": {"identity_types": ["posix"], "storage_types": ["efs", "s3"]}}]})
-        _write_yaml(ms / "pins.yaml", {"images": {"imgfile-basic-dask": "ami-0base0001"}, "instances": {}})
+            "build_id": build, "series": DOCKER_BASE, "name": f"{DOCKER_BASE}-x",
+            "capabilities": {"identity_types": ["posix"], "storage_types": []}}]})
+        _write_yaml(ms / "pins.yaml", {"images": {DOCKER_IMAGE: build}, "instances": {}})
     run = _prepared(tmp_path, monkeypatch, mutate)
     try:
         summary = run.run(["instance-image"], apply=False)
         assert not summary.ok
-        assert any("via pin:ami-0base0001" in e and "type 'ebs'" in e for e in summary.validation_errors)
+        assert any(f"via pin:{build}" in e and "type 'volume'" in e for e in summary.validation_errors), \
+            summary.validation_errors
     finally:
         run.restore_cwd()
 
 
 def test_chain_inherits_the_root_stamp(tmp_path, monkeypatch):
-    """imgfile-basic-cloudflow chains off imgfile-basic-dask (which chains off
-    basic-rh-10); its capabilities are the root's (N24)."""
-    run = FixtureRun(tmp_path, monkeypatch)
+    """A docker image chained off imgfile-container (which stands on
+    rh10-container) has the root's capabilities (N24)."""
+    chained = "imgfile-container-chained"
+    run = _prepared(tmp_path, monkeypatch,
+                    lambda root: declare_docker_image(root, chained, source_image=DOCKER_IMAGE))
     try:
         from cs_image_system.base.capabilities import effective_capabilities, image_chain
-        img = run.ctx.images_map["imgfile-basic-cloudflow"]
+        img = run.ctx.images_map[chained]
         chain, root = image_chain(run.ctx, img)
-        assert chain == ["imgfile-basic-cloudflow", "imgfile-basic-dask"] and root == "basic-rh-10"
+        assert chain == [chained, DOCKER_IMAGE] and root == DOCKER_BASE
         caps = effective_capabilities(run.ctx, img)
         assert caps is not None
         root_builder = next(o for o in yaml.safe_load((run.config_root / "cfg" / "os-builders.yml").read_text())["os_builders"]
-                            if o["name"] == "basic-rh-10")
+                            if o["name"] == DOCKER_BASE)
         declared = root_builder["storage_types"]
         assert caps.identity_types == sorted(root_builder["identity_types"])        # the root's, as declared
         assert caps.storage_types == sorted(declared)
-        assert {"ebs", "efs", "s3"} <= set(caps.storage_types)
+        assert {"volume"} <= set(caps.storage_types)
         assert caps.source == "declaration"
     finally:
         run.restore_cwd()
@@ -334,6 +440,53 @@ def _declare_stub_kind(monkeypatch) -> None:
                                                             lambda: metadata),))
 
 
+def _enrolling(monkeypatch) -> None:
+    """The posix group builder issues the declared stub kind at launch."""
+    from cs_image_system.posix_identity_plugin.posix_builders import PosixGroupBuilder
+    _declare_stub_kind(monkeypatch)
+    monkeypatch.setattr(PosixGroupBuilder, "launch_parameters",
+                        lambda self, group: {"enrollment": STUB_KIND, "server_label": f"stub.group={group.get_name()}"})
+
+
+def test_launch_parameters_with_a_declared_enrollment_kind_are_by_reference_and_recorded(tmp_path, monkeypatch):
+    """The core's part of a launch, on a posix group whose builder issues a
+    declared kind (container-test: imgfile-container of pxgroup, gid 3101,
+    mounting container_data): the gid is the builder's answer (the number,
+    no identity state), the volume is a reference, the kind's lines are
+    rendered into the template before the completion marker, the token is
+    a sensitive variable, and the record carries the kind and no
+    credential. (A block store's device and volume id are proven on the
+    cloud double.)"""
+    _enrolling(monkeypatch)
+    run = FixtureRun(tmp_path, monkeypatch)
+    try:
+        summary = run.run(["instance-image"], apply=False)
+        assert summary.ok, summary.validation_errors
+        inst = tree(run.generated / DOCKER_ROOT_DIR)
+        module = inst[DOCKER_MODULE]
+        assert f'templatefile("${{path.module}}/{DOCKER_TEMPLATE}"' in module
+        assert '"group_gid" = 3101' in module and "outputs.group_gids" not in module
+        assert "data.terraform_remote_state.docker_volume.outputs.storage_container_data.volume_name" in module
+        tpl = inst[DOCKER_TEMPLATE]
+        assert "/mnt/data" in tpl
+        assert "chgrp \"$GID\" '/mnt/data/pxgroup'" in tpl and "chmod 2770 '/mnt/data/pxgroup'" in tpl
+        assert "# stub enrollment for pxgroup" in tpl
+        assert tpl.index("printf '%s' '${enrollment_token}' > /var/lib/stub/enrollment") < tpl.index("launch-applied")
+        root = inst[f"{DOCKER_INSTANCE_BUILDER}-instance-generation.tf"]
+        assert 'variable "enrollment_token"' in root and "sensitive = true" in root
+        lp = yaml.safe_load((run.meta_state / "launch-params.yaml").read_text())
+        rec = lp["instances"][DOCKER_INSTANCE]
+        assert rec["group"] == "pxgroup" and rec["identity_type"] == "posix"
+        assert rec["mounts"][0] == {"storage": DOCKER_STORAGE, "type": "volume", "builder": DOCKER_STORAGE_BUILDER,
+                                    "mount_point": "/mnt/data", "group": "pxgroup", "share_mode": "2770",
+                                    "public_read": False, "platform_mounted": True}
+        assert rec["enrollment"] == {"enrollment": STUB_KIND, "server_label": "stub.group=pxgroup"}
+        assert rec["launched"] is False
+        assert "token" not in yaml.safe_dump(rec)
+    finally:
+        run.restore_cwd()
+
+
 def _posix_launch(tmp_path, monkeypatch) -> FixtureRun:
     """A fixture copy whose test2 is a machine of imgfile-posix (pxgroup,
     gid 3101) mounting mnt_data, the posix group builder issuing the
@@ -355,8 +508,14 @@ def _posix_launch(tmp_path, monkeypatch) -> FixtureRun:
     return _prepared(tmp_path, monkeypatch, mutate)
 
 
-def test_launch_parameters_with_a_declared_enrollment_kind_are_by_reference_and_recorded(tmp_path, monkeypatch):
-    """The core's part of a launch, on a posix group whose builder issues a
+def test_aws_launch_parameters_with_a_declared_enrollment_kind_are_by_reference_and_recorded(
+        tmp_path, monkeypatch):
+    """AWS-only (specification 007, T040): the AWS root's launch, its words
+    (aws_ebs, /dev/xvdf) and its own wiring of the credential into the
+    module call (``var.enrollment_token``, which the neutral roots do not
+    emit). The core's rule is proven on docker and the cloud double.
+
+    The core's part of a launch, on a posix group whose builder issues a
     declared kind: the gid is the builder's answer (the number, no identity
     state), the volume and the credential are references, the kind's lines
     are rendered into the template before the completion marker, and the
@@ -392,6 +551,45 @@ def test_launch_parameters_with_a_declared_enrollment_kind_are_by_reference_and_
 
 
 def test_launch_parameters_are_immutable_after_launch(tmp_path, monkeypatch):
+    """A launched container's launch parameters are immutable; an explicit
+    upgrade replaces it, whitelisting its destroy. (The attachment a block
+    store's replace destroys too is proven on the cloud double: a docker
+    volume is mounted as an attribute of the container.)"""
+    run = FixtureRun(tmp_path, monkeypatch)
+    try:
+        assert run.run(["instance-image"], apply=False).ok
+        # simulate the apply that launched container-test
+        ms = run.ctx.meta_state
+        rec = dict(ms.launch_params()[DOCKER_INSTANCE])
+        rec["launched"] = True
+        rec["launched_run"] = "2026_08_01t00_00_00"
+        ms.record_launch_params(DOCKER_INSTANCE, rec)
+        # same parameters: fine
+        assert run.run(["instance-image"], apply=False).ok
+        # change the mount point -> hard failure
+        p = run.config_root / "instances" / "instances.yaml"
+        data = yaml.safe_load(p.read_text())
+        next(i for i in data["instances"] if i["name"] == DOCKER_INSTANCE)["storages"][0]["mount_point"] = "/data"
+        _write_yaml(p, data)
+        run.restore_cwd()
+        run2 = FixtureRun(tmp_path, monkeypatch, config_root=run.config_root)
+        summary = run2.run(["instance-image"], apply=False)
+        assert not summary.ok
+        assert any("immutable" in e and f"'{DOCKER_INSTANCE}'" in e for e in summary.validation_errors)
+        # ... unless the instance is being replaced by an explicit upgrade
+        run2.ctx.meta_state.move_pin("instance", DOCKER_INSTANCE, docker_id("a new build"), run2.ctx.run_id)
+        assert run2.run(["instance-image"], apply=False).ok
+        cmds = (run2.generated / "instance-image" / "run-instance-image.sh").read_text()
+        assert "-replace=module.instance_container_test.docker_container.this" in cmds
+        assert "--allow-destroy module.instance_container_test.docker_container.this" in cmds
+        run2.restore_cwd()
+    finally:
+        run.restore_cwd()
+
+
+def test_aws_launch_parameters_are_immutable_after_launch(tmp_path, monkeypatch):
+    """AWS-only (specification 007, T040): the AWS root's resource words
+    (aws_instance, aws_volume_attachment)."""
     run = FixtureRun(tmp_path, monkeypatch)
     try:
         assert run.run(["instance-image"], apply=False).ok
@@ -441,6 +639,9 @@ def test_decommissioned_instance_is_whitelisted_and_forgotten(tmp_path, monkeypa
         assert run.run(["instance-image"], apply=False).ok
         cmds = (run.generated / "instance-image" / "run-instance-image.sh").read_text()
         assert "--allow-destroy module.instance_old_node" in cmds
+        # the default instance root (docker's) keeps the record of a runtime it does not know
+        assert any(f'"{DOCKER_INSTANCE_BUILDER}/instance-generation"' in ln
+                   and "--allow-destroy module.instance_old_node" in ln for ln in cmds.splitlines())
         lp = yaml.safe_load((run.meta_state / "launch-params.yaml").read_text())
         assert "old_node" in lp["instances"]
         pins = yaml.safe_load((run.meta_state / "pins.yaml").read_text())
@@ -466,7 +667,8 @@ def test_decommissioned_instance_is_whitelisted_and_forgotten(tmp_path, monkeypa
 
 
 def test_instance_module_keeps_original_image(fixture_run):
-    """Belt and braces (DESIGN §3F5): the module ignores AMI drift."""
+    """Belt and braces (DESIGN §3F5): the module ignores AMI drift.
+    AWS-only (specification 007, T040): the AWS family's own module."""
     module = (module_path("aws_instance") / "main.tf").read_text()
     assert "ignore_changes = [ami, user_data]" in module
     assert 'resource "aws_volume_attachment"' in module
@@ -475,6 +677,7 @@ def test_instance_module_keeps_original_image(fixture_run):
 # ------------------------------------------------ the session profile and the registry
 
 def test_the_ssm_profile_wins_the_bake_when_both_profiles_are_set(tmp_path: Path, monkeypatch):
+    """AWS-only (specification 007, T040): the AWS runtime's two profiles."""
     root = copy_config(tmp_path)
     p = root / "cfg" / "runtime-builders.yml"
     data = yaml.safe_load(p.read_text())
@@ -493,13 +696,26 @@ def test_the_ssm_profile_wins_the_bake_when_both_profiles_are_set(tmp_path: Path
         run.restore_cwd()
 
 
+def _container_world(tmp_path: Path, monkeypatch, *, dry_run: bool = False) -> FixtureRun:
+    """The fixture's POSIX-owned container (container-test, pxgroup) with
+    its name registered in pxgroup's registry, the runtime answering its
+    machine in-process, and applies on."""
+    from tests.posix_world import GROUP, MACHINE, answer_identity, entry, seed_servers
+    hostname = f"{DOCKER_INSTANCE}-001"
+    root = copy_config(tmp_path)
+    seed_servers(root, [entry(instance=DOCKER_INSTANCE, hostname=hostname, canonical_name=hostname)], GROUP)
+    run = FixtureRun(tmp_path, monkeypatch, dry_run=dry_run, config_root=root)
+    answer_identity(run, monkeypatch, {DOCKER_INSTANCE: MACHINE})
+    run.ctx.config["apply_instances"] = True
+    return run
+
+
 def test_a_dry_run_never_asks_the_registry_for_a_hostname_claim(tmp_path: Path, monkeypatch):
     # the registry asked is the POSIX identity's, kept in the records
-    # (meta-state/servers.yaml); `test` is POSIX-owned and its name is registered
+    # (meta-state/servers.yaml); container-test is POSIX-owned and its name is registered
     from cs_image_system.base import launch_params as lp
     from cs_image_system.contract.lifecycles import Lifecycle
     from cs_image_system.posix_identity_plugin.posix_builders import PosixGroupBuilder
-    from tests.posix_world import entry, posix_world
     calls: list[str] = []
     asked = PosixGroupBuilder.registered_servers
 
@@ -507,7 +723,7 @@ def test_a_dry_run_never_asks_the_registry_for_a_hostname_claim(tmp_path: Path, 
         # after the harness installed its own stubs (FixtureRun's stub_environment)
         monkeypatch.setattr(PosixGroupBuilder, "registered_servers",
                             lambda self, g: calls.append(g) or asked(self, g))
-    run, _ = posix_world(tmp_path, monkeypatch, dry_run=True, servers=[entry()])   # apply flag on
+    run = _container_world(tmp_path, monkeypatch, dry_run=True)   # apply flag on
     try:
         listen()
         assert run.ctx.dry_run
@@ -515,10 +731,11 @@ def test_a_dry_run_never_asks_the_registry_for_a_hostname_claim(tmp_path: Path, 
         assert calls == [], "a dry run with the apply flag on made no network call"
     finally:
         run.restore_cwd()
-    real, _ = posix_world(tmp_path / "real", monkeypatch, servers=[entry()])
+    real = _container_world(tmp_path / "real", monkeypatch)
     try:
         listen()
         lp.validate_claimed_hostnames(real.ctx, [Lifecycle.INSTANCE_IMAGE])
         assert calls, "a real run that can launch asks the registry"
+        assert "pxgroup" in calls, "the container's owning group's registry was asked"
     finally:
         real.restore_cwd()

@@ -13,6 +13,17 @@ the whole account. Every module call tags or labels its thing
 another configuration's; the emptiness check leaves another's alone and
 says so; ``lineage relabel`` gives the id to what stands without it.
 
+The core's cases run on the docker family (``docker-volume``'s volume
+and ``docker-fixture``'s container, over an in-process daemon). Relabelling
+in place is what docker refuses (a label is fixed at creation): that case
+is proven on the test kit's cloud double, in the core suite
+(``packages/system/tests/test_cloud_double_storage_rules.py``, specification 007,
+research R6).
+
+AWS-only (specification 007, carried to the AWS family by T040): the EBS,
+S3 and EC2 lookups below are the AWS family's own; the docker cases and
+the double prove the same core rule.
+
 History: stage 93 (the walk's F47 and F53).
 """
 from __future__ import annotations
@@ -22,7 +33,17 @@ from typing import Any
 
 import pytest
 
-from tests.harness import FixtureRun, copy_config
+from tests.harness import (
+    DOCKER,
+    DOCKER_INSTANCE,
+    DOCKER_INSTANCE_BUILDER,
+    DOCKER_STORAGE,
+    DOCKER_STORAGE_BUILDER,
+    FixtureRun,
+    copy_config,
+    docker_daemons,
+    docker_id,
+)
 
 OURS = "cs-image-action-test"          # the fixture's top-level id
 THEIRS = "cs-image-system-walk"
@@ -59,9 +80,61 @@ def test_every_storage_and_instance_module_call_carries_the_id(run):
         if "module \"" in text and ("tags" in text or "labels" in text) and f'"csis_config" = "{OURS}"' not in text:
             missing.append(str(p.relative_to(run.generated)))
     assert not missing, missing
+    # docker's volume root and container root are among the module calls checked, and carry the id as a label
+    docker = {p.parent.parent.name: p.read_text() for p in calls
+              if p.parent.parent.name in (DOCKER_STORAGE_BUILDER, DOCKER_INSTANCE_BUILDER) and 'module "' in p.read_text()}
+    assert set(docker) == {DOCKER_STORAGE_BUILDER, DOCKER_INSTANCE_BUILDER}
+    assert all("labels" in text and f'"csis_config" = "{OURS}"' in text for text in docker.values())
 
 
 # ------------------------------------------------------------ 2. lookups take ours, never theirs
+
+def _real_query_state(self):
+    """A storage root's query over its own lookups (the harness stubs every
+    root's ``query_state``)."""
+    return {s.get_name(): {"present": (r := self._lookup(s)) is not None, "type": self.capability_type(), **(r or {})}
+            for s in self.model._storages}
+
+
+def test_a_volume_of_our_name_that_is_theirs_is_absent_and_noted(run, monkeypatch):
+    from cs_image_system.engine import state_query as sq
+    from cs_image_system.tf_docker_plugin.tf_docker_storage_builder import TofuDockerVolumeStorageBuilder
+    daemon, _ = docker_daemons(monkeypatch)
+    sb = run.ctx.storage_builders[DOCKER_STORAGE_BUILDER]
+    storage = next(s for s in run.ctx.storages if s.get_name() == DOCKER_STORAGE)
+    daemon.add_volume(DOCKER_STORAGE, {"csis_config": OURS})
+    assert _rec(sb._lookup(storage))["id"] == DOCKER_STORAGE                  # ours
+    daemon.add_volume(DOCKER_STORAGE, {"purpose": "data"})
+    assert _rec(sb._lookup(storage))["id"] == DOCKER_STORAGE                  # unlabelled is still taken for ours
+    daemon.add_volume(DOCKER_STORAGE, {"csis_config": THEIRS})
+    assert sb._lookup(storage) == {"present": False, "elsewhere": THEIRS, "what": "a volume"}
+    monkeypatch.setattr(TofuDockerVolumeStorageBuilder, "query_state", _real_query_state)
+    report = sq.StateReport(run="r")
+    found = sq.query_storages(run.ctx, report)
+    assert found[DOCKER_STORAGE]["present"] is False
+    assert any(n.startswith(f"storages/{DOCKER_STORAGE}") and THEIRS in n
+               for n in report.notes), (report.notes, report.unavailable, found[DOCKER_STORAGE])
+    del daemon.volumes[DOCKER_STORAGE]
+    assert sb._lookup(storage) is None                                        # none of that name: absent
+
+
+def test_docker_machine_lookups_skip_another_configurations_container(run, monkeypatch):
+    from cs_image_system.base import power_state as ps
+    daemon, _ = docker_daemons(monkeypatch)
+    rtb = run.ctx.runtime_builders[DOCKER]
+    daemon.launch(DOCKER_INSTANCE, docker_id("theirs"), labels={"csis_config": THEIRS})
+    assert rtb.query_instance_boot_image(DOCKER_INSTANCE) is None           # theirs is not ours to read
+    assert rtb.query_instance_power_state(DOCKER_INSTANCE) == ps.ABSENT
+    assert rtb.instance_tags(DOCKER_INSTANCE) is None
+    daemon.launch(DOCKER_INSTANCE, docker_id("legacy"), labels={"purpose": "proof"})
+    assert rtb.query_instance_boot_image(DOCKER_INSTANCE) == docker_id("legacy")   # unlabelled: still ours
+    assert rtb.instance_tags(DOCKER_INSTANCE) == {"purpose": "proof"}
+    daemon.launch(DOCKER_INSTANCE, docker_id("ours"), labels={"csis_config": OURS})
+    assert rtb.query_instance_boot_image(DOCKER_INSTANCE) == docker_id("ours")
+    assert rtb.query_instance_power_state(DOCKER_INSTANCE) == ps.RUNNING
+
+
+# AWS-only (T040): the three cases below are the AWS family's own lookups.
 
 def test_an_ebs_volume_of_our_name_that_is_theirs_is_absent_and_noted(run, monkeypatch):
     from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuEbsStorageBuilder
@@ -167,38 +240,3 @@ def test_aws_machine_lookups_skip_another_configurations_machine(run, monkeypatc
     assert rtb.instance_tags("test2") == {"Name": "test2"}
     assert rtb.retag_instance("test2", {"csis_config": OURS}) is True
     assert ec2.tagged == (["i-legacy"], [{"Key": "csis_config", "Value": OURS}])
-
-
-# ------------------------------------------------------------ 3. relabel learns the new kinds
-
-def test_relabel_gives_the_id_to_standing_storages_and_machines_that_lack_it(run, monkeypatch):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import (
-        TofuEbsStorageBuilder,
-        TofuEfsStorageBuilder,
-        TofuS3StorageBuilder,
-    )
-    from cs_image_system.engine.commands.relabel import relabel, relabel_plan
-    monkeypatch.setattr(AwsCloudBuilder, "query_images", lambda self, series: [])
-    ebs = next(b for b in run.ctx.storage_builders.values() if isinstance(b, TofuEbsStorageBuilder))
-    ebs_name = next(s.get_name() for s in ebs.model._storages)
-    monkeypatch.setattr(TofuEbsStorageBuilder, "query_state", lambda self: {
-        ebs_name: {"present": True, "type": "ebs", "id": "vol-legacy", "tags": {"Name": ebs_name}}})
-    monkeypatch.setattr(TofuEfsStorageBuilder, "query_state", lambda self: {
-        s.get_name(): {"present": True, "type": "efs", "id": "fs-1", "tags": {"csis_config": OURS}} for s in self.model._storages})
-    monkeypatch.setattr(TofuS3StorageBuilder, "query_state", lambda self: {
-        s.get_name(): {"present": True, "type": "s3", "id": "b", "tags": {"csis_config": THEIRS}} for s in self.model._storages})
-    run.ctx.meta_state.record_launch_params("test2", {"launched": True, "hostname": "test2-001"})
-    monkeypatch.setattr(AwsCloudBuilder, "instance_tags", lambda self, name: {"Name": name} if name == "test2" else None)
-    plan = relabel_plan(run.ctx, AWS)
-    assert [(r.kind, r.build_id, r.series, r.tags) for r in plan] == [
-        ("storage", "vol-legacy", ebs_name, {"csis_config": OURS}),       # lacks the id: relabelled
-        ("instance", "test2-001", "test2", {"csis_config": OURS})]        # the EFS is ours already, the S3 is theirs
-    assert "vol-legacy" in plan[0].differences[0]
-    retagged: list[tuple[str, str]] = []
-    monkeypatch.setattr(TofuEbsStorageBuilder, "retag_storage", lambda self, storage, tags: retagged.append(("storage", storage.get_name())) or True)
-    monkeypatch.setattr(AwsCloudBuilder, "retag_instance", lambda self, name, tags: retagged.append(("instance", name)) or True)
-    done = relabel(run.ctx, AWS)
-    assert [r.retagged for r in done] == [True, True] and retagged == [("storage", ebs_name), ("instance", "test2")]
-    # a build filter asks about images alone
-    assert relabel_plan(run.ctx, AWS, ["ami-none"]) == []

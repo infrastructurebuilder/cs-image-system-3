@@ -2,17 +2,25 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Loading once, without the cloud.
+"""Loading once, without the cloud: what the AWS runtime answers.
 
 A load asks no cloud about networking: the runtime models' ``finalize()``
 is pure, and what an account answers a runtime's networking declaration
 with is discovered ONLINE by a real run and by ``validate --online`` (the
 builder's ``network_facts`` hook), recorded in
 ``meta-state/runtime-facts.yaml``, and adopted OFFLINE by every load (the
-builder's ``adopt_network_facts`` hook). ``validate``, a dry run and
-``preflight`` read the record; what the record does not cover is a
-validation error that names ``validate --online``. A subnet outside the
-VPC is the online check's refusal, in the plugin's words.
+builder's ``adopt_network_facts`` hook).
+
+The core's rules (a load asks nothing, a missing or stale record is a
+validation error naming ``validate --online``, discovery writes the record
+and the next load adopts it, a real run refreshes it, a failing online
+check is one classified line with its exit code, ``preflight`` over a
+loaded tree) are proven in the core's own suite, on the test kit's cloud
+double (``packages/system/tests/test_cloud_double_runtime_rules.py``). What stays
+here is the AWS runtime's own: its lapsed-session classification
+(botocore's ``ProfileNotFound``, by name), its session lines in
+``preflight``, the harness's record of its runtimes, and its refusal of a
+subnet outside the VPC, in its words; and the core's pure record helpers.
 
 History: stage 127 item 1, stage 63 dead-code item 2.
 """
@@ -24,9 +32,6 @@ from pathlib import Path
 import pytest
 import yaml
 from harness import (
-    FIXED_CHECKED_AT,
-    FIXTURE_CONFIG,
-    FixtureRun,
     copy_config,
     load_context,
     record_network_facts,
@@ -38,7 +43,7 @@ AWS_RUNTIMES = {"aws-east2-runtime", "aws-east1", "west1"}
 
 
 def _cloud_runtimes(root: Path) -> set[str]:
-    """Every runtime the tree declares except the container one: the
+    """Every runtime the tree declares except the container ones: the
     runtimes whose networking is discovered and recorded."""
     d = yaml.safe_load((root / "cfg" / "runtime-builders.yml").read_text())
     return {r["name"] for r in d["runtime_builders"] if r.get("type") != "docker"}
@@ -56,108 +61,7 @@ def _forbid_discovery(monkeypatch) -> list[str]:
     return calls
 
 
-def _errors(ctx) -> list[str]:
-    from cs_image_system.engine.commands.run_lifecycles import validate_only
-    return validate_only(ctx)
-
-
-def _set_network(root: Path, runtime: str, network: str) -> None:
-    rb = root / "cfg" / "runtime-builders.yml"
-    d = yaml.safe_load(rb.read_text())
-    entry = next(r for r in d["runtime_builders"] if r["name"] == runtime)
-    entry["networking"]["network"] = network
-    rb.write_text(yaml.safe_dump(d, sort_keys=False))
-
-
-# ------------------------------------------------------ (a) a load asks nothing
-
-def test_loading_the_fixture_never_reaches_a_cloud(tmp_path: Path, monkeypatch):
-    stub_environment(monkeypatch)
-    calls = _forbid_discovery(monkeypatch)
-    root = copy_config(tmp_path)
-    ctx = load_context(root)
-    assert calls == []
-    # the record the harness wrote was adopted: the `default` networks are the recorded ones
-    assert ctx.runtime_builders["west1"].model.networking.network == "default"
-    assert ctx.runtime_builders["aws-east2-runtime"].model.networking.network == "vpc-0c78d0d63b7a100df"
-    assert ctx.network_facts_problems == []
-    assert _errors(ctx) == []
-    # the account's inventory was never fetched
-    assert ctx.runtime_builders["aws-east2-runtime"].model.vpc_map is None
-    # a dry run asks nothing either
-    run = FixtureRun(tmp_path / "dry", monkeypatch)
-    try:
-        summary = run.run("all")
-        assert summary.ok, summary.error
-        assert calls == []
-        assert yaml.safe_load((run.config_root / FACTS).read_text())["runtimes"]["west1"]["checked_at"] == FIXED_CHECKED_AT
-    finally:
-        run.restore_cwd()
-
-
-def test_the_frozen_fixture_loads_with_no_record_and_writes_none(monkeypatch):
-    """`preflight` loads the frozen fixture itself; a load never writes the record."""
-    stub_environment(monkeypatch)
-    _forbid_discovery(monkeypatch)
-    ctx = load_context(FIXTURE_CONFIG)
-    assert not (FIXTURE_CONFIG / "meta-state").exists()
-    assert any("records nothing" in p for p in ctx.network_facts_problems)
-
-
-# ------------------------------- (b) a `default` network with no record fails validate
-
-def test_validate_names_the_online_flag_for_a_default_network_nothing_recorded(tmp_path: Path, monkeypatch):
-    stub_environment(monkeypatch)
-    _forbid_discovery(monkeypatch)
-    root = copy_config(tmp_path)
-    (root / FACTS).unlink()
-    ctx = load_context(root)
-    errors = _errors(ctx)
-    west = [e for e in errors if e.startswith("runtime 'west1'")]
-    assert west, errors
-    assert any("`default`" in e and "validate --online" in e for e in west), west
-    # a runtime that declares a concrete network is unchecked too: its subnets were never checked
-    assert any(e.startswith("runtime 'aws-east2-runtime'") and "subnet-09f79018af845358a" in e
-               and "validate --online" in e for e in errors), errors
-    # the model itself still says `default`: nothing resolved it
-    assert ctx.runtime_builders["west1"].model.networking.network == "default"
-
-
-# ------------------------------------- (c) discover writes the record; a later load adopts it
-
-def test_discover_writes_the_record_and_the_next_offline_load_adopts_it(tmp_path: Path, monkeypatch):
-    from cs_image_system.base import network_facts
-    stub_environment(monkeypatch)
-    root = copy_config(tmp_path)
-    (root / FACTS).unlink()
-    ctx = load_context(root)
-    assert _errors(ctx)
-    recorded = network_facts.discover(ctx)                   # ONLINE (the harness's stubs answer)
-    assert set(recorded) == _cloud_runtimes(root) and AWS_RUNTIMES <= set(recorded)
-    assert recorded["west1"]["network"] == "default" and recorded["west1"]["security_groups"] == []
-    assert recorded["aws-east2-runtime"]["security_groups"] == ["sg-03015ec107ae5f81a"]
-    on_disk = yaml.safe_load((root / FACTS).read_text())
-    assert on_disk == {"runtimes": recorded}
-    # small and public-safe: the ids the tree declares, never the account's inventory
-    assert set(recorded["aws-east2-runtime"]) == {"network", "subnets", "security_groups", "checked_at"}
-    assert network_facts.adopt(ctx) == [] and ctx.network_facts_problems == []
-    # the next load asks nothing and adopts what was recorded
-    _forbid_discovery(monkeypatch)
-    again = load_context(root)
-    assert again.network_facts_problems == [] and _errors(again) == []
-    assert again.runtime_builders["west1"].model.networking.network == "default"
-
-
-def test_validate_online_discovers_then_validates(tmp_path: Path, monkeypatch):
-    from cs_image_system.engine.commands.run_lifecycles import validate_only
-    stub_environment(monkeypatch)
-    root = copy_config(tmp_path)
-    (root / FACTS).unlink()
-    ctx = load_context(root)
-    assert validate_only(ctx)                                  # offline: the record is missing
-    assert validate_only(ctx, online=True) == []               # online: discovered, recorded, adopted
-    assert (root / FACTS).is_file()
-
+# ------------------------------------------- the AWS plugin's lapsed session, classified
 
 def test_a_failing_online_check_is_one_classified_line_with_its_exit_code(tmp_path: Path, monkeypatch):
     """The plugin's own refusal (a subnet outside the VPC) keeps its words; a
@@ -187,55 +91,12 @@ def test_a_failing_online_check_is_one_classified_line_with_its_exit_code(tmp_pa
     assert "ProfileNotFound" in result.output and "Traceback" not in result.output
 
 
-# ------------------------------------------- (d) a real run refreshes the record
+# ------------------------------------------------------ the record and its helpers
 
-def test_a_real_run_discovers_and_refreshes_checked_at(tmp_path: Path, monkeypatch):
-    run = FixtureRun(tmp_path, monkeypatch, dry_run=False)
-    try:
-        before = yaml.safe_load((run.config_root / FACTS).read_text())
-        assert before["runtimes"]["west1"]["checked_at"] == FIXED_CHECKED_AT
-        summary = run.run("base-image", apply=False)                 # a REAL run: discovery happens before validation
-        assert summary.ok, summary.error
-        after = yaml.safe_load((run.config_root / FACTS).read_text())
-        assert after["runtimes"]["west1"]["checked_at"] != FIXED_CHECKED_AT
-        assert after["runtimes"]["west1"]["network"] == "default"
-        assert after["runtimes"]["aws-east2-runtime"]["subnets"] == before["runtimes"]["aws-east2-runtime"]["subnets"]
-        assert run.ctx.network_facts_problems == []
-    finally:
-        run.restore_cwd()
-
-
-# ----------------------------------------------- (e) stale facts are a validation error
-
-def test_stale_facts_are_a_validation_error(tmp_path: Path, monkeypatch):
-    stub_environment(monkeypatch)
-    _forbid_discovery(monkeypatch)
-    root = copy_config(tmp_path)
-    data = yaml.safe_load((root / FACTS).read_text())
-    data["runtimes"]["aws-east2-runtime"]["subnets"].remove("subnet-00075cfbfcbc8f2cf")   # declared, never checked
-    data["runtimes"]["aws-east2-runtime"]["security_groups"] = []                           # the declared SG neither
-    (root / FACTS).write_text(yaml.safe_dump(data))
-    errors = _errors(load_context(root))
-    stale = [e for e in errors if e.startswith("runtime 'aws-east2-runtime'")]
-    assert len(stale) == 1, errors
-    assert "stale" in stale[0] and "subnet-00075cfbfcbc8f2cf" in stale[0] and "sg-03015ec107ae5f81a" in stale[0]
-    assert "validate --online" in stale[0]
-    assert not [e for e in errors if e.startswith("runtime 'aws-east1'")]       # covered: adopts silently
-
-
-def test_a_network_that_changed_since_the_record_is_stale_too(tmp_path: Path, monkeypatch):
-    stub_environment(monkeypatch)
-    _forbid_discovery(monkeypatch)
-    root = copy_config(tmp_path)
-    _set_network(root, "aws-east1", "vpc-0c78d0d63b7a100df")          # the record checked vpc-0381e9f82c9ae68e7
-    errors = _errors(load_context(root))
-    assert any(e.startswith("runtime 'aws-east1'") and "stale" in e and "network vpc-0c78d0d63b7a100df" in e
-               and "vpc-0381e9f82c9ae68e7" in e for e in errors), errors
-
-
-def test_the_record_is_derived_from_the_tree_and_the_hooks_are_optional(tmp_path: Path, monkeypatch):
-    """The base builder's hooks answer nothing: a runtime without them (the
-    harness's record covers only the cloud runtimes) is neither asked nor judged."""
+def test_the_record_is_derived_from_the_tree_and_the_hooks_are_optional():
+    """The base builder's hooks answer nothing: a runtime without them is
+    neither asked nor judged; the record's entry and its coverage are the
+    core's pure helpers."""
     from cs_image_system.base.basic.builder_base_runtime import RuntimeBuilderBase
     from cs_image_system.base.network_facts import coverage_problems, facts_of
     assert RuntimeBuilderBase.network_facts(object()) == {}         # type: ignore[arg-type]
@@ -247,12 +108,17 @@ def test_the_record_is_derived_from_the_tree_and_the_hooks_are_optional(tmp_path
     assert coverage_problems("r", facts, declared_network="vpc-1", subnets=["subnet-a"], security_groups=["sg-1"]) == []
     assert coverage_problems("r", {}, declared_network="default", subnets=["subnet-a"]) == []     # adopt() says it
     assert "records nothing" in coverage_problems("r", {}, declared_network="vpc-1", subnets=["subnet-a"])[0]
+
+
+def test_the_harness_records_every_aws_runtime_of_the_tree(tmp_path: Path):
+    """The harness's record (the AWS family's test support) covers every
+    cloud runtime the tree declares: the AWS ones."""
     root = copy_config(tmp_path)
     written = yaml.safe_load(record_network_facts(root).read_text())["runtimes"]
     assert set(written) == _cloud_runtimes(root) and AWS_RUNTIMES <= set(written)
 
 
-# ------------------------------------------------------------ (f) preflight over a loaded tree
+# ------------------------------------------------- the AWS sessions in preflight over a loaded tree
 
 def _preflight(monkeypatch, root: Path, *args: str, **env: str):
     from typer.testing import CliRunner
@@ -293,6 +159,8 @@ def test_preflight_loads_the_configuration_offline_and_exits_as_documented(tmp_p
     result = _preflight(monkeypatch, tmp_path / "nowhere")
     assert result.exit_code != 0 and "preflight:" not in result.output
 
+
+# ------------------------------------------------- the AWS plugin's own online refusal
 
 def test_a_subnet_outside_the_vpc_is_refused(tmp_path: Path, monkeypatch):
     """The check is the runtime's ONLINE network check (run by a

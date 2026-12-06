@@ -6,6 +6,15 @@
 the booted-image query, disposes of an AMI (deregister + snapshots) and
 verifies a launched instance over SSM, so `dispose image` works for AMIs
 and an AWS instance may be declared ephemeral.
+
+AWS-only (specification 007, for T040): every case here proves the AWS
+family's own implementation (EC2's describe/deregister answers, the AMI
+path of `dispose image`, verification and sessions over SSM, the AWS
+instance root's ephemeral wording) and goes to the AWS family's
+repository with it. The core rules these once showed through AWS are
+proven on docker: the launch script's completion marker and `userdata`
+in ``tests/test_user_data_completion_marker.py``, `restamp` in
+``tests/test_restamp.py``, the ephemeral rule in ``tests/test_ephemeral.py``.
 """
 from __future__ import annotations
 
@@ -100,32 +109,6 @@ def test_aws_verification_over_ssm(aws, monkeypatch):
     assert not result["ok"] and "no completion marker" in result["checks"][0]["detail"]
 
 
-def test_user_data_ends_with_the_completion_marker(aws):
-    from cs_image_system.base.launch_params import compute_launch_params, user_data_template
-    run, _ = aws
-    inst = next(i for i in run.ctx.instances if i.get_name() == "test2")
-    text = user_data_template(compute_launch_params(run.ctx, inst), run.ctx)
-    assert text.rstrip().splitlines()[-1] == "date -u +%FT%TZ > /var/lib/csis/launch-applied"
-
-
-def test_instance_userdata_runs_before_the_marker_and_is_a_launch_parameter(aws):
-    """The declared `userdata` lines are the last act before the completion
-    marker, under `set -e` (a failing line = a failed startup), and
-    they are part of the immutable launch parameters."""
-    from cs_image_system.base.launch_params import compute_launch_params, user_data_template
-    run, _ = aws
-    inst = next(i for i in run.ctx.instances if i.get_name() == "test2")
-    inst.userdata = "echo proof > /tmp/proof\nfalse"
-    params = compute_launch_params(run.ctx, inst)
-    assert params["userdata"] == "echo proof > /tmp/proof\nfalse"
-    tail = user_data_template(params, run.ctx).rstrip().splitlines()[-5:]
-    assert tail[0].startswith("# instance userdata") and tail[1:] == ["echo proof > /tmp/proof", "false",
-                                                                     "mkdir -p /var/lib/csis", "date -u +%FT%TZ > /var/lib/csis/launch-applied"]
-    inst.userdata = ""
-    params = compute_launch_params(run.ctx, inst)
-    assert "userdata" not in params and "userdata" not in user_data_template(params, run.ctx)
-
-
 def test_an_aws_instance_may_be_ephemeral(tmp_path, monkeypatch):
     import yaml
     root = copy_config(tmp_path)
@@ -143,59 +126,6 @@ def test_an_aws_instance_may_be_ephemeral(tmp_path, monkeypatch):
         script = (run.generated / "instance-image" / "run-instance-image.sh").read_text()
         assert "verify instance test2" in script and "-var=ephemeral_present=false" in script
         assert "--allow-destroy module.instance_test2" in script
-    finally:
-        run.restore_cwd()
-
-
-# ------------------------------------------------------------------ restamp
-
-def test_restamp_records_the_current_fingerprint_on_heads_and_retags(tmp_path, monkeypatch):
-    from cs_image_system.base.lineage import bake_reason, find_image
-    from cs_image_system.engine.commands.restamp import restamp, restamp_plan
-    root = copy_config(tmp_path)
-    run = FixtureRun(tmp_path, monkeypatch, config_root=root, dry_run=False)   # the harness journals retags
-    retags = run.retags
-    try:
-        ms = run.ctx.meta_state
-        common = {"parent": "vendor", "chain": [], "mods": [], "local_mods": False, "update": None,
-                  "tests": {"assertions": 0, "in_bake": True},
-                  "capabilities": {"identity_types": ["okta"], "storage_types": ["ebs"]}}
-        ms.add_build({"build_id": "ami-older", "series": "basic-rh-10", "runtime": "aws-east2-runtime",
-                      "name": "n", "run": "2026_09_01t00_00_00_000000", "input_fingerprint": "1" * 64, **common})
-        ms.add_build({"build_id": "ami-old-head", "series": "basic-rh-10", "runtime": "aws-east2-runtime",
-                      "name": "n", "run": "2026_09_02t00_00_00_000000", "input_fingerprint": "0" * 64, **common})
-        image = find_image(run.ctx, "basic-rh-10", "aws-east2-runtime")
-        reason = bake_reason(run.ctx, image, "aws-east2-runtime")
-        assert reason is not None and reason.startswith("inputs changed")
-        plan = restamp_plan(run.ctx, "aws-east2-runtime", ["basic-rh-10"])
-        assert [(r.build_id, r.previous[:4]) for r in plan] == [("ami-old-head", "0000")]   # heads only
-        results = restamp(run.ctx, "aws-east2-runtime", ["basic-rh-10"])
-        assert results[0].retagged is True and retags[-1][0] == "ami-old-head"
-        assert set(retags[-1][1]) == {"csis_fingerprint"}
-        head = ms.build("ami-old-head")
-        assert head is not None and head["input_fingerprint"] == results[0].current
-        assert head["fingerprint_restamped"][0]["previous"] == "0" * 64
-        older = ms.build("ami-older")
-        assert older is not None and older["input_fingerprint"] == "1" * 64   # untouched
-        run.ctx.bake_decisions.clear()
-        assert bake_reason(run.ctx, image, "aws-east2-runtime") is None        # current now
-        assert restamp_plan(run.ctx, "aws-east2-runtime", ["basic-rh-10"]) == []
-    finally:
-        run.restore_cwd()
-
-
-def test_restamp_dry_run_changes_nothing(tmp_path, monkeypatch):
-    from cs_image_system.engine.commands.restamp import restamp
-    root = copy_config(tmp_path)
-    run = FixtureRun(tmp_path, monkeypatch, config_root=root)                    # dry run
-    try:
-        ms = run.ctx.meta_state
-        ms.add_build({"build_id": "ami-x", "series": "basic-rh-10", "runtime": "aws-east2-runtime", "name": "n",
-                      "run": "2026_09_02t00_00_00_000000", "parent": "vendor", "input_fingerprint": "0" * 64})
-        plan = restamp(run.ctx, "aws-east2-runtime")
-        assert [r.build_id for r in plan] == ["ami-x"] and plan[0].retagged is None
-        untouched = ms.build("ami-x")
-        assert untouched is not None and untouched["input_fingerprint"] == "0" * 64
     finally:
         run.restore_cwd()
 

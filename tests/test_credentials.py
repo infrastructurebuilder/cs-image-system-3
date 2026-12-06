@@ -41,6 +41,22 @@ def _base(name: str) -> dict:
             "default_machine_type": "t3.micro"}
 
 
+def _docker_model():
+    from cs_image_system.docker_runtime.docker_runtime_models import DockerContainerBuilderModel
+    return DockerContainerBuilderModel
+
+
+def _docker(name: str) -> dict:
+    """One docker runtime entry; each test names its own. Its credentials
+    class is the general one: a docker daemon is reached by its address,
+    with no credential field of its own."""
+    return {"name": name, "type": "docker", "context": "csis-fixture-daemon",
+            "state_configuration": "local-dev", "default_machine_type": "small"}
+
+
+# aws-only (T040 carries it): AWS's own credentials class and its fields. The
+# core rule, a declared field reaching the model as a mapping, is proven on the
+# cloud double's own class (packages/system/tests/test_cloud_double_credentials_and_sessions.py).
 def test_declared_credentials_reach_the_model_and_convert_to_a_mapping():
     m = _converter().structure({**_base("cred-a"), "credentials": {"profile_name": "noaa"}}, _aws_model())
     assert m.credentials.profile_name == "noaa"
@@ -52,11 +68,13 @@ def test_a_typo_inside_credentials_is_an_error_naming_its_path():
     """The whole point of the stage: this was silent, and its consequence --
     no profile -- surfaced far away as an auth failure."""
     with pytest.raises(Exception) as exc:
-        _converter().structure({**_base("cred-b"), "credentials": {"profile_nme": "noaa"}}, _aws_model())
+        _converter().structure({**_docker("cred-b"), "credentials": {"profile_nme": "noaa"}}, _docker_model())
     assert "profile_nme" in str(exc.value)
     assert "credentials" in str(exc.value)
 
 
+# aws-only (T040 carries it): AWS's own optional fields. The core rule is proven
+# on the cloud double's own class (packages/system/tests/test_cloud_double_credentials_and_sessions.py).
 def test_unset_fields_are_omitted_rather_than_passed_as_none():
     """A client library must not receive aws_access_key_id=None."""
     m = _converter().structure({**_base("cred-c"), "credentials": {"profile_name": "noaa"}}, _aws_model())
@@ -67,12 +85,13 @@ def test_unset_fields_are_omitted_rather_than_passed_as_none():
 def test_absent_credentials_are_falsy_so_the_old_question_still_answers():
     """`if self.credentials:` asked "did the operator declare any?" of a dict;
     a dataclass instance is always truthy, so the base defines __bool__."""
-    m = _converter().structure(_base("cred-d"), _aws_model())
+    m = _converter().structure(_docker("cred-d"), _docker_model())
     assert not m.credentials
     assert m.get_credentials() == {}
     assert not CredentialsBase()
 
 
+# aws-only (T040 carries it): the AWS client configuration is AWS's own.
 def test_the_aws_client_config_passes_the_declared_values_through():
     m = _converter().structure({**_base("cred-e"), "credentials": {"profile_name": "noaa"}}, _aws_model())
     cfg = m.self_to_aws_client_config()
@@ -139,9 +158,9 @@ def test_the_core_test_double_keeps_the_general_class():
 def test_through_the_loader_an_unknown_key_under_a_storage_roots_variables_names_the_field_and_the_key():
     """The edge case on the loader's field path: the converter a run uses refuses it, naming `variables` and the
     key, as it does under `credentials` (above)."""
-    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_models import TofuEbsStorageBuilderModel
+    from cs_image_system.tf_docker_plugin.tf_docker_models import TofuDockerVolumeStorageBuilderModel
     with pytest.raises(Exception) as exc:
-        _converter().structure({"name": "ebs-a", "type": "tf-aws-ebs", "variables": {"volume_typ": "gp3"}},
-                               TofuEbsStorageBuilderModel)
-    assert "variables" in str(exc.value) and "volume_typ" in str(exc.value)
+        _converter().structure({"name": "volume-a", "type": "tf-docker-volume", "variables": {"drivr": "local"}},
+                               TofuDockerVolumeStorageBuilderModel)
+    assert "variables" in str(exc.value) and "drivr" in str(exc.value)
 

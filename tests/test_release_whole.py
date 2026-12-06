@@ -63,8 +63,9 @@ def test_the_release_owned_parts_are_the_whole_repository_minus_the_teams_yaml(r
     assert not any(p.startswith(("cfg/", "groups/", "images/", "instances/", "storages/")) for p in owned)
     assert "README.md" not in owned and "scripts/mod_image.sh" not in starters.release_owned_paths(EXAMPLES / "complete")
     # a written tree is read as it is: its module copies are release-owned there (the older layout's comparisons)
-    written = starters.release_owned_paths(rendered_starters / "standard-aws-posix")     # standard-aws needs the Okta plugin
-    assert "tfmodules/aws_instance/main.tf" in written and "Justfile" in written
+    # (the docker starter, which this workspace renders whatever families are installed: spec 007)
+    written = starters.release_owned_paths(rendered_starters / "standard-docker")
+    assert "tfmodules/docker_container/main.tf" in written and "Justfile" in written
 
 
 def test_the_whole_system_package_exposes_the_command_to_uv_tool_install():
@@ -142,7 +143,7 @@ def test_init_config_on_an_existing_tree_writes_only_the_release_owned_parts(tmp
     # the modules come too, into the tree's modules directory (no module_source_base declared: tfmodules), stamped
     for rel, p in starters.installed_module_files("tfmodules").items():
         assert (dest / rel).read_bytes() == p.read_bytes(), rel
-    assert (dest / "tfmodules" / "aws_instance" / ".csis-module").is_file()
+    assert (dest / "tfmodules" / "docker_container" / ".csis-module").is_file()
     assert f"init-config: tfmodules: {len(installed_modules())} written" in result.output
     assert (dest / ".csis-version").read_text() == starters.release_version() + "\n"
     # a second run changes nothing and says so
@@ -161,7 +162,7 @@ def test_init_config_refuses_a_release_owned_file_that_differs_unless_forced(tmp
     assert result.exit_code == 1, result.output
     assert "REFUSED Justfile" in result.output and "REFUSED .csis-version" in result.output
     assert (dest / "Justfile").read_text() == "# a team's own recipes\n"          # left alone
-    assert (dest / "tfmodules" / "aws_instance" / "main.tf").is_file()          # the rest was written
+    assert (dest / "tfmodules" / "docker_container" / "main.tf").is_file()      # the rest was written
     forced = _invoke(str(dest), "--force")
     assert forced.exit_code == 0, forced.output
     assert (dest / "Justfile").read_bytes() == starters.render("standard-aws")["Justfile"]
@@ -432,10 +433,11 @@ def _git(root: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True).stdout
 
 
-def _generated_tree(tmp_path, monkeypatch):
-    """A fixture copy with a recorded dry run committed under generated/."""
+def _generated_tree(tmp_path, monkeypatch, config_root: Path | None = None):
+    """A fixture copy (or the copy at ``config_root``) with a recorded dry
+    run committed under generated/."""
     from harness import FixtureRun
-    fixture_run = FixtureRun(tmp_path, monkeypatch)
+    fixture_run = FixtureRun(tmp_path, monkeypatch, config_root=config_root)
     assert fixture_run.run("all", apply=False).ok
     fixture_run.restore_cwd()
     root = fixture_run.config_root
@@ -598,16 +600,20 @@ def test_config_drift_is_a_command_that_loads_nothing(tmp_path, monkeypatch):
 # ------------------------------------------------------ runtime-unchanged
 
 def test_runtime_unchanged_compares_one_runtimes_directories_across_records(tmp_path, monkeypatch):
+    from harness import TOFU_DOCKER_2, copy_config, equip_docker_2
+
     from cs_image_system.engine.commands.emission import runtime_unchanged
-    fixture_run = _generated_tree(tmp_path, monkeypatch)
-    root = fixture_run.config_root
+    root = copy_config(tmp_path)
+    equip_docker_2(root)                  # the OTHER runtime: the second docker runtime, with builders of its own
+    fixture_run = _generated_tree(tmp_path, monkeypatch, config_root=root)
     os.chdir(root)
     code, lines = runtime_unchanged(fixture_run.ctx, "docker-fixture", "HEAD")
     assert code == 0 and "unchanged since HEAD" in lines[0] and "instance-image/" in lines[0], lines
-    # a change under the OTHER runtime's directories is not this runtime's
-    aws_dir = root / "generated" / "instance-image" / "open-tofu"
-    assert aws_dir.is_dir()
-    (aws_dir / "extra.tf").write_text("# aws only\n")
+    # a change under the OTHER runtime's directories is not this runtime's (spec 007: docker-fixture-2's, where
+    # the AWS instance root's showed it)
+    other_dir = root / "generated" / "instance-image" / TOFU_DOCKER_2
+    assert other_dir.is_dir()
+    (other_dir / "extra.tf").write_text("# the other runtime's only\n")
     code, lines = runtime_unchanged(fixture_run.ctx, "docker-fixture", "HEAD")
     assert code == 0, lines
     docker_dir = root / "generated" / "instance-image" / "tofu-docker"

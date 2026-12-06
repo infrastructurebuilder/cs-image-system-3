@@ -35,7 +35,7 @@ from cs_image_system.base.registry import InstanceCollisionError
 
 def test_a_duplicate_state_backend_is_refused_naming_both_declarations(tmp_path: Path, monkeypatch):
     root = copy_config(tmp_path)
-    sb = root / "cfg" / "state-backends-2.yml"
+    sb = root / "cfg" / "state-backends-3.yml"            # the core's own `local` backends (spec 007)
     data = yaml.safe_load(sb.read_text())
     twin = dict(data["state_backends"][0])
     twin["name"] = twin["name"].upper()          # normalises to the same registry key
@@ -47,7 +47,7 @@ def test_a_duplicate_state_backend_is_refused_naming_both_declarations(tmp_path:
         load_context(root)
     message = str(exc.value)
     assert repr(data["state_backends"][0]["name"]) in message and repr(twin["name"]) in message, message
-    assert "TofuS3StateBuilderModel(" not in message and "bucket=" not in message, "no repr, no field values"
+    assert "LocalStateBuilderModel(" not in message and "path=" not in message, "no repr, no field values"
 
 
 def test_a_python_tag_in_the_configuration_is_refused_not_constructed(tmp_path: Path, monkeypatch):

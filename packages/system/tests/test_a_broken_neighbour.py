@@ -19,17 +19,20 @@ import pytest
 
 from cs_image_system.engine.commands.load_failures import classify_load_failure
 from cs_image_system.system import testing as kit
-from cs_image_system.system.testing import double, neighbours
+from cs_image_system.system.testing import cloud_double, double, neighbours
+from cs_image_system.tofu_roots import testing as roots_testing
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "fixture"
 GOLDEN = HERE / "golden"
+#: the two doubles the core fixture declares, the cloud double with its roots
+STUBS = (double.stub, cloud_double.with_roots(roots_testing.cloud_roots))
 
 
 def test_the_core_fixture_loads_validates_and_emits_its_golden_beside_a_broken_plugin(tmp_path, monkeypatch):
     [unusable] = kit.broken_neighbour(monkeypatch)
     assert unusable.plugin == neighbours.NEIGHBOUR
-    run = kit.Run(tmp_path, monkeypatch, fixture=FIXTURE, stubs=(double.stub,))
+    run = kit.Run(tmp_path, monkeypatch, fixture=FIXTURE, stubs=STUBS)
     try:
         assert kit.validation_errors(run.ctx) == []
         summary = run.run("all", apply=True)
@@ -42,7 +45,7 @@ def test_the_core_fixture_loads_validates_and_emits_its_golden_beside_a_broken_p
 def test_a_configuration_that_names_a_word_nothing_usable_registers_is_told_of_the_broken_plugin(
         tmp_path, monkeypatch):
     kit.broken_neighbour(monkeypatch, error="its module is gone")
-    kit.stub_core(monkeypatch, FIXTURE / kit.IDENTITY_FILE, (double.stub,))
+    kit.stub_core(monkeypatch, FIXTURE / kit.IDENTITY_FILE, STUBS)
     root = kit.copy_fixture(FIXTURE, tmp_path)
     declared = root / "cfg" / "runtime-builders.yml"
     declared.write_text(declared.read_text().replace("type: test-double", "type: a-word-of-the-broken-plugin"))

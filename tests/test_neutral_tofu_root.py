@@ -30,8 +30,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 PACKAGES = REPO / "packages"
 
-ROOTS = {"docker-plugin": "tf_docker_plugin", "aws-tofu-ebs-instance-plugin": "aws_tofu_ebs_instance_plugin"}
-AWS = {"cs_image_system.aws_tofu_ebs_instance_plugin", "cs_image_system.aws_runtime", "boto3", "botocore"}
+AWS ={"cs_image_system.aws_tofu_ebs_instance_plugin", "cs_image_system.aws_runtime", "boto3", "botocore"}
 OTHER_PROVIDERS = {"cs_image_system.docker_runtime", "cs_image_system.tf_docker_plugin"}
 
 
@@ -63,6 +62,7 @@ def test_the_docker_root_imports_nothing_of_aws():
 
 
 def test_the_aws_root_imports_no_other_providers_runtime_or_root():
+    """AWS-only (specification 007, T040): the AWS root's own import graph."""
     assert _crossing("aws-tofu-ebs-instance-plugin", OTHER_PROVIDERS) == []
 
 
@@ -74,12 +74,31 @@ def test_the_neutral_bases_import_no_provider_plugin():
     assert hits == []
 
 
+NEUTRAL_BASES = ("TofuInstanceBuilderBase", "TofuStorageBuilderBase",
+                 "TofuInstanceBuilderModelBase", "TofuStorageBuilderModelBase")
+
+
+def _root_text(package: str) -> str:
+    sources = _sources(package)
+    assert sources, f"no sources under packages/{package}/src"
+    return "\n".join(f.read_text() for f in sources)
+
+
 def test_every_root_subclasses_the_neutral_bases():
-    text = "\n".join(f.read_text() for p in ROOTS for f in _sources(p))
-    for base in ("TofuInstanceBuilderBase", "TofuStorageBuilderBase",
-                 "TofuInstanceBuilderModelBase", "TofuStorageBuilderModelBase"):
+    """The docker root (the root that stays) builds every one of its
+    builders and models on the four neutral bases."""
+    text = _root_text("docker-plugin")
+    for base in NEUTRAL_BASES:
         assert re.search(rf"\(\s*{base}\b", text), base
     assert "class TofuDockerInstanceBuilder(TofuInstanceBuilderBase[" in text
+
+
+def test_the_aws_root_subclasses_the_neutral_bases():
+    """AWS-only (specification 007, T040): the AWS root on the same four
+    bases, its instance builder among them."""
+    text = _root_text("aws-tofu-ebs-instance-plugin")
+    for base in NEUTRAL_BASES:
+        assert re.search(rf"\(\s*{base}\b", text), base
     assert "class TofuInstanceBuilder(TofuInstanceBuilderBase[" in text
 
 
@@ -89,11 +108,19 @@ def test_the_docker_pyproject_names_no_aws_package(package: str):
     assert not [d for d in deps if "aws-tofu-ebs-instance" in d or "aws-runtime" in d or d.startswith("boto")], deps
 
 
-def test_every_root_plugin_registers_the_tofu_version_checker():
+def _registers_the_tofu_version_checker(module: str) -> None:
     from cs_image_system.tofu_roots.tofu_instance_builder import TofuVersionChecker
-    for module in ("cs_image_system.aws_tofu_ebs_instance_plugin.main", "cs_image_system.tf_docker_plugin.main"):
-        md = __import__(module, fromlist=["initialize"]).initialize()
-        assert any(TofuVersionChecker in classes for classes in md.services.values()), module
+    md = __import__(module, fromlist=["initialize"]).initialize()
+    assert any(TofuVersionChecker in classes for classes in md.services.values()), module
+
+
+def test_every_root_plugin_registers_the_tofu_version_checker():
+    _registers_the_tofu_version_checker("cs_image_system.tf_docker_plugin.main")
+
+
+def test_the_aws_root_plugin_registers_the_tofu_version_checker():
+    """AWS-only (specification 007, T040): the AWS root's registration."""
+    _registers_the_tofu_version_checker("cs_image_system.aws_tofu_ebs_instance_plugin.main")
 
 
 # that the registry takes the one checker from the two roots as one

@@ -1,6 +1,8 @@
-# The core's own fixture: one OS builder.
-# It declares no provider: its one runtime is the test kit's test-double
-# (cs_image_system.system.testing.double), which exists only inside a test run.
+# The core's own fixture: the container double's OS builder (the cloud double's is in cloud-double.yml).
+# It declares no provider: its runtimes are the test kit's two doubles
+# (cs_image_system.system.testing.double, the container double, and
+# cs_image_system.system.testing.cloud_double, the cloud double, whose
+# declarations are the cloud-double.y*ml files), which exist only inside a test run.
 os_builders:
 - name: base-10
   is_default: true

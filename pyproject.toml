@@ -24,17 +24,17 @@ requires-python = ">=3.13"
 # names exactly (tests/test_contract_version.py holds both).
 dependencies = [
     "cs-image-system-ansible-plugin==0.1.17.dev1",
-    "cs-image-system-base==0.2.6",
+    "cs-image-system-base==0.2.7",
     "cs-image-system-bash-mod-plugin==0.1.17.dev1",
     "cs-image-system-default-os-plugin==0.1.17.dev1",
-    "cs-image-system-contract==0.5.5",
+    "cs-image-system-contract==0.5.6",
     "cs-image-system-engine==0.1.17.dev1",
-    "cs-image-system-hashicorp-utils==0.2.5",
+    "cs-image-system-hashicorp-utils==0.2.6",
     "cs-image-system-local-state-plugin==0.1.17.dev1",
     "cs-image-system-packer-plugin==0.1.17.dev1",
     "cs-image-system-posix-identity-plugin==0.1.17.dev1",
     "cs-image-system-system==0.1.17.dev1",
-    "cs-image-system-tofu-roots==0.2.5",
+    "cs-image-system-tofu-roots==0.2.6",
 ]
 
 # The extras: a provider's runtime plugin with its terraform-root and state-backend

@@ -8,12 +8,16 @@ The vendor's newest image moving under a base this tree has not baked is
 named and is not the tree's drift: `config-drift` passes on it alone and
 CI's guard (`runtime-unchanged`) passes a vendor move alone, fails a vendor
 move beside a change of the runtime's, and never reads a diff cut short as
-a move -- on the fixture's AWS runtime, whose vendor line is the base
-source's `image-id` filter. `validate` prints
+a move -- on the fixture's docker runtime, whose vendor line is the base
+source's `image = "<name>@sha256:..."`, the key the docker family declares
+(`vendor_image_keys()`; packages/engine/tests/test_vendor_image_keys.py
+holds how the core reads the declared keys). `validate` prints
 the modification tests' stand-in per OS builder and WARNS when a query
-plainly names another family than the declared one.
+plainly names another family than the declared one (on the fixture's
+docker bases, the alma one and a debian one the test's copy declares).
 
-history: bundle VI item 2, XII item 27, XVII item 1, XX item 4.
+history: bundle VI item 2, XII item 27, XVII item 1, XX item 4;
+specification 007, T090 (the three vendor-move cases moved from AWS).
 """
 from __future__ import annotations
 
@@ -23,22 +27,35 @@ import re
 from pathlib import Path
 
 import yaml
-from harness import VENDOR_AMI, copy_config, load_context, stub_environment
+from harness import (
+    DOCKER,
+    DOCKER_BASE,
+    DOCKER_DIGEST,
+    DOCKER_IMAGE_BUILDER,
+    copy_config,
+    declare_docker_base,
+    load_context,
+    stub_environment,
+)
 from test_release_whole import _copy_of_committed, _generated_tree
 
-AWS = "aws-east2-runtime"
-MOVED_AMI = "ami-0feedfacecafe0002"
+#: the vendor's image after it moved: the same name at another digest
+MOVED_DIGEST = DOCKER_DIGEST.split("@", 1)[0] + "@sha256:" + "e" * 64
+#: a debian base on the docker runtime, declared in a case's own copy
+DEBIAN_BASE = "deb12-container"
 
 
-def _aws_source(root: Path) -> Path:
-    """The AWS base's packer source that names the vendor's AMI (basic-rh-10 on pckr-ebs-ans)."""
-    return next(p for p in (root / "generated" / "base-image" / "pckr-ebs-ans").rglob("*source-basic-rh-10-*.pkr.hcl")
-                if "image-id =" in p.read_text())
+def _docker_source(root: Path) -> Path:
+    """The docker base's packer source that names the vendor's image (rh10-container on pckr-docker)."""
+    return next(p for p in (root / "generated" / "base-image" / DOCKER_IMAGE_BUILDER).rglob(
+        f"*source-{DOCKER_BASE}-*.pkr.hcl") if "image =" in p.read_text())
 
 
 def _move_the_vendor_image(root: Path) -> None:
-    f = _aws_source(root)
-    f.write_text(f.read_text().replace(f'image-id = "{VENDOR_AMI}"', f'image-id = "{MOVED_AMI}"', 1))
+    f = _docker_source(root)
+    text = f.read_text()
+    assert f'image = "{DOCKER_DIGEST}"' in text, text
+    f.write_text(text.replace(f'image = "{DOCKER_DIGEST}"', f'image = "{MOVED_DIGEST}"', 1))
 
 
 # ------------------------------- a vendor move is named, and is not drift
@@ -66,11 +83,14 @@ def test_config_drift_passes_on_a_vendor_image_move_alone(tmp_path, monkeypatch)
     root = fixture_run.config_root
     def vendor_moved(copy: Path) -> None:
         _copy_of_committed(fixture_run)(copy)
-        f = next(p for p in (copy / "generated" / "base-image").rglob("*.pkr.hcl") if "image-id" in p.read_text())
-        f.write_text(re.sub(r'image-id = "ami-[0-9a-f]+"', 'image-id = "ami-0new000000000000"', f.read_text(), count=1))
+        f = next(p for p in (copy / "generated" / "base-image").rglob("*.pkr.hcl") if "@sha256:" in p.read_text())
+        text = f.read_text()
+        moved = re.sub(r'image = "([^"@]+)@sha256:[0-9a-f]+"', r'image = "\1@sha256:' + "e" * 64 + '"', text, count=1)
+        assert moved != text, text
+        f.write_text(moved)
     code, lines = config_drift(root, dry_run=vendor_moved)
     assert code == 0 and "vendor" in lines[0], lines
-    assert any("-> image-id" in ln for ln in lines[1:]), lines
+    assert any("-> image =" in ln for ln in lines[1:]), lines
 
 
 # ------------------------------- the guard passes a vendor move alone
@@ -80,10 +100,10 @@ def test_the_guard_passes_the_vendors_image_moving_under_an_unbaked_base(tmp_pat
     fixture_run = _generated_tree(tmp_path, monkeypatch)
     os.chdir(fixture_run.config_root)
     _move_the_vendor_image(fixture_run.config_root)
-    code, lines = runtime_unchanged(fixture_run.ctx, AWS, "HEAD")
+    code, lines = runtime_unchanged(fixture_run.ctx, DOCKER, "HEAD")
     assert code == 0, lines
     assert "HEAD" in lines[0] and "vendor" in lines[0], lines
-    assert any(f'image-id = "{VENDOR_AMI}" -> image-id = "{MOVED_AMI}"' in ln for ln in lines[1:]), lines
+    assert any(f'image = "{DOCKER_DIGEST}" -> image = "{MOVED_DIGEST}"' in ln for ln in lines[1:]), lines
     fixture_run.restore_cwd()
 
 
@@ -93,9 +113,9 @@ def test_the_guard_still_fails_a_vendor_move_beside_a_change_of_the_runtimes(tmp
     root = fixture_run.config_root
     os.chdir(root)
     _move_the_vendor_image(root)
-    f = _aws_source(root)
+    f = _docker_source(root)
     f.write_text(f.read_text() + "# a declaration changed\n")
-    code, lines = runtime_unchanged(fixture_run.ctx, AWS, "HEAD")
+    code, lines = runtime_unchanged(fixture_run.ctx, DOCKER, "HEAD")
     assert code == 1 and "CHANGED" in lines[0], lines
     fixture_run.restore_cwd()
 
@@ -148,13 +168,14 @@ def test_validate_prints_the_stand_in_per_os_builder_and_warns_on_a_query_naming
     assert family_named_by_query(ImageQuery(name="my-golden-*")) is None
     stub_environment(monkeypatch)
     root = copy_config(tmp_path)
+    declare_docker_base(root, DEBIAN_BASE)                      # a debian base beside the alma one
 
     def change(entries):
         # family rhel under an Alma query: the shape the warning is for
-        rh = next(e for e in entries if e["name"] == "basic-rh-10")
+        rh = next(e for e in entries if e["name"] == DOCKER_BASE)
         rh["family"] = "rhel"
-        next(r for r in rh["runtimes"] if r["name"] == "aws-my-rhel8")["query"] = {
-            "name": "AlmaLinux OS 10*x86_64", "publisher": ["764336703387"]}
+        next(r for r in rh["runtimes"] if r["name"] == "docker-rh10")["query"] = {
+            "name": "almalinux", "version": "10", "publisher": ["library"]}
     _edit_os_builders(root, change)
     ctx = load_context(root)
     with caplog.at_level(logging.INFO, logger="cs_image_system.engine.commands.validate"):
@@ -162,8 +183,8 @@ def test_validate_prints_the_stand_in_per_os_builder_and_warns_on_a_query_naming
     messages = [r.getMessage() for r in caplog.records]
     stand_ins = [m for m in messages if m.startswith("mod-test stand-in:")]
     assert stand_ins and all(any(f"'{n}'" in m for n in ctx.os_builders) for m in stand_ins), stand_ins   # each names a declared builder
-    assert any("'basic-rh-10'" in m and "almalinux:10" in m for m in stand_ins), stand_ins
-    assert any("'my-deb-12'" in m and "debian:12" in m for m in stand_ins), stand_ins
+    assert any(f"'{DOCKER_BASE}'" in m and "almalinux:10" in m for m in stand_ins), stand_ins
+    assert any(f"'{DEBIAN_BASE}'" in m and "debian:12" in m for m in stand_ins), stand_ins
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING and "alma-linux" in r.getMessage()]
     assert len(warnings) == 1 and "'rhel'" in warnings[0], warnings
 

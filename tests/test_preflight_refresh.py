@@ -12,6 +12,10 @@ refused a full-test on its last leg while the CLI would have carried it.
 A refreshable token therefore has no FIXED expiry -- the core's
 ``minutes_left`` is None for it and it cannot block a run on its own --
 while the token's own expiry is still carried as advisory for the release.
+
+The repository's ``scripts/session-minutes-left``, which prints those
+minutes for a loaded tree, is proven on the test kit's cloud double in the
+core's own suite (``packages/system/tests/test_cloud_double_runtime_rules.py``).
 """
 from __future__ import annotations
 
@@ -128,30 +132,6 @@ def test_a_lapsed_token_counts_negative_and_no_readable_expiry_counts_none(tmp_p
     assert left is not None and left < -80
     _use(monkeypatch, tmp_path / "no-such-aws-dir")                   # no cache at all: no expiry readable
     assert _minutes_left(copy_config(tmp_path / "second")) is None
-
-
-def test_the_minutes_script_prints_whole_minutes_or_nothing(tmp_path, monkeypatch):
-    import importlib.machinery
-    import importlib.util
-    path = Path(__file__).resolve().parents[1] / "scripts" / "session-minutes-left"
-    spec = importlib.util.spec_from_file_location(
-        "session_minutes_left", path, loader=importlib.machinery.SourceFileLoader("session_minutes_left", str(path)))
-    assert spec and spec.loader
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    _use(monkeypatch, _aws_dir(tmp_path, session=True, refresh=True, minutes=40, profile="noaa"))
-    tree = _tree_with_profile(tmp_path, monkeypatch)
-    import contextlib
-    import io
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        assert m.main(["session-minutes-left", str(tree)]) == 0
-    assert out.getvalue().strip() in {"39", "40"}
-    err = io.StringIO()
-    with contextlib.redirect_stderr(err):
-        assert m.main(["session-minutes-left", str(tmp_path / "nothing")]) == 1    # a tree that does not load: nothing, exit 1
-    assert "did not load" in err.getvalue()
-    assert m.main(["session-minutes-left"]) == 2
 
 
 # a refresh token is not proof the session works. While the cached token has

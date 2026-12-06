@@ -160,9 +160,25 @@ def test_the_preflight_prints_the_warning_and_its_exit_does_not_change(both_inst
 # ------------------------------------------------------------------ what is not warned of
 def test_the_workspace_alone_prints_no_line():
     reg = loader.installed_registry()
-    # the tofu checker is one class several plugins register: present, and not ambiguous
+    assert preflight.shared_bare_words(reg) == []
+    # the tofu checker is one class several plugins register: present, and not ambiguous. The docker roots
+    # carry it; a stand-in roots plugin beside the workspace carries the same class (spec 007: the AWS roots
+    # that were the second leave with the AWS family)
+    from cs_image_system.tofu_roots.tofu_instance_builder import TofuVersionChecker
+    md = PluginMetadata(services={"tofu": [cast(Any, TofuVersionChecker)]})
+    reg.register_plugin_metadata(md, namespace="stand-in-roots")
+    reg.register_service(cast(Any, TofuVersionChecker), namespace="stand-in-roots")
     tofu = [k for k in reg.registration_keys(VCT.VERSION_CHECKER) if k.name == "tofu"]
     assert len({k.namespace for k in tofu}) >= 2, tofu
+    assert preflight.shared_bare_words(reg) == []
+
+
+# AWS-only (specification 007): the AWS instance root's plugin and docker's both register the tofu checker;
+# T040 carries it.
+def test_the_aws_and_docker_roots_share_the_tofu_checker_with_no_line():
+    reg = loader.installed_registry()
+    tofu = [k for k in reg.registration_keys(VCT.VERSION_CHECKER) if k.name == "tofu"]
+    assert {"aws-tofu-ebs-instance", "tf-docker"} <= {k.namespace for k in tofu}, tofu
     assert preflight.shared_bare_words(reg) == []
 
 

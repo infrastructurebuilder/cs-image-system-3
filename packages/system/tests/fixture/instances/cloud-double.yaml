@@ -1,0 +1,11 @@
+# The core's own fixture, its cloud half: one machine on the cloud double,
+# mounting the disk.
+instances:
+- name: aloft-one
+  image: imgfile-aloft
+  runtime: aloft
+  type: aloft-roots
+  description: The cloud double's machine
+  storages:
+  - name: aloft_data
+    mount_point: /mnt/data

@@ -7,6 +7,13 @@ is launched through the gate, verified through its runtime, and torn down
 by the same root in the same run; a failed verification stops the runner
 with the instance standing (operator decision), and the state query says
 so afterwards.
+
+Proven on the fixture's docker container (container-test, which mounts
+container_data, on tofu-docker): the runtime verifies it over its own
+session (`docker exec`), answered by an in-process daemon on which the
+case stands the container. The test's copy gives the container's image
+the post-bake tests the verification runs, and the docker runtime a second,
+non-ephemeral container.
 """
 from __future__ import annotations
 
@@ -15,16 +22,31 @@ from pathlib import Path
 import pytest
 import yaml
 
-from cs_image_system.system.testing import passing_session
-from tests.harness import FixtureRun, command_lines, copy_config
+from tests.harness import (
+    DOCKER,
+    DOCKER_2,
+    DOCKER_IMAGE,
+    DOCKER_INSTANCE,
+    DOCKER_INSTANCE_BUILDER,
+    FixtureRun,
+    command_lines,
+    copy_config,
+    declare_container,
+    docker_daemons,
+    docker_id,
+    equip_docker_2,
+)
 
-#: the ephemeral subject: the fixture's AWS instance that mounts a storage
-#: (test2 mounts mnt_data), on the default AWS runtime's instance root
-EPHEMERAL = "test2"
-AWS = "aws-east2-runtime"
-AWS_ROOT = "open-tofu/instance-generation"
-#: a runtime other than the ephemeral's: listing it alone lets the AWS root only plan
-ELSEWHERE = "docker-fixture"
+#: the ephemeral subject: the fixture's container that mounts a storage
+#: (container-test mounts container_data), on the docker runtime's instance root
+EPHEMERAL = DOCKER_INSTANCE
+ROOT = f"{DOCKER_INSTANCE_BUILDER}/instance-generation"
+#: the docker runtime's other container, declared in the copy, never ephemeral
+NEIGHBOUR = "container-neighbour"
+#: a runtime other than the ephemeral's: listing it alone lets the subject's root only plan
+ELSEWHERE = DOCKER_2
+#: builds of the subject's image
+BUILD_1, BUILD_2, BUILD_9 = docker_id("image build 1"), docker_id("image build 2"), docker_id("image build 9")
 
 
 def _declare_ephemeral(root: Path, name: str) -> None:
@@ -36,10 +58,24 @@ def _declare_ephemeral(root: Path, name: str) -> None:
     p.write_text(yaml.safe_dump(d, sort_keys=False))
 
 
+def _with_post_bake_tests(root: Path) -> None:
+    """The subject's image declares post-bake tests (run on the launched
+    container by `verify instance`), mounting the subject's data volume."""
+    p = root / "images" / "image5.yaml"
+    d = yaml.safe_load(p.read_text())
+    for img in d["images"]:
+        if img["name"] == DOCKER_IMAGE:
+            img.setdefault("tests", {})["post_bake"] = {"commands": [{"run": "python3 --version"}],
+                                                        "mounts": ["/mnt/data"]}
+    p.write_text(yaml.safe_dump(d, sort_keys=False))
+
+
 @pytest.fixture
 def prepared(tmp_path: Path, monkeypatch):
     root = copy_config(tmp_path)
     _declare_ephemeral(root, EPHEMERAL)
+    _with_post_bake_tests(root)
+    declare_container(root, NEIGHBOUR)
     runs: list[FixtureRun] = []
 
     def make(**kw) -> FixtureRun:
@@ -57,41 +93,39 @@ def _lines_in(script: str, workspace: str) -> list[str]:
     return [ln for ln in command_lines(script) if ln.split('"')[1] == workspace]
 
 
-def _session(monkeypatch, output: str, rc: int = 0) -> None:
-    """The AWS runtime's SSM session, answered: the verification's own
-    script gets ``(rc, output)``; the image's post-bake suite passes. The
-    machine reads as running, so verification never tries to start it."""
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
-    from cs_image_system.contract import power_state
-    monkeypatch.setattr(AwsCloudBuilder, "run_session_command",
-                        passing_session(lambda self, name, script, timeout=300: (rc, output)))
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_power_state", lambda self, name: power_state.RUNNING)
+def _standing(run: FixtureRun, monkeypatch, build: str, name: str = EPHEMERAL, **fields):
+    """The container standing on the docker runtime's daemon, created from
+    ``build``, running, carrying the configuration's id and the mount points
+    the instance declares; its sessions answer the verification's probe
+    (the launch marker, each mount) and pass every post-bake assertion. The
+    records are left as the run made them. ``(daemon, container)``."""
+    daemon, _ = docker_daemons(monkeypatch)
+    declared = next(i for i in run.ctx.instances if i.get_name() == name)
+    labels = {str(k): str(v) for k, v in run.ctx.services.lineage.config_tags().items()}
+    mounts = [str(getattr(m, "mount_point", None) or m["mount_point"]) for m in declared.storages]
+    container = daemon.launch(name, build, labels=labels, mounts=mounts, **fields)
     monkeypatch.setattr("time.sleep", lambda s: None)
-
-
-#: what the verification's SSM script prints on a launched test2: the
-#: completion marker, then the count of mounts under /mnt (mnt_data)
-SESSION_OK = "LAUNCH_APPLIED\n1\n"
+    return daemon, container
 
 
 def test_ephemeral_root_launches_verifies_and_tears_down_in_one_sequence(prepared):
     root, make = prepared
     run = make()
-    run.ctx.config["apply_instances"] = [AWS]
+    run.ctx.config["apply_instances"] = [DOCKER]
     summary = run.run(["instance-image"], apply=True, only=["none"])
     assert summary.ok, summary.error
-    tf = "\n".join(p.read_text() for p in (run.generated / "instance-image" / "open-tofu").rglob("*.tf"))
+    tf = "\n".join(p.read_text() for p in (run.generated / "instance-image" / DOCKER_INSTANCE_BUILDER).rglob("*.tf"))
     assert 'variable "ephemeral_present"' in tf
     assert "count = var.ephemeral_present ? 1 : 0" in tf
-    lines = _lines_in((run.generated / "instance-image" / "run-instance-image.sh").read_text(), AWS_ROOT)
+    lines = _lines_in((run.generated / "instance-image" / "run-instance-image.sh").read_text(), ROOT)
     joined = "\n".join(lines)
     launch_apply = next(i for i, ln in enumerate(lines) if "apply -input=false tfplan" in ln)
     verify = next(i for i, ln in enumerate(lines) if f"verify instance {EPHEMERAL}" in ln)
     teardown_plan = next(i for i, ln in enumerate(lines) if "-var=ephemeral_present=false" in ln)
     assert launch_apply < verify < teardown_plan
-    assert f"--allow-destroy module.instance_{EPHEMERAL}" in joined
+    assert "--allow-destroy module.instance_container_test" in joined
     assert joined.count("apply -input=false tfplan") == 2          # launch, then teardown
-    assert joined.count("apply-check --lifecycle instances --root open-tofu") == 2
+    assert joined.count(f"apply-check --lifecycle instances --root {DOCKER_INSTANCE_BUILDER}") == 2
     # launch parameters know the instance is ephemeral
     assert run.ctx.meta_state.launch_params()[EPHEMERAL]["ephemeral"] is True
 
@@ -109,71 +143,71 @@ def test_forget_ephemerals_drops_the_records_after_a_real_apply(prepared):
     from cs_image_system.base.launch_params import forget_ephemerals
     from cs_image_system.contract.lifecycles import Lifecycle
     root, make = prepared
+    equip_docker_2(root)                                  # the other runtime has a root of its own
     run = make()
     assert run.run(["instance-image"], apply=True, only=["none"]).ok
     ms = run.ctx.meta_state
     ms.bind_instance(EPHEMERAL, "some-build", run.ctx.run_id)
     assert EPHEMERAL in ms.launch_params()
-    run.ctx.config["apply_instances"] = [ELSEWHERE]                  # the AWS root only planned
+    run.ctx.config["apply_instances"] = [ELSEWHERE]                  # the subject's root only planned
     forget_ephemerals(run.ctx, Lifecycle.INSTANCE_IMAGE)
     assert EPHEMERAL in ms.launch_params() and ms.instance_pin(EPHEMERAL) == "some-build"
-    run.ctx.config["apply_instances"] = [AWS]
+    run.ctx.config["apply_instances"] = [DOCKER]
     forget_ephemerals(run.ctx, Lifecycle.INSTANCE_IMAGE)
     assert EPHEMERAL not in ms.launch_params() and ms.instance_pin(EPHEMERAL) is None
     assert [u["op"] for u in ms._pins()["upgrades"]][-1] == "ephemeral"
-    assert "test" in ms.launch_params()                              # non-ephemerals untouched
+    assert NEIGHBOUR in ms.launch_params()                           # non-ephemerals untouched
 
 
 def test_verification_runs_through_the_runtime_and_records_the_verdict(prepared, monkeypatch):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
     from cs_image_system.base.commands.verify_instance import VerificationFailed, verify_instance
     root, make = prepared
     run = make()
     assert run.run(["instance-image"], apply=False, only=["none"]).ok
-    _session(monkeypatch, SESSION_OK)
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_boot_image", lambda self, name: "ami-dask-build-1")
-    record = verify_instance(run.ctx, EPHEMERAL, expected_build="ami-dask-build-1", timeout=1)
+    daemon, container = _standing(run, monkeypatch, BUILD_1)
+    record = verify_instance(run.ctx, EPHEMERAL, expected_build=BUILD_1, timeout=1)
     assert record["ok"] and record["ephemeral"] is True
     names = {c["name"]: c["ok"] for c in record["checks"]}
-    assert names == {"startup scripts": True, "booted image": True, "data disks mounted": True,
-                     "declared tests": True}          # the dask image declares post-bake tests
+    assert names == {"launch script": True, "booted image": True, "data disks mounted": True,
+                     "declared tests": True}          # the image declares post-bake tests
+    assert any(name == EPHEMERAL and "csis-" not in script and "CSIS_TEST" in script
+               for name, script in daemon.sessions), "the post-bake suite ran in the container"
     assert run.ctx.meta_state.verifications()[-1]["instance"] == EPHEMERAL
     # a wrong booted image fails, and the record says which check
     with pytest.raises(VerificationFailed, match="booted image"):
-        verify_instance(run.ctx, EPHEMERAL, expected_build="ami-dask-build-2", timeout=1)
+        verify_instance(run.ctx, EPHEMERAL, expected_build=BUILD_2, timeout=1)
     assert run.ctx.meta_state.verifications()[-1]["ok"] is False
-    # no completion within the timeout
-    _session(monkeypatch, "TargetNotConnected", rc=1)
+    # no completion within the timeout: the launch script never left its marker
+    container.marker = None
     with pytest.raises(VerificationFailed, match="no completion"):
-        verify_instance(run.ctx, EPHEMERAL, expected_build="ami-dask-build-1", timeout=0)
+        verify_instance(run.ctx, EPHEMERAL, expected_build=BUILD_1, timeout=0)
 
 
 def test_a_runtime_without_verification_refuses(prepared, monkeypatch):
-    """A runtime that does not implement the hook refuses cleanly (AWS
+    """A runtime that does not implement the hook refuses cleanly (docker
     implements it, so the base behaviour is stubbed back)."""
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
     from cs_image_system.base.basic.builder_base_runtime import RuntimeBuilderBase
     from cs_image_system.base.commands.verify_instance import verify_instance
+    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
     root, make = prepared
     run = make()
     assert run.run(["instance-image"], apply=False, only=["none"]).ok
-    monkeypatch.setattr(AwsCloudBuilder, "verify_instance", RuntimeBuilderBase.verify_instance)
+    _standing(run, monkeypatch, BUILD_1, NEIGHBOUR)
+    monkeypatch.setattr(DockerContainerBuilder, "verify_instance", RuntimeBuilderBase.verify_instance)
     with pytest.raises(NotImplementedError, match="cannot verify"):
-        verify_instance(run.ctx, "test")
+        verify_instance(run.ctx, NEIGHBOUR)
 
 
 def test_state_query_reports_a_standing_ephemeral(prepared, monkeypatch):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
     from cs_image_system.engine.state_query import DRIFT_CHANGED, StateReport, standing_ephemeral_drift
     root, make = prepared
     run = make()
-    assert run.run(["instance-image"], apply=False, only=["none"]).ok   # records test2 (ephemeral)
-    _session(monkeypatch, SESSION_OK)                                   # running, so only the boot image decides
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_boot_image", lambda self, name: "ami-dask-build-1")
+    assert run.run(["instance-image"], apply=False, only=["none"]).ok   # records the subject (ephemeral)
+    daemon, _ = _standing(run, monkeypatch, BUILD_1)                     # running, so only the boot image decides
     drift = standing_ephemeral_drift(run.ctx, StateReport(run="r"))
     assert [(d.kind, d.name, d.drift, d.hard) for d in drift] == [("instance", EPHEMERAL, DRIFT_CHANGED, False)]
     assert "STANDING" in drift[0].detail
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_boot_image", lambda self, name: None)
+    del daemon.containers[EPHEMERAL]                                    # torn down: no boot image to read
     assert standing_ephemeral_drift(run.ctx, StateReport(run="r")) == []
 
 
@@ -181,21 +215,20 @@ def test_verification_without_a_pin_accepts_a_recorded_build_of_the_series(prepa
     """Found live: an instance whose image was baked in the same run has no
     pin and a launch record saying `unbound`; the booted image must then be
     a recorded build of its image's series, never compared with 'unbound'."""
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
     from cs_image_system.base.commands.verify_instance import VerificationFailed, verify_instance
     root, make = prepared
     run = make()
     assert run.run(["instance-image"], apply=False, only=["none"]).ok
     ms = run.ctx.meta_state
     assert ms.launch_params()[EPHEMERAL]["build"] == "unbound" and ms.instance_pin(EPHEMERAL) is None
-    ms.add_build({"build_id": "ami-dask-9", "series": "imgfile-basic-dask", "runtime": AWS,
-                  "name": "dask-aws-9", "parent": "vendor", "run": "r9"})
-    _session(monkeypatch, SESSION_OK)
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_boot_image", lambda self, name: "ami-dask-9")
+    ms.add_build({"build_id": BUILD_9, "series": DOCKER_IMAGE, "runtime": DOCKER,
+                  "name": "container-docker-9", "parent": "vendor", "run": "r9"})
+    daemon, container = _standing(run, monkeypatch, BUILD_9)
     record = verify_instance(run.ctx, EPHEMERAL, timeout=1)
-    assert record["ok"] and record["build"] == "ami-dask-9"
-    assert "a recorded build of imgfile-basic-dask" in next(c["detail"] for c in record["checks"] if c["name"] == "booted image")
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_boot_image", lambda self, name: "ami-someone-elses")
+    assert record["ok"] and record["build"] == BUILD_9
+    assert f"a recorded build of {DOCKER_IMAGE}" in next(c["detail"] for c in record["checks"]
+                                                        if c["name"] == "booted image")
+    container.image = docker_id("someone else's image")
     with pytest.raises(VerificationFailed, match="lineage does not record"):
         verify_instance(run.ctx, EPHEMERAL, timeout=1)
 
@@ -229,9 +262,9 @@ def test_teardown_policy_records_the_verdict_tears_down_and_fails_afterwards(pre
     root, make = prepared
     _set_instance(root, EPHEMERAL, on_failure="teardown")
     run = make()
-    run.ctx.config["apply_instances"] = [AWS]
+    run.ctx.config["apply_instances"] = [DOCKER]
     assert run.run(["instance-image"], apply=True, only=["none"]).ok
-    lines = _lines_in((run.generated / "instance-image" / "run-instance-image.sh").read_text(), AWS_ROOT)
+    lines = _lines_in((run.generated / "instance-image" / "run-instance-image.sh").read_text(), ROOT)
     verify = next(i for i, ln in enumerate(lines) if f"verify instance {EPHEMERAL} --record-only" in ln)
     teardown_apply = [i for i, ln in enumerate(lines) if "apply -input=false tfplan" in ln][-1]
     assert verify < teardown_apply
@@ -250,9 +283,9 @@ def test_teardown_policy_forgets_the_record_before_failing_the_run(prepared):
     root, make = prepared
     _set_instance(root, EPHEMERAL, on_failure="teardown")
     run = make()
-    run.ctx.config["apply_instances"] = [AWS]
+    run.ctx.config["apply_instances"] = [DOCKER]
     ms = run.ctx.meta_state
-    ms.record_launch_params(EPHEMERAL, {"image": "imgfile-basic-dask", "build": "b1", "mounts": [], "ephemeral": True,
+    ms.record_launch_params(EPHEMERAL, {"image": DOCKER_IMAGE, "build": "b1", "mounts": [], "ephemeral": True,
                                           "hostname": EPHEMERAL, "launched_run": "r0"})
     _record_failed_verification(run, EPHEMERAL, "2026-09-09T14:37:44+00:00")
     with pytest.raises(VerificationFailed, match=f"{EPHEMERAL} failed verification: booted image: x"):
@@ -262,8 +295,8 @@ def test_teardown_policy_forgets_the_record_before_failing_the_run(prepared):
     # under `keep` (the default) the hook never sees a failed verdict: the script stopped first
     _set_instance(root, EPHEMERAL, on_failure="keep")
     run = make()
-    run.ctx.config["apply_instances"] = [AWS]
-    run.ctx.meta_state.record_launch_params(EPHEMERAL, {"image": "imgfile-basic-dask", "build": "b1", "mounts": [],
+    run.ctx.config["apply_instances"] = [DOCKER]
+    run.ctx.meta_state.record_launch_params(EPHEMERAL, {"image": DOCKER_IMAGE, "build": "b1", "mounts": [],
                                                           "ephemeral": True, "hostname": EPHEMERAL, "launched_run": "r0"})
     forget_ephemerals(run.ctx, Lifecycle.INSTANCE_IMAGE)              # a passed run: no raise
 
@@ -271,7 +304,7 @@ def test_teardown_policy_forgets_the_record_before_failing_the_run(prepared):
 def test_runtime_default_policy_and_instance_precedence(prepared):
     from cs_image_system.base.commands.verify_instance import failure_policy
     root, make = prepared
-    _set_runtime(root, AWS, on_failure="teardown", teardown_after="2h")
+    _set_runtime(root, DOCKER, on_failure="teardown", teardown_after="2h")
     run = make()
     inst = next(i for i in run.ctx.instances if i.get_name() == EPHEMERAL)
     assert failure_policy(run.ctx, inst) == ("teardown", 7200)
@@ -286,7 +319,7 @@ def test_teardown_after_tears_down_a_standing_instance_once_due(prepared):
     root, make = prepared
     _set_instance(root, EPHEMERAL, teardown_after="1h")
     run = make()
-    run.ctx.config["apply_instances"] = [AWS]
+    run.ctx.config["apply_instances"] = [DOCKER]
     assert run.run(["instance-image"], apply=True, only=["none"]).ok          # records the launch params
     inst = next(i for i in run.ctx.instances if i.get_name() == EPHEMERAL)
     _record_failed_verification(run, EPHEMERAL, "2026-09-08T10:00:00+00:00")
@@ -297,14 +330,14 @@ def test_teardown_after_tears_down_a_standing_instance_once_due(prepared):
     # root asks ``ctx.services.launch``, which reads the policy module)
     import cs_image_system.base.ephemeral_policy as ep
     run2 = make()
-    run2.ctx.config["apply_instances"] = [AWS]
+    run2.ctx.config["apply_instances"] = [DOCKER]
     real_due = ep.teardown_due
     ep.teardown_due = lambda ctx, instance, now=None: real_due(ctx, instance, datetime(2026, 9, 9, tzinfo=timezone.utc))
     try:
         assert run2.run(["instance-image"], apply=True, only=["none"]).ok
     finally:
         ep.teardown_due = real_due
-    lines = _lines_in((run2.generated / "instance-image" / "run-instance-image.sh").read_text(), AWS_ROOT)
+    lines = _lines_in((run2.generated / "instance-image" / "run-instance-image.sh").read_text(), ROOT)
     assert not any("verify instance" in ln for ln in lines)
     assert any("-var=ephemeral_present=false" in ln for ln in lines)
 
@@ -333,15 +366,13 @@ def test_assert_last_verification(prepared):
 
 
 def test_standing_report_states_the_policy(prepared, monkeypatch):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
     from cs_image_system.engine.state_query import StateReport, standing_ephemeral_drift
     root, make = prepared
     _set_instance(root, EPHEMERAL, teardown_after="1h")
     run = make()
     assert run.run(["instance-image"], apply=False, only=["none"]).ok
     _record_failed_verification(run, EPHEMERAL, "2026-09-08T10:00:00+00:00")
-    _session(monkeypatch, SESSION_OK)
-    monkeypatch.setattr(AwsCloudBuilder, "query_instance_boot_image", lambda self, name: "ami-dask-build-1")
+    _standing(run, monkeypatch, BUILD_1)
     detail = standing_ephemeral_drift(run.ctx, StateReport(run="r"))[0].detail
     assert "verification failed at 2026-09-08T10:00:00+00:00" in detail
     assert "teardown_after has elapsed" in detail or "policy keep for 1h" in detail

@@ -232,12 +232,16 @@ def _preflight(monkeypatch, daemon: bool = False, **env: str):
     return CliRunner().invoke(app, ["--root-dir", str(FIXTURE_CONFIG), "preflight"])
 
 
+#: what keeps the AWS family's sessions present while it is installed, so a docker case's verdict is docker's
+#: alone (spec 007); inert once the family is gone
+AWS_KEY = "AKIA-test"                         # given as AWS_ACCESS_KEY_ID
+
+
 def test_preflight_reports_absent_sessions_and_exits_2(monkeypatch):
-    # conftest: an empty AWS dir, no ADC -- every session absent
-    result = _preflight(monkeypatch)
+    # the synthetic daemons' sessions are the absent ones (spec 007: on docker, where the AWS lines showed it)
+    result = _preflight(monkeypatch, AWS_ACCESS_KEY_ID=AWS_KEY)
     assert result.exit_code == 2, result.output
-    assert "aws-east2-runtime" in result.output and "docker-fixture" in result.output
-    assert "not in" in result.output or "no SSO token" in result.output      # the aws line's reason
+    assert "docker-fixture" in result.output
     # the synthetic daemon's line: the context exists nowhere, the CLI may be absent (a bare runner), or
     # a probe may time out; any of the three is "absent"
     assert any(w in result.output for w in ("does not answer", "is not an executable", "no answer within")), result.output
@@ -245,6 +249,27 @@ def test_preflight_reports_absent_sessions_and_exits_2(monkeypatch):
     assert not (FIXTURE_CONFIG / "meta-state").exists()                     # the load wrote nothing into the frozen fixture
 
 
+# AWS-only (specification 007): the AWS runtime's absent session and its own reason; T040 carries it.
+def test_preflight_reports_the_absent_aws_session_with_its_reason(monkeypatch):
+    # conftest: an empty AWS dir, no ADC -- every session absent
+    result = _preflight(monkeypatch)
+    assert result.exit_code == 2, result.output
+    assert "aws-east2-runtime" in result.output and "docker-fixture" in result.output
+    assert "not in" in result.output or "no SSO token" in result.output      # the aws line's reason
+    assert "EXPIRED" in result.output and "renew" in result.output
+
+
+def test_preflight_names_a_present_docker_daemon_by_its_answer(monkeypatch):
+    """A docker runtime whose daemon answers is present in `preflight`'s
+    output, its line carrying the daemon's own answer (the core's session
+    report, read through the docker family's probe)."""
+    result = _preflight(monkeypatch, daemon=True)
+    assert "docker-fixture" in result.output and "engine stub" in result.output, result.output
+
+
+# AWS-only (specification 007): AWS's static keys, its own words ("env keys"); T040 carries it. The core rule
+# (a present session nobody can judge never makes the closing line green) is proven on the cloud double in
+# packages/system/tests/test_cloud_double_preflight_and_os_types.py.
 def test_preflight_passes_with_static_keys_and_an_adc(monkeypatch, tmp_path):
     adc = tmp_path / "adc.json"                  # present while the fixture declares a Google Cloud session; inert after
     adc.write_text(json.dumps({"type": "authorized_user"}))
@@ -261,17 +286,31 @@ def test_preflight_fails_on_a_credential_that_is_set_but_empty(monkeypatch, tmp_
     Set-but-empty is a failure, reported by NAME, never by value."""
     from cs_image_system.engine.commands.preflight import empty_environment_credentials
     from cs_image_system.engine.loader import installed_registry
-    # OKTA_ is a prefix only the Okta identity plugin declares, and it is not installed here (spec 008)
+    # OKTA_ is a prefix only the Okta identity plugin declares, and it is not installed here (spec 008); DOCKER_
+    # is the docker runtime's (spec 007: in place of the AWS family's AWS_)
+    assert empty_environment_credentials(installed_registry(),
+                                         {"TF_VAR_X": "", "OKTA_API_TOKEN": "", "DOCKER_HOST": "h", "HOME": "",
+                                          "DOCKER_CERT_PATH": ""}) == \
+        ["DOCKER_CERT_PATH", "TF_VAR_X"]
+    adc = tmp_path / "adc.json"                  # present while the fixture declares a Google Cloud session; inert after
+    adc.write_text(json.dumps({"type": "authorized_user"}))
+    secret = "/never-shown/docker-certs"         # a docker variable's value, never echoed
+    result = _preflight(monkeypatch, daemon=True, GOOGLE_APPLICATION_CREDENTIALS=str(adc), DOCKER_CERT_PATH=secret,
+                        TF_VAR_NOS_KEY="", AWS_ACCESS_KEY_ID=AWS_KEY)
+    assert result.exit_code == 2, result.output
+    assert "TF_VAR_NOS_KEY" in result.output and "EMPTY" in result.output and secret not in result.output
+    assert AWS_KEY not in result.output
+
+
+# AWS-only (specification 007): the AWS runtime declares the AWS_ prefix, so its empty secret is flagged; T040
+# carries it.
+def test_preflight_flags_an_empty_aws_secret_by_the_aws_prefix():
+    from cs_image_system.engine.commands.preflight import empty_environment_credentials
+    from cs_image_system.engine.loader import installed_registry
     assert empty_environment_credentials(installed_registry(),
                                          {"TF_VAR_X": "", "OKTA_API_TOKEN": "", "AWS_PROFILE": "p", "HOME": "",
                                           "AWS_SECRET_ACCESS_KEY": ""}) == \
         ["AWS_SECRET_ACCESS_KEY", "TF_VAR_X"]
-    adc = tmp_path / "adc.json"                  # present while the fixture declares a Google Cloud session; inert after
-    adc.write_text(json.dumps({"type": "authorized_user"}))
-    result = _preflight(monkeypatch, daemon=True, AWS_ACCESS_KEY_ID="AKIA-test", GOOGLE_APPLICATION_CREDENTIALS=str(adc),
-                        TF_VAR_NOS_KEY="")
-    assert result.exit_code == 2, result.output
-    assert "TF_VAR_NOS_KEY" in result.output and "EMPTY" in result.output and "AKIA-test" not in result.output
 
 
 def test_the_looser_ci_recipe_is_gone_and_the_tofu_executing_recipes_take_the_lock():

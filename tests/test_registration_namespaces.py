@@ -30,6 +30,8 @@ from cs_image_system.engine import loader
 # version checkers: a classification the contract declares no protocol for,
 # so a synthetic class needs only csis_name/csis_classifier
 WORD = "tofu"
+#: the docker instance root's word, one plugin's alone
+DOCKER_ROOT_WORD = "tofu-docker"
 
 
 class _CheckerOne:
@@ -132,25 +134,43 @@ def test_validate_reports_the_ambiguous_word_as_one_configuration_error(two_plug
 
 ROOTS = {"aws-tofu-ebs-instance": "cs_image_system.aws_tofu_ebs_instance_plugin.main",
          "tf-docker": "cs_image_system.tf_docker_plugin.main"}
+#: a second terraform-root plugin's namespace, a stand-in carrying the same checker beside the docker roots
+#: (spec 007: the AWS roots that were the second leave with the AWS family)
+STAND_IN_ROOTS = "stand-in-roots"
+
+
+def _same_class_under_two_namespaces(reg: Registry, namespaces: list[str]) -> None:
+    from cs_image_system.tofu_roots.tofu_instance_builder import TofuVersionChecker
+    keys = [k for k in reg.registration_keys(VCT.VERSION_CHECKER) if k.name == WORD]
+    assert [k.namespace for k in keys] == sorted(namespaces)
+    assert reg.get_model(VCT.VERSION_CHECKER, WORD) is TofuVersionChecker
+    assert reg.get_builder_for_model(WORD, VCT.VERSION_CHECKER) is TofuVersionChecker
+    for namespace in namespaces:
+        assert reg.get_model(VCT.VERSION_CHECKER, f"{namespace}/{WORD}") is TofuVersionChecker
+    assert reg.models_under(VCT.VERSION_CHECKER)[WORD] is TofuVersionChecker
+    assert reg.vct_type_registry[VCT.VERSION_CHECKER].count(TofuVersionChecker) == 1
+    assert sorted(k.namespace for k in reg.reverse_registry[TofuVersionChecker]) == sorted(namespaces)
 
 
 def test_the_same_class_under_two_namespaces_is_one_registration():
     """The version checker every terraform-root plugin carries, so a tree
     with roots on one provider alone still has its tool checked: two keys,
-    one class, and the bare word resolves to it (not ambiguous)."""
+    one class, and the bare word resolves to it (not ambiguous). The docker
+    roots and a stand-in second roots plugin carry it."""
     from cs_image_system.tofu_roots.tofu_instance_builder import TofuVersionChecker
+    reg = Registry()
+    _load(reg, __import__(ROOTS["tf-docker"], fromlist=["initialize"]).initialize(), "tf-docker")
+    _load(reg, _plugin(None, TofuVersionChecker), STAND_IN_ROOTS)
+    _same_class_under_two_namespaces(reg, ["tf-docker", STAND_IN_ROOTS])
+
+
+# AWS-only (specification 007): the AWS instance root's own plugin carries the same checker as docker's;
+# T040 carries it. The core rule is proven above on the docker roots and a stand-in.
+def test_the_aws_and_docker_roots_carry_one_checker_registration():
     reg = Registry()
     for namespace, module in ROOTS.items():
         _load(reg, __import__(module, fromlist=["initialize"]).initialize(), namespace)
-    keys = [k for k in reg.registration_keys(VCT.VERSION_CHECKER) if k.name == WORD]
-    assert [k.namespace for k in keys] == sorted(ROOTS)
-    assert reg.get_model(VCT.VERSION_CHECKER, WORD) is TofuVersionChecker
-    assert reg.get_builder_for_model(WORD, VCT.VERSION_CHECKER) is TofuVersionChecker
-    for namespace in ROOTS:
-        assert reg.get_model(VCT.VERSION_CHECKER, f"{namespace}/{WORD}") is TofuVersionChecker
-    assert reg.models_under(VCT.VERSION_CHECKER)[WORD] is TofuVersionChecker
-    assert reg.vct_type_registry[VCT.VERSION_CHECKER].count(TofuVersionChecker) == 1
-    assert sorted(k.namespace for k in reg.reverse_registry[TofuVersionChecker]) == sorted(ROOTS)
+    _same_class_under_two_namespaces(reg, list(ROOTS))
 
 
 def test_the_installed_roots_resolve_the_checker_by_the_bare_word():
@@ -160,13 +180,23 @@ def test_the_installed_roots_resolve_the_checker_by_the_bare_word():
     reg = installed_registry()
     assert reg.get_model(VCT.VERSION_CHECKER, WORD) is TofuVersionChecker
     assert reg.get_model(VCT.VERSION_CHECKER, f"tf-docker/{WORD}") is TofuVersionChecker
-    # the installed instance-builder word is one root's alone, so bare and qualified agree
-    aws_root = reg.get_model(VCT.INSTANCE_BUILDER_MODEL, WORD)
-    assert aws_root is not None and reg.get_model(VCT.INSTANCE_BUILDER_MODEL, f"aws-tofu-ebs-instance/{WORD}") is aws_root
+    # the installed instance-builder word is one root's alone, so bare and qualified agree (spec 007: the docker
+    # root's word)
+    docker_root = reg.get_model(VCT.INSTANCE_BUILDER_MODEL, DOCKER_ROOT_WORD)
+    assert docker_root is not None
+    assert reg.get_model(VCT.INSTANCE_BUILDER_MODEL, f"tf-docker/{DOCKER_ROOT_WORD}") is docker_root
     # the base plugin's registrations carry the namespace of the distribution that declares it, the
     # engine's (specification 011); the old qualified form names nothing
     assert reg.get_model(VCT.VERSION_CHECKER, "engine/executable") is reg.get_model(VCT.VERSION_CHECKER, "executable")
     assert reg.get_model(VCT.VERSION_CHECKER, "base/executable") is None
+
+
+# AWS-only (specification 007): the AWS instance root's own word, `tofu`; T040 carries it.
+def test_the_installed_aws_root_answers_the_bare_word_and_its_qualified_form():
+    from cs_image_system.engine.loader import installed_registry
+    reg = installed_registry()
+    aws_root = reg.get_model(VCT.INSTANCE_BUILDER_MODEL, WORD)
+    assert aws_root is not None and reg.get_model(VCT.INSTANCE_BUILDER_MODEL, f"aws-tofu-ebs-instance/{WORD}") is aws_root
 
 
 # ------------------------------------------------------------- the namespace's derivation
@@ -191,11 +221,21 @@ def test_every_installed_plugin_carries_the_namespace_of_its_distribution():
     loader.discover_plugins()
     derived = {d.name: d.derived_namespace for d in loader._discovered_plugins()}
     assert derived["base_plugin"] == "engine"            # declared by the engine, whose code it is (spec 011)
-    assert derived["aws_plugin"] == "aws-runtime"
+    # the docker distribution's two plugins, its runtime and its roots, take its one namespace (spec 007: in
+    # place of the AWS runtime's and its root's)
+    assert derived["docker"] == "docker"
     assert derived["contract_example_plugin"] == "contract-example"
     assert derived["posix_identity_plugin"] == "posix-identity"
-    assert derived["aws-tofu-ebs-instance-plugin"] == "aws-tofu-ebs-instance"
+    assert derived["tf-docker-plugin"] == "docker"
     assert all(ns for ns in derived.values()), derived
+
+
+# AWS-only (specification 007): the AWS family's plugins take their distributions' namespaces; T040 carries it.
+def test_the_aws_plugins_carry_the_namespaces_of_their_distributions():
+    loader.discover_plugins()
+    derived = {d.name: d.derived_namespace for d in loader._discovered_plugins()}
+    assert derived["aws_plugin"] == "aws-runtime"
+    assert derived["aws-tofu-ebs-instance-plugin"] == "aws-tofu-ebs-instance"
 
 
 

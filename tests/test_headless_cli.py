@@ -74,9 +74,9 @@ def test_cli_generate_and_base_only_aliases(cli_config):
 
 def test_validation_failure_exits_nonzero_with_a_summary(cli_config):
     root, _ = cli_config
-    p = root / "storages" / "storage0.yaml"
+    p = root / "storages" / "container.yaml"    # the docker volume (spec 007)
     data = yaml.safe_load(p.read_text())
-    data["storages"][0]["groups"] = ["stofs"]   # test2 (coops) attaches it: N2 violation
+    data["storages"][0]["groups"] = ["stofs"]   # container-test (imgfile-container, pxgroup) attaches it: N2 violation
     p.write_text(yaml.safe_dump(data, sort_keys=False))
     result = _invoke(root, "run", "--all")
     assert result.exit_code == 1

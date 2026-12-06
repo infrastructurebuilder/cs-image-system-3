@@ -18,7 +18,9 @@ from __future__ import annotations
 def test_every_starter_recipe_and_guide_carry_the_two_verdicts(rendered_starters):
     from harness import REPO
     from test_starter_recipes import dry_run, recipe_names
-    starter = rendered_starters / "standard-aws-posix"       # the recipe and the guide are the skeleton's: one file, every starter
+    # the recipe and the guide are the skeleton's: one file, every starter; read here through the
+    # docker starter, which this repository renders whichever cloud families are installed (spec 007)
+    starter = rendered_starters / "standard-docker"
     assert "opa-workload-probe" in recipe_names(starter)
     assert "workload probe" in dry_run(starter, "opa-workload-probe"), "the recipe runs the probe"
     guide = (REPO / "docs" / "examples" / "_skeleton" / "CI_SETUP.md").read_text()

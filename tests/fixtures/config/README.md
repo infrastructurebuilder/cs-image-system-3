@@ -16,6 +16,14 @@ a cloud changed, and no run ever commits into it.
   (the `pckr-docker` bake, the `tofu-docker` and `docker-volume` roots)
   without a daemon. Its files are `images/image5.yaml` and
   `storages/container.yaml`.
+- Its second container runtime (`docker-fixture-2`,
+  `cfg/runtime-builders.yml`) names a second daemon that exists nowhere
+  (`context: csis-fixture-daemon-2`) and binds the second local backend
+  (`local-2`, `cfg/state-backends-3.yml`). Nothing is declared on either,
+  so neither adds anything to the golden. They are there for the tests
+  that need two runtimes of one type (retention, pins per runtime, run
+  scoping, bake selection) or two state backends, so the core's proofs
+  ride on a family that stays in this repository (spec 007).
 - `tests/fixtures/golden/` is exactly what `run --all` emits over it
   (see [GOLDEN.md](../../../GOLDEN.md)); a change here moves the golden.
 - Its `module_source_base: ../tfmodules` resolves relative to the copied

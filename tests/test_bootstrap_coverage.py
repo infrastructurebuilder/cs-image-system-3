@@ -15,6 +15,17 @@ section, a section audits what it never makes, the write role
 carries the read document as a second policy, and the release carries the
 bootstrap modules.
 
+Specification 007: the core rules are shown without AWS. Which backends a
+root is bound to is read over the shared fixture's two `local` backends
+(`local-dev`, the default, and `local-2`, bound by `docker-fixture-2`); the
+README's coverage table, in the audit's words, over the docker starter
+(the docker and GitHub sections); a section's audit of what it never
+makes, over the docker section. Every other case is AWS-only (for T040):
+it proves the AWS section and its module (the S3 state buckets, their
+probes and their table rows, the write role's read document, the
+`bootstrap_aws` module in the release) and goes to the AWS family's
+repository with it.
+
 history: bundle XII items 5 and 33, XX items 1 to 3.
 """
 from __future__ import annotations
@@ -24,11 +35,11 @@ import shutil
 from pathlib import Path
 
 import pytest
-from harness import module_path
+from harness import LOCAL_2, copy_config, module_path
 
 from cs_image_system.engine import bootstrap as bs
 from cs_image_system.engine.bootstrap.questions import COVERAGE_STATUSES
-from tests.test_bootstrap import EXAMPLES, _assigned, _git, _starter_copy
+from tests.test_bootstrap import EXAMPLES, GITHUB_ANSWERS, _assigned, _git, _starter_copy
 from tests.test_bootstrap_aws import _account as _aws_account
 from tests.test_bootstrap_aws import _facts, _filled
 
@@ -92,10 +103,13 @@ def _aws_root(tmp_path: Path, buckets: dict[str, bool]) -> tuple[Path, Path, dic
 
 
 def test_the_facts_know_which_backends_a_root_is_bound_to(tmp_path: Path):
+    """Over the shared fixture: `local-dev` is the default `local` backend,
+    `local-2` the other one, bound by the second docker runtime's
+    `state_configuration`; the facts read both from the raw `cfg/`."""
     from cs_image_system.engine.bootstrap.facts import bound_backend_names, other_state_backends
-    facts = bs.gather(_complete_tree(tmp_path), gh=False)
-    assert [b["name"] for b in other_state_backends(facts, "s3")] == ["s3-east1"]
-    assert bound_backend_names(facts) >= {"s3-east2", "s3-east1", "local-dev"}
+    facts = bs.gather(copy_config(tmp_path), git=False, gh=False)
+    assert [b["name"] for b in other_state_backends(facts, "local")] == [LOCAL_2]
+    assert bound_backend_names(facts) >= {"local-dev", LOCAL_2}
 
 
 def test_a_second_s3_backends_bucket_is_made_when_bound_and_absent(tmp_path: Path):
@@ -151,7 +165,7 @@ def test_a_bucket_the_account_cannot_be_asked_about_is_refused_not_guessed(tmp_p
 
 # ------------------------------------------------- a bucket the root made stays managed
 def test_a_bucket_the_root_made_stays_managed_after_the_second_interview(tmp_path: Path):
-    root = _starter_copy(tmp_path)
+    root = _starter_copy(tmp_path, "standard-aws-posix")   # a tree that names the AWS family
     _filled(root)
     first = _facts(root, _aws_account(oidc=False, read=False, write=False, bucket=False, profile=False))
     answers = bs.run_interview(bs.discover(), first, quiet=True, only=["github", "aws"])
@@ -175,7 +189,7 @@ def test_a_bucket_the_root_made_stays_managed_after_the_second_interview(tmp_pat
     assert _assigned(tfvars, "aws_state_bucket_exists", "true") and _assigned(tfvars, "aws_state_bucket_managed", "true")
     assert "MANAGED" in (out / "README.md").read_text()
     # a bucket that stood before the root is read and never managed
-    theirs = _starter_copy(tmp_path / "theirs")
+    theirs = _starter_copy(tmp_path / "theirs", "standard-aws-posix")
     _filled(theirs)
     a = bs.run_interview(bs.discover(), _facts(theirs, _aws_account(oidc=True, read=True, write=True, bucket=True, profile=True)),
                          quiet=True, only=["github", "aws"])["aws"]
@@ -192,7 +206,36 @@ def test_a_bucket_the_root_made_stays_managed_after_the_second_interview(tmp_pat
 
 
 # ------------------------------------------------------------- the audit table
+def test_every_sections_coverage_is_a_table_in_the_readme_of_a_docker_tree(tmp_path: Path):
+    """The core's table over the docker starter: one row per thing each
+    section covers (here the GitHub and docker sections), each with a
+    status in the audit's words and a reason; what the docker section never
+    makes (its daemon, its network) is BY HAND, what it only checks (the
+    docker CLI on the runner) is READ."""
+    root = _starter_copy(tmp_path, "standard-docker")
+    answers = {**GITHUB_ANSWERS, "docker": {"wanted": True, "runtime": "docker-main", "ci_reaches": True}}
+    answers["github"] = {**GITHUB_ANSWERS["github"], "perform_runtime": "docker-main", "guard_runtime": ""}
+    bs.write_answers(root / bs.ANSWERS_FILE, answers)
+    assert bs.regenerate(root)
+    readme = (bs.output_dir(root) / "README.md").read_text()
+    assert "## What this root covers" in readme
+    table = readme[readme.index("## What this root covers"):readme.index("## Apply")]
+    rows = re.findall(r"^\| (\w+) \| (.+?) \| (MADE|READ|ADOPTED|BY HAND) \| (.+?) \|$", table, flags=re.M)
+    assert {r[0] for r in rows} == {"docker", "github"}
+    assert all(r[2] in COVERAGE_STATUSES and r[3].strip() for r in rows), rows      # every row has a status and a reason
+    by_hand = [r[1] for r in rows if r[0] == "docker" and r[2] == "BY HAND"]
+    assert any("daemon" in r for r in by_hand) and any("network" in r for r in by_hand)
+    assert any(r[0] == "docker" and r[1].startswith("the docker CLI") and r[2] == "READ" for r in rows)
+    # the sections every starter wants carry an audit: no section is silent
+    for name, section in {s.name: s for s in bs.discover()}.items():
+        assert section.render is not None, name
+    assert "BY HAND" in (REPO / "docs" / "OPERATIONS.md").read_text()      # the standing audit in the docs
+
+
 def test_every_sections_coverage_is_a_table_in_the_readme_in_the_audits_words(tmp_path: Path):
+    """AWS-only (specification 007, for T040): the AWS section's rows (the
+    READ role ADOPTED; its network and secrets BY HAND). The core's table is
+    shown over a docker tree above."""
     root, out, _ = _aws_root(tmp_path, {"acme-tfstate-east2": True, "acme-tfstate-east1": True})
     readme = (out / "README.md").read_text()
     assert "## What this root covers" in readme

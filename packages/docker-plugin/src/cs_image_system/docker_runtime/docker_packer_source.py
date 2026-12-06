@@ -30,6 +30,10 @@ from .docker_names import is_image_id, tag_name
 log = logging.getLogger(__name__)
 
 DOCKER_SOURCE = "docker"
+#: the source's key naming the bake's parent image: for a base, the vendor's
+#: image as resolved at generation (``<name>@sha256:...``), which the
+#: runtime declares to the core (``vendor_image_keys``)
+SOURCE_IMAGE_KEY = "image"
 #: PID 1's command in every image this runtime bakes (decision 2: no init
 #: system; the launcher runs it under ``--init``)
 KEEPALIVE_CMD = ["sleep", "infinity"]
@@ -56,9 +60,9 @@ def docker_source(model: Any, image: Any, *, runtime: str, source_type: str, sub
     c: dict[str, Any] = {}
     # --- the bake's parent image
     if pinned:
-        c["image"] = pinned if is_image_id(pinned) else str(pinned)
+        c[SOURCE_IMAGE_KEY] = pinned if is_image_id(pinned) else str(pinned)
     elif psi.is_resolved():
-        c["image"] = str(psi.identifier)
+        c[SOURCE_IMAGE_KEY] = str(psi.identifier)
     else:
         # deferred: the parent series' floating tag, moved by every bake of
         # the series (the daemon's own "newest of the family")
@@ -66,7 +70,7 @@ def docker_source(model: Any, image: Any, *, runtime: str, source_type: str, sub
         if not tag:
             raise ValueError(f"image {image.get_name()} on runtime {runtime}: no floating tag for its deferred "
                              f"parent {psi.source_name!r}")
-        c["image"] = tag
+        c[SOURCE_IMAGE_KEY] = tag
     # the query pulled every vendor image it resolved; our own builds are
     # local and no registry has them
     c["pull"] = False

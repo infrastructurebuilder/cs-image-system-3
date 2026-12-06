@@ -25,6 +25,7 @@ ROW = re.compile(r"^\|\s*`([a-z_]+)`\s*\|\s*([^|]*?)\s*\|")
 
 
 def _runtimes():
+    # the aws-runtime-plugin rows are AWS-only (specification 007): its README beside its own plugin
     from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
     from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
     return [("aws-runtime-plugin", AwsCloudBuilder), ("docker-plugin", DockerContainerBuilder)]

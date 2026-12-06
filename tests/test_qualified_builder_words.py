@@ -48,6 +48,9 @@ KINDS: dict[str, VCT] = {
 IGNORED = {"run-summary.json", "runs.yaml", "runtime-facts.yaml"}
 #: the shared fixture's local state backend, which the docker family's roots are bound to
 LOCAL_DEV = "local-dev"
+#: its second local backend, which no root uses; qualified too where the twin
+#: registers `local`, since its bare word would then be ambiguous
+LOCAL_2 = "local-2"
 TWIN = "twin"
 
 
@@ -220,6 +223,7 @@ def test_two_plugins_of_one_bare_state_word_each_use_their_own_builder_and_emit_
     _with_the_twin(monkeypatch, twin_first)
     root = copy_config(tmp_path / "qualified")
     assert _qualify(root, None, ("state_backends",), only=LOCAL_DEV, words={LOCAL_DEV: word})
+    assert _qualify(root, None, ("state_backends",), only=LOCAL_2, words={LOCAL_2: "local-state/local"})
     backend = load_context(root).state_backends[LOCAL_DEV]
     assert type(backend) is (TwinStateBuilder if word.startswith(TWIN) else LocalStateBuilder), type(backend)
     emitted = _emission(root)

@@ -37,6 +37,7 @@ LEDGER_WORDS = re.compile(
     r"|(^|_)gate\d"
     r"|_\d{2,3}(_|\.py$)"            # a bare stage number: _103_, _127.py
     r"|_(i{1,3}|iv|vi{0,3}|ix|xi{0,3}|xiv|xv|xvi{1,3}|xix|xx|xxi{1,3})(_|\.py$)"  # a roman bundle suffix
+    r"|(^|_)t\d{3}[a-z]?(_|$)"       # a Spec Kit task id: _t016, _t021a
 )
 
 
@@ -63,8 +64,10 @@ def test_the_v2_prefix_is_gone_from_every_test_file():
 
 def test_the_rule_reads_the_names_it_claims():
     bad = ["test_v2_stage_103.py", "test_hygiene_xii_records.py", "test_gate4_identity.py", "test_defects_dead.py",
-           "test_explore_gcp.py", "test_gcp_increment3.py", "test_stage93_ownership.py", "test_hygiene_vii.py"]
+           "test_explore_gcp.py", "test_gcp_increment3.py", "test_stage93_ownership.py", "test_hygiene_vii.py",
+           "test_cloud_double_t016.py", "test_double_t021a_cases.py"]
     good = ["test_state_query.py", "test_gates_of_the_runner.py", "test_six_of_them.py", "test_golden.py",
-            "test_in_process_steps.py", "test_network_facts.py", "test_container_runtime.py", "test_release_on_main.py"]
+            "test_in_process_steps.py", "test_network_facts.py", "test_container_runtime.py", "test_release_on_main.py",
+            "test_tofu_lock.py", "test_two_runs_in_one_process_share_nothing.py"]
     assert all(LEDGER_WORDS.search(Path(n).stem) for n in bad), [n for n in bad if not LEDGER_WORDS.search(Path(n).stem)]
     assert not any(LEDGER_WORDS.search(Path(n).stem) for n in good), [n for n in good if LEDGER_WORDS.search(Path(n).stem)]

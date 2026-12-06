@@ -10,8 +10,22 @@ exactly as long as its declaration.
   tombstone with action `undeclared`;
 * a tombstone keeps history, not the name: a re-declared name is a new
   GENERATION (action `regenerate`), never a refused resurrection;
-* single-attach cardinality stays a configuration error, and the refusal
-  names the multi-host builders on the same runtime.
+* a builder that cannot archive refuses `archived`;
+* the instance root reads the storage root's state from wherever that
+  root keeps it.
+
+The core's cases run on the docker family's volume (``docker-volume``,
+the fixture's default storage builder) and the second local backend
+(``local-2``). Single-attach cardinality, archive and restore, and data
+lifecycles are what a docker volume has none of: those cases are proven
+on the test kit's cloud double, in the core suite
+(``packages/system/tests/test_cloud_double_storage_rules.py``, specification 007,
+research R6).
+
+AWS-only (specification 007, carried to the AWS family by T040): the
+cases below that name ``aws-ebs``, ``aws-efs`` or ``aws-s3`` prove the
+AWS family's own implementation (its snapshot commands, its lookups, its
+lifecycle words); their core halves are the double's.
 """
 from __future__ import annotations
 
@@ -20,7 +34,24 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.harness import FixtureRun, command_lines, copy_config
+from tests.harness import (
+    DOCKER,
+    DOCKER_INSTANCE,
+    DOCKER_INSTANCE_BUILDER,
+    DOCKER_STORAGE,
+    DOCKER_STORAGE_BUILDER,
+    DOCKER_VOLUME_2,
+    LOCAL_2,
+    FixtureRun,
+    command_lines,
+    copy_config,
+    equip_docker_2,
+)
+
+#: the fixture's docker volume, the container that mounts it, and its root
+VOLUME, CONTAINER, VOLUMES = DOCKER_STORAGE, DOCKER_INSTANCE, DOCKER_STORAGE_BUILDER
+#: the facts a storage run records for the volume
+VOLUME_FACTS = {"builder": VOLUMES, "type": "volume"}
 
 
 def _record(root: Path, name: str, state: str, facts: dict | None = None, generation: int = 1) -> None:
@@ -53,12 +84,24 @@ def _undeclare_instance(root: Path, *names: str) -> None:
     p.write_text(yaml.safe_dump(d, sort_keys=False))
 
 
+def _bind_storage_root(root: Path, builder: str, backend: str) -> None:
+    """The storage root ``builder`` keeps its state in ``backend``."""
+    p = root / "cfg" / "storage-builders.yml"
+    d = yaml.safe_load(p.read_text())
+    next(b for b in d["storage_builders"] if b["name"] == builder)["state_configuration"] = backend
+    p.write_text(yaml.safe_dump(d, sort_keys=False))
+
+
 def _gates(script: str) -> dict[str, str]:
     out = {}
     for line in command_lines(script):
         if "gate-plan" in line:
             out[line.split('"')[1]] = line
     return out
+
+
+def _tf(run: FixtureRun, builder: str) -> str:
+    return "\n".join(p.read_text() for p in (run.generated / "storage" / builder).rglob("*.tf"))
 
 
 @pytest.fixture
@@ -79,74 +122,60 @@ def prepared(tmp_path: Path, monkeypatch):
 
 def test_a_declared_storage_with_a_tombstone_is_a_new_generation(prepared):
     root, make = prepared
-    _record(root, "mnt_data", "destroyed", {"builder": "aws-ebs", "type": "ebs"})
+    _record(root, VOLUME, "destroyed", VOLUME_FACTS)
     run = make()
     summary = run.run(["storage"], apply=True)          # no "cannot be resurrected"
     assert summary.ok, summary.error
-    tf = "\n".join(p.read_text() for p in (run.generated / "storage" / "aws-ebs").rglob("*.tf"))
-    assert 'module "storage_mnt_data"' in tf              # created again
+    assert f'module "storage_{VOLUME}"' in _tf(run, VOLUMES)   # created again
     from cs_image_system.contract.lifecycles import Lifecycle
     from cs_image_system.engine.read_models import record_storage_transitions
-    run.ctx.config["apply_storage"] = ["aws-east2-runtime"]
+    run.ctx.config["apply_storage"] = [DOCKER]
     record_storage_transitions(run.ctx, Lifecycle.STORAGE)
     ms = run.ctx.meta_state
-    assert ms.storage_state("mnt_data") == "active"
-    assert ms.storage_generation("mnt_data") == 2
-    last = ms.storage_states()["mnt_data"]["history"][-1]
+    assert ms.storage_state(VOLUME) == "active"
+    assert ms.storage_generation(VOLUME) == 2
+    last = ms.storage_states()[VOLUME]["history"][-1]
     assert last["action"] == "regenerate" and last["generation"] == 2
-    assert ms.storage_read_model()["storages"]["mnt_data"]["generation"] == 2
+    assert ms.storage_read_model()["storages"][VOLUME]["generation"] == 2
 
 
 def test_an_undeclared_storage_is_a_whitelisted_destroy_with_its_wipe(prepared):
     root, make = prepared
-    _record(root, "mnt_data", "active", {"builder": "aws-ebs", "type": "ebs"})
-    _undeclare_instance(root, "test2")                   # test2 attached mnt_data
-    _undeclare_storage(root, "mnt_data")
+    equip_docker_2(root)                                 # a second storage root: docker-volume-2
+    _record(root, VOLUME, "active", VOLUME_FACTS)
+    _undeclare_instance(root, CONTAINER)                 # container-test attached the volume
+    _undeclare_storage(root, VOLUME)
     run = make()
-    assert not any(s.get_name() == "mnt_data" for s in run.ctx.storages)
+    assert not any(s.get_name() == VOLUME for s in run.ctx.storages)
     summary = run.run(["storage"], apply=True)
     assert summary.ok, summary.error                     # N22 is gone: not an error
     script = (run.generated / "storage" / "run-storage.sh").read_text()
     gates = _gates(script)
-    assert "--allow-destroy module.storage_mnt_data" in gates["aws-ebs/storage-generation"]
+    assert f"--allow-destroy module.storage_{VOLUME}" in gates[f"{VOLUMES}/storage-generation"]
     # the module call is absent (that IS the destroy); the root still exists
-    tf = "\n".join(p.read_text() for p in (run.generated / "storage" / "aws-ebs").rglob("*.tf"))
-    assert 'module "storage_mnt_data"' not in tf and "backend" in tf
+    tf = _tf(run, VOLUMES)
+    assert f'module "storage_{VOLUME}"' not in tf and "backend" in tf
     from cs_image_system.contract.lifecycles import Lifecycle
     from cs_image_system.engine.read_models import record_storage_transitions
     ms = run.ctx.meta_state
-    run.ctx.config["apply_storage"] = ["aws-s3"]         # another root applied
+    run.ctx.config["apply_storage"] = [DOCKER_VOLUME_2]  # another root applied
     record_storage_transitions(run.ctx, Lifecycle.STORAGE)
-    assert ms.storage_state("mnt_data") == "active"      # its root only planned
-    run.ctx.config["apply_storage"] = ["aws-ebs"]        # only the volume's root applied
+    assert ms.storage_state(VOLUME) == "active"          # its root only planned
+    run.ctx.config["apply_storage"] = [VOLUMES]          # only the volume's root applied
     record_storage_transitions(run.ctx, Lifecycle.STORAGE)
-    assert ms.storage_state("mnt_data") == "destroyed"
-    assert ms.storage_states()["mnt_data"]["history"][-1]["action"] == "undeclared"
+    assert ms.storage_state(VOLUME) == "destroyed"
+    assert ms.storage_states()[VOLUME]["history"][-1]["action"] == "undeclared"
 
 
 def test_an_undeclared_storage_whose_record_names_no_root_is_refused(prepared):
     root, make = prepared
-    _record(root, "efs-storage", "active")                # no facts, no read-model
-    _undeclare_storage(root, "efs-storage")
+    _record(root, VOLUME, "active")                      # no facts, no read-model
+    _undeclare_instance(root, CONTAINER)
+    _undeclare_storage(root, VOLUME)
     run = make()
     summary = run.run(["storage"], apply=False)
     assert not summary.ok
     assert any("names no storage builder" in e for e in summary.validation_errors)
-
-
-def test_single_attach_refusal_names_the_shared_alternatives(prepared):
-    root, make = prepared
-    p = root / "instances" / "instances.yaml"
-    d = yaml.safe_load(p.read_text())
-    for i in d["instances"]:
-        if i["name"] == "test":
-            i["storages"] = [{"name": "mnt_data", "mount_point": "/mnt/data"}]   # test2 already attaches it
-    p.write_text(yaml.safe_dump(d, sort_keys=False))
-    run = make()
-    summary = run.run(["storage"], apply=False)
-    assert not summary.ok
-    err = next(e for e in summary.validation_errors if "single-attach" in e)
-    assert "multi-host storage builders on aws-east2-runtime: ['aws-efs', 'aws-s3']" in err
 
 
 # ---------------------------------------------------------------- archived
@@ -165,9 +194,9 @@ def _set_storage_state(root: Path, name: str, state: str) -> None:
 
 def test_archived_is_refused_where_the_builder_cannot_archive(prepared):
     root, make = prepared
-    _undeclare_instance(root, "test", "test2")
-    _record(root, "efs-storage", "active", {"builder": "aws-efs", "type": "efs"})
-    _set_storage_state(root, "efs-storage", "archived")
+    _undeclare_instance(root, CONTAINER)                  # unattached: only the builder refuses
+    _record(root, VOLUME, "active", VOLUME_FACTS)
+    _set_storage_state(root, VOLUME, "archived")          # a docker volume has no snapshot
     run = make()
     summary = run.run(["storage"], apply=False)
     assert not summary.ok
@@ -175,6 +204,9 @@ def test_archived_is_refused_where_the_builder_cannot_archive(prepared):
 
 
 # ----------------------------------------------------- archived for EBS
+#
+# AWS-only (T040): the core ordering of each case below is proven on the
+# cloud double's disk; these keep the AWS family's own snapshot commands.
 
 def test_archiving_an_ebs_volume_snapshots_first_and_destroys_it(prepared):
     root, make = prepared
@@ -223,20 +255,6 @@ def test_restoring_an_ebs_volume_creates_it_from_the_snapshot_then_deletes_it(pr
     assert "--allow-destroy" not in next(ln for ln in lines if "gate-plan" in ln)
 
 
-def test_destroying_an_archived_ebs_volume_deletes_the_archive_and_whitelists_nothing(prepared):
-    root, make = prepared
-    _undeclare_instance(root, "test2")
-    _record(root, "mnt_data", "archived", {"builder": "aws-ebs", "type": "ebs", "archive": "csis-mnt-data-archive"})
-    _set_storage_state(root, "mnt_data", "destroyed")
-    run = make()
-    summary = run.run(["storage"], apply=True)
-    assert summary.ok, summary.validation_errors or summary.error
-    lines = [ln for ln in command_lines((run.generated / "storage" / "run-storage.sh").read_text())
-             if ln.split('"')[1] == "aws-ebs/storage-generation"]
-    assert any("bash unarchive-mnt_data.sh" in ln for ln in lines)
-    assert "--allow-destroy" not in next(ln for ln in lines if "gate-plan" in ln)
-
-
 def test_archived_ebs_lookup_expects_the_snapshot_not_the_volume(prepared, monkeypatch):
     root, make = prepared
     _record(root, "mnt_data", "archived", {"builder": "aws-ebs", "type": "ebs", "archive": "csis-mnt-data-archive"})
@@ -267,6 +285,10 @@ def test_archived_ebs_lookup_expects_the_snapshot_not_the_volume(prepared, monke
 
 
 # ------------------------------------------------------ data lifecycles
+#
+# AWS-only (T040): the read model and the per-builder refusals are proven
+# on the cloud double's bucket and disk; these keep the AWS family's own
+# lifecycle words (S3 storage classes, EFS's transition to IA).
 
 def _set_storage_lifecycle(root: Path, name: str, spec) -> None:
     for p in (root / "storages").glob("*.y*ml"):
@@ -317,30 +339,22 @@ def test_lifecycle_declarations_are_validated_per_builder(prepared):
     assert not summary.ok and any("expire_days must be a positive int" in e for e in summary.validation_errors)
 
 
-def test_state_query_reports_a_declared_lifecycle_the_resource_lacks(prepared):
-    from cs_image_system.engine.state_query import DRIFT_STALE, storage_drift
-    root, make = prepared
-    _record(root, "default-bucket", "active", {"builder": "aws-s3", "type": "s3"})
-    _record(root, "efs-storage", "active", {"builder": "aws-efs", "type": "efs"})
-    run = make()
-    real = {"default-bucket": {"present": True, "type": "s3", "state": "active", "lifecycle": {}},
-            "efs-storage": {"present": True, "type": "efs", "state": "available", "lifecycle": {"TransitionToIA": "AFTER_30_DAYS"}}}
-    drift = storage_drift(run.ctx, real)
-    assert [(d.name, d.drift) for d in drift] == [("default-bucket", DRIFT_STALE)]
-    assert "data lifecycle" in drift[0].detail and "does not carry" in drift[0].detail
-    real["default-bucket"]["lifecycle"] = {"rules": ["csis"]}
-    assert storage_drift(run.ctx, real) == []
-    del real["default-bucket"]["lifecycle"]                  # a provider that reported nothing makes no claim
-    assert storage_drift(run.ctx, real) == []
+# ------------------------------------------------- the second backend
 
-
-def test_the_instance_root_reads_storage_state_from_the_second_backend(tmp_path, monkeypatch):
+def test_the_instance_root_reads_storage_state_from_the_second_backend(prepared):
     """The instance root's own state is in the default backend; the
     storage state it binds to lives in the second, and the datasource says so."""
-    from harness import FixtureRun
-    run = FixtureRun(tmp_path, monkeypatch)
+    root, make = prepared
+    _bind_storage_root(root, VOLUMES, LOCAL_2)
+    run = make()
     assert run.run(["identity", "storage", "instance-image"], apply=False).ok
-    inst = run.generated / "instance-image" / "open-tofu" / "instance-generation"
-    root = (inst / "open-tofu-instance-generation.tf").read_text()
-    assert 'bucket = "my-east1-tfstate-bucket"' in root and 'key = "statefiles/csia/aws_ebs.tfstate"' in root
-    assert 'bucket = "noaa-ioos-cloud-sandbox-tfstate"' in (inst / "open-tofu-instance-generation.tfbackend.hcl").read_text()
+    storage_backend = (run.generated / "storage" / VOLUMES / "storage-generation"
+                       / f"{VOLUMES}-storage-generation.tfbackend.hcl").read_text()
+    assert 'path = "../../../../state-2/docker_volume.tfstate"' in storage_backend
+    inst = run.generated / "instance-image" / DOCKER_INSTANCE_BUILDER / "instance-generation"
+    root_tf = (inst / f"{DOCKER_INSTANCE_BUILDER}-instance-generation.tf").read_text()
+    datasource = root_tf[root_tf.index('data "terraform_remote_state" "docker_volume"'):]
+    datasource = datasource[:datasource.index("}\n}") + 3]
+    assert 'backend = "local"' in datasource and 'path = "../../../../state-2/docker_volume.tfstate"' in datasource
+    own = (inst / f"{DOCKER_INSTANCE_BUILDER}-instance-generation.tfbackend.hcl").read_text()
+    assert 'path = "../../../../state/tofu_docker.tfstate"' in own

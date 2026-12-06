@@ -15,12 +15,17 @@ from pathlib import Path
 
 import pytest
 import yaml
-from harness import FixtureRun, copy_config, load_context, stub_environment
+from harness import DOCKER_STORAGE_BUILDER, FixtureRun, copy_config, load_context, stub_environment
 
 
 def _rebind_storage(root: Path, backend: str) -> None:
+    """The fixture's docker storage root (which inherits its runtime's
+    backend) given its own ``state_configuration`` in the copy."""
     p = root / "cfg" / "storage-builders.yml"
-    p.write_text(p.read_text().replace("state_configuration: s3-east1", f"state_configuration: {backend}"))
+    entry = f"  - name: {DOCKER_STORAGE_BUILDER}\n"
+    text = p.read_text()
+    assert text.count(entry) == 1, entry
+    p.write_text(text.replace(entry, f"{entry}    state_configuration: {backend}\n"))
 
 
 @pytest.fixture
@@ -91,6 +96,6 @@ def test_with_the_plugin_the_summary_carries_the_evidence_and_the_records_exist(
     assert summary.ok, summary.error
     declared = {s["name"] for s in next(iter(yaml.safe_load((fixture_run.config_root / "cfg" / "storage-builders.yml").read_text()).values()))}
     assert set(summary.state_bindings["storage"]) == declared                 # every storage root the fixture declares, no other
-    assert {"aws-ebs", "aws-efs", "aws-s3"} <= declared
+    assert {DOCKER_STORAGE_BUILDER} <= declared
     assert summary.state_bindings["base-image"] == {}
     assert (fixture_run.meta_state / "state-locations.yaml").is_file()

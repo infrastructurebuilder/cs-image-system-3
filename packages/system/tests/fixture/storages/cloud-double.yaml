@@ -1,0 +1,17 @@
+# The core's own fixture, its cloud half: a zonal single-attach disk that can
+# be archived, and a non-POSIX bucket with a data lifecycle.
+storages:
+- name: aloft_data
+  type: aloft-disk
+  runtime: aloft
+  mount_point: /mnt/data
+  availability_zone: double-east-a
+  groups:
+  - pxgroup
+- name: aloft_bucket
+  type: aloft-bucket
+  runtime: aloft
+  public_read: true
+  lifecycle:
+    transition_days: 30
+    tier: cool

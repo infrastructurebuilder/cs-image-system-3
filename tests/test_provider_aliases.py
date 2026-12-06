@@ -12,7 +12,10 @@ and idempotently -- the same names twice touch nothing.
 
 The hook cases run over a POSIX-owned instance, whose server registry is
 kept in the configuration's records: the registry is seeded by writing
-that record, and the runtime is faked at its hook seams.
+that record, and the runtime is faked at its hook seams. The instance is
+the docker family's (specification 007): the fixture's container
+``container-test``, beside a second container of its image, over a copy
+that leaves out the AWS family's instances (``tests/test_posix_registry.py``).
 """
 from __future__ import annotations
 
@@ -27,7 +30,8 @@ from cs_image_system.contract.lifecycles import Lifecycle
 from cs_image_system.engine import provider_aliases as pa
 from cs_image_system.engine import state_query as sq
 from tests.harness import FixtureRun
-from tests.posix_world import GROUP, IDENTITY, MACHINE, entry, launched, posix_world, seed_servers
+from tests.posix_world import GROUP, IDENTITY, MACHINE, seed_servers
+from tests.test_posix_registry import PEER, SUBJECT, docker_world, entry, launched
 
 EC2 = {"instance_id": "i-0169f82844f4cc08d",
        "provider_hostname": "ip-10-26-34-156.us-east-2.compute.internal"}
@@ -77,18 +81,18 @@ def test_own_record_is_found_by_the_provider_id_not_the_name():
 
 # ------------------------------------------------------------- the hook
 #
-# Over a fixture copy whose instance `test` is POSIX-owned: its group's
-# server registry is kept in the configuration's records
+# Over the docker world, whose container `container-test` is POSIX-owned:
+# its group's server registry is kept in the configuration's records
 # (`meta-state/servers.yaml`), so the alias pass writes the aliases into
 # the machine's registry entry and runs nothing on the machine. The
 # registry is seeded by writing that record; the runtime's report of the
 # machine, its power state and its session command are answered in-process.
 
-#: the provider-hostname label of `test`'s machine (``MACHINE``)
+#: the provider-hostname label of `container-test`'s machine (``MACHINE``)
 IP = "ip-10-0-0-5"
-#: `test`'s own entry, under the name it booted with (no generation suffix,
-#: so the alias to give back is the provider-hostname label alone)
-OWN = entry(hostname="test", canonical_name="test", instance="test")
+#: `container-test`'s own entry, under the name it booted with (no generation
+#: suffix, so the alias to give back is the provider-hostname label alone)
+OWN = entry(hostname=SUBJECT, canonical_name=SUBJECT, instance=SUBJECT)
 
 
 class Seams:
@@ -117,7 +121,7 @@ def world(tmp_path: Path, monkeypatch):
     runs: list[FixtureRun] = []
 
     def make(servers: Any = None, **seams: Any) -> tuple[FixtureRun, Seams]:
-        run, _asked = posix_world(tmp_path, monkeypatch, servers=servers)
+        run, _asked = docker_world(tmp_path, monkeypatch, servers=servers)
         runs.append(run)
         return run, Seams(run, monkeypatch, **seams)
     try:
@@ -128,8 +132,8 @@ def world(tmp_path: Path, monkeypatch):
 
 
 def _launched(run: FixtureRun) -> None:
-    """`test` launched by an earlier run, under the name ``OWN`` carries."""
-    launched(run, hostname="test")
+    """`container-test` launched by an earlier run, under the name ``OWN`` carries."""
+    launched(run, hostname=SUBJECT)
 
 
 def _aliases(run: FixtureRun, entry_id: str = "i-0abc") -> list[str]:
@@ -191,7 +195,7 @@ def test_a_declared_instance_name_is_a_claim_too(world, monkeypatch, caplog):
     run, f = world(servers=[OWN])
     _launched(run)
     monkeypatch.setattr(pa, "canonical_hostname",
-                        lambda ctx, i: IP if i.get_name() == "test2" else i.get_name())
+                        lambda ctx, i: IP if i.get_name() == PEER else i.get_name())
     with caplog.at_level("WARNING"):
         pa.register_provider_aliases(run.ctx, Lifecycle.INSTANCE_IMAGE)
     assert _aliases(run) == [] and f.sessions == []
@@ -250,10 +254,11 @@ def test_reality_that_already_agrees_sends_no_command(world):
 
 
 def test_a_stale_record_bearing_our_own_name_does_not_block_our_alias(world):
-    """A stale `test` entry (the stage-55 shape) claims `test`, not the ip
-    name; our own entry is told apart by instance id and the alias goes on."""
-    stale = entry(id="stale", instance_id="i-dead", hostname="test", canonical_name="test", address="10.0.0.9",
-                  instance="test")
+    """A stale `container-test` entry (the stage-55 shape) claims
+    `container-test`, not the ip name; our own entry is told apart by
+    instance id and the alias goes on."""
+    stale = entry(id="stale", instance_id="i-dead", hostname=SUBJECT, canonical_name=SUBJECT, address="10.0.0.9",
+                  instance=SUBJECT)
     run, f = world(servers=[stale, OWN])
     _launched(run)
     pa.register_provider_aliases(run.ctx, Lifecycle.INSTANCE_IMAGE)
@@ -267,8 +272,8 @@ def test_the_report_says_what_a_machine_answers_to(world):
     run, _f = world(servers=[OWN])
     _launched(run)
     report = sq.query_state(run.ctx)
-    inst = report.reality["instances"]["test"]
-    assert inst["instance_id"] == MACHINE["instance_id"] and inst["registered_as"] == "test"
+    inst = report.reality["instances"][SUBJECT]
+    assert inst["instance_id"] == MACHINE["instance_id"] and inst["registered_as"] == SUBJECT
     assert inst["alt_names"] == []
     assert any(f"not yet to [{IP!r}]" in n for n in report.notes)
 
@@ -288,7 +293,7 @@ def test_the_report_is_quiet_once_the_alias_is_there_or_the_machine_is_off(world
 
 def _fresh(run: FixtureRun) -> None:
     """Launched by THIS run; a registry kept in the records is not waited on."""
-    launched(run, launched_run=str(run.ctx.run_id), hostname="test")
+    launched(run, launched_run=str(run.ctx.run_id), hostname=SUBJECT)
 
 
 def _no_wait(monkeypatch) -> None:

@@ -4,7 +4,7 @@
 
 [project]
 name = "cs-image-system-tofu-roots"
-version = "0.2.5"
+version = "0.2.6"
 description = "The provider-neutral terraform roots: the root mixin and the instance and storage root bases every OpenTofu root plugin subclasses"
 readme = "README.md"
 authors = [{ name = "Mykel Alvis", email = "mykelalvis@infrastructurebuilder.org" }]
@@ -18,7 +18,7 @@ dependencies = [
     # record writes a type-parameter field as its default, as this library's storage base now declares
     # (specification 012); its sibling on the same version line stays exact
     "cs-image-system-base>=0.2.4,<0.3",
-    "cs-image-system-hashicorp-utils==0.2.5",
+    "cs-image-system-hashicorp-utils==0.2.6",
     "pydantic>=2.13",
 ]
 

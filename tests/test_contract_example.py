@@ -20,7 +20,17 @@ import tomllib
 from pathlib import Path
 
 import yaml
-from harness import FIXTURE_CONFIG, REPO, FixtureRun, copy_config
+from harness import (
+    DOCKER_INSTANCE_BUILDER,
+    DOCKER_STORAGE_BUILDER,
+    DOCKER_VOLUME_2,
+    FIXTURE_CONFIG,
+    LOCAL_2,
+    REPO,
+    FixtureRun,
+    copy_config,
+    equip_docker_2,
+)
 
 from cs_image_system.contract import core, state
 from cs_image_system.contract.constants import VCT
@@ -87,21 +97,27 @@ def test_the_plugin_loads_by_entry_point_and_the_registry_holds_its_classes():
     assert reg.get_builder_for_model(INMEM, VCT.STATE_BACKEND) is InmemStateBuilder
 
 
+#: the docker storage roots the proof binds to the backend: the fixture's,
+#: and the second docker runtime's (declared in the copy)
+STORAGE_ROOTS = (DOCKER_STORAGE_BUILDER, DOCKER_VOLUME_2)
+
+
 def _bind_the_storage_roots_to_inmem(root: Path) -> None:
-    """A fourth state-backends file declares the entry; the two storage roots
-    bind to it instead of the fixture's second S3 bucket."""
+    """A fourth state-backends file declares the entry; the second docker
+    runtime is given its own storage root (and a volume on it), and both
+    docker runtimes' bindings are re-aimed at the entry. The docker storage
+    roots name no backend of their own: they inherit their runtime's, as
+    does the instance root on the first runtime."""
     (root / "cfg" / "state-backends-4.yml").write_text(yaml.safe_dump({"state_backends": [
         {"name": "scratch", "type": "inmem", "description": "the proof's backend", "aliases": ["mem"]}]}, sort_keys=False))
-    p = root / "cfg" / "storage-builders.yml"
-    text = p.read_text()
-    assert "state_configuration: s3-east1" in text, "the fixture's storage roots moved; re-aim the proof"
-    p.write_text(text.replace("state_configuration: s3-east1", "state_configuration: scratch"))
-    # the docker volume root names no backend of its own: it inherits its
-    # runtime's, so the runtime's binding is re-aimed as well
+    equip_docker_2(root, image=False, storage=True, instance=False)
     r = root / "cfg" / "runtime-builders.yml"
     text = r.read_text()
-    assert "state_configuration: local-dev" in text, "the fixture's docker runtime moved; re-aim the proof"
-    r.write_text(text.replace("state_configuration: local-dev", "state_configuration: scratch"))
+    for backend in ("local-dev", LOCAL_2):
+        line = f"state_configuration: {backend}"
+        assert text.count(line) == 1, f"the fixture's docker runtimes moved ({line}); re-aim the proof"
+        text = text.replace(line, "state_configuration: scratch")
+    r.write_text(text)
 
 
 def test_the_entry_structures_from_yaml_and_reaches_the_collector(tmp_path, monkeypatch):
@@ -123,14 +139,16 @@ def test_a_dry_run_emits_the_backend_for_every_root_that_names_it(tmp_path, monk
     fixture_run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     fixture_run.run("all")
     storage = fixture_run.generated / "storage"
-    backend_files = sorted(storage.rglob("*.tfbackend.hcl"))
+    backend_files = sorted(f for name in STORAGE_ROOTS for f in (storage / name).rglob("*.tfbackend.hcl"))
     assert len(backend_files) >= 2, [str(p.relative_to(fixture_run.generated)) for p in storage.rglob("*")]
+    assert {f.relative_to(storage).parts[0] for f in backend_files} == set(STORAGE_ROOTS)
     for backend_file in backend_files:
         assert "Backend 'scratch' (inmem)" in backend_file.read_text()
         roots = [p for p in backend_file.parent.glob("*.tf") if 'backend "inmem" {' in p.read_text()]
         assert roots, f"no root beside {backend_file.name} carries backend \"inmem\""
     consumers = [p for p in (fixture_run.generated / "instance-image").rglob("*.tf") if 'backend = "inmem"' in p.read_text()]
     assert consumers, "no instance root reads the storage state through an inmem remote-state data source"
+    assert any(DOCKER_INSTANCE_BUILDER in p.parts for p in consumers), consumers   # the docker instance root
     locations = terraform_collector(fixture_run.ctx).state_locations()
     inmem = {ws: str(loc) for ws, loc in locations.items() if loc.type == INMEM}
     # every root bound to the backend (the storage roots, and the instance

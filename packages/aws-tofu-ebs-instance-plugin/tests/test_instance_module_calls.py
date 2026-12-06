@@ -6,16 +6,14 @@
 from types import SimpleNamespace
 from typing import Any, cast
 
+from cs_image_system.aws_runtime.aws_provider_specific_image import AwsProviderSpecificImage
 from cs_image_system.aws_tofu_ebs_instance_plugin.tf_instance_builder import TofuInstanceBuilder
-from cs_image_system.base.models.provider_specific_image import (
-    GenericProviderSpecificImage,
-    PSISourceKind,
-)
+from cs_image_system.contract.image import PSISourceKind
 
 
 def _s3(name="s3-east2", bucket="b", key_prefix="statefiles/", is_default=True):
     from cs_image_system.aws_state_plugin.tf_s3_state_models import S3_KIND
-    from cs_image_system.hashicorp_utils.collector import BackendRegistration
+    from cs_image_system.contract.state import BackendRegistration
     return BackendRegistration(name=name, type="s3", kind=S3_KIND, is_default=is_default,
                                settings={"bucket": bucket, "region": "us-east-2", "key_prefix": key_prefix,
                                          "encrypt": False, "use_lockfile": True, "profile": None})
@@ -57,7 +55,7 @@ def _module_args(psi):
 
 
 def test_resolved_psi_yields_concrete_ami_id():
-    psi = GenericProviderSpecificImage.resolved(
+    psi = AwsProviderSpecificImage.resolved(
         source_name="basic-dask", source_kind=PSISourceKind.IMAGE,
         runtime="aws-east2-runtime", identifier="ami-0abc")
     args = _module_args(psi)
@@ -69,7 +67,7 @@ def test_resolved_psi_yields_concrete_ami_id():
 
 
 def test_deferred_psi_yields_name_pattern():
-    psi = GenericProviderSpecificImage.deferred(
+    psi = AwsProviderSpecificImage.deferred(
         source_name="basic-dask", source_kind=PSISourceKind.IMAGE,
         runtime="aws-east2-runtime", deferred_name_pattern="basic-dask-pckr-ebs-ans")
     args = _module_args(psi)
@@ -87,10 +85,9 @@ def test_init_args_carry_backend_config_when_enabled(monkeypatch):
     """Partial backend configuration: init must pass -backend-config=<file>."""
     from pathlib import Path
 
-    from harness import bare_run
-
     from cs_image_system.contract.lifecycle import ExecutionLifecyclePhase
     from cs_image_system.hashicorp_utils.collector import terraform_collector
+    from cs_image_system.hashicorp_utils.testing import bare_run
 
     run = bare_run(config={"use_state_backends": True})     # the collector lives with the run
     col = terraform_collector(run)
@@ -115,7 +112,7 @@ def test_init_args_carry_backend_config_when_enabled(monkeypatch):
 
 
 def test_deferred_psi_also_wires_ami_variable():
-    psi = GenericProviderSpecificImage.deferred(
+    psi = AwsProviderSpecificImage.deferred(
         source_name="basic-dask", source_kind=PSISourceKind.IMAGE,
         runtime="aws-east2-runtime", deferred_name_pattern="basic-dask-pckr-ebs-ans")
     args = _module_args(psi)
@@ -130,7 +127,7 @@ def test_pre_finalize_writes_tfvars_for_resolved_psis(tmp_path):
 
     from cs_image_system.contract.lifecycle import ExecutionLifecyclePhase
 
-    psi = GenericProviderSpecificImage.resolved(
+    psi = AwsProviderSpecificImage.resolved(
         source_name="imgfile-basic-dask", source_kind=PSISourceKind.IMAGE,
         runtime="aws-east2-runtime", identifier="ami-0bbb")
     ctx = SimpleNamespace(

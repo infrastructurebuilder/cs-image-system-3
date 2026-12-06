@@ -21,10 +21,11 @@ from typing import Any, cast
 
 import pytest
 
-from tests.harness import FixtureRun, copy_config
+from tests.harness import DOCKER, DOCKER_BASE, FixtureRun, copy_config, docker_id
 
 OURS = "cs-image-action-test"          # the fixture's top-level id
-AWS = "aws-east2-runtime"
+#: docker image ids: another configuration's, one baked before the tag existed, and one of ours
+THEIRS, LEGACY, MINE = docker_id("theirs 1"), docker_id("legacy 1"), docker_id("mine 1")
 
 
 @pytest.fixture
@@ -52,8 +53,8 @@ def test_the_tag_is_the_configuration_id_made_label_safe(run):
     long = SimpleNamespace(_read_config=SimpleNamespace(id="x" * 80))
     assert len(configuration_tag(cast(Any, long))) == 63                    # a GCE label value's limit
     assert configuration_tag(cast(Any, SimpleNamespace())) == ""
-    image = find_image(run.ctx, "basic-rh-10", AWS)
-    assert lineage_tags(run.ctx, image, AWS)[CONFIG_TAG] == OURS
+    image = find_image(run.ctx, DOCKER_BASE, DOCKER)
+    assert lineage_tags(run.ctx, image, DOCKER)[CONFIG_TAG] == OURS
 
 
 def test_every_generated_packer_source_carries_the_tag(run):
@@ -66,47 +67,47 @@ def test_every_generated_packer_source_carries_the_tag(run):
 
 def test_another_configurations_image_is_not_foreign_and_an_untagged_one_still_is(run, caplog):
     from cs_image_system.engine import state_query as sq
-    images = {AWS: [_image("ami-0theirs001", "team-node", "cs-image-system-walk"),
-                    _image("ami-0theirs002", "el10", "cs-image-system-walk"),
-                    _image("ami-0legacy001", "imgfile-old", None),          # baked before the stage
-                    _image("ami-0ours00001", "imgfile-unrecorded", OURS)]}
+    images = {DOCKER: [_image(THEIRS, "team-node", "cs-image-system-walk"),
+                       _image(docker_id("theirs 2"), "el10", "cs-image-system-walk"),
+                       _image(LEGACY, "imgfile-old", None),          # baked before the stage
+                       _image(docker_id("ours 1"), "imgfile-unrecorded", OURS)]}
     with caplog.at_level(logging.INFO):
         drift = sq.image_drift(run.ctx, images)
     foreign = sorted(d.name for d in drift if d.drift == sq.DRIFT_FOREIGN)
-    assert foreign == ["ami-0legacy001", "ami-0ours00001"]
-    assert any("2 image(s) on aws-east2-runtime belong to configuration 'cs-image-system-walk'" in r.getMessage()
+    assert foreign == sorted([LEGACY, docker_id("ours 1")])
+    assert any(f"2 image(s) on {DOCKER} belong to configuration 'cs-image-system-walk'" in r.getMessage()
                for r in caplog.records)
 
 
 def test_state_import_never_adopts_another_configurations_image(run):
     from cs_image_system.engine import state_query as sq
-    report = sq.StateReport(run=run.ctx.run_id, reality={"images": {AWS: [
-        _image("ami-0theirs001", "team-node", "cs-image-system-walk"),
-        _image("ami-0legacy001", "imgfile-old", None)]}, "storages": {}})
+    report = sq.StateReport(run=run.ctx.run_id, reality={"images": {DOCKER: [
+        _image(THEIRS, "team-node", "cs-image-system-walk"),
+        _image(LEGACY, "imgfile-old", None)]}, "storages": {}})
     done = sq.import_foreign(run.ctx, report, storages=False)
-    assert done == ["image ami-0legacy001 -> lineage series imgfile-old"]
-    assert run.ctx.meta_state.build("ami-0theirs001") is None
+    assert done == [f"image {LEGACY} -> lineage series imgfile-old"]
+    assert run.ctx.meta_state.build(THEIRS) is None
 
 
 def test_relabel_adds_the_tag_to_a_recorded_image_that_lacks_it(run, monkeypatch):
-    from cs_image_system.aws_runtime.aws_runtime_builders import AwsCloudBuilder
+    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
     from cs_image_system.engine.commands.relabel import relabel, relabel_plan
-    run.ctx.meta_state.add_build({"build_id": "ami-0mine00001", "series": "basic-rh-10", "runtime": AWS,
+    run.ctx.meta_state.add_build({"build_id": MINE, "series": DOCKER_BASE, "runtime": DOCKER,
                                   "parent": "vendor", "run": "2026_10_05t00_00_00_000000",
                                   "input_fingerprint": "", "mods": [], "chain": []})
-    monkeypatch.setattr(AwsCloudBuilder, "query_images",
-                        lambda self, series: [_image("ami-0mine00001", "basic-rh-10", None)])
+    monkeypatch.setattr(DockerContainerBuilder, "query_images",
+                        lambda self, series: [_image(MINE, DOCKER_BASE, None)])
     retagged: list[tuple[str, dict[str, str]]] = []
-    monkeypatch.setattr(AwsCloudBuilder, "retag_image",
+    monkeypatch.setattr(DockerContainerBuilder, "retag_image",
                         lambda self, image_id, tags: retagged.append((image_id, tags)) or True)
-    plan = relabel_plan(run.ctx, AWS)
-    assert [r.build_id for r in plan] == ["ami-0mine00001"]
+    plan = relabel_plan(run.ctx, DOCKER)
+    assert [r.build_id for r in plan] == [MINE]
     assert len(plan[0].differences) == 1 and plan[0].differences[0].startswith("config:") and OURS in plan[0].differences[0]
-    assert relabel(run.ctx, AWS)[0].retagged is True
-    assert retagged[-1][0] == "ami-0mine00001" and retagged[-1][1]["csis_config"] == OURS
-    monkeypatch.setattr(AwsCloudBuilder, "query_images",
-                        lambda self, series: [_image("ami-0mine00001", "basic-rh-10", OURS)])
-    assert relabel_plan(run.ctx, AWS) == []                                  # tagged: nothing left to do
+    assert relabel(run.ctx, DOCKER)[0].retagged is True
+    assert retagged[-1][0] == MINE and retagged[-1][1]["csis_config"] == OURS
+    monkeypatch.setattr(DockerContainerBuilder, "query_images",
+                        lambda self, series: [_image(MINE, DOCKER_BASE, OURS)])
+    assert relabel_plan(run.ctx, DOCKER) == []                               # tagged: nothing left to do
 
 
 # ------------------------------------------------------- not created yet

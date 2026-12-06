@@ -13,7 +13,7 @@ images:
       cloudflow: "true"
     #os: rhel8
     # runtime: default
-    type: default # from global config default-image-type
+    type: pckr-ebs-ans
     auto_update: true
     source_image: imgfile-basic-dask
     description: '{{ ENV["USER"] }}''s Basic cloudflow head node with essential tools and configurations.'    
@@ -98,6 +98,7 @@ images:
     # the builder assigns this at load; valid on an OS base-image subconfig and as a
     # runtime list entry (above), not at image level
     # image_builder: default
+    type: pckr-ebs-ans
     source_image: my-deb-12
     description: "Data Science node with pre-installed libraries and tools."
     runtimes:

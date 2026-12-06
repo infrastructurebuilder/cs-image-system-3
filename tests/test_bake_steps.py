@@ -32,7 +32,21 @@ import pytest
 import yaml
 
 from cs_image_system.base import bake_steps
-from tests.harness import FixtureRun, copy_config, load_context, stub_environment
+from tests.harness import (
+    CLOUD_IMAGE_BUILDER,
+    DOCKER_IMAGE,
+    DOCKER_IMAGE_BUILDER,
+    IMAGE_2,
+    PCKR_DOCKER_2,
+    FixtureRun,
+    copy_config,
+    declare_cloud_double,
+    declare_docker_image,
+    equip_docker_2,
+    load_context,
+    stub_cloud_double,
+    stub_environment,
+)
 from tests.starter_support import starters_this_workspace_renders
 
 REPO = Path(__file__).resolve().parent.parent
@@ -134,6 +148,7 @@ def test_the_settle_writes_the_runner_it_describes(tmp_path: Path):
 
 
 # --------------------------------------------- the AWS runtime's fleet wait
+# AWS-only (specification 007): the four cases below prove the AWS runtime's own settle.
 
 def _shims(tmp_path: Path, scripts: dict[str, str]) -> Path:
     bin_dir = tmp_path / "bin"
@@ -224,12 +239,23 @@ def test_a_runtime_without_session_manager_adds_no_wait():
 
 @pytest.fixture
 def builds(tmp_path: Path, monkeypatch) -> dict[str, str]:
-    run = FixtureRun(tmp_path, monkeypatch)
+    """Every build block a bake of the fixture emits, in a copy that also
+    bakes on the second docker runtime (its own image builder and image)
+    and on the test kit's cloud double declared beside docker: a container
+    runtime and a cloud-shaped one, five build files without any other."""
+    root = copy_config(tmp_path)
+    equip_docker_2(root, storage=False, instance=False)
+    declare_cloud_double(root)
+    stub_cloud_double(monkeypatch)
+    run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     try:
         assert run.run(["base-image", "instance-image"], apply=False).ok
-        return {str(p.relative_to(run.generated)): p.read_text() for p in run.generated.rglob("*-build.pkr.hcl")}
+        out = {str(p.relative_to(run.generated)): p.read_text() for p in run.generated.rglob("*-build.pkr.hcl")}
     finally:
         run.restore_cwd()
+    ours = [p for p in out if Path(p).parts[1] in (DOCKER_IMAGE_BUILDER, PCKR_DOCKER_2, CLOUD_IMAGE_BUILDER)]
+    assert len(ours) >= 5, sorted(out)                  # the floor below holds without any other runtime
+    return out
 
 
 def _provisioners(text: str) -> list[tuple[str, str]]:
@@ -269,16 +295,20 @@ def test_the_settle_writes_the_runner_and_does_not_use_it(builds: dict[str, str]
 
 
 def test_the_aws_bakes_wait_for_systems_manager(builds: dict[str, str]):
+    """AWS-only (specification 007): the AWS runtime's own settle."""
     aws = "".join(t for p, t in builds.items() if "pckr-ebs-ans" in p)
     assert aws
     assert "Systems Manager" in aws and "ssm-document-work[e]r" in aws
 
 
 def test_every_package_step_the_system_emits_runs_through_the_runner(builds: dict[str, str]):
-    """The OS update, the storage prerequisites, the session agent, the
-    ansible builder's python and a bash modification: each block carries
-    the execute command (the fixture's POSIX identity installs no package). Verification and finalization read the
-    package database, never write it, and are left as they were."""
+    """The OS update, the ansible builder's python and a bash modification:
+    each block carries the execute command (the fixture's POSIX identity
+    installs no package). Verification and finalization read the package
+    database, never write it, and are left as they were. The storage
+    prerequisites and the session agent, which a docker bake never
+    installs, are proven on the test kit's cloud double in the core suite
+    (``packages/system/tests/test_cloud_double_bake_prerequisite_steps.py``)."""
     line = bake_steps.execute_command_line("").strip()
     seen: set[str] = set()
     for path, text in builds.items():
@@ -291,7 +321,7 @@ def test_every_package_step_the_system_emits_runs_through_the_runner(builds: dic
             if packages:
                 assert line in block, f"{path}: a package step outside the runner: {comment or block[:120]}"
                 seen.add(comment.split("(")[0].split("'")[0].strip("# ").split(" for ")[0])
-    assert {"OS update", "storage type", "debug session mechanism"} <= seen, seen
+    assert {"OS update"} <= seen, seen
 
 
 def test_a_bash_builder_that_says_how_its_script_runs_keeps_its_own_command(tmp_path: Path, monkeypatch):
@@ -303,7 +333,8 @@ def test_a_bash_builder_that_says_how_its_script_runs_keeps_its_own_command(tmp_
     run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     try:
         assert run.run(["base-image", "instance-image"], apply=False).ok
-        text = "".join(p.read_text() for p in run.generated.rglob("*-build.pkr.hcl") if "instance-image" in str(p))
+        text = "".join(p.read_text() for p in run.generated.rglob("*-build.pkr.hcl")
+                       if "instance-image" in str(p) and DOCKER_IMAGE_BUILDER in str(p))
     finally:
         run.restore_cwd()
     own = [b for _, b in _provisioners(text) if "sudo su - modder -c" in b]
@@ -318,9 +349,18 @@ def test_an_image_fingerprint_does_not_see_how_its_steps_run(tmp_path: Path, mon
     where it was. (The golden pins the same thing from the other side: its
     packer sources, which carry the fingerprint, did not move.)"""
     from cs_image_system.base.lineage import input_fingerprint
+    root = copy_config(tmp_path)
+    # docker images beside the fixture's one: three more on its docker runtime (one a chain from another)
+    # and one baked on the second docker runtime alone, so docker's images alone pass the floor below
+    more = ["imgfile-container-b", "imgfile-container-c", "imgfile-container-d"]
+    declare_docker_image(root, more[0])
+    declare_docker_image(root, more[1])
+    declare_docker_image(root, more[2], source_image=DOCKER_IMAGE)
+    equip_docker_2(root, storage=False, instance=False)
     stub_environment(monkeypatch)
-    ctx = load_context(copy_config(tmp_path), dry_run=True)
+    ctx = load_context(root, dry_run=True)
     images = list(ctx.base_images) + list(ctx.images_map.values())
+    assert {DOCKER_IMAGE, *more, IMAGE_2} <= {i.get_name() for i in images}
     assert len(images) >= 5
     before = {i.get_name(): input_fingerprint(ctx, i) for i in images}
     for rtb in ctx.runtime_builders.values():
@@ -359,7 +399,9 @@ def test_a_starters_base_test_names_only_what_a_base_carries(starter: str):
                                      if name in starters_this_workspace_renders()])
 def test_the_base_bake_itself_installs_what_the_starters_base_test_asserts(starter: str, tmp_path: Path, monkeypatch):
     """Not a list in a test alone: the emitted base bake of the starter has a
-    step that installs the package its verification then asks for."""
+    step that installs the package its verification then asks for.
+
+    AWS-only (specification 007): it renders the two AWS starters."""
     from tests.harness import drive_lifecycles
     from tests.test_docs_examples import copy_example, stub_networks_from, stub_opa_credentials_from
     stub_environment(monkeypatch)

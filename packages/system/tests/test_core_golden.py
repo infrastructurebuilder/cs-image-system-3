@@ -4,10 +4,12 @@
 
 """Pins what the core emits by itself, with no provider installed.
 
-The core's own fixture (``fixture/``) declares one runtime, the test kit's
-test-double, the local state backend, POSIX identity and one image with a
-shell and an ansible modification. A whole stubbed run over it is compared
-with the core's own golden (``golden/``).
+The core's own fixture (``fixture/``) declares the test kit's two doubles:
+the container double ``here``, with one image with a shell and an ansible
+modification, and the cloud double ``aloft``, with its instance root, a
+disk, a bucket, one machine and its image; and the local state backend and
+POSIX identity. A whole stubbed run over it is compared with the core's own
+golden (``golden/``).
 
 A failure here means the core's emission changed. If the change is
 intended, run ``just golden-regen core`` and read the rewritten files one by
@@ -23,16 +25,19 @@ import pytest
 import yaml
 
 from cs_image_system.system import testing as kit
-from cs_image_system.system.testing import double
+from cs_image_system.system.testing import cloud_double, double
+from cs_image_system.tofu_roots import testing as roots_testing
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "fixture"
 GOLDEN = HERE / "golden"
+#: the cloud double's stub with its roots, which are the Terraform library's test support
+CLOUD_STUB = cloud_double.with_roots(roots_testing.cloud_roots)
 
 
 @pytest.fixture
 def core_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    run = kit.Run(tmp_path, monkeypatch, fixture=FIXTURE, stubs=(double.stub,))
+    run = kit.Run(tmp_path, monkeypatch, fixture=FIXTURE, stubs=(double.stub, CLOUD_STUB))
     yield run
     run.restore_cwd()
 
@@ -51,9 +56,10 @@ def test_the_core_fixture_with_its_runtime_written_qualified_emits_the_core_gold
     root = kit.copy_fixture(FIXTURE, tmp_path / "qualified")
     path = root / "cfg" / "runtime-builders.yml"
     doc = yaml.safe_load(path.read_text())
+    assert doc["runtime_builders"][0]["type"] == double.DOUBLE
     doc["runtime_builders"][0]["type"] = f"{double.NAMESPACE}/{double.DOUBLE}"
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
-    run = kit.Run(tmp_path, monkeypatch, fixture=FIXTURE, stubs=(double.stub,), config_root=root)
+    run = kit.Run(tmp_path, monkeypatch, fixture=FIXTURE, stubs=(double.stub, CLOUD_STUB), config_root=root)
     try:
         assert kit.validation_errors(run.ctx) == []
         entry = run.ctx.os_builders["base-10"].model.get_runtimes()[0]
@@ -78,6 +84,8 @@ def test_the_core_fixture_with_every_builder_word_qualified_emits_the_core_golde
     the OS update comment and `meta-state/identity.yaml` among its files."""
     from cs_image_system.contract.constants import VCT
     from cs_image_system.engine.loader import installed_registry
+    double.stub(monkeypatch)                                             # the doubles' roots are words too
+    CLOUD_STUB(monkeypatch)
     reg = installed_registry()
     vcts = {"state_backends": VCT.STATE_BACKEND_MODEL, "os_builders": VCT.OS_BUILDER_MODEL,
             "storage_builders": VCT.STORAGE_BUILDER_MODEL, "instance_builders": VCT.INSTANCE_BUILDER_MODEL,
@@ -94,11 +102,15 @@ def test_the_core_fixture_with_every_builder_word_qualified_emits_the_core_golde
                     entry["type"] = f"{reg.namespace_of_class(cls)}/{entry['type']}"
                     written.append(entry["type"])
         for entry in doc.get("runtime_builders") or []:
-            entry["type"] = f"{double.NAMESPACE}/{double.DOUBLE}"
+            assert entry["type"] in (double.DOUBLE, cloud_double.CLOUD), entry
+            entry["type"] = f"{double.NAMESPACE}/{entry['type']}"            # both doubles' namespace
             written.append(entry["type"])
         path.write_text(yaml.safe_dump(doc, sort_keys=False))
     assert len(written) >= 6, written                                    # state, OS, image, groups, mods, runtime
-    run = kit.Run(tmp_path, monkeypatch, fixture=FIXTURE, stubs=(double.stub,), config_root=root)
+    roots = {f"{roots_testing.NAMESPACE}/{word}"
+             for word in (roots_testing.ROOTS, roots_testing.DISK, roots_testing.BUCKET)}
+    assert roots <= set(written), written                                # the cloud double's roots among them
+    run = kit.Run(tmp_path, monkeypatch, fixture=FIXTURE, stubs=(), config_root=root)   # the doubles are in place
     try:
         summary = run.run("all", apply=True)
         assert summary.ok, summary.error
@@ -108,9 +120,10 @@ def test_the_core_fixture_with_every_builder_word_qualified_emits_the_core_golde
         run.restore_cwd()
 
 
-def test_the_core_fixture_declares_one_runtime_and_it_is_the_double(core_run):
-    runtimes = list(core_run.ctx.runtime_builders.values())
-    assert [type(rb) for rb in runtimes] == [double.DoubleRuntimeBuilder]
+def test_the_core_fixture_declares_the_two_doubles_and_no_other_runtime(core_run):
+    runtimes = core_run.ctx.runtime_builders
+    assert {name: type(rb) for name, rb in runtimes.items()} == {
+        "here": double.DoubleRuntimeBuilder, "aloft": cloud_double.CloudDouble}
 
 
 def test_the_double_is_gone_when_the_test_that_asked_for_it_ends():
@@ -120,4 +133,4 @@ def test_the_double_is_gone_when_the_test_that_asked_for_it_ends():
     from cs_image_system.engine.loader import installed_registry
     words = {key.name for key in installed_registry().registration_keys()
              if key.classification == VCT.RUNTIME_BUILDER_MODEL}
-    assert double.DOUBLE not in words
+    assert double.DOUBLE not in words and cloud_double.CLOUD not in words

@@ -44,7 +44,13 @@ from .docker_names import (
     tag_name,
     tag_problem,
 )
-from .docker_packer_source import DOCKER_SOURCE, bake_container_name, docker_source, docker_tag_post_processor
+from .docker_packer_source import (
+    DOCKER_SOURCE,
+    SOURCE_IMAGE_KEY,
+    bake_container_name,
+    docker_source,
+    docker_tag_post_processor,
+)
 from .docker_provider_specific_image import DockerProviderSpecificImage
 from .docker_runtime_models import DockerContainerBuilderModel
 from .local_target import make_local_target
@@ -254,6 +260,12 @@ class DockerContainerBuilder(ContainerBuilderBase[DockerContainerBuilderModel], 
         container on the host's daemon (``local_target.make_local_target``)."""
         return make_local_target
 
+    @classmethod
+    def vendor_image_keys(cls) -> tuple[str, ...] | None:
+        """A base's source names the vendor's image by its ``image`` key
+        (``<name>@sha256:...``, the digest the query resolved)."""
+        return (SOURCE_IMAGE_KEY,)
+
     def _pull(self, reference: str, platform: str | None) -> dict[str, Any]:
         args = ["pull", "--quiet"]
         if platform:
@@ -345,11 +357,14 @@ class DockerContainerBuilder(ContainerBuilderBase[DockerContainerBuilderModel], 
 
     def inventory(self) -> dict[str, Any]:
         """Every container and every labelled image in the store (read-only),
-        and under ``owners`` the ``csis_config`` label each carries."""
+        and under ``owners`` the ``csis_config`` label each carries. An image
+        is named by its whole id (``sha256:...``), the build id a bake
+        records (``build_id_from_artifact``), so the core tells a released
+        build from a leftover; a tag would not match it."""
         owners: dict[str, dict[str, str]] = {"instances": {}, "images": {}, "disks": {}, "buckets": {}}
         images: list[str] = []
         for rec in self._our_images():
-            name = self._display_name(rec)
+            name = full_id(str(rec.get("Id")))
             images.append(name)
             owner = str(dict(rec.get("Labels") or {}).get(CONFIG_TAG) or "")
             if owner:

@@ -57,8 +57,9 @@ def test_the_starters_init_line_names_the_release(rendered_starters: Path):
     from harness import tool
     from test_starter_recipes import dry_run
     tool("cs-image-system")
-    # the recipe's own line, with the command on PATH as `just init` finds it
-    starter = rendered_starters / "standard-aws-posix"
+    # the recipe's own line, with the command on PATH as `just init` finds it; the line is the same in every
+    # starter, so the docker one, which this workspace renders whatever families are installed (spec 007)
+    starter = rendered_starters / "standard-docker"
     line = next(ln for ln in dry_run(starter, "init").splitlines() if "--version" in ln and ln.startswith("echo"))
     out = subprocess.run(["bash", "-c", line], capture_output=True, text=True, check=True, cwd=starter).stdout
     assert out.startswith("init: ") and f"cs-image-system {version('cs-image-system')}" in out and str(starter) in out, out

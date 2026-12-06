@@ -32,7 +32,7 @@ from pathlib import Path
 
 import yaml
 from golden import GOLDEN, IGNORED_FILES
-from harness import FixtureRun, copy_config, load_context, stub_environment, tree
+from harness import DOCKER, DOCKER_INSTANCE, FixtureRun, copy_config, load_context, stub_environment, tree
 
 from cs_image_system.base import alias_pool, image_sources, registry, run_context
 from cs_image_system.base.launch_params import compute_launch_params
@@ -40,10 +40,13 @@ from cs_image_system.base.models.builder_model import NameTyped
 from cs_image_system.base.models.os_builder_model import OsBuilderModel
 
 #: the fixture's overlay that undeclares this instance for one invocation
-#: and lets its runtime's instance root apply
-OVERLAY = "aws-cycle-decommission.yaml"
-OVERLAY_INSTANCE = "test2"
-OVERLAY_APPLIES = ["aws-east2-runtime"]
+#: and lets its runtime's instance root apply (docker's, which stays when
+#: the AWS family leaves: specification 007)
+OVERLAY = "docker-cycle-decommission.yaml"
+OVERLAY_INSTANCE = DOCKER_INSTANCE
+OVERLAY_APPLIES = [DOCKER]
+#: the instance both runs can launch, each drawing its alias
+LAUNCHED = DOCKER_INSTANCE
 #: a family only the second tree's catalog layer knows
 FAMILY = "only-in-the-second-tree"
 
@@ -161,20 +164,20 @@ def test_each_run_keeps_its_own_alias_draws_under_one_run_id(tmp_path, monkeypat
             ctx.config["apply_instances"] = True
             pool.parent.mkdir(parents=True, exist_ok=True)
             pool.write_text(names)
-        instance = {id(ctx): next(i for i in ctx.instances if i.get_name() == "test") for ctx in runs}
+        instance = {id(ctx): next(i for i in ctx.instances if i.get_name() == LAUNCHED) for ctx in runs}
 
         drawn = [compute_launch_params(ctx, instance[id(ctx)]).get("alias") for ctx in runs]
         assert drawn == ["amber", "birch"]
         assert [alias_pool.free_names(pool) for pool in pools] == [[], []]
-        assert alias_pool.drawn_this_run(first) == {"test": "amber"}
-        assert alias_pool.drawn_this_run(second) == {"test": "birch"}
+        assert alias_pool.drawn_this_run(first) == {LAUNCHED: "amber"}
+        assert alias_pool.drawn_this_run(second) == {LAUNCHED: "birch"}
         # a second computation in each run finds that run's own draw
         assert [compute_launch_params(ctx, instance[id(ctx)]).get("alias") for ctx in runs] == drawn
 
         assert alias_pool.release_unlaunched(first) == ["amber"]
         assert [alias_pool.free_names(pool) for pool in pools] == [["amber"], []]
         assert alias_pool.drawn_this_run(first) == {}
-        assert alias_pool.drawn_this_run(second) == {"test": "birch"}
+        assert alias_pool.drawn_this_run(second) == {LAUNCHED: "birch"}
     finally:
         os.chdir(cwd)
 

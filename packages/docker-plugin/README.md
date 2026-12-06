@@ -243,7 +243,9 @@ label key carries no whitespace and no `=`.
 `query_images` lists every image labelled `csis_series`, its lineage facts
 read from its labels as built with the movable tags' values on top;
 `inventory` adds every container and volume, with the `csis_config` label
-each carries. `dispose_image` removes a build and every tag with it, and is
+each carries, and names each image by its whole id (`sha256:...`), the
+build id a bake records, so `empty --runtime` counts a released build as
+kept and any other image as a leftover. `dispose_image` removes a build and every tag with it, and is
 REFUSED while a container was created from it. `retag_image` moves the
 per-key tags; `release_commands` moves `<repository>:<series>--<model>`.
 

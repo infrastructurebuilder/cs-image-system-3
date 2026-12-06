@@ -7,6 +7,11 @@ objects server-side, and the emission says so in every partial backend
 configuration (``encrypt = true``). The flag was accepted ``false`` for
 a day and then flipped; a root initialised before the flip
 re-initialises with ``-reconfigure`` (the real-run init carries it).
+
+Both cases that read the S3 backend are AWS-only (specification 007,
+T040 carries them to the AWS family's repository): the encrypt rule is
+the S3 backend's own. The core's half, that a ``local`` backend's file
+carries ``path`` alone, is proven here on the docker roots' ``local-dev``.
 """
 from __future__ import annotations
 
@@ -46,3 +51,19 @@ def test_every_emitted_backend_configuration_encrypts():
         else:
             assert re.search(r"^encrypt\s*=\s*true$", text, flags=re.M), path.relative_to(GOLDEN)
     assert types.get("s3", 0) >= 4 and types.get("local", 0) >= 2, types
+
+
+def test_every_emitted_local_backend_configuration_carries_its_path_alone():
+    """The core's half of the rule above, on the docker roots' `local-dev`:
+    a `local` backend is a file on disk, so its partial configuration
+    carries `path` and no encryption setting, whatever other types the
+    tree declares."""
+    local = []
+    for path in sorted(GOLDEN.rglob("*.tfbackend.hcl")):
+        text = path.read_text()
+        header = re.match(r"# Backend '[^']+' \((?P<type>[^)]+)\)", text)
+        assert header, path.relative_to(GOLDEN)
+        if header.group("type") == "local":
+            local.append(path.relative_to(GOLDEN))
+            assert re.search(r"^path\s*=", text, flags=re.M) and "encrypt" not in text, path.relative_to(GOLDEN)
+    assert len(local) >= 2, local

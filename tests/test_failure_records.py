@@ -26,7 +26,14 @@ from typing import Any, cast
 import pytest
 import yaml
 
-from tests.harness import FixtureRun, copy_config
+from tests.harness import (
+    DOCKER_IMAGE,
+    DOCKER_IMAGE_BUILDER,
+    FixtureRun,
+    copy_config,
+    docker_id,
+    docker_manifest,
+)
 
 
 @pytest.fixture
@@ -39,16 +46,25 @@ def run(tmp_path: Path, monkeypatch):
 
 
 # ------------------------------------- what completed is recorded
+#
+# The bake is the docker image builder's (pckr-docker), and the image it bakes
+# in block-000 of the instance-image tree is the fixture's container image; a
+# build's artifact is the committed image's id, as packer's docker builder
+# reports it.
+
+#: an earlier run's build, and this run's completed one
+OLD, COMPLETED = docker_id("an earlier run's build"), docker_id("the build that completed")
+
 
 def _block_dir(run: FixtureRun, block: str) -> Path:
-    return run.generated / "instance-image" / "pckr-ebs-ans" / "image-generation" / block
+    return run.generated / "instance-image" / DOCKER_IMAGE_BUILDER / "image-generation" / block
 
 
-def _manifest(path: Path, amis: dict[str, str], uuid: str = "u1") -> None:
+def _manifest(path: Path, builds: dict[str, str], uuid: str = "u1") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
         "last_run_uuid": uuid,
-        "builds": [{"name": n, "packer_run_uuid": uuid, "artifact_id": f"us-east-2:{a}"} for n, a in amis.items()],
+        "builds": [{"name": n, "packer_run_uuid": uuid, "artifact_id": b} for n, b in builds.items()],
     }))
 
 
@@ -57,7 +73,7 @@ def _instance_bake(run: FixtureRun):
     from cs_image_system.contract.lifecycles import Lifecycle
     assert run.run(["base-image", "instance-image"], apply=False).ok
     run.ctx.current_lifecycle = Lifecycle.INSTANCE_IMAGE
-    return run.ctx.image_builders["pckr-ebs-ans"], ExecutionLifecyclePhase.IMAGE_GENERATION
+    return run.ctx.image_builders[DOCKER_IMAGE_BUILDER], ExecutionLifecyclePhase.IMAGE_GENERATION
 
 
 def test_an_earlier_runs_manifests_are_removed_before_the_bake(run):
@@ -65,10 +81,10 @@ def test_an_earlier_runs_manifests_are_removed_before_the_bake(run):
     builder, phase = _instance_bake(run)
     try:
         block = _block_dir(run, "block-000")
-        generated = block / "manifest.json"
+        generated = docker_manifest(run, "instance-image", {DOCKER_IMAGE: OLD})
+        assert generated == block / "manifest.json"
         mirrored = mirror_path(Path(run.ctx.working_path), block) / "manifest.json"
-        _manifest(generated, {"imgfile-basic-dask": "ami-0old00001"})
-        _manifest(mirrored, {"imgfile-basic-dask": "ami-0old00001"})
+        _manifest(mirrored, {DOCKER_IMAGE: OLD})
         builder.pre_finalize_phase(phase)
         assert not generated.exists() and not mirrored.exists()
     finally:
@@ -79,23 +95,23 @@ def test_a_failed_phase_records_the_builds_that_completed_and_nothing_else(run, 
     builder, phase = _instance_bake(run)
     try:
         builder.pre_finalize_phase(phase)                         # what a real phase does first
-        _manifest(_block_dir(run, "block-000") / "manifest.json", {"imgfile-basic-dask": "ami-0dask0001"})
+        docker_manifest(run, "instance-image", {DOCKER_IMAGE: COMPLETED})
         # no manifest in any other block: those builds failed, or never ran
         with caplog.at_level(logging.WARNING):
             builder.post_failed_phase(phase)
     finally:
         run.ctx.current_lifecycle = None
     builds = yaml.safe_load((run.meta_state / "lineage.yaml").read_text())["builds"]
-    assert [b["build_id"] for b in builds] == ["ami-0dask0001"]
-    assert builds[0]["series"] == "imgfile-basic-dask" and builds[0]["tests"]["in_bake"] is True
-    assert any("ami-0dask0001" in r.getMessage() for r in caplog.records), "the completed build is named"
+    assert [b["build_id"] for b in builds] == [COMPLETED]
+    assert builds[0]["series"] == DOCKER_IMAGE and builds[0]["tests"]["in_bake"] is True
+    assert any(COMPLETED in r.getMessage() for r in caplog.records), "the completed build is named"
 
 
 def test_other_phases_record_nothing_after_a_failure(run):
     from cs_image_system.contract.lifecycle import ExecutionLifecyclePhase
     builder, _ = _instance_bake(run)
     try:
-        _manifest(_block_dir(run, "block-000") / "manifest.json", {"imgfile-basic-dask": "ami-0dask0001"})
+        docker_manifest(run, "instance-image", {DOCKER_IMAGE: COMPLETED})
         builder.post_failed_phase(ExecutionLifecyclePhase.INSTANCE_GENERATION)
     finally:
         run.ctx.current_lifecycle = None

@@ -78,3 +78,20 @@ def test_deferred_query_assets_default_architecture():
     assets = psi.get_query_assets()
     assert assets is not None
     assert assets["filters"]["architecture"] == '"x86_64"'
+
+
+def test_the_runtime_declares_the_filter_a_base_names_the_vendors_ami_by():
+    """``vendor_image_keys()``: the core reads a changed line on these keys,
+    and nothing else, under a base not yet baked as the vendor publishing
+    again. A resolved vendor image is named in the base's source by its
+    ``image-id`` filter alone (``filters = { image-id = "ami-..." }``)."""
+    psi = AwsProviderSpecificImage.resolved(
+        source_name="basic-rhel-9",
+        source_kind=PSISourceKind.OS_BUILDER,
+        runtime="aws",
+        identifier="ami-0123456789abcdef0",
+        owner="309956199498",
+    )
+    assets = psi.get_query_assets()
+    assert assets is not None
+    assert AwsCloudBuilder.vendor_image_keys() == ("image-id",) == tuple(assets["filters"])

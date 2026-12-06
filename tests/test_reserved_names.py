@@ -27,7 +27,18 @@ from cs_image_system.engine.reserved_names import (
     refuse_reserved_names,
     reserved_name_problems,
 )
-from tests.harness import FIXTURE_CONFIG, copy_config, load_context, stub_environment
+from tests.harness import (
+    DOCKER,
+    DOCKER_BASE,
+    DOCKER_IMAGE_BUILDER,
+    DOCKER_INSTANCE,
+    DOCKER_INSTANCE_BUILDER,
+    DOCKER_STORAGE_BUILDER,
+    FIXTURE_CONFIG,
+    copy_config,
+    load_context,
+    stub_environment,
+)
 
 
 def _variants(word: str | None) -> list[str | None]:
@@ -108,24 +119,32 @@ def test_no_tree_the_system_ships_or_tests_names_anything_after_a_reserved_word(
 
 # ------------------------------------------- (b) the read-time refusal, through a load
 
-# one declaration of every kind: (file under the tree, its list)
+# one declaration of every kind: (file under the tree, its list, the entry renamed: the first when None). The
+# provider entries are the docker family's (spec 007), in the files that stay when the AWS family leaves.
 KINDS = [
-    ("cfg/executables.yml", "executables"),
-    ("cfg/group-builders.yml", "group_builders"),
-    ("cfg/group-builders.yml", "user_builders"),
-    ("cfg/image-builders.yml", "image_builders"),
-    ("cfg/instance-builders.yml", "instance_builders"),
-    ("cfg/mod-builders.yml", "mod_builders"),
-    ("cfg/os-builders.yml", "os_builders"),
-    ("cfg/runtime-builders.yml", "runtime_builders"),
-    ("cfg/state-backends.yml", "state_backends"),
-    ("cfg/storage-builders.yml", "storage_builders"),
-    ("groups/group-tcmet.yaml", "groups"),
-    ("groups/users.yaml", "users"),
-    ("storages/storage0.yaml", "storages"),
-    ("images/image1.yaml", "images"),
-    ("instances/instances.yaml", "instances"),
+    ("cfg/executables.yml", "executables", None),
+    ("cfg/group-builders.yml", "group_builders", None),
+    ("cfg/group-builders.yml", "user_builders", None),
+    ("cfg/image-builders.yml", "image_builders", DOCKER_IMAGE_BUILDER),
+    ("cfg/instance-builders.yml", "instance_builders", DOCKER_INSTANCE_BUILDER),
+    ("cfg/mod-builders.yml", "mod_builders", None),
+    ("cfg/os-builders.yml", "os_builders", DOCKER_BASE),
+    ("cfg/runtime-builders.yml", "runtime_builders", DOCKER),
+    ("cfg/state-backends-3.yml", "state_backends", None),
+    ("cfg/storage-builders.yml", "storage_builders", DOCKER_STORAGE_BUILDER),
+    ("groups/group-tcmet.yaml", "groups", None),
+    ("groups/users.yaml", "users", None),
+    ("storages/container.yaml", "storages", None),
+    ("images/image5.yaml", "images", None),
+    ("instances/instances.yaml", "instances", DOCKER_INSTANCE),
 ]
+
+
+def _index(path: Path, key: str, name: str | None) -> int:
+    """Where the entry named ``name`` stands in the file's list (the first when None)."""
+    if name is None:
+        return 0
+    return next(i for i, e in enumerate(yaml.safe_load(path.read_text())[key]) if e["name"] == name)
 
 
 def _load_refused(root: Path, monkeypatch) -> str:
@@ -135,18 +154,19 @@ def _load_refused(root: Path, monkeypatch) -> str:
     return str(e.value)
 
 
-@pytest.mark.parametrize("rel,key", KINDS, ids=[k for _, k in KINDS])
-def test_an_item_of_any_kind_named_none_is_refused_where_its_file_is_read(rel, key, tmp_path, monkeypatch):
+@pytest.mark.parametrize("rel,key,name", KINDS, ids=[k for _, k, _ in KINDS])
+def test_an_item_of_any_kind_named_none_is_refused_where_its_file_is_read(rel, key, name, tmp_path, monkeypatch):
     root = copy_config(tmp_path)
-    _edit_yaml(root / rel, lambda d: d[key][0].__setitem__("name", "none"))
+    i = _index(root / rel, key, name)
+    _edit_yaml(root / rel, lambda d: d[key][i].__setitem__("name", "none"))
     text = _load_refused(root, monkeypatch)
-    assert rel.split("/")[-1] in text and f"{key}[0].name:" in text and "'none'" in text, text
+    assert rel.split("/")[-1] in text and f"{key}[{i}].name:" in text and "'none'" in text, text
 
 
 @pytest.mark.parametrize("word", WORDS)
 def test_every_word_is_refused_as_a_name_and_as_an_alias_through_a_load(word, tmp_path, monkeypatch):
     root = copy_config(tmp_path / "name")
-    _edit_yaml(root / "storages" / "storage0.yaml", lambda d: d["storages"][0].__setitem__("name", word.upper()))
+    _edit_yaml(root / "storages" / "container.yaml", lambda d: d["storages"][0].__setitem__("name", word.upper()))
     assert f"storages[0].name: a name may not be '{word.upper()}'" in _load_refused(root, monkeypatch)
     root = copy_config(tmp_path / "alias")
     _edit_yaml(root / "groups" / "group-tcmet.yaml", lambda d: d["groups"][0].__setitem__("aliases", [word]))
@@ -162,6 +182,11 @@ def test_an_overlay_naming_an_item_none_is_refused(tmp_path, monkeypatch):
 
 
 # ---------------------------------------- (a) every model class, the backstop in code
+
+#: the AWS family's packages, whose model classes the AWS-only case counts (spec 007)
+AWS_MODULES = ("cs_image_system.aws_runtime", "cs_image_system.aws_tofu_ebs_instance_plugin",
+               "cs_image_system.aws_state_plugin")
+
 
 def _loaded_models(ctx) -> dict[type, Any]:
     seen: dict[type, Any] = {}
@@ -186,7 +211,25 @@ def test_every_named_model_class_refuses_every_word_as_a_name_and_an_alias(monke
     # plugin's user with its profile fields): the base class's name counts
     names = {base.__name__ for cls in models for base in cls.__mro__}
     assert {"Group", "User", "Storage", "Image", "Instance"} <= names, names
-    assert len(models) >= 28, names                     # 31 when this was written; 28 once the Okta builders left (spec 008)
+    # 31 when this was written; 28 once the Okta builders left (spec 008); 22 with the AWS family's own classes
+    # apart (spec 007), which the AWS-only case below counts
+    ours = {cls: model for cls, model in models.items() if not cls.__module__.startswith(AWS_MODULES)}
+    assert len(ours) >= 22, sorted(cls.__name__ for cls in ours)
+    assert _accepted(ours) == []
+
+
+# AWS-only (specification 007): the AWS family's own model classes (its runtime, its image and instance
+# builders, its storages, its s3 backend) refuse every word too; T040 carries it.
+def test_every_aws_model_class_refuses_every_word_as_a_name_and_an_alias(monkeypatch):
+    stub_environment(monkeypatch)
+    models = _loaded_models(load_context(FIXTURE_CONFIG))
+    aws = {cls: model for cls, model in models.items() if cls.__module__.startswith(AWS_MODULES)}
+    assert len(models) >= 28 and len(aws) >= 6, sorted(cls.__name__ for cls in aws)
+    assert _accepted(aws) == []
+
+
+def _accepted(models: dict[type, Any]) -> list[str]:
+    """Every reserved word one of ``models``' classes takes as a name or an alias."""
     accepted: list[str] = []
     for cls, model in models.items():
         for value in VARIANTS:
@@ -205,7 +248,7 @@ def test_every_named_model_class_refuses_every_word_as_a_name_and_an_alias(monke
                 pass
             else:
                 accepted.append(f"{cls.__name__} alias={value!r}")
-    assert accepted == []
+    return accepted
 
 
 # --------------------- (c) a reference written `none` names nothing, and is refused
@@ -225,7 +268,8 @@ def test_a_foreign_key_written_none_is_refused_and_default_still_resolves(tmp_pa
     be recorded as naming nothing rather than slip through as unset."""
     for word in ("none", "default"):
         root = copy_config(tmp_path / word)
-        _edit_yaml(root / "instances" / "instances.yaml", lambda d, word=word: d["instances"][0].__setitem__("image", word))
+        _edit_yaml(root / "instances" / "instances.yaml", lambda d, word=word: next(   # the docker container (spec 007)
+            i for i in d["instances"] if i["name"] == DOCKER_INSTANCE).__setitem__("image", word))
         errors = [e for e in _validation_errors(root, monkeypatch) if "field 'image'" in e]
         if word == "none":
             assert len(errors) == 1 and "names 'none'" in errors[0], errors
@@ -238,9 +282,10 @@ def test_a_state_backend_written_none_is_refused_not_put_on_the_default(tmp_path
     """`none` would read as unset in the backend chain, which would put the
     root's state on the DEFAULT backend -- the opposite of what it says."""
     root = copy_config(tmp_path)
-    # a terraform root's builder that binds a backend by name (the POSIX group builder emits no root)
-    _edit_yaml(root / "cfg" / "storage-builders.yml",
-               lambda d: d["storage_builders"][0].__setitem__("state_configuration", "none"))
+    # a terraform root's builder that binds a backend by name (the POSIX group builder emits no root): the docker
+    # volume's root (spec 007)
+    _edit_yaml(root / "cfg" / "storage-builders.yml", lambda d: next(
+        b for b in d["storage_builders"] if b["name"] == DOCKER_STORAGE_BUILDER).__setitem__("state_configuration", "none"))
     errors = [e for e in _validation_errors(root, monkeypatch) if "state backend 'none'" in e]
     assert len(errors) == 1 and "'no state backend'" in errors[0] and "`local`" in errors[0], errors
 

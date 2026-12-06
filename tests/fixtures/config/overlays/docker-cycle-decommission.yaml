@@ -1,0 +1,9 @@
+# Decommission overlay on the docker runtime: the docker instance root may
+# apply, and container-test is UNDECLARED for this invocation -- the overlay
+# `undeclare` form that `--undeclare` reproduces, on the runtime that stays
+# (docker-fixture). A test device: no recipe names it.
+config:
+  apply_instances: [docker-fixture]
+instances:
+  - name: container-test
+    undeclare: true

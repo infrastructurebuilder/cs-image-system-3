@@ -5,4 +5,10 @@
 state_backends:
   - name: local-dev
     type: local
+    is_default: true   # the fixture's default backend (spec 007)
     path: state
+  # A second backend of the core's own type, for the tests that need two
+  # backends; the second docker runtime binds it, and no root uses it.
+  - name: local-2
+    type: local
+    path: state-2

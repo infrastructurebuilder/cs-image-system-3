@@ -13,11 +13,18 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
     "cs-image-system-contract>=0.5,<0.6",
-    "cs-image-system-base==0.2.6",
-    "cs-image-system-hashicorp-utils==0.2.5",
-    "cs-image-system-tofu-roots==0.2.5",
+    "cs-image-system-base>=0.2.6,<0.3",
+    "cs-image-system-hashicorp-utils>=0.2.5,<0.3",
+    "cs-image-system-tofu-roots>=0.2.5,<0.3",
     "cs-image-system-aws-runtime-plugin==0.1.17.dev1",
     "pydantic>=2.13",
+]
+
+# what this package's own tests need beyond its dependencies
+[project.optional-dependencies]
+test = [
+    "pytest>=8.3",
+    "cs-image-system-aws-state-plugin==0.1.17.dev1",   # the `s3` kind its backend case binds
 ]
 
 [project.urls]
@@ -35,3 +42,9 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/cs_image_system"]
 exclude = ["*.code-workspace"]
+
+# The package's own tests run from this directory alone (its own rootdir, so
+# they reach nothing of the repository's tests/).
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"

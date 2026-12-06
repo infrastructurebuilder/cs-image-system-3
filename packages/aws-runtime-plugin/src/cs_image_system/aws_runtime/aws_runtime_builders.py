@@ -110,6 +110,12 @@ class AwsCloudBuilder(CloudBuilderBase[AwsCloudBuilderModel], PluginArtifactProt
     #: (the core reads the file).
     image_source_package = "cs_image_system.aws_runtime"
 
+    @classmethod
+    def vendor_image_keys(cls) -> tuple[str, ...] | None:
+        """A base's source names the vendor's AMI by its ``image-id``
+        filter (``filters = { image-id = "ami-..." }``)."""
+        return ("image-id",)
+
     def query_provider_image(self, os_builder: OSBuilderBaseImageBuilderSubconfig) -> tuple[str, str, Mapping[str,Any]] | None:
         retval: str | None = None
         q = self.translate_image_query(os_builder.image_query()) if os_builder else {}

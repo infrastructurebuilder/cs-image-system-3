@@ -192,13 +192,39 @@ def test_preflight_reads_the_daemon_in_one_line(prepared, monkeypatch):
     assert len(docker) == 1 and docker[0].present and docker[0].source == "context orbstack"
     assert docker[0].note.startswith("answers: engine 29.8.2") and docker[0].judged
     assert seen[-1] == ("/usr/local/bin/docker", {"DOCKER_CONTEXT": "orbstack"})
-    # the state backends' sessions are read too, each by its own plugin's hook: the fixture's s3 backends
-    # share the runtimes' profile, so they ride in the one line per credential SOURCE, with their type word
-    assert any("state s3-" in i.runtime and "s3" in i.provider.split(", ") for i in infos), [i.runtime for i in infos]
+    # the state backends' sessions are read too, each by its own plugin's hook: the core's `local` backends,
+    # given a hook that answers one credential source (spec 007: the s3 backends that showed it leave with
+    # the AWS family), ride in the one line per credential SOURCE, with their type word
+    from cs_image_system.contract.session import SessionStatus
+    from cs_image_system.local_state_plugin.local_state_builder import LocalStateBuilder
+    asked: list[tuple[str, bool]] = []
+
+    def backend_session(cls, settings, executables, runtime_classes=None):
+        asked.append((str(settings.get("name")), "docker" in (runtime_classes or {})))
+        return SessionStatus("the state host's key", note="a backend's own session")
+    monkeypatch.setattr(LocalStateBuilder, "session_status", classmethod(backend_session))
+    infos = preflight.session_infos(ctx)
+    assert any("state local-" in i.runtime and "local" in i.provider.split(", ") for i in infos), [i.runtime for i in infos]
+    (shared,) = [i for i in infos if i.source == "the state host's key"]          # one line for the source ...
+    assert set(shared.runtime.split(", ")) == {"state local-2", "state local-dev"}           # ... naming both
+    assert shared.provider == "local"
+    assert sorted(asked) == [("local-2", True), ("local-dev", True)]   # each asked by its class, the runtimes beside
     # a daemon that does not answer is absent, not an exception
     monkeypatch.setattr(drb, "probe_daemon", lambda b, e, timeout=20: (False, "does not answer: no such context"))
     docker = [i for i in preflight.session_infos(ctx) if i.provider == "docker" and i.runtime == RUNTIME]
     assert docker and not docker[0].present and "does not answer" in docker[0].note
+
+
+# AWS-only (specification 007): the s3 backends' session is the AWS runtime's, read by the AWS state
+# plugin's hook through the runtime's; T040 carries it. The core rule is proven above on `local`.
+def test_the_s3_backends_ride_the_aws_runtimes_session_line(prepared, monkeypatch):
+    from cs_image_system.docker_runtime import docker_runtime_builders as drb
+    from cs_image_system.engine.commands import preflight
+    monkeypatch.setattr(drb, "probe_daemon", lambda b, e, timeout=20: (True, "answers: engine 29.8.2 (api 1.56)"))
+    infos = preflight.session_infos(load_context(prepared))
+    # the fixture's s3 backends share the runtimes' profile, so they ride in the one line per credential
+    # SOURCE, with their type word
+    assert any("state s3-" in i.runtime and "s3" in i.provider.split(", ") for i in infos), [i.runtime for i in infos]
 
 
 def test_the_loaded_configuration_preflights_the_daemon_too(prepared, monkeypatch):

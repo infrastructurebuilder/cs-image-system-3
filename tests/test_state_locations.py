@@ -13,6 +13,20 @@ run records the locations in meta-state; a rebinding of a root with live
 resources is refused and names both locations and both routes; the escape
 is the `--migrate-state` operation, which a dry run refuses, and whose
 begin/finish steps are proven over a fake tofu.
+
+The core's rules run on the docker roots (``docker-volume``,
+``tofu-docker``, and the second docker runtime's when a case needs a
+silent runtime or a second storage root) over the core's ``local``
+backends (``local-dev``, ``local-2``, and a third declared in a case's own
+copy where three rungs must differ). Four cases are AWS-only
+(specification 007, T040 carries them to the AWS family's repository):
+the S3 record's own fields and the reads across two backend TYPES, which
+only a second type shows --
+``test_every_root_resolves_a_location_the_run_records_and_the_emission_carries``,
+``test_a_local_root_is_recorded_read_across_types_and_named_in_its_runner_script``,
+``test_the_chain_lets_a_root_name_its_own_backend_of_another_type`` and
+``test_the_same_name_under_two_types_is_not_a_collision_but_two_roots_on_one_directory_are``;
+each has its core half beside it on the local backends.
 """
 from __future__ import annotations
 
@@ -23,16 +37,72 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-from harness import FixtureRun, command_lines, copy_config
+from harness import (
+    DOCKER,
+    DOCKER_2,
+    DOCKER_INSTANCE_BUILDER,
+    DOCKER_STORAGE,
+    DOCKER_STORAGE_BUILDER,
+    DOCKER_VOLUME_2,
+    LOCAL_2,
+    FixtureRun,
+    command_lines,
+    copy_config,
+    equip_docker_2,
+)
+
+#: the fixture's default backend (the docker runtime's), its second local backend, and a third a copy declares
+LOCAL_DEV, LOCAL_3 = "local-dev", "local-3"
+STATE, STATE_2, STATE_3 = "local://state", "local://state-2", "local://state-3"
+#: a root's state path as its backend file and a reader's data source write it (from the phase directory)
+CLIMB = "../../../../"
 
 EAST1 = "s3://my-east1-tfstate-bucket/statefiles/csia"
 EAST2 = "s3://noaa-ioos-cloud-sandbox-tfstate/statefiles/csia-image-system-test"
 NEW = "s3://new-bucket/statefiles/new/ws.tfstate"
+#: the AWS family's default backend, which the fixture's default (local-dev) is not
+S3_DEFAULT = "s3-east2"
+
+
+def _s3_default(root: Path) -> Path:
+    """Mark the AWS family's s3 backend the copy's default, for the cases
+    that rebind a root to "default" or let one fall through to it: the
+    fixture's own default is docker's local backend (spec 007), and these
+    are the AWS family's cases until they move off s3."""
+    for p in sorted((root / "cfg").glob("state-backends*.yml")):
+        d = yaml.safe_load(p.read_text())
+        for backend in d["state_backends"]:
+            backend["is_default"] = backend["name"] == S3_DEFAULT
+        p.write_text(yaml.safe_dump(d, sort_keys=False))
+    return root
 
 
 def _rebind_storage(root: Path, backend: str) -> None:
     p = root / "cfg" / "storage-builders.yml"
     p.write_text(p.read_text().replace("state_configuration: s3-east1", f"state_configuration: {backend}"))
+
+
+def _bind(root: Path, kind: str, name: str, backend: str | None) -> None:
+    """In the copy at ``root``, set the ``state_configuration`` of the
+    ``kind`` (``runtime``, ``storage`` or ``instance``) builder ``name``;
+    ``None`` makes it silent."""
+    p = root / "cfg" / f"{kind}-builders.yml"
+    d = yaml.safe_load(p.read_text())
+    entry = next(b for b in d[f"{kind}_builders"] if b["name"] == name)
+    if backend is None:
+        entry.pop("state_configuration", None)
+    else:
+        entry["state_configuration"] = backend
+    p.write_text(yaml.safe_dump(d, sort_keys=False))
+
+
+def _declare_local_3(root: Path) -> None:
+    """A third ``local`` backend in the copy (directory ``state-3``), so three
+    rungs of the chain each land on a backend of their own."""
+    p = root / "cfg" / "state-backends-3.yml"
+    d = yaml.safe_load(p.read_text())
+    d["state_backends"].append({"name": LOCAL_3, "type": "local", "path": "state-3"})
+    p.write_text(yaml.safe_dump(d, sort_keys=False))
 
 
 def _errors(ctx) -> list[str]:
@@ -66,25 +136,55 @@ def test_every_root_resolves_a_location_the_run_records_and_the_emission_carries
     assert 'bucket = "noaa-ioos-cloud-sandbox-tfstate"' in (inst / "open-tofu-instance-generation.tfbackend.hcl").read_text()
 
 
+def test_every_root_resolves_a_location_the_run_records_and_the_emission_carries_across_two_local_backends(
+        tmp_path, monkeypatch):
+    """The core half of the case above, on the docker roots: the storage
+    root on the default backend (local-dev), the instance root bound to the
+    second (local-2); each record carries its backend, type, location and
+    path; the instance root (backend A) reads the storage state in backend B."""
+    root = copy_config(tmp_path)
+    _bind(root, "instance", DOCKER_INSTANCE_BUILDER, LOCAL_2)
+    fixture_run = FixtureRun(tmp_path, monkeypatch, config_root=root)
+    assert _errors(fixture_run.ctx) == []
+    assert fixture_run.run("all", apply=False).ok
+    rec = _records(fixture_run)
+    assert set(rec) >= {DOCKER_STORAGE_BUILDER, DOCKER_INSTANCE_BUILDER}
+    assert rec[DOCKER_STORAGE_BUILDER] == {"backend": LOCAL_DEV, "type": "local",
+                                           "location": f"{STATE}/docker_volume.tfstate",
+                                           "path": f"{CLIMB}state/docker_volume.tfstate",
+                                           "run": fixture_run.ctx.run_id}
+    assert rec[DOCKER_INSTANCE_BUILDER] == {"backend": LOCAL_2, "type": "local",          # own value: local-2
+                                            "location": f"{STATE_2}/tofu_docker.tfstate",
+                                            "path": f"{CLIMB}state-2/tofu_docker.tfstate",
+                                            "run": fixture_run.ctx.run_id}
+    # the cross-backend read: the instance root (local-2) reads the storage state in local-dev
+    inst = fixture_run.generated / "instance-image" / DOCKER_INSTANCE_BUILDER / "instance-generation"
+    tf = (inst / f"{DOCKER_INSTANCE_BUILDER}-instance-generation.tf").read_text()
+    assert 'backend = "local"' in tf and f'path = "{CLIMB}state/docker_volume.tfstate"' in tf
+    backend = (inst / f"{DOCKER_INSTANCE_BUILDER}-instance-generation.tfbackend.hcl").read_text()
+    assert f'path = "{CLIMB}state-2/tofu_docker.tfstate"' in backend
+
+
 def test_the_chain_reads_the_runtimes_backend_when_the_root_is_silent(tmp_path, monkeypatch):
     """A builder naming its own backend, a builder inheriting its runtime's,
-    and a builder whose runtime is silent too, falling through to the default."""
+    and a builder whose runtime is silent too, falling through to the
+    default: on the docker roots, each rung on a local backend of its own
+    (docker-fixture names local-2, tofu-docker names local-3, the second
+    docker runtime names none)."""
     root = copy_config(tmp_path)
-    _rebind_storage(root, "default")                              # the storage roots say nothing of their own
-    p = root / "cfg" / "runtime-builders.yml"
-    d = yaml.safe_load(p.read_text())
-    for rt in d["runtime_builders"]:
-        rt.pop("state_configuration", None)                       # every runtime silent (the fixture's docker runtime names one)
-    next(rt for rt in d["runtime_builders"] if rt["name"] == "aws-east2-runtime")["state_configuration"] = "s3-east1"
-    p.write_text(yaml.safe_dump(d, sort_keys=False))
+    equip_docker_2(root, image=False, instance=False)              # a storage root on the second runtime
+    _declare_local_3(root)
+    _bind(root, "runtime", DOCKER, LOCAL_2)
+    _bind(root, "runtime", DOCKER_2, None)                         # silent
+    _bind(root, "instance", DOCKER_INSTANCE_BUILDER, LOCAL_3)
     fixture_run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     assert _errors(fixture_run.ctx) == []
     assert fixture_run.run(["identity", "storage", "instance-image"], apply=False).ok
     rec = _records(fixture_run)
-    assert rec["aws-ebs"]["backend"] == "s3-east1"                # inherited from aws-east2-runtime
-    assert rec["docker-volume"]["backend"] == "s3-east2"          # docker-fixture is silent: the default
-    assert rec["open-tofu"]["backend"] == "s3-east2"              # names its own
-    # a root naming its own backend of a different type: aws-s3, in the next test
+    assert rec[DOCKER_STORAGE_BUILDER]["backend"] == LOCAL_2       # inherited from docker-fixture
+    assert rec[DOCKER_VOLUME_2]["backend"] == LOCAL_DEV            # docker-fixture-2 is silent: the default
+    assert rec[DOCKER_INSTANCE_BUILDER]["backend"] == LOCAL_3      # names its own
+    # a root naming its own backend of a different type: aws-s3, in the AWS-only case below
 
 
 def test_a_local_root_is_recorded_read_across_types_and_named_in_its_runner_script(tmp_path, monkeypatch):
@@ -110,12 +210,37 @@ def test_a_local_root_is_recorded_read_across_types_and_named_in_its_runner_scri
     assert "# state: workspace docker-volume -> local://state/docker_volume.tfstate" in header
 
 
+def test_a_local_root_is_recorded_read_across_backends_and_named_in_its_runner_script(tmp_path, monkeypatch):
+    """The core half of the case above: the docker volume root inherits its
+    runtime's local backend; its record carries the path from the root's
+    phase directory; the docker instance root, on the second local backend,
+    reads its state across backends; the storage runner script names its
+    location in its header."""
+    root = copy_config(tmp_path)
+    _bind(root, "instance", DOCKER_INSTANCE_BUILDER, LOCAL_2)
+    fixture_run = FixtureRun(tmp_path, monkeypatch, config_root=root)
+    assert _errors(fixture_run.ctx) == []
+    assert fixture_run.run("all", apply=False).ok
+    rec = _records(fixture_run)
+    assert set(rec) >= {DOCKER_STORAGE_BUILDER, DOCKER_INSTANCE_BUILDER}
+    assert rec[DOCKER_STORAGE_BUILDER] == {"backend": LOCAL_DEV, "type": "local",
+                                           "location": f"{STATE}/docker_volume.tfstate",
+                                           "path": f"{CLIMB}state/docker_volume.tfstate",
+                                           "run": fixture_run.ctx.run_id}                  # on disk
+    assert rec[DOCKER_INSTANCE_BUILDER]["backend"] == LOCAL_2
+    tf = (fixture_run.generated / "instance-image" / DOCKER_INSTANCE_BUILDER / "instance-generation"
+          / f"{DOCKER_INSTANCE_BUILDER}-instance-generation.tf").read_text()
+    assert 'backend = "local"' in tf and f'path = "{CLIMB}state/docker_volume.tfstate"' in tf
+    header = (fixture_run.generated / "storage" / "run-storage.sh").read_text()
+    assert f"# state: workspace docker-volume -> {STATE}/docker_volume.tfstate" in header
+
+
 def test_the_chain_lets_a_root_name_its_own_backend_of_another_type(tmp_path, monkeypatch):
     """The chain's three rungs on the storage and instance roots alone: a
     root naming its own backend of a different type wins over its runtime's,
     a root inheriting its runtime's, a root whose runtime is silent falling
     through to the default."""
-    root = copy_config(tmp_path)
+    root = _s3_default(copy_config(tmp_path))
     _rebind_storage(root, "default")                              # the storage roots say nothing of their own
     p = root / "cfg" / "storage-builders.yml"
     d = yaml.safe_load(p.read_text())
@@ -137,29 +262,51 @@ def test_the_chain_lets_a_root_name_its_own_backend_of_another_type(tmp_path, mo
     assert rec["open-tofu"]["backend"] == "s3-east2"              # names its own
 
 
+def test_the_chain_lets_a_root_name_its_own_backend_over_its_runtimes(tmp_path, monkeypatch):
+    """The core half of the case above, on the local backends: the chain's
+    three rungs on the storage and instance roots alone. A root naming its
+    own backend wins over its runtime's (docker-volume names local-3,
+    docker-fixture local-2), a root inherits its runtime's (tofu-docker),
+    a root whose runtime is silent falls through to the default (the
+    second docker runtime's volume root)."""
+    root = copy_config(tmp_path)
+    equip_docker_2(root, image=False, instance=False)              # a storage root on the second runtime
+    _declare_local_3(root)
+    _bind(root, "runtime", DOCKER, LOCAL_2)
+    _bind(root, "runtime", DOCKER_2, None)                         # silent
+    _bind(root, "storage", DOCKER_STORAGE_BUILDER, LOCAL_3)
+    fixture_run = FixtureRun(tmp_path, monkeypatch, config_root=root)
+    assert _errors(fixture_run.ctx) == []
+    assert fixture_run.run(["storage", "instance-image"], apply=False).ok
+    rec = _records(fixture_run)
+    assert rec[DOCKER_STORAGE_BUILDER]["backend"] == LOCAL_3 and rec[DOCKER_STORAGE_BUILDER]["type"] == "local"
+    assert rec[DOCKER_INSTANCE_BUILDER]["backend"] == LOCAL_2     # inherited from docker-fixture
+    assert rec[DOCKER_VOLUME_2]["backend"] == LOCAL_DEV            # docker-fixture-2 is silent: the default
+
+
 # ------------------------------------------------------------- collisions
 
 def test_two_roots_that_would_share_a_state_object_are_refused_before_anything_is_emitted(tmp_path, monkeypatch):
     root = copy_config(tmp_path)
     p = root / "cfg" / "instance-builders.yml"
     d = yaml.safe_load(p.read_text())
-    twin = dict(next(b for b in d["instance_builders"] if b["name"] == "open-tofu"))
-    twin["name"] = "open_tofu"                                    # super_safe_name collapses both to open_tofu
+    twin = dict(next(b for b in d["instance_builders"] if b["name"] == DOCKER_INSTANCE_BUILDER))
+    twin["name"] = "tofu_docker"                                  # super_safe_name collapses both to tofu_docker
     twin.pop("is_default", None)
     d["instance_builders"].append(twin)
     p.write_text(yaml.safe_dump(d, sort_keys=False))
     fixture_run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     errors = _errors(fixture_run.ctx)
-    assert len(errors) == 1 and errors[0].startswith("state location collision:") and f"{EAST2}/open_tofu.tfstate" in errors[0]
+    assert len(errors) == 1 and errors[0].startswith("state location collision:") and f"{STATE}/tofu_docker.tfstate" in errors[0]
     summary = fixture_run.run(["instance-image"], apply=False)
     assert not summary.ok and any("would share the state object" in e for e in summary.validation_errors)
 
 
 def test_an_undeclared_backend_name_is_refused(tmp_path, monkeypatch):
     root = copy_config(tmp_path)
-    _rebind_storage(root, "s3-nowhere")
+    _bind(root, "storage", DOCKER_STORAGE_BUILDER, "local-nowhere")
     fixture_run = FixtureRun(tmp_path, monkeypatch, config_root=root)
-    assert any("'s3-nowhere'" in e and "not declared" in e for e in _errors(fixture_run.ctx))
+    assert any("'local-nowhere'" in e and "not declared" in e for e in _errors(fixture_run.ctx))
 
 
 # ------------------------------------------------------------- the move guard
@@ -167,25 +314,27 @@ def test_an_undeclared_backend_name_is_refused(tmp_path, monkeypatch):
 def test_a_rebinding_with_nothing_deployed_passes_and_with_live_resources_is_refused(tmp_path, monkeypatch, caplog):
     fixture_run = FixtureRun(tmp_path, monkeypatch)
     assert fixture_run.run("all", apply=False).ok                          # records every location
-    _rebind_storage(fixture_run.config_root, "default")                    # the storage roots move to the default backend
+    _bind(fixture_run.config_root, "storage", DOCKER_STORAGE_BUILDER, LOCAL_2)   # the volume root moves to local-2
     again = FixtureRun(tmp_path, monkeypatch, config_root=fixture_run.config_root)
     with caplog.at_level(logging.INFO):
         assert _errors(again.ctx) == []
     moved = [r.getMessage() for r in caplog.records if "moves its state" in r.getMessage()]
     assert moved and all("nothing is deployed" in m for m in moved)
-    # now the records say a storage stands in aws-efs's state
+    # now the records say a storage stands in docker-volume's state
     (fixture_run.config_root / "meta-state" / "storage-state.yaml").write_text(yaml.safe_dump(
-        {"storages": {"efs-storage": {"state": "active", "history": [], "facts": {"builder": "aws-efs"}}}}))
+        {"storages": {DOCKER_STORAGE: {"state": "active", "history": [],
+                                       "facts": {"builder": DOCKER_STORAGE_BUILDER}}}}))
     third = FixtureRun(tmp_path, monkeypatch, config_root=fixture_run.config_root)
     errors = _errors(third.ctx)
     assert len(errors) == 1, errors
     msg = errors[0]
-    assert "'aws-efs'" in msg and f"{EAST1}/aws_efs.tfstate" in msg and f"{EAST2}/aws_efs.tfstate" in msg
-    assert "storage efs-storage (active)" in msg
-    assert "--migrate-state aws-efs" in msg and "import and forget" in msg      # both routes, named
+    assert ("'docker-volume'" in msg and f"{STATE}/docker_volume.tfstate" in msg
+            and f"{STATE_2}/docker_volume.tfstate" in msg)
+    assert f"storage {DOCKER_STORAGE} (active)" in msg
+    assert "--migrate-state docker-volume" in msg and "import and forget" in msg      # both routes, named
     summary = third.run(["storage"], apply=False)
     assert not summary.ok and any("would move its state" in e for e in summary.validation_errors)
-    third.ctx.migrate_state = ["aws-efs"]                         # the operation, not an override
+    third.ctx.migrate_state = [DOCKER_STORAGE_BUILDER]                     # the operation, not an override
     assert _errors(third.ctx) == []
 
 
@@ -193,7 +342,7 @@ def test_migrate_state_on_a_dry_run_is_refused_before_anything_runs(tmp_path, mo
     """The CLI refuses the pair up front (exit 2) and the run itself refuses it
     too, so no path -- a hook, a script, a future command -- moves state dry."""
     fixture_run = FixtureRun(tmp_path, monkeypatch)
-    fixture_run.ctx.migrate_state = ["aws-efs"]
+    fixture_run.ctx.migrate_state = [DOCKER_STORAGE_BUILDER]
     summary = fixture_run.run(["storage"], apply=False)
     assert not summary.ok and "needs --no-dry-run" in (summary.error or "") and "never moves state" in (summary.error or "")
     assert not (fixture_run.generated / "storage").exists()                # refused before anything was generated
@@ -203,37 +352,37 @@ def test_migrate_state_on_a_dry_run_is_refused_before_anything_runs(tmp_path, mo
 
 
 def test_a_migration_run_emits_the_operation_for_that_root_alone(tmp_path, monkeypatch):
-    fixture_run = FixtureRun(tmp_path, monkeypatch)
+    """Two storage roots move in one run: docker-volume (local-dev to
+    local-2) migrates; the second docker runtime's volume root (local-2 to
+    local-dev) is only reconfigured."""
+    root = copy_config(tmp_path)
+    equip_docker_2(root, image=False, instance=False)              # a second storage root
+    fixture_run = FixtureRun(tmp_path, monkeypatch, config_root=root)
     assert fixture_run.run("all", apply=False).ok
-    _rebind_storage(fixture_run.config_root, "default")
-    # a real run's validators want every runtime session present: static keys and an ADC file
-    adc = tmp_path / "adc.json"
-    adc.write_text(json.dumps({"type": "authorized_user"}))
-    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIA-test")
-    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret-test")
-    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(adc))
-    real = FixtureRun(tmp_path, monkeypatch, dry_run=False, config_root=fixture_run.config_root)
-    real.ctx.migrate_state = ["aws-efs"]
+    _bind(root, "storage", DOCKER_STORAGE_BUILDER, LOCAL_2)
+    _bind(root, "storage", DOCKER_VOLUME_2, LOCAL_DEV)
+    real = FixtureRun(tmp_path, monkeypatch, dry_run=False, config_root=root)
+    real.ctx.migrate_state = [DOCKER_STORAGE_BUILDER]
     summary = real.run(["storage"], apply=True)
     assert summary.ok, summary.error
     lines = command_lines((real.generated / "storage" / "run-storage.sh").read_text())
-    efs = "\n".join(line for line in lines if '"aws-efs/storage-generation"' in line)
-    for needle in ("state-migration begin --workspace aws-efs --tofu",
-                   "--backend-config aws-efs-storage-generation.tfbackend.hcl",
-                   f"--location {EAST2}/aws_efs.tfstate",
-                   "init -input=false -migrate-state -force-copy -backend-config=aws-efs-storage-generation.tfbackend.hcl",
-                   "-detailed-exitcode", "gate-plan", "state-migration finish --workspace aws-efs"):
-        assert needle in efs, needle
-    order = [efs.index(s) for s in ("state-migration begin", "-migrate-state -force-copy", "-detailed-exitcode",
+    vol = "\n".join(line for line in lines if '"docker-volume/storage-generation"' in line)
+    for needle in ("state-migration begin --workspace docker-volume --tofu",
+                   "--backend-config docker-volume-storage-generation.tfbackend.hcl",
+                   f"--location {STATE_2}/docker_volume.tfstate",
+                   "init -input=false -migrate-state -force-copy -backend-config=docker-volume-storage-generation.tfbackend.hcl",
+                   "-detailed-exitcode", "gate-plan", "state-migration finish --workspace docker-volume"):
+        assert needle in vol, needle
+    order = [vol.index(s) for s in ("state-migration begin", "-migrate-state -force-copy", "-detailed-exitcode",
                                     "gate-plan", "state-migration finish")]
     assert order == sorted(order)
-    assert "--no-dry-run" in efs and "--root-dir" in efs           # the steps load the configuration
-    ebs = "\n".join(line for line in lines if '"aws-ebs/storage-generation"' in line)
-    assert "-reconfigure" in ebs and "migrate" not in ebs and "-detailed-exitcode" not in ebs
+    assert "--no-dry-run" in vol and "--root-dir" in vol           # the steps load the configuration
+    other = "\n".join(line for line in lines if f'"{DOCKER_VOLUME_2}/storage-generation"' in line)
+    assert "-reconfigure" in other and "migrate" not in other and "-detailed-exitcode" not in other
     # the run leaves the migrating workspace's record to `finish`; the others moved with the run
     rec = _records(real)
-    assert rec["aws-efs"]["bucket"] == "my-east1-tfstate-bucket"
-    assert rec["aws-ebs"]["bucket"] == "noaa-ioos-cloud-sandbox-tfstate"
+    assert rec[DOCKER_STORAGE_BUILDER]["location"] == f"{STATE}/docker_volume.tfstate"
+    assert rec[DOCKER_VOLUME_2]["location"] == f"{STATE}/docker_volume_2.tfstate"
 
 
 # ------------------------------------------------------------- begin and finish, over a fake tofu
@@ -347,5 +496,34 @@ def test_the_same_name_under_two_types_is_not_a_collision_but_two_roots_on_one_d
         col.set_backend("ws_local", "local-dev")                         # collapses to ws_local.tfstate
         assert col.state_collisions(col.state_locations()) == [
             "workspaces ws-local, ws_local would share the state object local://state/ws_local.tfstate"]
+    finally:
+        col.reset()
+
+
+def test_one_file_name_in_two_directories_is_not_a_collision_but_two_roots_on_one_directory_are():
+    """The core half of the case above, over two backends of the core's
+    own type: one state file name in two directories is two locations; two
+    roots whose names collapse to one file in one directory are refused."""
+    from cs_image_system.hashicorp_utils.collector import BackendRegistration, TerraformCollector
+    from cs_image_system.local_state_plugin.local_state_models import LOCAL_KIND
+    col = TerraformCollector()
+    col.reset()
+    try:
+        col.register_backend(BackendRegistration(name=LOCAL_DEV, type="local", kind=LOCAL_KIND, is_default=True,
+                                                 settings={"path": "state"}))
+        col.register_backend(BackendRegistration(name=LOCAL_2, type="local", kind=LOCAL_KIND,
+                                                 settings={"path": "state-2"}))
+        col.set_backend("ws", LOCAL_2)
+        col.set_backend("ws-local", LOCAL_DEV)
+        locations = col.state_locations()
+        assert str(locations["ws"]) == f"{STATE_2}/ws.tfstate" and str(locations["ws-local"]) == f"{STATE}/ws_local.tfstate"
+        col.set_backend("other", LOCAL_DEV)
+        col.set_backend("other_2", LOCAL_2)
+        col.set_backend("other-2", LOCAL_DEV)                            # other_2.tfstate again, but in state
+        col.validate_state_locations()                                   # different files: fine
+        col.set_backend("ws_local", LOCAL_DEV)                           # collapses to ws_local.tfstate
+        [collision] = col.state_collisions(col.state_locations())        # one, naming both and the one object
+        assert "ws-local, ws_local" in collision and f"{STATE}/ws_local.tfstate" in collision, collision
+        assert "other" not in collision and STATE_2 not in collision, collision
     finally:
         col.reset()

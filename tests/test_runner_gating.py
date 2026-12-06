@@ -26,7 +26,7 @@ import os
 import stat
 
 import pytest
-from harness import FixtureRun, command_lines, copy_config
+from harness import DOCKER_INSTANCE_BUILDER, FixtureRun, command_lines, copy_config
 
 
 @pytest.fixture
@@ -137,8 +137,9 @@ def test_regenerating_one_lifecycle_leaves_the_others_untouched(tmp_path, monkey
         identity_root = _dummy_user_root(fixture_run.generated)
         identity_root.write_text(identity_root.read_text() + "# left over from the previous run\n")
         identity_before = identity_root.read_text()
-        instance_root = (fixture_run.generated / "instance-image" / "open-tofu" / "instance-generation"
-                         / "open-tofu-instance-generation.tf")
+        # the docker instance root (spec 007)
+        instance_root = (fixture_run.generated / "instance-image" / DOCKER_INSTANCE_BUILDER / "instance-generation"
+                         / f"{DOCKER_INSTANCE_BUILDER}-instance-generation.tf")
         instance_before = instance_root.read_text()
         summary = fixture_run.run(["storage"], apply=False)
         assert summary.ok, summary.error

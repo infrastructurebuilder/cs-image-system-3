@@ -189,7 +189,7 @@ recorded in the stage index under
 A runtime plugin registers a runtime builder class under its `type:` key
 (the contract's `RuntimeBuilderProtocol`, with defaults on the core's
 `RuntimeBuilderBase`). Besides the instance hooks a tree's declarations
-exercise, six things are asked of the CLASS itself, before or without a
+exercise, seven things are asked of the CLASS itself, before or without a
 tree, so that the core can name no runtime and still carry the release's
 knowledge of each. Every one has a default that answers nothing, so a
 runtime declares only what it has.
@@ -264,6 +264,17 @@ runtime declares only what it has.
   access key id's prefix and length, a service-account key id). The
   public-safety scan adds them to the rules it carries itself (tokens,
   PEM bodies, an age identity, a literal `TF_VAR_*=` value).
+- `vendor_image_keys()`: the keys of the runtime's packer source for a
+  base that name the vendor's image as the generation resolved it (the
+  docker runtime's `image`, AWS's `image-id` filter). When the vendor
+  publishes again, a base not yet baked names the new image, and the
+  committed emission differs by that line alone: `config-drift` (over
+  every installed runtime's keys) and `runtime-unchanged` (over the named
+  runtime's) read a difference on these keys and nothing else as that
+  move, say so, and pass. A runtime that has not declared answers `None`
+  and the core reads the keys it read before runtimes declared theirs
+  (AWS's and Google Cloud's), so a family released before the hook keeps
+  its reading.
 
 ### What a plugin may import
 

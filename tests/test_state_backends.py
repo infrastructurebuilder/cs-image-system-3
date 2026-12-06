@@ -14,6 +14,13 @@
 * the migration's previous-location file carries no record-only key.
 
 History: stage 63 dead-code item 1, item 19 and low-hanging item 6.
+
+The two cases of the S3 backend's own arguments and refusals
+(``test_s3_backend_arguments_pass_through_when_set_and_stay_silent_at_default``,
+``test_refused_s3_keys_name_what_to_do``) are AWS-only (specification 007,
+T040 carries them to the AWS family's repository). The rest run on the
+core's ``local`` backends and the docker roots: the alias on ``local-2``,
+the producers on ``docker-volume`` and the second docker runtime's roots.
 """
 from __future__ import annotations
 
@@ -22,7 +29,17 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from harness import copy_config, load_context, stub_environment
+from harness import (
+    DOCKER_INSTANCE_BUILDER,
+    DOCKER_STORAGE_BUILDER,
+    DOCKER_VOLUME_2,
+    LOCAL_2,
+    TOFU_DOCKER_2,
+    copy_config,
+    equip_docker_2,
+    load_context,
+    stub_environment,
+)
 
 
 def _edit(path: Path, fn) -> None:
@@ -87,17 +104,20 @@ def test_a_local_backend_path_that_is_fine_still_loads():
 
 
 def test_a_state_backend_alias_binds(tmp_path: Path, monkeypatch):
+    """The alias is the second local backend's, not the one docker-volume
+    would inherit from its runtime (local-dev), so a binding that ignored
+    the alias could not pass."""
     root = copy_config(tmp_path)
-    _edit(root / "cfg" / "state-backends-3.yml", lambda d: _backend(d, "local-dev").update(aliases=["on-disk"]))
+    _edit(root / "cfg" / "state-backends-3.yml", lambda d: _backend(d, LOCAL_2).update(aliases=["on-disk"]))
     _edit(root / "cfg" / "storage-builders.yml",
-          lambda d: next(b for b in d["storage_builders"] if b["name"] == "aws-ebs").update(
+          lambda d: next(b for b in d["storage_builders"] if b["name"] == DOCKER_STORAGE_BUILDER).update(
               state_configuration="on-disk"))
     stub_environment(monkeypatch)
     ctx = load_context(root)
     from cs_image_system.hashicorp_utils.collector import terraform_collector
     from cs_image_system.tofu_roots.hooks import state_location_problems
     reg = terraform_collector(ctx).resolve_backend("on-disk")
-    assert reg is not None and reg.name == "local-dev"
+    assert reg is not None and reg.name == LOCAL_2
     errors = [str(e) for e in state_location_problems(ctx)]
     assert not any("not declared" in e for e in errors), errors
 
@@ -137,7 +157,10 @@ def _set_flag(root: Path, value: bool) -> None:
 
 
 def test_the_flag_off_is_refused_naming_every_root_that_reads_a_producer(tmp_path: Path, monkeypatch):
+    """Over the copy with the second docker runtime equipped, so two docker
+    instance roots each read two docker storage roots."""
     root = copy_config(tmp_path)
+    equip_docker_2(root)
     _set_flag(root, False)
     errors = _state_backend_errors(root, monkeypatch)
     assert errors, "the flag off loaded and validated with roots that read remote state"
@@ -150,15 +173,20 @@ def test_the_flag_off_is_refused_naming_every_root_that_reads_a_producer(tmp_pat
     storage_roots = {e["name"] for e in yaml.safe_load((cfg / "storage-builders.yml").read_text())["storage_builders"]}
     assert consumers == instance_roots and not consumers & storage_roots, errors
     by_root = {re.search(r"the root '([^']+)'", e).group(1): e for e in errors}   # type: ignore[union-attr]
-    assert "'aws-ebs'" in by_root["open-tofu"] and "'aws-efs'" in by_root["open-tofu"]
+    assert {DOCKER_INSTANCE_BUILDER, TOFU_DOCKER_2} <= consumers, errors
+    assert (f"'{DOCKER_STORAGE_BUILDER}'" in by_root[DOCKER_INSTANCE_BUILDER]
+            and f"'{DOCKER_VOLUME_2}'" in by_root[DOCKER_INSTANCE_BUILDER])
 
 
 def test_the_flag_off_names_each_consumer_and_its_producer(tmp_path: Path, monkeypatch):
     """The refusal through the storage and instance roots alone: every
     instance root reads a producer's state, so each is named, and its error
     names the root it reads; no root outside the storage and instance
-    builders is named as a reader."""
+    builders is named as a reader. Two docker runtimes' roots: each
+    instance root names the other runtime's storage root as well as its
+    own."""
     root = copy_config(tmp_path)
+    equip_docker_2(root)
     _set_flag(root, False)
     errors = _state_backend_errors(root, monkeypatch)
     import re
@@ -167,7 +195,8 @@ def test_the_flag_off_names_each_consumer_and_its_producer(tmp_path: Path, monke
     instance_roots = {e["name"] for e in yaml.safe_load((cfg / "instance-builders.yml").read_text())["instance_builders"]}
     storage_roots = {e["name"] for e in yaml.safe_load((cfg / "storage-builders.yml").read_text())["storage_builders"]}
     assert instance_roots <= set(by_root) <= instance_roots | storage_roots, errors
-    assert "'aws-ebs'" in by_root["open-tofu"] and "'docker-volume'" in by_root["tofu-docker"], errors
+    assert (f"'{DOCKER_STORAGE_BUILDER}'" in by_root[TOFU_DOCKER_2]
+            and f"'{DOCKER_STORAGE_BUILDER}'" in by_root[DOCKER_INSTANCE_BUILDER]), errors
 
 
 def test_the_flag_on_raises_nothing(tmp_path: Path, monkeypatch):

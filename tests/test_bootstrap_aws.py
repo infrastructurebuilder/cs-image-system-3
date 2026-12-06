@@ -29,6 +29,8 @@ from cs_image_system.engine.bootstrap.questions import Refused
 from tests.starter_support import RENDERED
 from tests.test_bootstrap import EXAMPLES, _assigned, _starter_copy
 
+#: the starter whose tree names the AWS family (the shared helper's default is the docker starter, spec 007)
+AWS_STARTER = "standard-aws-posix"
 ACCOUNT = "111122223333"
 
 
@@ -105,7 +107,7 @@ def _section():
 
 def test_the_aws_plugin_contributes_the_section_and_the_tree_decides_whether_it_is_wanted(tmp_path: Path):
     assert [s.name for s in bs.discover()][:2] == ["github", "aws"]          # GitHub first, then the plugins' by name
-    aws_tree = _starter_copy(tmp_path)
+    aws_tree = _starter_copy(tmp_path, AWS_STARTER)
     assert _section().wanted_default(bs.gather(aws_tree, gh=False)) is True
     other = tmp_path / "docker"                                                # a tree with no AWS runtime and no s3 backend
     shutil.copytree(RENDERED() / "standard-docker", other)
@@ -118,13 +120,13 @@ def test_the_aws_plugin_contributes_the_section_and_the_tree_decides_whether_it_
 
 
 def test_a_starters_placeholders_are_no_defaults_and_quiet_refuses_them_by_name(tmp_path: Path):
-    root = _starter_copy(tmp_path)
+    root = _starter_copy(tmp_path, AWS_STARTER)
     with pytest.raises(Refused, match=r"aws\.account_id: The AWS account id -- no default can be derived"):
         bs.run_interview([_section()], _facts(root, _account()), quiet=True)
 
 
 def test_an_account_that_cannot_be_asked_is_refused_not_guessed(tmp_path: Path):
-    root = _starter_copy(tmp_path)
+    root = _starter_copy(tmp_path, AWS_STARTER)
     _filled(root)
     with pytest.raises(Refused, match=r"aws\.oidc_provider_exists: .* -- no default can be derived \(the account could "
                                       r"not be asked: no AWS session, or `aws` is not installed\)"):
@@ -132,7 +134,7 @@ def test_an_account_that_cannot_be_asked_is_refused_not_guessed(tmp_path: Path):
 
 
 def test_the_forks_follow_the_account_and_the_subject_forms_follow_the_ids(tmp_path: Path):
-    root = _starter_copy(tmp_path)
+    root = _starter_copy(tmp_path, AWS_STARTER)
     _filled(root)
     probe = _account(oidc=True, read=True, write=False, bucket=True, profile=False)
     a = bs.run_interview([_section()], _facts(root, probe), quiet=True)["aws"]
@@ -153,7 +155,7 @@ def test_the_defaults_look_in_every_cfg_file_as_the_loader_does(tmp_path: Path):
     state backend in cfg/state-backends-2.yml beside a non-default one in
     cfg/state-backends.yml; reading the canonical file alone named the wrong
     bucket, absent, and the root would have created it."""
-    root = _starter_copy(tmp_path)
+    root = _starter_copy(tmp_path, AWS_STARTER)
     _filled(root)
     first = root / "cfg" / "state-backends.yml"
     first.write_text(first.read_text().replace("is_default: true", "is_default: false").replace("acme-tfstate", "an-old-sample-bucket"))
@@ -173,7 +175,7 @@ def test_adopting_a_role_keeps_the_other_subjects_it_already_trusted(tmp_path: P
     account's READ-ONLY role also serves the system's own repository, and a
     module that trusts one repository would have removed it and broken that
     repository's CI. Adoption never narrows a role silently."""
-    root = _starter_copy(tmp_path)
+    root = _starter_copy(tmp_path, AWS_STARTER)
     _filled(root)
     mine = ("repo:acme/widgets:*", "repo:acme@4242/widgets@987654:*")
     theirs = ("repo:acme/other:*", "repo:acme@4242/other@111:*")
@@ -208,7 +210,7 @@ def test_adopting_a_role_keeps_the_other_subjects_it_already_trusted(tmp_path: P
 # ----------------------------------------------------------------- the root it makes
 
 def _root(tmp_path: Path, **present: bool) -> tuple[Path, Path]:
-    root = _starter_copy(tmp_path)
+    root = _starter_copy(tmp_path, AWS_STARTER)
     _filled(root)
     facts = _facts(root, _account(None, **present))
     answers = bs.run_interview(bs.discover(), facts, quiet=True, only=["github", "aws"])
