@@ -26,7 +26,7 @@ point, `cs_image_system.plugins.hooks`, through which the core discovers
 the [run hooks](#the-run-hooks) that check and record state locations; a
 tree with no terraform roots installs the same hooks and they find
 nothing to say. The three provider root plugins
-([aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md) for AWS,
+([aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md) for AWS, in the AWS family's own repository and installed with the `aws` extra,
 [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) for Google Cloud, in its own repository and installed with the `gcloud` extra,
 [docker-plugin](../docker-plugin/README.md) for a container
 daemon) subclass the two bases, and the identity roots of
@@ -269,7 +269,7 @@ which address a replacement or a detach names. So the root lives here,
 once, as two provider-neutral bases, and a provider's root plugin
 subclasses a base and answers its hooks. The three root plugins
 ([aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md)
-for AWS, [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) for Google Cloud, in its own repository,
+for AWS, in the AWS family's own repository, [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) for Google Cloud, in its own repository,
 [docker-plugin](../docker-plugin/README.md) for a container
 daemon) are each such a subclass, and no root plugin depends on another
 provider's root plugin: installing the GCE or the container root
@@ -543,9 +543,10 @@ install to the rule that no root plugin depends on another provider's
 root. The run hooks are exercised by the workspace suite's state-location
 tests ([tests/test_state_locations.py](../../tests/test_state_locations.py)):
 the collision refusal, the move guard, the record and the header lines.
-The package's tests borrow the S3 kind from `aws-state-plugin` to
-build registrations, so they need that package installed (the workspace
-always has it).
+The package's tests borrow no provider's state plugin: they build
+their registrations over stand-in backend kinds of their own, so they
+run in an environment that holds only the two terraform libraries and
+what they declare (`just test-terraform-alone`).
 
 ## Prerequisites and integration
 
@@ -612,8 +613,9 @@ are the ones the operator sees fail.
 [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) (Google Cloud) and
 [docker-plugin](../docker-plugin/README.md) (a container daemon).
 Each depends on this package and on its own runtime plugin, and on no
-other provider's root plugin. `gcloud-tofu-plugin` is the Google Cloud
-family's, released from its own repository, and names this
+other provider's root plugin. `aws-tofu-ebs-instance-plugin` is the
+AWS family's and `gcloud-tofu-plugin` the Google Cloud family's, each
+released from its family's own repository, and each names this
 package by a range of its released versions rather than by the
 workspace's pin. A provider's prerequisites (the account,
 the credentials, the CLI the transition scripts call, the network) are

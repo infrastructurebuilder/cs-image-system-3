@@ -1354,10 +1354,13 @@ itself needs is short.
   image builder, no OS builder, no storage, group, user, instance or mod
   builder and no state backend; every one comes from a plugin that
   subclasses a base here and registers through the contract's entry
-  points. The plugin READMEs say what each needs (the Google Cloud
+  points. The plugin READMEs say what each needs (the AWS family's
+  three, `aws-runtime-plugin`, `aws-state-plugin` and
+  `aws-tofu-ebs-instance-plugin`, are in its own repository, from which
+  it is released; so are the Google Cloud
   family's three, `gcloud-runtime-plugin`, `gcloud-state-plugin` and
-  `gcloud-tofu-plugin`, are in its own repository, from which it is
-  released):
+  `gcloud-tofu-plugin`, in theirs, and the Okta identity plugin in its
+  own):
   [ansible-plugin](../ansible-plugin/README.md),
   [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md),
   [aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md),
