@@ -9,14 +9,16 @@ an extra. ``cs_image_system.extras`` (the umbrella's one module) is the static t
 ``type:`` word to the extra that installs the plugin registering it,
 written out so it answers when the plugin is absent. Three things hold it
 honest: the table regenerated from the installed workspace's registry is
-the same table (every registration carries its namespace);
+the same table for the extras whose plugins this workspace holds (every
+registration carries its namespace);
 the starters' ``Justfile`` maps the same words to the same extras in its
 ``extras`` recipe (the two tables are one); and ``validate`` on a tree
 declaring a word whose plugin is not installed prints one configuration
-line naming the extra -- proved by validating a copy of the frozen
-fixture that declares a runtime with ``type: gcloud``: the Google Cloud
-family is released from its own repository and is not installed here (nor
-is the Okta identity plugin, spec 008).
+line naming the extra -- proved by validating copies of the frozen
+fixture that declare a runtime with ``type: gcloud`` and a state backend
+with ``type: s3``: the Google Cloud family (spec 005) and the AWS family
+(spec 007) are each released from its own repository and not installed
+here (nor is the Okta identity plugin, spec 008).
 """
 from __future__ import annotations
 
@@ -37,7 +39,7 @@ from cs_image_system.engine.loader import installed_registry
 SKELETON_JUSTFILE = REPO / "docs/examples/_skeleton/Justfile"
 #: the extras whose plugins are released from a repository of their own and are not installed in this
 #: workspace: their words stay in the table (so a tree that declares them is told which extra to install),
-#: and the family's own repository holds them equal to its registrations
+#: kept as each family registers them; nothing installed here can regenerate them
 ELSEWHERE = {"aws": "infrastructurebuilder/cs-image-system-aws",
              "gcloud": "infrastructurebuilder/cs-image-system-google-cloud",
              "okta": "infrastructurebuilder/cs-image-system-okta"}
