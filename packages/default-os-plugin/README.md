@@ -376,8 +376,13 @@ family's full-update command list (for the apt families, that every
 
 This plugin writes no files of its own. Its provisioner lines land in the
 image builders' build files, and its resolved vendor images in their source
-files, under
-[tests/fixtures/golden/generated](../../tests/fixtures/golden/generated):
+files. The examples below are from the AWS family's golden, in its own
+repository under
+[tests/golden/generated](https://github.com/infrastructurebuilder/cs-image-system-aws/tree/develop/tests/golden/generated),
+and the Google Cloud family's, in its; this repository's shared golden,
+under [tests/fixtures/golden/generated](../../tests/fixtures/golden/generated),
+holds the same provisioner for its one container base, `rh10-container`,
+under `base-image/pckr-docker`:
 
 - [pckr-ebs-ans-image-generation-block-000-build.pkr.hcl](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl):
   one `# OS update for base image <name> (policy=..., packages=[...],
@@ -402,11 +407,16 @@ files, under
 
 ## Example configuration
 
-The default OS builder of
-[tests/fixtures/config/cfg/os-builders.yml](../../tests/fixtures/config/cfg/os-builders.yml),
-as a tree that also installs the Google Cloud family writes it, baked on
-both runtimes. This repository's fixture holds the AWS entry alone, with
-`storage_types: [ebs, efs, s3]`, since it declares no GCE runtime; the
+The AWS chains' base, `basic-rh-10`, as a tree that installs both the
+AWS family and the Google Cloud family writes it, baked on both
+runtimes. The AWS family's own fixture holds the AWS entry alone, with
+`storage_types: [ebs, efs, s3]`, in its
+[`tests/fixture/cfg/os-builders.yml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/cfg/os-builders.yml),
+since it declares no GCE runtime (this repository's fixture, since the
+AWS family moved to its own repository, holds one container base,
+`rh10-container`, in
+[tests/fixtures/config/cfg/os-builders.yml](../../tests/fixtures/config/cfg/os-builders.yml));
+the
 GCE entry (`gcp-my-rh10`) and the `pd` and `gcs` storage types are what
 such a tree adds, as the Google Cloud family's own fixture declares them in
 [`tests/fixture/cfg/os-builders.yml`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/tests/fixture/cfg/os-builders.yml), in the

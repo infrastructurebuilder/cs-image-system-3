@@ -509,7 +509,7 @@ records the lifecycle's apply as `failed`).
 ## Related
 
 - [aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md): the S3 type, and
-  the recipe for adding a type.
+  the recipe for adding a type; the AWS family's, in its own repository.
 - [hashicorp-utils](../hashicorp-utils/README.md): the collector and the
   `BackendRegistration` / `StateLocation` contract.
 - [docs/CONFIGURATION.md](../../docs/CONFIGURATION.md) section 10 and

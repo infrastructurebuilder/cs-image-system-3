@@ -492,6 +492,16 @@ so the core names no cloud and a new runtime brings its own shapes:
 | `aws-access-key` | `AKIA` or `ASIA` plus 16 upper-case alphanumerics | the aws-runtime plugin |
 | `gcp-service-account` | a `private_key_id` with a long hex value (the key body itself is a PEM block the scan's own rule refuses) | the gcloud-runtime plugin |
 
+The last two rows hold only where their plugin is installed. Both
+plugins are released from their families' own repositories (the AWS
+family's
+[cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws)
+and the Google Cloud family's
+[cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud))
+and installed with the `aws` and `gcloud` extras, so this repository's
+own workspace, and with it its pre-commit hook and its CI, holds the
+scan's own shapes alone.
+
 **Soft rules** (skipped for `*.md`, `docs/*`, `tests/*.py`, `*/tests/*.py`,
 `test_*.py`, `conftest.py`):
 
