@@ -41,7 +41,7 @@ reference) and the definition of done are in Polish.
   `/Volumes/MiniSSD/git/Work/Lynker/cs-image-system-aws`, on
   `feature/007-relocate-aws-provider` from its `develop`. `GCLOUD` is
   `/Volumes/MiniSSD/git/Work/Lynker/cs-image-system-google-cloud` (read
-  as the template; changed only by T085). `OKTA` is
+  as the template; changed for T085 by its own specification 002). `OKTA` is
   `/Volumes/MiniSSD/git/Work/Lynker/cs-image-system-okta` (changed only
   by T034). `REF` is
   `/Volumes/MiniSSD/git/Work/Lynker/cs-image-system-testconfig`, whose
@@ -127,6 +127,8 @@ Filled in as tasks complete.
 | The review of phase 3 | Independent, at `7e145bbe`, 2026-12-06: `just test` exit 0 (2,770 passed, every isolated run 0 skipped) and `just test-cloud-starters` 9 passed, both run by the reviewer. Three defects: the uncarried classifier case (T092), `GOLDEN.md`'s sentence (corrected, T052's row), `docs/INCIDENTS.md`'s paragraph (corrected, T071's row). Two nits left as they are and said here: the fixture still declares `aws-cli` (>=2.32), which nothing in it uses but `just fixture-live` still checks for on PATH; `tests/test_mod_tests.py` no longer asserts that a debian-rooted image gets `debian:12` in one case (its parts stay proven in `tests/test_image_sources.py`). What checked out: nothing imports the family but `tests/cloud_starters/test_complete_starter.py`; the mechanism names `aws` wherever it names `gcloud` and `okta`; each changed golden file lost AWS content alone; versions moved by their third number only; all 42 distinct links into the family's repository name files that exist there. |
 | T061, T062 (their CI) | CI on the pushed branch at `803db863` (run 47659676977, 2026-12-06): `verify`, `core-alone`, `docker-alone`, `terraform-alone`, `quickstart` and `live` all passed; in `live`, "The starters that need every provider" and "The fixture's live proof" both ran and passed with no AWS identity and no gate (step conclusions read, not the job's alone). |
 | T092 | On the operator's word ("commit, push and merge the carried classifier case", 2026-12-06). The case is in THERE's `tests/pipeline/test_load_failures_aws.py` with every assertion as it stood at `v0.1.18.dev1` (identical there and at `bf1c2d14`); the file's docstring says when and why it was carried; THERE's `docs/CARRIED.md` lists it and names the two files T029 carried whole (`test_instance_identity_address.py`, `test_s3_only_tree.py`). Before the commit: the file's two cases passed, THERE's `just test` passed (lint, REUSE, types 0 errors, 259 passed, 258 before it, none skipped) and `just public-safe` found nothing. Committed on THERE's `feature/007-classifier-case` (`ad295e8`, pushed, kept) and squash-merged into its `develop` as `67ad96e`, pushed; `git diff develop feature/007-classifier-case` empty. THERE's CI passed on both pushes: `verify` success with its acceptance-test and public-safe steps run; `live` skipped, as it is dispatch only. A test and a document only, so the family needs no release for it. |
+| T080 | 2026-12-06, at `e9ba4fae` on `feature/007-remove-aws-provider`: `just full-test` exit 0 in 28 minutes 45 seconds, with the reference's sessions live and docker up. It runs `just test` first: lint and the type check clean, 2,770 passed, and every isolated run passed with 0 skipped (the core 542; the kit alone 2; the Terraform libraries' roots 8 at the high end and 8 at the low end, their collectors 42; docker 75 at the high end, 75 from a copy outside the workspace, 42 at the low end). Then the 12 legs, none excluded, verdict `full-test: passed (12 legs ran)`: `dev-pin-resolves` (it resolves `cs-image-system[all]==0.1.18.dev1`, the newest tag, which is phase 1's release and still pins the AWS packages at that number; phase 3's release, T084, is the first to name the family's 0.2.0), `test-cloud-starters` 9 passed, `test-quickstart` (7 commands in 3 boxes), `test-docker-live` 1 passed, `test-mods` (5 tested, 0 skipped, 0 failed), `test-posix-accounts` 14 passed, `test-bake-steps` 7 passed, `runner-image`, `test-docker-bake` 1 passed, `test-docker-cycle` 2 passed, `dry-run-all` over a copy of the reference (ok, six lifecycles generated, no validation error) and `state-query-strict` over the same copy (no drift; two notes, `coops-model` switched off and `gce-test` declared and not launched). The reference's two legs loaded the AWS, Google Cloud and Okta families from the index (`scripts/with-released-families`): this workspace holds none of them. |
+| T085, T088 (reworded) | 2026-12-06, on the operator's answer in the Google Cloud family's specification 002 (its third clarification: the link corrections "ride in the first `gcp` release"): that family is being renamed `gcp`, nothing more is released under its `gcloud` names (they end at 0.2.3), and its first release under the new names is 0.2.4, which carries T085's links. T085 now points at that release and waits for it; T088 keeps only the Okta merge. SC-004's third release is that one. This specification therefore closes (T089) only after the Google Cloud family's 0.2.4 is out. |
 
 ## Phase 1: Setup
 
@@ -300,15 +302,15 @@ packages.
 - [X] T077 Add a note under Why in `specs/007-relocate-aws-provider/spec.md` naming the current packages, as plan.md's note of 2026-12-04 does, nothing rewritten, only with the operator's word (plan "Spec statements to amend"). *Done 2026-12-05 on the operator's word ("apply all the edits for 007"), with the header's branch line.*
 - [X] T078 Measure the budget again with T002's method and write the actual figures beside the expected ones in the Budget table of `specs/007-relocate-aws-provider/plan.md`, with a reason for any figure outside its range
 - [X] T079 [P] Correct HERE's `docs/CONFIGURATION.md`: the AWS sections keep a short description and link THERE's tables (T047)
-- [ ] T080 Checkpoint: `just test` and `just full-test` pass in HERE; record them
+- [X] T080 Checkpoint: `just test` and `just full-test` pass in HERE; record them
 - [ ] T081 `/speckit-converge` on this specification after the last implementation task, by an independent reader; every task it appends done
 - [ ] T082 Walk `specs/007-relocate-aws-provider/quickstart.md` steps 1 to 5 on the final code and record each result in the Records table, bumping any box it corrects
 - [ ] T083 With the operator's word: squash-merge `feature/007-remove-aws-provider` into HERE's `develop` with `git flow feature finish 007-remove-aws-provider --squash --keep --push` and a squash message carrying the outcome, `---`, the plan and the trailer; `git diff develop feature/007-remove-aws-provider` empty
 - [ ] T084 **RELEASE** (the operator's; research R1, phase 3): HERE's release without the family (`just release <version> [--full]`, `just release-watch <version>`); the probe finds 0.2.0 on TestPyPI; every run it started passes; record its version
-- [ ] T085 In GCLOUD, after T051, on a feature branch from its `develop`: point the links into HERE's AWS packages (`packages/gcloud-runtime-plugin/README.md`, `packages/gcloud-tofu-plugin/README.md`, `packages/gcloud-state-plugin/README.md`) at THERE; `just test`; then **RELEASE** (the operator's; SC-004): merged with the operator's word (T088), and the family's 0.2.4 cut to TestPyPI (`just release 0.2.4`, `TEST_PYPI_TOKEN` unset, then `just published 0.2.4`), touching neither HERE nor THERE; record the version and its Publish run
+- [ ] T085 In GCLOUD, by that repository's own specification 002 (the family renamed `gcp`; reworded 2026-12-06 on the operator's answer there): the links into HERE's AWS packages in its three package READMEs point at THERE, and they reach TestPyPI with the family's first release under its `gcp` names, 0.2.4, cut from the renamed repository by that specification's own tasks (**RELEASE**, the operator's; SC-004), touching neither HERE nor THERE; nothing more is released under the `gcloud` names, which end at 0.2.3. Here: record that release's version and its Publish run once it is out
 - [ ] T086 In REF: take T084's release (`just take <version>`, which waits until it installs), and run `CSIS="$HOME/.local/bin/cs-image-system" just config-drift`; expect exit 0 with no change of the tree's own (quickstart step 6; SC-003; FR-012); record it
 - [ ] T087 **YOUR DECISION** (the operator's; answered 2026-11-21): after T084 reaches `main`, the operator removes `AWS_ROLE_ARN` from HERE and the read-only role's trust of HERE, and sets both for THERE before its `live` job is first dispatched; record when
-- [ ] T088 With the operator's word: merge T034's branch into OKTA's `develop` (squash, branch kept) and T085's into GCLOUD's
+- [ ] T088 With the operator's word: merge T034's branch into OKTA's `develop` (squash, branch kept). T085's change merges in GCLOUD by its own specification 002, not by this task
 - [ ] T089 Bring the specification's files up to date: the status line of `specs/007-relocate-aws-provider/spec.md`, and the row for 007 in `specs/README.md` (**complete**, the date, the releases)
 
 ---
@@ -329,8 +331,9 @@ packages.
 - **US3** (T063 to T066) and **US4** (T067, T068): after T062.
 - **Polish**: T069 to T079 after T062; T080 after them; then T081,
   T082, T083, T084, T086 in order; T089 last, after T085's release, T087
-  and T088; T085 any time after T051;
-  T087 after T084; T088 after T083; T085's release after its branch is merged in T088.
+  and T088; T085 when GCLOUD's specification 002 cuts the family's 0.2.4
+  (that specification schedules it, not this one);
+  T087 after T084; T088 after T083.
 
 ### Parallel opportunities
 

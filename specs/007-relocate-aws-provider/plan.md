@@ -375,9 +375,12 @@ links into this repository's AWS packages
 (`packages/gcloud-runtime-plugin/README.md`,
 `packages/gcloud-tofu-plugin/README.md`,
 `packages/gcloud-state-plugin/README.md`) point at the AWS family's
-repository; they reach TestPyPI with that family's 0.2.4, which this
-specification cuts after the AWS family's 0.2.0 (SC-004: one release of
-each repository, cut without touching the other two).
+repository; they reach TestPyPI with that family's 0.2.4 (SC-004: one
+release of each repository, cut without touching the other two). This
+specification planned to cut that release itself; since 2026-12-06 it is
+the family's first release under its `gcp` names, cut by that
+repository's own specification 002 (the operator's decision there), and
+T085 waits for it.
 
 In the Okta plugin's repository: `tests/instance/aws_stubs.py`, the
 temporary copy of this harness's AWS stubs, gives way to
@@ -459,7 +462,8 @@ record of what was done and its evidence:
 4. The releases of research R1, each the operator's, each to TestPyPI:
    this repository's phase 1 release, the AWS family's 0.2.0, this
    repository's phase 3 release, and the Google Cloud family's 0.2.4
-   (its READMEs' links, and SC-004's third repository); every run each one starts passed (`just
+   (its READMEs' links, and SC-004's third repository; cut by that
+   repository's specification 002 as its first `gcp` release); every run each one starts passed (`just
    release-watch <version>` here, its own watch there); the reference
    has taken the phase 3 release (`just take <version>`) with its drift
    check green.
