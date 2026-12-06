@@ -166,8 +166,10 @@ def emissions(tmp_path_factory) -> tuple[dict[str, str], dict[str, str], set[str
 
 def test_the_rewrite_reaches_every_kind_of_reference(emissions):
     _bare, _qualified_out, written = emissions
+    # no `source_image` naming an image or a base image: the fixture's images and base images that did left
+    # with the AWS family (spec 007), and its one image names an OS builder
     assert written == {"admins", "default_image_builder", "group", "groups", "image", "image_builder",
-                       "members", "runtime", "source_image", "state_configuration",
+                       "members", "runtime", "state_configuration",
                        "groups.type", "images.type", "instances.type",
                        "modifications.type", "storages.type", "users.type", "runtime_builders.type",
                        "state_backends.type", "os_builders.type", "storage_builders.type", "instance_builders.type",

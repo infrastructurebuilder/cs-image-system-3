@@ -80,7 +80,7 @@ def docker_overlay(root: Path, *, group: str = "pxgroup", host: str | None = Non
             entry["output_image_name"] = prefix
         d["os_builders"].append(entry)
     _edit(root / "cfg" / "os-builders.yml", osb)
-    _edit(root / "images" / "image4.yaml", lambda d: d["images"].append({
+    _edit(root / "images" / "image5.yaml", lambda d: d["images"].append({
         "name": IMAGE, "group": group, "source_image": BASE, "type": BUILDER,
         "runtimes": [{"image_builder": BUILDER, "machine_type": "medium" if machine_types else None}],
         "tests": {"services_enabled": ["chronyd"], "packages": ["git"]},

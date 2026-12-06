@@ -183,12 +183,6 @@ def test_an_overlay_naming_an_item_none_is_refused(tmp_path, monkeypatch):
 
 # ---------------------------------------- (a) every model class, the backstop in code
 
-#: the AWS family's packages, whose model classes its own repository counts (spec 007), set apart when it is
-#: installed beside the workspace
-AWS_MODULES = ("cs_image_system.aws_runtime", "cs_image_system.aws_tofu_ebs_instance_plugin",
-               "cs_image_system.aws_state_plugin")
-
-
 def _loaded_models(ctx) -> dict[type, Any]:
     seen: dict[type, Any] = {}
     for instances in ctx.reg.instances.values():
@@ -212,11 +206,10 @@ def test_every_named_model_class_refuses_every_word_as_a_name_and_an_alias(monke
     # plugin's user with its profile fields): the base class's name counts
     names = {base.__name__ for cls in models for base in cls.__mro__}
     assert {"Group", "User", "Storage", "Image", "Instance"} <= names, names
-    # 31 when this was written; 28 once the Okta builders left (spec 008); 22 with the AWS family's own classes
-    # apart (spec 007), which the AWS family's own repository counts
-    ours = {cls: model for cls, model in models.items() if not cls.__module__.startswith(AWS_MODULES)}
-    assert len(ours) >= 22, sorted(cls.__name__ for cls in ours)
-    assert _accepted(ours) == []
+    # 31 when this was written; 28 once the Okta builders left (spec 008); 20 once the AWS family left (spec
+    # 007), whose own repository counts its classes
+    assert len(models) >= 20, sorted(cls.__name__ for cls in models)
+    assert _accepted(models) == []
 
 
 def _accepted(models: dict[type, Any]) -> list[str]:

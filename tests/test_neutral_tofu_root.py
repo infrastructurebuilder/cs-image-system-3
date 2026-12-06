@@ -5,13 +5,14 @@
 """The provider-neutral terraform root: no root plugin depends on another
 provider's root, and the docker root installs without the AWS one.
 
-Three proofs. The import graph: no source file of tf-docker imports
-aws-tofu-ebs-instance or aws-runtime, and the AWS root imports no other
-provider's runtime; the neutral bases in tofu-roots import no provider
-plugin at all. The declared dependencies: the docker pyproject names no
-AWS package. The install: an environment synced from the lock for the
-docker plugin alone holds neither the AWS root, nor aws-runtime, nor
-boto3, and the plugin imports, registers and constructs its builders there.
+Three proofs. The import graph: no source file of tf-docker imports a
+module of the AWS family (released from its own repository, spec 007,
+whose own suite proves the AWS root imports no other provider's runtime)
+or its SDK; the neutral bases in tofu-roots import no provider plugin at
+all. The declared dependencies: the docker pyproject names no AWS
+package. The install: an environment synced from the lock for the docker
+plugin alone holds no package of the AWS family and no boto3, and the
+plugin imports, registers and constructs its builders there.
 
 History: stage 120.
 """
@@ -30,7 +31,14 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 PACKAGES = REPO / "packages"
 
-AWS ={"cs_image_system.aws_tofu_ebs_instance_plugin", "cs_image_system.aws_runtime", "boto3", "botocore"}
+#: every module of the AWS family is under this prefix (its runtime, its OpenTofu root, its state backend)
+AWS_FAMILY = "cs_image_system.aws_"
+#: the AWS family's SDK
+AWS_SDK = ("boto3", "botocore")
+
+
+def _is_aws(mod: str) -> bool:
+    return mod.startswith(AWS_FAMILY) or any(mod == x or mod.startswith(x + ".") for x in AWS_SDK)
 
 
 def _imports(path: Path) -> set[str]:
@@ -47,24 +55,15 @@ def _sources(package: str) -> list[Path]:
     return sorted((PACKAGES / package / "src").rglob("*.py"))
 
 
-def _crossing(package: str, forbidden: set[str]) -> list[str]:
-    hits: list[str] = []
-    for f in _sources(package):
-        for mod in _imports(f):
-            if any(mod == x or mod.startswith(x + ".") for x in forbidden):
-                hits.append(f"{f.relative_to(REPO)}: {mod}")
-    return hits
-
-
 def test_the_docker_root_imports_nothing_of_aws():
-    assert _crossing("docker-plugin", AWS) == []
+    hits = [f"{f.relative_to(REPO)}: {mod}" for f in _sources("docker-plugin") for mod in _imports(f) if _is_aws(mod)]
+    assert hits == []
 
 
 def test_the_neutral_bases_import_no_provider_plugin():
-    bases = {"cs_image_system.aws_runtime", "cs_image_system.docker_runtime",
-             "cs_image_system.aws_tofu_ebs_instance_plugin", "cs_image_system.tf_docker_plugin"}
+    docker = {"cs_image_system.docker_runtime", "cs_image_system.tf_docker_plugin"}
     hits = [f"{f.name}: {m}" for f in _sources("tofu-roots")
-            for m in _imports(f) if any(m == x or m.startswith(x + ".") for x in bases)]
+            for m in _imports(f) if _is_aws(m) or any(m == x or m.startswith(x + ".") for x in docker)]
     assert hits == []
 
 
@@ -109,9 +108,12 @@ def test_every_root_plugin_registers_the_tofu_version_checker():
 
 
 _ISOLATION = """
-import importlib.util, sys
-for absent in ("boto3", "botocore", "cs_image_system.aws_runtime", "cs_image_system.aws_tofu_ebs_instance_plugin"):
+import importlib.metadata, importlib.util, sys
+for absent in ("boto3", "botocore"):
     assert importlib.util.find_spec(absent) is None, absent + " is installed"
+family = sorted(d.metadata["Name"] for d in importlib.metadata.distributions()
+                if (d.metadata["Name"] or "").startswith("cs-image-system-aws-"))
+assert not family, family
 from cs_image_system.tf_docker_plugin.main import initialize as docker
 from cs_image_system.tofu_roots.tofu_instance_builder import TofuInstanceBuilderBase, TofuVersionChecker
 from cs_image_system.tofu_roots.tofu_storage_builder import TofuStorageBuilderBase
@@ -122,7 +124,7 @@ for md in (docker(),):
     for model, builder in md.builders_for_models.items():
         assert issubclass(builder, (TofuInstanceBuilderBase, TofuStorageBuilderBase)), builder
 assert TofuVersionChecker in seen
-assert not any(m.startswith("cs_image_system.aws_runtime") or m.startswith("cs_image_system.aws_tofu_ebs") for m in sys.modules), \\
+assert not any(m.startswith("cs_image_system.aws_") for m in sys.modules), \\
     sorted(m for m in sys.modules if "aws" in m)
 print("isolated: ok")
 """
@@ -130,7 +132,7 @@ print("isolated: ok")
 
 def test_the_docker_root_installs_and_registers_without_the_aws_root(tmp_path: Path):
     """An environment synced from the lock for the docker plugin alone (about
-    half a minute from the cache): no AWS root, no aws-runtime, no boto3;
+    half a minute from the cache): no package of the AWS family, no boto3;
     the plugin imports, registers and builds on the neutral bases."""
     env = {**os.environ, "UV_PROJECT_ENVIRONMENT": str(tmp_path / "venv")}
     sync = subprocess.run(["uv", "sync", "--frozen", "--no-dev", "--package", "cs-image-system-docker-plugin"],

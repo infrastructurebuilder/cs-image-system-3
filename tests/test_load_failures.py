@@ -108,22 +108,3 @@ def test_the_classifier_walks_the_cause_chain_to_a_plugins_known_failure_and_nam
     assert classify_load_failure(ValueError("TF_VAR_x is odd")) is None   # not the credential message
     f = classify_load_failure(MissingIdentityError("cfg: x: an encrypted value is present but CSIS_CONFIG_IDENTITY is not set"))
     assert f is not None and f.kind == "environment" and "direnv" in f.lines[1]
-
-
-# aws-only (T040 carries it): AWS's lapsed-token and refusal codes. The core's walk
-# is proven on docker just above.
-def test_the_classifier_walks_the_cause_chain_and_names_nothing_it_does_not_know():
-    from botocore.exceptions import ClientError
-
-    from cs_image_system.base.encryption import MissingIdentityError
-    from cs_image_system.engine.commands.load_failures import classify_load_failure
-    inner = ClientError({"Error": {"Code": "ExpiredToken", "Message": "The security token included in the request is expired"}}, "ListBuckets")
-    outer = RuntimeError("wrapped")
-    outer.__cause__ = inner
-    f = classify_load_failure(outer)
-    assert f is not None and f.kind == "environment" and f.code == 2 and "ExpiredToken" in f.lines[0]
-    other = ClientError({"Error": {"Code": "AccessDenied", "Message": "no"}}, "ListBuckets")
-    assert classify_load_failure(other) is None                       # a refusal is not a lapse
-    assert classify_load_failure(ValueError("TF_VAR_x is odd")) is None   # not the credential message
-    f = classify_load_failure(MissingIdentityError("cfg: x: an encrypted value is present but CSIS_CONFIG_IDENTITY is not set"))
-    assert f is not None and f.kind == "environment" and "direnv" in f.lines[1]

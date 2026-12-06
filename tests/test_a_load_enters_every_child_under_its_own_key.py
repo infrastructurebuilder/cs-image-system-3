@@ -24,17 +24,6 @@ from harness import copy_config, load_context, stub_environment
 from test_docs_examples import TREES, copy_example, stub_networks_from, stub_opa_credentials_from
 
 
-def _declares_aws(root: Path) -> bool:
-    """Whether the tree at ``root`` declares an AWS runtime: only such a tree
-    needs the AWS family's network stub (a docker tree's load asks no
-    network anything, and needs nothing of that family)."""
-    for p in sorted((root / "cfg").glob("*.y*ml")):
-        doc = yaml.safe_load(p.read_text()) or {}
-        if any(isinstance(r, dict) and r.get("type") == "aws" for r in doc.get("runtime_builders") or []):
-            return True
-    return False
-
-
 def _children(ctx) -> list[Any]:
     entries = [sub for image in [*ctx.images, *ctx.base_images] for sub in image.runtimes]
     mappings = [m for inst in ctx.instances for m in inst.storages if not isinstance(m, dict)]
@@ -59,9 +48,21 @@ def _assert_each_instance_once(ctx) -> None:
         assert {id(held) for held in reg.get_all_instances_by_classification(vct).values()} == distinct, vct
 
 
+def _a_second_image_sharing_the_entry_names(root: Path) -> None:
+    """The fixture's one instance image declared again under another name,
+    so two images share their entry names (the fixture's AWS images, which
+    shared theirs, left with the AWS family, spec 007)."""
+    path = root / "images" / "image5.yaml"
+    doc = yaml.safe_load(path.read_text())
+    doc["images"].append({**doc["images"][0], "name": doc["images"][0]["name"] + "-two"})
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+
+
 def test_the_fixture_enters_every_child_under_its_own_key(tmp_path: Path, monkeypatch):
     stub_environment(monkeypatch)
-    ctx = load_context(copy_config(tmp_path))
+    root = copy_config(tmp_path)
+    _a_second_image_sharing_the_entry_names(root)
+    ctx = load_context(root)
 
     entries = [sub for image in ctx.images for sub in image.runtimes]
     assert len({sub.name for sub in entries}) < len(entries)
@@ -73,8 +74,7 @@ def test_each_starter_tree_enters_every_child_under_its_own_key(name: str, tmp_p
                                                                 rendered_starters):
     stub_environment(monkeypatch)
     root = copy_example(tmp_path, name, rendered_starters)
-    if _declares_aws(root):
-        stub_networks_from(monkeypatch, root)
+    stub_networks_from(monkeypatch, root)
     stub_opa_credentials_from(monkeypatch, root)
 
     _assert_each_instance_once(load_context(root, dry_run=True))

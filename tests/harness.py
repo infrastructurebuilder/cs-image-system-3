@@ -158,9 +158,9 @@ def record_network_facts(root: Path, checked_at: str = FIXED_CHECKED_AT) -> Path
     runtime of a family this workspace installs discovers its networking
     (a docker daemon's network is the daemon's), so the record names no
     runtime. A family released from its own repository records its own
-    runtimes with its package's testing module (the AWS family's
-    ``cs_image_system.aws_runtime.testing.record_runtime_facts``, the
-    Google Cloud family's alike). The path is returned."""
+    runtimes with its package's testing module (``record_runtime_facts``
+    in the AWS family's runtime package, the Google Cloud family's
+    alike). The path is returned."""
     import yaml
     del checked_at                     # no runtime here is checked; kept so callers keep one signature
     path = root / "meta-state" / "runtime-facts.yaml"
