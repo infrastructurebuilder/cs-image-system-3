@@ -2052,8 +2052,10 @@ owned by exactly one group.
 | `description`, `aliases` | | | accepted |
 
 [`images/image5.yaml`](../tests/fixtures/config/images/image5.yaml),
-this repository's fixture's one instance image, posix-owned, on its
-docker image builder:
+this repository's fixture's two instance images, posix-owned, on its
+docker image builder. The first is built from an OS builder and declares
+a release; the second is built from the first, so its bake is the
+builder's second block (comments removed):
 
 ```yaml
 images:
@@ -2072,6 +2074,8 @@ images:
       commands:
         - run: "python3 --version"
           contains: "Python 3"
+    release:
+      model: default
     modifications:
       - name: container-shell
         type: bash-remote
@@ -2081,6 +2085,15 @@ images:
         type: ansible-default
         playbooks:
           - setup_dask.yml
+  - name: imgfile-container-chained
+    group: pxgroup
+    tags:
+      container: "true"
+    source_image: imgfile-container
+    description: "A container image built from imgfile-container: the second link of the chain."
+    type: pckr-docker
+    runtimes:
+      - image_builder: pckr-docker
 ```
 
 An image on an AWS runtime, in a tree that installs the AWS family (the

@@ -72,6 +72,7 @@ __all__ = [
     "DOCKER_2",
     "DOCKER_BASE",
     "DOCKER_CAPABILITIES",
+    "DOCKER_CHAINED",
     "DOCKER_CONTEXTS",
     "DOCKER_DIGEST",
     "DOCKER_IMAGE",
@@ -269,6 +270,8 @@ class FixtureRun:
 DOCKER_IMAGE_BUILDER, DOCKER_INSTANCE_BUILDER, DOCKER_STORAGE_BUILDER = "pckr-docker", "tofu-docker", "docker-volume"
 DOCKER_BASE, DOCKER_IMAGE, DOCKER_INSTANCE, DOCKER_STORAGE = (
     "rh10-container", "imgfile-container", "container-test", "container_data")
+#: the fixture's image built from ``DOCKER_IMAGE``: the builder's second block bakes it
+DOCKER_CHAINED = "imgfile-container-chained"
 #: what ``equip_docker_2`` declares on ``DOCKER_2``
 PCKR_DOCKER_2, TOFU_DOCKER_2, DOCKER_VOLUME_2 = "pckr-docker-2", "tofu-docker-2", "docker-volume-2"
 IMAGE_2, INSTANCE_2, STORAGE_2 = "imgfile-container-2", "container-test-2", "container_data_2"

@@ -26,8 +26,10 @@ generated changes and nothing else:
 
 The modules a template carries are those of the plugins installed where
 the script runs, so the publishing checkout installs every plugin: the
-workspace does, but for the Google Cloud family, released from its own
-repository, which `just publish-starters` layers in from the index. `<dest>` must not exist or be empty. Prints the files it
+workspace holds the docker family and the plugins that name no provider,
+and `just publish-starters` layers in from the index the three released
+from their own repositories (the AWS family, the Google Cloud family, the
+Okta plugin). `<dest>` must not exist or be empty. Prints the files it
 wrote.
 """
 from __future__ import annotations

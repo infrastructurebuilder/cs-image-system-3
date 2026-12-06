@@ -330,6 +330,32 @@ at `0c0f192a`, the figures above):
 
 The core golden holds 60 files, as after phase 1.
 
+**After the converge run's tasks (T093 to T100, 2026-12-06)**, by the
+same method: source lines +3 (words in `extras.py`'s docstring, no
+code); test lines 52,282 (+6: the table's case for every family, less
+the helpers T100 removed); tests 2,130 (+1 by this count, which leaves
+out `tests/test_golden.py`'s new case with the other files whose path
+says golden); golden files (shared) 48 (+6); the core golden 60.
+
+The six golden files are growth, and this is its reason (Principle
+VII): T097, which the operator decided on 2026-12-06 ("T097: a"). The
+fixture's docker image declares a release and a second image is built
+from it, so the shared golden pins `generated/release/run-release.sh`
+and the five files of a second bake block
+(`instance-image/pckr-docker/image-generation/block-001/`) again, and
+`run-instance-image.sh` gains that block's line. Both are emissions of
+the core and the Packer plugin, not of a provider. With the AWS images
+gone they were pinned by the AWS family's golden alone, which meets a
+change to them only once the system's release is on the index. Each
+added file was read (Principle IV): the release script is byte for byte
+the one this golden held before T052; the block's setup, plugins and
+variables files differ from block-000's by the block's number alone;
+its build file carries the settle step, the owning group's activation
+and its verification for the second image, and no modification, since
+the image declares none; its source file bakes from the first image's
+series tag (`csis/fixture:imgfile-container-pckr-docker`) and labels the
+build's parent `series:imgfile-container`.
+
 The AWS family's repository starts from its one commit and holds what
 left here (3,624 source lines, the 739 lines of its own tests, the
 AWS-only files), plus its pipeline tests, fixture, golden, tooling

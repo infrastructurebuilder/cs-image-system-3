@@ -260,8 +260,9 @@ pythonpath = [
 # the strict session: a run that collected nothing or skipped anything fails (a skipped test is a test that
 # did not run); every run under these settings takes it, `just test`'s and each leg's that names a path here
 addopts = "--import-mode=importlib -p cs_image_system.system.testing.strict"
-# pytest's own defaults; tests/cloud_starters: the starters that need every provider, the Google Cloud family's
-# among them, which this venv does not hold (`just test-cloud-starters` runs them); and tests/containers: the
+# pytest's own defaults; tests/cloud_starters: the starters that need every provider and the umbrella's table of
+# words against every family, which need the families this venv does not hold (`just test-cloud-starters` runs
+# them); and tests/containers: the
 # tests that need a container daemon, each run by path by its leg of `just full-test`
 norecursedirs = ["*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}", "cloud_starters",
                  "containers"]

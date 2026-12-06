@@ -41,6 +41,7 @@ import pytest
 import yaml
 from harness import (
     DOCKER_BASE,
+    DOCKER_CHAINED,
     DOCKER_IMAGE,
     DOCKER_IMAGE_BUILDER,
     DOCKER_INSTANCE,
@@ -267,15 +268,17 @@ def test_instance_image_bakes_activation_for_its_own_group(tmp_path, monkeypatch
 
 
 def test_an_instance_image_of_a_posix_group_bakes_its_own_groups_activation(fixture_run):
-    """imgfile-container belongs to pxgroup (gid 3101): its bake makes that
-    group and no other image's bake does."""
+    """pxgroup (gid 3101) owns the fixture's two images, imgfile-container
+    and the image built from it: each one's bake makes that group, once, and
+    nothing else does."""
     assert fixture_run.run(["instance-image"], apply=False).ok
     build = _instance_build(fixture_run)
     start = build.index("# identity activation for owning group 'pxgroup' (posix)")
     block = build[start:build.index("\n  # ", start)]
     assert f'only   = ["docker.{DOCKER_IMAGE}"]' in block
     assert "groupadd -g 3101 pxgroup" in block
-    assert build.count("groupadd -g 3101 pxgroup") == 1, "only the image pxgroup owns makes it"
+    assert "groupadd -g 3101 pxgroup" in _section(build, DOCKER_CHAINED)
+    assert build.count("groupadd -g 3101 pxgroup") == 2, "only the two images pxgroup owns make it"
     # activation is the image's own step, before its in-bake verification
     assert start < build.index(f"in-bake verification for instance image {DOCKER_IMAGE}")
 
@@ -327,11 +330,10 @@ def test_capabilities_resolve_through_pins_to_the_stamped_build(tmp_path, monkey
 
 
 def test_chain_inherits_the_root_stamp(tmp_path, monkeypatch):
-    """A docker image chained off imgfile-container (which stands on
+    """The fixture's image built from imgfile-container (which stands on
     rh10-container) has the root's capabilities (N24)."""
-    chained = "imgfile-container-chained"
-    run = _prepared(tmp_path, monkeypatch,
-                    lambda root: declare_docker_image(root, chained, source_image=DOCKER_IMAGE))
+    chained = DOCKER_CHAINED
+    run = FixtureRun(tmp_path, monkeypatch)
     try:
         from cs_image_system.base.capabilities import effective_capabilities, image_chain
         img = run.ctx.images_map[chained]

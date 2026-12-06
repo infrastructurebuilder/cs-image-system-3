@@ -25,8 +25,8 @@ trees are pinned minimal, the complete tree is pinned to name every plugin
 type, and every ``ENC[age:...]`` marker in the trees must open with the
 test identity. The wheel test alone reads the SOURCE under
 ``docs/examples``. A starter whose providers are not installed here (the
-Google Cloud family and the Okta identity plugin are released from their
-own repositories) is left out (its markers are still read, from its
+AWS family, the Google Cloud family and the Okta identity plugin are
+released from their own repositories) is left out (its markers are still read, from its
 source), and
 ``complete``'s own tests are in ``tests/cloud_starters`` (``just
 test-cloud-starters``). Documentation only: nothing here changes what the

@@ -2,6 +2,8 @@ images:
   # The instance image the docker emission bakes and
   # stands -- posix-owned (pxgroup), from the container base, one ansible and
   # one bash modification so the container bake carries both provisioners.
+  # It declares a release, so the release lifecycle emits its run script
+  # (generated/release/run-release.sh), and the golden pins it.
   - name: imgfile-container
     group: pxgroup # owning group (V2 Q4): identifies the identity type via the group's builder
     tags:
@@ -17,6 +19,10 @@ images:
       commands:
         - run: "python3 --version"
           contains: "Python 3"
+    # a build whose post-bake tests pass is released for `default` by the
+    # same run's release lifecycle (before retention, which keeps it)
+    release:
+      model: default
     modifications:
       - name: container-shell
         type: bash-remote
@@ -26,3 +32,16 @@ images:
         type: ansible-default
         playbooks:
           - setup_dask.yml
+  # An image built from another image, not from a base: its bake is the
+  # docker builder's second block (block-001), which waits for the image it
+  # is built from, and its `source_image` is the fixture's one reference to
+  # an image by name.
+  - name: imgfile-container-chained
+    group: pxgroup
+    tags:
+      container: "true"
+    source_image: imgfile-container
+    description: "A container image built from imgfile-container: the second link of the chain."
+    type: pckr-docker
+    runtimes:
+      - image_builder: pckr-docker

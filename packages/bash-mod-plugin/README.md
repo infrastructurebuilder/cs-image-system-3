@@ -303,7 +303,7 @@ The item that uses it, from
 ```
 
 The script path is relative to the configuration root
-([tests/fixtures/config/mod_image.sh](../../tests/fixtures/config/mod_image.sh)).
+([the AWS family's tests/fixture/mod_image.sh](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/mod_image.sh)).
 Note the quoted `mode: "0644"`. An unquoted `0644` also works: YAML reads
 it as the integer 420, and the loader renders an integer back in octal
 (`install -m 0644`). What does NOT work is an unquoted `644` without the

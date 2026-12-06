@@ -12,8 +12,8 @@ back off even when the task explodes.
 The runtimes are faked at the plugin seam: what is under test is the
 vocabulary and the rules, not a provider's client. The state query's rules
 run on the fixture's container (``container-test`` on ``docker-fixture``),
-whose runtime answers a power state and a boot image of its own; the two
-EC2 mapping cases are the AWS runtime's own words.
+whose runtime answers a power state and a boot image of its own. How EC2's
+states map onto these words is proven in the AWS family's own repository.
 """
 from __future__ import annotations
 

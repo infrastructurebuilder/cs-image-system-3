@@ -546,7 +546,7 @@ preflight: config-guard
 
 # Regenerate a golden (a pinned emission) after an INTENTIONAL emission
 # change; read the rewritten files one by one before committing. SUITE is
-# `shared` (tests/fixtures/golden, every provider's emission; the default),
+# `shared` (tests/fixtures/golden, what the shared fixture emits; the default),
 # `core` (packages/system/tests/golden, what the core emits with no provider)
 # or `docker` (packages/docker-plugin/tests/golden, the docker family's own).
 [doc("Regenerate a golden after an INTENTIONAL emission change: `shared` (tests/fixtures/golden, the default), `core` (the core's own) or `docker` (the docker family's own); read the diff before committing")]
@@ -773,7 +773,8 @@ families-with:
 	@uv run --no-sync python scripts/with-released-families --print
 
 # The starters that need every provider, the AWS and Google Cloud families' among them (tests/cloud_starters:
-# standard-aws, standard-aws-posix, standard-gce and complete; left out of the default collection; a
+# standard-aws, standard-aws-posix, standard-gce and complete, and the umbrella's table of `type:` words held
+# equal to what every family registers; left out of the default collection; a
 # `full-test` leg and a step of CI's `live` job, never `test`, whose runs hold no package of a family
 # released elsewhere): each such family (the AWS family, the Google Cloud family, the Okta plugin) is
 # released from its own repository and this workspace's venv does not hold it, so it is layered in from

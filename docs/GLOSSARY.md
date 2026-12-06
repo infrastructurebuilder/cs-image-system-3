@@ -176,14 +176,17 @@ and
 
 ### live
 
-"Live" means against the real accounts rather than stubs. The live
-configuration is the reference repository beside this one, with its real
-`meta-state/`; `just fixture-live` proves the frozen fixture against the
-real accounts; the `live` CI job is the read-only job that validates, dry
-runs and strictly queries against the clouds (and OPA, in a tree that
-declares Okta groups; this repository's frozen fixture is POSIX and
-declares none) with federated read-only identities, and never plans
-against remote state. Live is not
+"Live" means against the real accounts and tools rather than stubs. The
+live configuration is the reference repository beside this one, with its
+real `meta-state/`. A configuration repository's `live` CI job is the
+read-only job that validates, dry runs and strictly queries against the
+clouds it declares (and OPA, in a tree that declares Okta groups) with
+federated read-only identities, and never plans against remote state.
+This repository's own `live` job has no cloud to reach: its frozen
+fixture declares docker alone and POSIX groups, so `just fixture-live`
+(an online validation, a dry run of every lifecycle and the modification
+tests under docker) needs no cloud identity and no Okta credential. Live
+is not
 performing: a live job changes nothing, and `perform` is the one job with
 a write identity. Read
 [OPERATIONS.md, "This repository: the `live` job"](OPERATIONS.md#this-repository-the-live-job)

@@ -69,8 +69,8 @@ def test_the_image_query_never_rewrites_the_entrys_own_query(tmp_path: Path, mon
 # ------------------------------------------------- the OS builder's entry
 
 def _osb_entry(data: dict, osb: str, image_builder: str) -> dict:
-    """The OS builder's entry for an image builder; basic-rhel-9's only entry
-    names it as `default`, so the first entry stands in for it."""
+    """The OS builder's entry for an image builder; where no entry names it,
+    the first entry stands in for it."""
     o = next(x for x in data["os_builders"] if x["name"] == osb)
     return next((e for e in o["runtimes"] if e.get("image_builder") == image_builder), o["runtimes"][0])
 

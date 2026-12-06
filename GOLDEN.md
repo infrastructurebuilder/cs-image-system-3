@@ -87,6 +87,12 @@ meta-state files, the release run script (`generated/release/run-release.sh`:
 the fixture's only image that declared a release was the AWS one), and
 what the docker instance root said of the AWS storages (their three
 remote-state blocks and the two launch-script entries for EBS and EFS).
+The release run script and a second bake block (`block-001`) are pinned
+here again: both are the core's and the Packer plugin's emission, not a
+provider's, so the fixture's docker image declares a release and a second
+image is built from it (the same specification's T097), and a change that
+moves either fails here, before a release, and not only in the AWS
+family's repository after one.
 
 ## How it is enforced
 

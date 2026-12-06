@@ -10,7 +10,8 @@ an extra. ``cs_image_system.extras`` (the umbrella's one module) is the static t
 written out so it answers when the plugin is absent. Three things hold it
 honest: the table regenerated from the installed workspace's registry is
 the same table for the extras whose plugins this workspace holds (every
-registration carries its namespace);
+registration carries its namespace), and for every extra where every
+family is installed (``tests/cloud_starters/test_extras_table.py``);
 the starters' ``Justfile`` maps the same words to the same extras in its
 ``extras`` recipe (the two tables are one); and ``validate`` on a tree
 declaring a word whose plugin is not installed prints one configuration
@@ -39,7 +40,8 @@ from cs_image_system.engine.loader import installed_registry
 SKELETON_JUSTFILE = REPO / "docs/examples/_skeleton/Justfile"
 #: the extras whose plugins are released from a repository of their own and are not installed in this
 #: workspace: their words stay in the table (so a tree that declares them is told which extra to install),
-#: kept as each family registers them; nothing installed here can regenerate them
+#: kept as each family registers them; nothing installed here can regenerate them, and
+#: tests/cloud_starters/test_extras_table.py, which runs with every family layered in, holds them equal
 ELSEWHERE = {"aws": "infrastructurebuilder/cs-image-system-aws",
              "gcloud": "infrastructurebuilder/cs-image-system-google-cloud",
              "okta": "infrastructurebuilder/cs-image-system-okta"}

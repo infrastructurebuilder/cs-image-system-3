@@ -41,9 +41,7 @@ def _workdir(line: str) -> tuple[str, str]:
 def test_the_golden_carries_the_lifecycle_scripts():
     # retention recorded no deferred work over the fixture, so it has no script: that absence IS the gate
     # the identity lifecycle emits no root, so no script (the fixture's identity is POSIX, spec 008)
-    # release declares nothing, so no script (the one image that declared a release left with the AWS family,
-    # spec 007)
-    assert {p.parent.name for p in SCRIPTS} == {"base-image", "storage", "instance-image"}
+    assert {p.parent.name for p in SCRIPTS} == {"base-image", "storage", "instance-image", "release"}
 
 
 @pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: p.parent.name)

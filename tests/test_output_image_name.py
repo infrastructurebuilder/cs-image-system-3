@@ -13,8 +13,9 @@ run's timestamp (an ``execution.timestamp`` template, rendered at load),
 two prefixes on one runtime of which one begins the other as the runtime
 makes them (the ``<prefix>*`` lookups would cross), and a full name the
 runtime cannot take (on docker, a tag longer than docker takes). The
-frozen fixture declares its names without the timestamp, and the golden
-carries them.
+frozen fixture declares no name (the entries that did left with the AWS
+family), so its golden carries the default names; the cases here declare
+theirs in a copy.
 
 The core's rules are proven on the docker runtime (specification 007);
 the AWS entries' own declarations and the AWS runtime's own name rules
@@ -80,7 +81,7 @@ def _docker_entry(d) -> dict:
 
 def _declare_docker_base_names(root: Path) -> None:
     """Declare on the docker base, in the copy, an OS-builder prefix and an
-    entry prefix, as the fixture's AWS OS builders declare theirs."""
+    entry prefix."""
     def edit(d):
         _docker_base(d)["output_image_name"] = DOCKER_OSB_NAME
         _docker_entry(d)["output_image_name"] = DOCKER_ENTRY_NAME

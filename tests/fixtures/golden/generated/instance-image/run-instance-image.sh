@@ -12,6 +12,7 @@ CSIS_ROOT="$(cd "../.." && pwd)"   # the configuration root, relative to this sc
 
 # --- phase: image-generation ---
 ( cd "pckr-docker/image-generation/block-000" && cd "$(cs-image-system materialize . --root-dir "$CSIS_ROOT")" && DOCKER_CONTEXT=csis-fixture-daemon /usr/local/bin/packer build . )
+( cd "pckr-docker/image-generation/block-001" && cd "$(cs-image-system materialize . --root-dir "$CSIS_ROOT")" && DOCKER_CONTEXT=csis-fixture-daemon /usr/local/bin/packer build . )
 
 # --- phase: instance-generation ---
 ( cd "tofu-docker/instance-generation" && cd "$(cs-image-system materialize . --root-dir "$CSIS_ROOT")" && rm -f tfplan )

@@ -53,8 +53,10 @@ publishing, with no token ("Releasing until 1.0" in
 [docs/OPERATIONS.md](docs/OPERATIONS.md#releasing-until-10) says why
 TestPyPI alone, and how to install a release). `just cli …` runs
 the CLI against the reference configuration for the system's own live
-proofs; `just fixture-live` proves the frozen fixture against the real
-accounts; `just public-safe` is the gate that keeps secrets and people
+proofs; `just fixture-live` is the live proof over the frozen fixture (an
+online validation, a dry run of every lifecycle and its modification
+tests under docker; the fixture declares docker alone, so it reaches no
+cloud account); `just public-safe` is the gate that keeps secrets and people
 out of anything published. The cloud change cycle (`cloud-*`,
 `ci-login-proof`, `sft-install`) is a configuration repository's own
 business: its `Justfile` comes from the release (`cs-image-system
@@ -173,7 +175,8 @@ under `tests/cloud_starters/`, which `just test-cloud-starters` runs with
 the AWS family, the Google Cloud family and the Okta plugin layered in
 from the package index for that run alone: a `full-test` leg and a step
 of CI's `live` job, never part of `just test`, whose runs hold no package
-of a family released elsewhere. The reference configuration is its own
+of a family released elsewhere. The same run holds the umbrella's table
+of `type:` words equal to what those three register. The reference configuration is its own
 repository, `cs-image-system-testconfig`, which stands alone with its own
 `Justfile` and CI; it is checked out beside this one (`CSIS_CONFIG_ROOT`
 overrides) for the system's own live proofs only, and the tests never

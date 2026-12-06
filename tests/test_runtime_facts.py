@@ -29,6 +29,7 @@ from tests.harness import (
     DOCKER,
     DOCKER_2,
     DOCKER_BASE,
+    DOCKER_CHAINED,
     DOCKER_IMAGE,
     DOCKER_IMAGE_BUILDER,
     DOCKER_INSTANCE,
@@ -58,7 +59,7 @@ def test_describe_reads_the_runtime_facts_from_the_configuration(run):
     from cs_image_system.engine.commands.runtime_facts import describe_runtime
     facts = describe_runtime(run.ctx, DOCKER)
     assert facts["default_machine_type"] == "small" and "region" not in facts   # what the model declares, alone
-    assert facts["images"] == [DOCKER_BASE, DOCKER_IMAGE]
+    assert facts["images"] == [DOCKER_BASE, DOCKER_IMAGE, DOCKER_CHAINED]
     assert facts["storages"][DOCKER_STORAGE]["cloud_name"] == DOCKER_STORAGE
     assert facts["instances"] == [DOCKER_INSTANCE] and facts["ephemeral"] is False   # the fixture's docker runtime is not
     with pytest.raises(ValueError, match="unknown runtime"):
@@ -87,7 +88,7 @@ def test_emptiness_is_reality_minus_the_declared_storages(run, monkeypatch):
 def test_only_runtime_is_the_bake_filter_for_everything_baked_there(run):
     from cs_image_system.engine.commands.runtime_facts import builders_on_runtime, images_on_runtime
     only = [f"{img}@{DOCKER}" for img in images_on_runtime(run.ctx, DOCKER)]
-    assert only == [f"{img}@{DOCKER}" for img in (DOCKER_BASE, DOCKER_IMAGE)]
+    assert only == [f"{img}@{DOCKER}" for img in (DOCKER_BASE, DOCKER_IMAGE, DOCKER_CHAINED)]
     summary = run.run(["base-image", "instance-image"], apply=True, only=only)
     assert summary.ok, summary.error
     files = [str(p.relative_to(run.generated)) for p in run.generated.rglob("*source-*.pkr.hcl")]

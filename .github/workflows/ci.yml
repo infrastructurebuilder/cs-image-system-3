@@ -25,7 +25,7 @@ on:
   push:
   pull_request:
   schedule:
-    - cron: "23 6 * * *"        # nightly (UTC): the fixture against the clouds as they are today
+    - cron: "23 6 * * *"        # nightly (UTC): the same jobs against the tools and the index as they are today
   workflow_dispatch:
 
 jobs:

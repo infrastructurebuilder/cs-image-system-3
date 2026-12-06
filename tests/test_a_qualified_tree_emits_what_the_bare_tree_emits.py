@@ -16,8 +16,7 @@
   comparison covers each of them.
 
 A storage mapping's ``name`` (the storage an instance mounts) is the
-mapping's own name, which may not carry ``/``, so it stays bare; the
-base-image declarations are read by no load, so they are left as written.
+mapping's own name, which may not carry ``/``, so it stays bare.
 """
 from __future__ import annotations
 
@@ -47,7 +46,7 @@ REFERENCES: dict[str, tuple[VCT, ...]] = {
 }
 #: an item's ``type`` names its builder; a builder's ``type`` is a class word, not a reference
 ITEM_TYPE: dict[str, VCT] = {
-    "images": VCT.IMAGE_BUILDER_MODEL, "base_images": VCT.IMAGE_BUILDER_MODEL,
+    "images": VCT.IMAGE_BUILDER_MODEL,
     "instances": VCT.INSTANCE_BUILDER_MODEL, "storages": VCT.STORAGE_BUILDER_MODEL,
     "groups": VCT.GROUP_BUILDER_MODEL, "users": VCT.USER_BUILDER_MODEL,
     "modifications": VCT.MOD_BUILDER_MODEL,
@@ -62,9 +61,8 @@ CLASS_TYPE: dict[str, VCT | None] = {
     "image_builders": VCT.IMAGE_BUILDER_MODEL, "group_builders": VCT.GROUP_BUILDER_MODEL,
     "user_builders": VCT.USER_BUILDER_MODEL, "mod_builders": VCT.MOD_BUILDER_MODEL,
 }
-#: not read by a load: output, records, overlays a test applies, playbooks, and the
-#: base-image declarations (the loader reads that kind in no flow today)
-NOT_A_TREE = ("generated", "meta-state", "overlays", "playbooks", "base_images")
+#: not read by a load: output, records, overlays a test applies and playbooks
+NOT_A_TREE = ("generated", "meta-state", "overlays", "playbooks")
 IGNORED = {"run-summary.json", "runs.yaml", "runtime-facts.yaml"}     # run-local, or the harness's input
 
 
@@ -166,10 +164,9 @@ def emissions(tmp_path_factory) -> tuple[dict[str, str], dict[str, str], set[str
 
 def test_the_rewrite_reaches_every_kind_of_reference(emissions):
     _bare, _qualified_out, written = emissions
-    # no `source_image` naming an image or a base image: the fixture's images and base images that did left
-    # with the AWS family (spec 007), and its one image names an OS builder
+    # `source_image`: the fixture's image built from another image names it (imgfile-container-chained)
     assert written == {"admins", "default_image_builder", "group", "groups", "image", "image_builder",
-                       "members", "runtime", "state_configuration",
+                       "members", "runtime", "source_image", "state_configuration",
                        "groups.type", "images.type", "instances.type",
                        "modifications.type", "storages.type", "users.type", "runtime_builders.type",
                        "state_backends.type", "os_builders.type", "storage_builders.type", "instance_builders.type",

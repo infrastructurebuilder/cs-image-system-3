@@ -284,7 +284,7 @@ images:
 ```
 
 The playbook path is relative to the configuration root
-([tests/fixtures/config/setup_data_science.yml](../../tests/fixtures/config/setup_data_science.yml)).
+([the AWS family's tests/fixture/setup_data_science.yml](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/setup_data_science.yml)).
 The same file's `imgfile-basic-dask` names the builder explicitly
 (`type: ansible-default`) and carries an ansible item next to a bash one;
 [setup_dask.yml](../../tests/fixtures/config/setup_dask.yml) is a playbook

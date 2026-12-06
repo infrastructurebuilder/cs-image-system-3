@@ -1341,7 +1341,7 @@ its code is next changed.
 | `release: main cannot be fast-forwarded to develop: it holds commits develop does not` | run from `develop`: `main` has a commit `develop` lacks (a release whose fast-forward back never ran, say); refused before any checkout | bring `develop` up: `git checkout develop && git merge --ff-only main` (or one merge commit of `main` when that refuses), then the release again |
 | `release: origin/<branch> holds <n> commit(s) the local <branch> lacks, so its push after the tag would be refused` | someone pushed `main` or `develop` (a maintenance release: its own branch) since this checkout last fetched; the release fetched first, so it stopped before anything changed | `git checkout <branch> && git merge --ff-only origin/<branch>` (a reconciliation when that cannot fast-forward), then the same command again |
 | ``release: <v> is committed and tagged v<v> here, but `<command>` failed (above); the tag is up on origin ... / the tag is not on origin ...; `just release-finish <v>` finishes it`` (or, when it was the step that puts the families released elsewhere back on their ranges, ``... while the released families were put back on their ranges ...; by hand: ...; then `just release-finish <v>` finishes it``) | a step after the tag failed: the lock or the commit that puts the families released elsewhere back on their ranges (`pyproject.toml` then holds the ranges, uncommitted, and nothing is pushed), a push the remote refused, or `develop`'s fast-forward back (a stage landed during the release) | fix its cause; for the ranges, run the commands the line lists, in order; then `just release-finish <v>`, which pushes the branch and the tag, moves and pushes `develop` and syncs the venv, each step skipped when already done, so it is safe to run again. The version is committed and tagged, and the tag's push publishes it ([OPERATIONS.md](OPERATIONS.md#releasing-until-10)), so never the release again. Under `just release-take` a second line names the take, to run once the release is finished and the whole release installs from TestPyPI (`cs-image-system[all]==<v>`) |
-| `release: the tree already pins a family released from its own repository exactly (<name>==<version>, ...) ... -- nothing was changed` | a requirement on the Google Cloud family or the Okta plugin in `pyproject.toml` is an exact pin, left by a release whose last steps were finished by hand; a release pins the ranges itself and would leave that pin as it is | put the range back everywhere the name stands (the family's own extra and `all`; `git log -p -- pyproject.toml` shows it), `uv lock`, commit both, then release again |
+| `release: the tree already pins a family released from its own repository exactly (<name>==<version>, ...) ... -- nothing was changed` | a requirement on a family released from its own repository (the AWS family, the Google Cloud family or the Okta plugin) in `pyproject.toml` is an exact pin, left by a release whose last steps were finished by hand; a release pins the ranges itself and would leave that pin as it is | put the range back everywhere the name stands (the family's own extra and `all`; `git log -p -- pyproject.toml` shows it), `uv lock`, commit both, then release again |
 | `take: cs-image-system[<extras>]==<version> could not be installed from the index (a development release is on TestPyPI, a final one on PyPI) -- nothing was changed`, minutes after the release, with the version on the index (an older recipe's line: only a tree that has not taken 0.1.11 prints it) | uv answered from the index page it cached before the upload, which does not list the new version yet; the take recipe of a tree that has not taken 0.1.11 does not refresh it (the take of 0.1.11 itself still runs that recipe) ([INCIDENTS.md](INCIDENTS.md#the-take-could-not-install-a-version-the-index-listed)) | in the live configuration: `UV_REFRESH=1 just take <version>` (with `main` or `patched` as before); `just release-take` from a checkout of stage 139 on (0.1.11) sets `UV_REFRESH=1` for its take itself, but a `just take` by hand in a tree before 0.1.11 needs it written out. Once a tree has taken 0.1.11 its take refreshes the index itself and the line says `asked afresh (no cached page)`: then the version is not on that index, a package it pins is not served yet, or the index did not answer -- ask the installer for its reason (the command is in [OPERATIONS.md](OPERATIONS.md), "When the walk goes wrong"; every release goes to TestPyPI until 1.0, [OPERATIONS.md](OPERATIONS.md#releasing-until-10)), wait a few minutes, and take again. A tree that has taken the first release after specification 015 waits and says the reason itself (the next row) |
 | `take: cs-image-system[<extras>]==<version> could not be installed from the index, asked afresh (no cached page) for 10 minutes: ... -- nothing was changed; the installer's last lines:`, then lines that begin `take: uv:` (above it, `take: ... is not installable yet; trying again every 30 s ...` and `take: still not installable, <n> s left: ...`) | the take tried its install every thirty seconds for ten minutes, and the installer could not install the release: its last lines say why, usually naming the package (`there is no version of <package>==<version>`, `not found`). A release's packages become installable at different moments after its upload, but not ten minutes apart, so a version that never appeared, a Publish run that failed, or TestPyPI down are the likelier causes ([INCIDENTS.md](INCIDENTS.md#a-release-was-listed-on-testpypi-before-it-could-be-installed)) | read the `take: uv:` lines; see how the tag's Publish run went (`just release-watch <version>` in the system's checkout); once the installer can install it, the same `just take <version>` (with `main` or `patched` as before), since nothing was changed. `TAKE_INSTALL_MINUTES=<n>` before it waits longer |
 | ``release-take: <version> is released and pushed (above), and the release is done (it never runs again), but cs-image-system[all]==<version> was not installable from TestPyPI within 60 minutes (<the installer's reason>) -- the take did not run; ...`` (or ``... but whether cs-image-system[all]==<version> is installable from TestPyPI could not be asked within 60 minutes ...``), exit 1 | the release-take waited an hour for the whole release to install from TestPyPI and it never did; above it, each `release-take: not yet installable: ...` line gave a new reason as it came. The second form: TestPyPI never answered, or uv refused the question ([INCIDENTS.md](INCIDENTS.md#a-release-was-listed-on-testpypi-before-it-could-be-installed)) | the release is done and is never run again. `just release-watch <version>` says how the tag's Publish run went (a failed or missing run is the usual cause, and its line names the command that starts it); once the release installs, run the take the line ends with, in the live configuration |
@@ -1558,20 +1558,23 @@ Development generally requires a tool that can run `docker` commands, like
 docker desktop or OrbStack (maybe PodMan).
 
 Everything above is for a release. Developing the system is this
-repository, which holds every provider but the Google Cloud family and
-the Okta identity plugin: each is developed, tested and released in its
-own repository,
+repository, which holds every provider but the AWS family, the Google
+Cloud family and the Okta identity plugin: each is developed, tested and
+released in its own repository,
+[cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws),
 [cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud)
 and
 [cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta),
-and this workspace's venv holds neither ("Installing a release" in
+and this workspace's venv holds none of them ("Installing a release" in
 [OPERATIONS.md](OPERATIONS.md#installing-a-release)). `just init`, then
 `just test` runs the acceptance tests (lint, types, the fast suite over
-the frozen fixture and its golden emission, which declare AWS and docker
-and whose groups are POSIX ones, so no Okta plugin is needed);
+the frozen fixture and its golden emission, which declare docker alone
+and whose groups are POSIX ones, so none of the three is needed);
 `just test-cloud-starters` runs the tests of the starters that declare
-the Google Cloud family or Okta groups, with the Google Cloud family and
-the Okta plugin layered in from the package index for that run;
+the AWS family, the Google Cloud family or Okta groups, and holds the
+umbrella's table of `type:` words equal to what the three register, with
+the two families and the Okta plugin layered in from the package index
+for that run;
 `just full-test`
 adds the slow legs (`just full-test-legs list` prints them, with what
 each needs): the docker-backed tests, among them the modification
@@ -1585,8 +1588,11 @@ unless you exclude it by name (`just full-test without=reference`, or
 and names what was left out, never a plain `passed`. `just
 full-test-legs` runs the legs alone, after a session renewal, say; `just
 test-podman` runs the two Podman legs, which are in no gate;
-`just fixture-live` proves the frozen fixture against the real accounts
-(what the system's CI does); `just release <part|version> [--full]`
+`just fixture-live` is the live proof over the frozen fixture (what the
+system's CI runs in its `live` job): `validate --online`, a dry run of
+every lifecycle over a copy, and the modification tests under docker;
+the fixture declares docker alone, so it reaches no cloud account;
+`just release <part|version> [--full]`
 cuts a release (the recipe wraps `scripts/release.py`, which also
 records the release as a row of [CHANGES.md](CHANGES.md)), on `main`
 alone, and is run from `develop`. Until 1.0 every release goes to
@@ -1667,9 +1673,10 @@ by hand, as that section says.
 
 The recipes here drive that reference
 configuration only through `just cli ...`, for the system's own live
-proofs, with the Google Cloud family the reference declares layered in
-from the package index for each command, since this workspace does not
-hold it; its cycles, like any team's, run from its own `Justfile` (`cd
+proofs, with the families the reference declares (the AWS family, the
+Google Cloud family and the Okta plugin) layered in from the package
+index for each command, since this workspace holds none of them; its
+cycles, like any team's, run from its own `Justfile` (`cd
 ../cs-image-system-testconfig && just cloud-cycle gcloud-east1`), which
 the release shipped and `init-config` wrote. When `CSIS` in that tree's
 `.envrc` points at this checkout's command (the arrangement for a
