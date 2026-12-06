@@ -82,8 +82,11 @@ S3), the AWS bakes and the `s3` backend emit for the AWS family's own
 fixture. When the AWS family moved there
 ([specification 007](specs/007-relocate-aws-provider/spec.md)), that
 golden was compared file by file with the AWS part of this one, and this
-one lost exactly its AWS files and the AWS lines of the shared run
-scripts and meta-state files.
+one lost its AWS files, the AWS lines of the shared run scripts and
+meta-state files, the release run script (`generated/release/run-release.sh`:
+the fixture's only image that declared a release was the AWS one), and
+what the docker instance root said of the AWS storages (their three
+remote-state blocks and the two launch-script entries for EBS and EFS).
 
 ## How it is enforced
 

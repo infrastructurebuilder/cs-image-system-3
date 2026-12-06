@@ -312,6 +312,24 @@ the test support the move needs and was under-estimated:
 | Contract protocol members | 0 changed | 0 | none |
 | Golden files (shared) | 101 | 43 | none: T015 added no file |
 
+**Measured after phase 3 (T078, 2026-12-06)**, on
+`feature/007-remove-aws-provider` at `7e145bbe` by the same method (the
+test files are the tracked `*.py` under `tests` and `packages/*/tests`
+whose path holds neither `golden` nor `fixtures`; a test is a line
+that starts a `def test_`; this reading gives 53,172, 55,919 and 2,302
+at `0c0f192a`, the figures above):
+
+| Measure | Expected after phase 3 | Actual | Reason for any figure outside its range |
+| --- | --- | --- | --- |
+| Workspace packages | 15 | 15 | in range |
+| Source lines | −2,200 to −2,500 from 51,689 (to about 49,400) | 49,466 (−2,223; −3,706 from phase 1's 53,172) | in range |
+| Test lines | +4,000 to +5,000 from 49,730 | 52,276 (+2,546; −3,643 from phase 1's 55,919) | Below the range. The estimate was written before T040 counted what leaves: 131 AWS-only cases in 47 files and seven files whole (three carried whole by T029, four left with no case), where the plan had "about 6 AWS-only files"; T053 also removed the helpers those cases alone used. What grew stays: the double's and the daemon's cases |
+| Tests | +40 to +100 from 2,154 | 2,129 (−25; −173 from phase 1's 2,302) | Below the range, for the same reason: the 131 carried cases and the family's own 44 left, against the 148 that phase 1 added |
+| Contract protocol members | 0 | 1 added | T090 (decided by the operator on 2026-12-05, after this table was restated): the runtime protocol gained `vendor_image_keys()`, so that the engine names no provider's image key; contract 0.5.5 to 0.5.6 |
+| Golden files (shared) | 43 | 42 | One fewer: `generated/release/run-release.sh` left too, because the fixture's only image that declared a release was the AWS one (T052's record) |
+
+The core golden holds 60 files, as after phase 1.
+
 The AWS family's repository starts from its one commit and holds what
 left here (3,624 source lines, the 739 lines of its own tests, the
 AWS-only files), plus its pipeline tests, fixture, golden, tooling

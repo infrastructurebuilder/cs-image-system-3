@@ -1578,6 +1578,15 @@ or empty `AWS_ROLE_ARN` fails the job, naming it, and in a fork the job
 does not run. A configuration repository's workflow, from its starter,
 still gates as above.
 
+**Since specification 007 (2026-12-06).** This repository's own `live`
+jobs hold no cloud identity and no gate: the AWS family and the identity
+it needed left for the family's own repository, so the `AWS_ROLE_ARN`
+step is gone and nothing in the job can be skipped for a missing secret.
+The job proves the frozen fixture (`just fixture-live`) and the starters
+that need every provider on every push here; in a fork it still does
+not run. A configuration repository's workflow, from its starter, still
+gates as above.
+
 **Date.** 2026-09-16 (the okta-opa README's date; the system README
 says 2026-09-17).
 
