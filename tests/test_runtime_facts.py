@@ -15,7 +15,8 @@ the test kit's doubles in the core suite
 (``packages/system/tests/test_cloud_double_runtime_facts_and_storage_types.py``): a runtime's region
 and zone read from its declaration, a bucket subtracted from the inventory,
 and a runtime without an inventory refusing. The case reading the AWS
-runtime's account, region and bucket name stays as AWS-only.
+runtime's account, region and bucket name is in the AWS family's own
+repository (specification 007).
 """
 from __future__ import annotations
 
@@ -43,10 +44,6 @@ from tests.harness import (
     launched_container,
 )
 
-AWS = "aws-east2-runtime"
-#: the AWS runtime's bucket, by the name the cloud knows it by
-BUCKET = "noscsb-csis-test-514190660293-default-bucket"
-
 
 @pytest.fixture
 def run(tmp_path: Path, monkeypatch):
@@ -66,21 +63,6 @@ def test_describe_reads_the_runtime_facts_from_the_configuration(run):
     assert facts["instances"] == [DOCKER_INSTANCE] and facts["ephemeral"] is False   # the fixture's docker runtime is not
     with pytest.raises(ValueError, match="unknown runtime"):
         describe_runtime(run.ctx, "nowhere")
-
-
-def test_describe_reads_the_aws_account_region_and_bucket_name(run):
-    """AWS-only (specification 007): the AWS runtime's own facts (its
-    account and region, and a bucket known to the cloud by a name of the
-    AWS storage root's making)."""
-    from cs_image_system.engine.commands.runtime_facts import describe_runtime
-    facts = describe_runtime(run.ctx, AWS)
-    assert facts["account_id"] == "514190660293" and facts["region"] == "us-east-2"
-    assert facts["images"] == ["my-deb-12", "basic-rhel-9", "basic-rh-10", "imgfile-basic-cloudflow",
-                               "imgfile-basic-dask", "imgfile-data-science", "imgfile-basic-cloudflow-two",
-                               "imgfile-basic-dask-two", "imgfile-posix", "imgfile-basic-cloudflow-notdocker"]
-    assert facts["storages"]["mnt_data"]["cloud_name"] == "mnt_data"
-    assert facts["storages"]["default-bucket"]["cloud_name"] == BUCKET
-    assert facts["instances"] == ["test", "test2"] and facts["ephemeral"] is False   # the fixture's AWS runtime is not
 
 
 def test_emptiness_is_reality_minus_the_declared_storages(run, monkeypatch):

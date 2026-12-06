@@ -6,8 +6,8 @@
 
 The collector's own rules are proven on the core's ``local`` backend kind
 (the fixture's ``local-dev`` and, where two backends are needed, its
-``local-2``). The cases marked AWS-only (specification 007) prove the S3
-kind's own renderings and go to the AWS family's repository (T040)."""
+``local-2``). The S3 kind's own renderings are proven in the AWS family's
+own repository (specification 007)."""
 import re
 from types import SimpleNamespace
 
@@ -45,23 +45,6 @@ def local_registration(name: str = LOCAL_DEV, path: str = "state", is_default: b
 def backend():
     return local_registration()
 
-
-def s3_registration(name: str = "s3-east2", bucket: str = "my-bucket", region: str = "us-east-2",
-                    key_prefix: str = "statefiles/csia/", encrypt: bool = True, use_lockfile: bool = True,
-                    profile: str | None = "noaa", is_default: bool = True) -> BackendRegistration:
-    """An S3 registration as the S3 plugin builds one (the collector
-    itself knows no S3 field; the kind renders the settings). Used by the
-    AWS-only cases alone."""
-    from cs_image_system.aws_state_plugin.tf_s3_state_models import S3_KIND
-    return BackendRegistration(
-        name=name, type="s3", kind=S3_KIND, is_default=is_default,
-        settings={"bucket": bucket, "region": region, "key_prefix": key_prefix, "encrypt": encrypt,
-                  "use_lockfile": use_lockfile, "profile": profile})
-
-
-@pytest.fixture
-def s3_backend():
-    return s3_registration()
 
 
 def test_a_collector_lives_with_its_run_and_sees_nothing_of_another():
@@ -143,20 +126,6 @@ def test_backend_block_when_enabled_is_partial(col, backend, monkeypatch):
     hcl = "\n".join(col.generate_terraform_block("tofu-docker"))
     assert 'backend "local"' in hcl
     assert "path" not in hcl and ".tfstate" not in hcl and CLIMB not in hcl
-
-
-def test_backend_config_file_contents(col, s3_backend, monkeypatch):
-    """AWS-only (specification 007, T040): the S3 kind's backend file."""
-    monkeypatch.setattr(col, "backends_enabled", lambda: True)
-    col.register_backend(s3_backend)
-    col.set_backend("open-tofu", "s3-east2")
-    lines = col.generate_backend_config("open-tofu")
-    body = "\n".join(lines)
-    assert 'bucket = "my-bucket"' in body
-    assert 'key = "statefiles/csia/open_tofu.tfstate"' in body
-    assert 'region = "us-east-2"' in body
-    assert "encrypt = true" in body and "use_lockfile = true" in body
-    assert 'profile = "noaa"' in body
 
 
 def test_backend_config_empty_when_gated_off_or_unbound(col, backend, monkeypatch):
@@ -254,14 +223,6 @@ def test_a_state_location_is_the_normalised_tuple():
         ["workspaces C, D would share the state object s3://BUCKET1/xyz/p.tfstate"]
 
 
-def test_the_emitted_key_is_normalised(col, monkeypatch):
-    """AWS-only (specification 007, T040): the S3 kind's key rendering."""
-    monkeypatch.setattr(col, "backends_enabled", lambda: True)
-    col.register_backend(s3_registration(name="odd", bucket="b", key_prefix="statefiles//x/"))
-    col.set_backend("open-tofu", "odd")
-    assert 'key = "statefiles/x/open_tofu.tfstate"' in "\n".join(col.generate_backend_config("open-tofu"))
-
-
 def test_a_rebinding_to_a_different_backend_is_refused(col, backend):
     col.register_backend(backend)
     col.register_backend(local_registration(name=LOCAL_2, path="state-2", is_default=False))
@@ -334,18 +295,6 @@ def test_the_backend_record_carries_what_a_migration_needs(col, backend, monkeyp
     rec = col.backend_record("tofu-docker")
     assert rec == {"backend": LOCAL_DEV, "type": "local", "location": "local://state/tofu_docker.tfstate",
                    "path": f"{CLIMB}state/tofu_docker.tfstate"}
-    assert col.backend_record("never-bound") is None
-
-
-def test_the_s3_backend_record_carries_what_a_migration_needs(col, s3_backend, monkeypatch):
-    """AWS-only (specification 007, T040): the S3 kind's exact field set."""
-    monkeypatch.setattr(col, "backends_enabled", lambda: True)
-    col.register_backend(s3_backend)
-    col.set_backend("open-tofu", "s3-east2")
-    rec = col.backend_record("open-tofu")
-    assert rec == {"backend": "s3-east2", "type": "s3", "location": "s3://my-bucket/statefiles/csia/open_tofu.tfstate",
-                   "bucket": "my-bucket", "key": "statefiles/csia/open_tofu.tfstate", "region": "us-east-2",
-                   "encrypt": True, "use_lockfile": True, "profile": "noaa"}
     assert col.backend_record("never-bound") is None
 
 

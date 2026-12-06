@@ -31,7 +31,6 @@ REPO = Path(__file__).resolve().parents[1]
 PACKAGES = REPO / "packages"
 
 AWS ={"cs_image_system.aws_tofu_ebs_instance_plugin", "cs_image_system.aws_runtime", "boto3", "botocore"}
-OTHER_PROVIDERS = {"cs_image_system.docker_runtime", "cs_image_system.tf_docker_plugin"}
 
 
 def _imports(path: Path) -> set[str]:
@@ -61,11 +60,6 @@ def test_the_docker_root_imports_nothing_of_aws():
     assert _crossing("docker-plugin", AWS) == []
 
 
-def test_the_aws_root_imports_no_other_providers_runtime_or_root():
-    """AWS-only (specification 007, T040): the AWS root's own import graph."""
-    assert _crossing("aws-tofu-ebs-instance-plugin", OTHER_PROVIDERS) == []
-
-
 def test_the_neutral_bases_import_no_provider_plugin():
     bases = {"cs_image_system.aws_runtime", "cs_image_system.docker_runtime",
              "cs_image_system.aws_tofu_ebs_instance_plugin", "cs_image_system.tf_docker_plugin"}
@@ -93,15 +87,6 @@ def test_every_root_subclasses_the_neutral_bases():
     assert "class TofuDockerInstanceBuilder(TofuInstanceBuilderBase[" in text
 
 
-def test_the_aws_root_subclasses_the_neutral_bases():
-    """AWS-only (specification 007, T040): the AWS root on the same four
-    bases, its instance builder among them."""
-    text = _root_text("aws-tofu-ebs-instance-plugin")
-    for base in NEUTRAL_BASES:
-        assert re.search(rf"\(\s*{base}\b", text), base
-    assert "class TofuInstanceBuilder(TofuInstanceBuilderBase[" in text
-
-
 @pytest.mark.parametrize("package", ["docker-plugin"])
 def test_the_docker_pyproject_names_no_aws_package(package: str):
     deps = tomllib.loads((PACKAGES / package / "pyproject.toml").read_text())["project"]["dependencies"]
@@ -116,11 +101,6 @@ def _registers_the_tofu_version_checker(module: str) -> None:
 
 def test_every_root_plugin_registers_the_tofu_version_checker():
     _registers_the_tofu_version_checker("cs_image_system.tf_docker_plugin.main")
-
-
-def test_the_aws_root_plugin_registers_the_tofu_version_checker():
-    """AWS-only (specification 007, T040): the AWS root's registration."""
-    _registers_the_tofu_version_checker("cs_image_system.aws_tofu_ebs_instance_plugin.main")
 
 
 # that the registry takes the one checker from the two roots as one

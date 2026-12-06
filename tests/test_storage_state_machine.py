@@ -23,18 +23,15 @@ volume has none of: those cases are proven on the test kit's cloud
 double, in the core suite (``packages/system/tests/test_cloud_double_storage_rules.py``,
 specification 007, research R6).
 
-AWS-only (specification 007, carried to the AWS family by T040): the
-EFS gids, EBS and S3 emission of the first case's AWS half, the S3
+The AWS family's own cases (the EFS gids, EBS and S3 emission, the S3
 lookup asking for the storage's own bucket, and the S3 wipe command a
-bucket's destroy fires.
+bucket's destroy fires) are in its own repository (specification 007).
 
 History: gate 4 (storage half), stage 63 dead-code item 9.
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
-from typing import Any, cast
 
 import pytest
 import yaml
@@ -46,8 +43,6 @@ from harness import (
     FixtureRun,
     command_lines,
     copy_config,
-    load_context,
-    stub_environment,
     tree,
 )
 
@@ -137,29 +132,6 @@ def test_storage_root_keeps_its_own_state_in_its_declared_backend(tmp_path, monk
         run.restore_cwd()
 
 
-def test_storage_root_takes_the_posix_gids_and_keeps_its_own_state(fixture_run):
-    """AWS-only (T040): the EFS access points' gids, path and permissions,
-    the EBS root's lack of gids and the S3 public_read emission are the AWS
-    family's; the core half is the case above."""
-    assert fixture_run.run(["identity", "storage"], apply=False).ok
-    efs = tree(fixture_run.generated / "storage" / "aws-efs" / "storage-generation")
-    root = efs["aws-efs-storage-generation.tf"]
-    # the POSIX groups' gids are declared, not exported by an identity root: no remote-state read
-    assert "terraform_remote_state" not in root
-    module = efs["aws-efs-storage-generation-storage-efs_storage.tf"]
-    assert re.search(r'"coops" = \{\s*"gid" = 3102\b', module) and re.search(r'"stofs" = \{\s*"gid" = 3103\b', module)
-    assert '"path" = "/coops"' in module and '"permissions" = "2775"' in module
-    assert 'output "storage_efs_storage"' in module
-    # the storage root keeps its own state in the second S3 backend
-    backend = efs["aws-efs-storage-generation.tfbackend.hcl"]
-    assert 'bucket = "my-east1-tfstate-bucket"' in backend and 'key = "statefiles/csia/aws_efs.tfstate"' in backend
-    # ebs carries no gid at the cloud level (ownership is applied at mount time)
-    ebs = tree(fixture_run.generated / "storage" / "aws-ebs" / "storage-generation")
-    assert "group_gids" not in ebs["aws-ebs-storage-generation-storage-mnt_data.tf"]
-    s3 = tree(fixture_run.generated / "storage" / "aws-s3" / "storage-generation")
-    assert "public_read = true" in s3["aws-s3-storage-generation-storage-default_bucket.tf"]
-
-
 def test_storage_read_model_is_the_instance_inventory(tmp_path, monkeypatch):
     run = _prepared(tmp_path, monkeypatch, lambda root: _set_storage(root, VOLUME, share_mode="2775"))
     try:
@@ -234,30 +206,6 @@ def test_a_recorded_storage_that_left_the_yaml_is_a_planned_destroy(tmp_path, mo
         run.restore_cwd()
 
 
-# AWS-only (specification 007): the AWS family's own wipe command for an S3 bucket before its
-# destroy; T040 carries it. The core rule (a plugin's transition action fires before a destroy,
-# whitelisted in that root's gate alone) is proven on the cloud double's bucket.
-def test_destroy_transition_fires_plugin_action_and_whitelists_only_that_destroy(tmp_path, monkeypatch):
-    run = _prepared(tmp_path, monkeypatch, lambda root: (
-        _seed_storage_state(root, {"default-bucket": "active"}),
-        _set_storage(root, "default-bucket", state="destroyed")))
-    try:
-        summary = run.run(["storage"], apply=False)
-        assert summary.ok, summary.validation_errors
-        s3 = tree(run.generated / "storage" / "aws-s3" / "storage-generation")
-        assert 'module "storage_default_bucket"' not in s3["aws-s3-storage-generation-storage-default_bucket.tf"]
-        assert "DESTROYED (tombstone" in s3["aws-s3-storage-generation-storage-default_bucket.tf"]
-        cmds = command_lines((run.generated / "storage" / "run-storage.sh").read_text())
-        assert any("aws s3 rm s3://noscsb-csis-test-514190660293-default-bucket --recursive --profile noaa" in c for c in cmds)
-        gates = [c for c in cmds if "gate-plan" in c]
-        s3_gate = next(c for c in gates if 'cd "aws-s3/storage-generation"' in c)
-        assert "--allow-destroy module.storage_default_bucket" in s3_gate
-        for other in (c for c in gates if c is not s3_gate):
-            assert "--allow-destroy" not in other
-    finally:
-        run.restore_cwd()
-
-
 def test_attach_rule_is_a_hard_failure(tmp_path, monkeypatch):
     # container-test's image belongs to pxgroup; take pxgroup off the volume's allowed list
     run = _prepared(tmp_path, monkeypatch, lambda root: (
@@ -324,22 +272,3 @@ def test_gate_plan_whitelists_only_operation_driven_destroys(tmp_path):
 
 # -------------------------------------------------------- the S3 lookup
 
-def test_the_s3_lookup_asks_for_the_storages_own_bucket(tmp_path: Path, monkeypatch):
-    """AWS-only (T040): the core rule of a non-POSIX store's lookup is
-    proven on the cloud double's bucket."""
-    from types import SimpleNamespace
-
-    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuS3StorageBuilder
-    stub_environment(monkeypatch)
-    ctx = load_context(copy_config(tmp_path))
-    s3b = ctx.storage_builders["aws-s3"]
-    asked: list[str] = []
-    fake = SimpleNamespace(get_bucket_tagging=lambda Bucket: asked.append(Bucket) or {"TagSet": []})
-    monkeypatch.setattr(TofuS3StorageBuilder, "_aws_client", lambda self, service: fake)
-    storage = next(s for s in ctx.storages if str(s.get_type()) == "aws-s3")
-    TofuS3StorageBuilder._lookup(cast(Any, s3b), storage)
-    expected = getattr(storage, "bucket_name", None) or storage.get_name()
-    assert asked == [expected], asked
-    other = SimpleNamespace(bucket_name="second-bucket", get_name=lambda: "second")
-    TofuS3StorageBuilder._lookup(cast(Any, s3b), cast(Any, other))
-    assert asked[-1] == "second-bucket", "a second storage on the same builder is its own bucket"

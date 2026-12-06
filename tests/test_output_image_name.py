@@ -17,16 +17,14 @@ frozen fixture declares its names without the timestamp, and the golden
 carries them.
 
 The core's rules are proven on the docker runtime (specification 007);
-the cases marked AWS-only read the AWS entries' own declarations or the
-AWS runtime's own name rules.
+the AWS entries' own declarations and the AWS runtime's own name rules
+are proven in the AWS family's own repository.
 
 History: stage 105 (the names stage 22.3 had commented out).
 """
 from __future__ import annotations
 
 import logging
-import re
-from collections import Counter
 from pathlib import Path
 
 import yaml
@@ -44,14 +42,6 @@ from harness import (
 )
 
 REPO = Path(__file__).resolve().parents[1]
-AWS = "aws-east2-runtime"
-#: the names the fixture's OS builders and their AWS entries declare
-DECLARED = ['"{{ this.name }}-{{ this.family }}-{{ this.family_version }}"',
-            '"AWS-{{ this.display_name }}-{{ this.parent.family }}-{{ this.parent.family_version }}"',
-            '"NOSCSB-{{ this.name }}-{{ this.family }}-{{ this.family_version }}"',
-            '"NOSCSB-AWS-RHEL9-{{ this.name }}"',
-            '"{{ this.name }}-{{ this.family }}-{{ this.family_version }}"',
-            '"NOSCSB-AWS-RH10-{{ this.parent.name }}-{{ this.name }}"']
 #: what a docker case declares on the docker base in its copy: the OS builder's prefix and its entry's
 DOCKER_OSB_NAME = "NOSCSB-{{ this.name }}-{{ this.family }}-{{ this.family_version }}"
 DOCKER_ENTRY_NAME = "NOSCSB-DOCKER-RH10-{{ this.parent.name }}-{{ this.name }}"
@@ -121,34 +111,6 @@ def test_the_shadowing_property_is_gone_and_the_field_is_real_at_three_levels():
     # them; the core does), not the protocol's
     assert "output_image_name" not in OsBuilderModelProtocol.__annotations__
     assert callable(getattr(OsBuilderModel, "get_output_image_name", None))
-
-
-def test_the_fixture_declares_its_names_without_a_timestamp():
-    """AWS-only (specification 007): the names it reads are the fixture's
-    AWS OS builders' and their AWS entries'; the fixture's docker base
-    declares none."""
-    text = (REPO / "tests" / "fixtures" / "config" / "cfg" / "os-builders.yml").read_text()
-    declared = re.findall(r'^\s+output_image_name: (".*")$', text, re.M)
-    assert not Counter(DECLARED) - Counter(declared), declared
-    assert not any("execution" in d for d in declared)
-    assert not re.search(r"^\s+# output_image_name", text, re.M), "stage 22.3's commented lines are gone"
-
-
-def test_the_fixtures_prefixes_resolve_as_declared_and_have_no_finding(tmp_path: Path, monkeypatch, caplog):
-    """AWS-only (specification 007): the prefixes it resolves are the
-    fixture's AWS declarations; the case below proves the rule on docker."""
-    stub_environment(monkeypatch)
-    ctx = load_context(copy_config(tmp_path))
-    aws = _names(ctx, AWS)
-    assert aws["OS builder 'my-deb-12'"] == ("AWS-aws-my-deb-12BB-debian-12", True)     # the entry's, over the builder's
-    assert aws["OS builder 'basic-rhel-9'"] == ("NOSCSB-AWS-RHEL9-aws-my-rhel9", True)
-    assert aws["OS builder 'basic-rh-10'"] == ("NOSCSB-AWS-RH10-basic-rh-10-aws-my-rhel8", True)
-    assert aws["image 'imgfile-basic-dask'"] == ("imgfile-basic-dask-pckr-ebs-ans", False)
-    with caplog.at_level(logging.INFO, logger="cs_image_system.engine.commands.validate"):
-        assert _findings(ctx) == []
-    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("image name:")]
-    assert any("imgfile-basic-dask-pckr-ebs-ans-<timestamp>" in ln and AWS in ln and "declared" not in ln for ln in lines), lines
-    assert any("NOSCSB-AWS-RH10-basic-rh-10-aws-my-rhel8-<timestamp>" in ln and "declared" in ln for ln in lines), lines
 
 
 def test_declared_prefixes_resolve_as_declared_and_have_no_finding(tmp_path: Path, monkeypatch, caplog):
@@ -269,21 +231,6 @@ def test_a_name_the_runtime_cannot_take_is_refused_naming_the_rule(tmp_path: Pat
     assert len(found) == 1, found
     docker = next(f for f in found if f"on runtime {DOCKER}" in f)
     assert f"'{long}-{FIXED_TIMESTAMP}'" in docker and str(TAG_MAX) in docker
-
-
-def test_the_runtime_rules_themselves():
-    """AWS-only (specification 007): the AWS runtime's own image name rules;
-    the two RuntimeBuilderBase lines are the core's defaults."""
-    from cs_image_system.base.basic.builder_base_runtime import RuntimeBuilderBase
-    aws = __import__("cs_image_system.aws_runtime.aws_runtime_builders", fromlist=["AwsCloudBuilder"]).AwsCloudBuilder
-    aws_rule = aws.image_name_problem
-    short = aws_rule(None, "ab")
-    assert short and "3 to 128" in short and "'ab'" in short
-    assert "3 to 128" in (aws_rule(None, "a" * 129) or "")
-    assert aws_rule(None, "Fine (name) [v1] a.b/c-d'e@f_g") is None
-    assert aws.image_name_as_made(None, "NOSCSB.AWS.RH10") == "NOSCSB.AWS.RH10"              # AWS keeps case
-    assert RuntimeBuilderBase.image_name_problem(None, "anything at all!") is None            # type: ignore[arg-type]
-    assert RuntimeBuilderBase.image_name_as_made(None, "As Is") == "As Is"                   # type: ignore[arg-type]
 
 
 # ------------------------------------------------------------------ the docs

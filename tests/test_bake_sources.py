@@ -5,9 +5,9 @@
 """The packer sources a bake is emitted from: what an OS builder's entry, the
 runtime and an image's declarations put into them.
 
-* ``ena_support``/``sriov_support`` reach the amazon-ebs source when
-  declared; ``security_group_ids`` is refused; the image query never
-  rewrites the entry's own query;
+* the image query never rewrites the entry's own query (the AWS family's
+  ``ena_support``/``sriov_support`` and ``security_group_ids`` cases are in
+  its own repository, specification 007);
 * an entry's ``image_id`` pins the vendor image and skips the query;
   ``image_name`` on an entry is refused; the entry's disk size is the bake
   disk; an entry's ``config`` reaches its own templates; an unsupported
@@ -44,35 +44,6 @@ def _edit(path: Path, fn) -> None:
     data = yaml.safe_load(path.read_text())
     fn(data)
     path.write_text(yaml.safe_dump(data, sort_keys=False))
-
-
-def _runtime(data: dict, name: str) -> dict:
-    return next(r for r in data["runtime_builders"] if r["name"] == name)
-
-
-def test_ena_and_sriov_reach_the_amazon_ebs_source_when_declared(tmp_path: Path, monkeypatch):
-    """AWS-only (specification 007): the AWS runtime's own fields in its amazon-ebs source."""
-    root = copy_config(tmp_path)
-    _edit(root / "cfg" / "runtime-builders.yml",
-          lambda d: _runtime(d, "aws-east2-runtime").update(ena_support=True, sriov_support=False))
-    run = FixtureRun(tmp_path, monkeypatch, config_root=root)
-    try:
-        assert run.run(["base-image"], apply=False).ok
-        src = "".join(p.read_text() for p in run.generated.rglob("*source*.pkr.hcl") if "pckr-ebs-ans" in str(p))
-        assert "ena_support = true" in src and "sriov_support = false" in src, src[:400]
-    finally:
-        run.restore_cwd()
-
-
-def test_security_group_ids_is_refused(tmp_path: Path, monkeypatch):
-    """AWS-only (specification 007): the refusal is the AWS runtime model's own."""
-    root = copy_config(tmp_path)
-    _edit(root / "cfg" / "runtime-builders.yml",
-          lambda d: _runtime(d, "aws-east2-runtime")["networking"].update(security_group_ids=["sg-1"]))
-    stub_environment(monkeypatch)
-    with pytest.raises(Exception) as exc:
-        load_context(root)
-    assert "security_group_ids" in str(exc.value)
 
 
 def test_the_image_query_never_rewrites_the_entrys_own_query(tmp_path: Path, monkeypatch):
@@ -157,26 +128,6 @@ def test_the_entry_disk_size_is_the_bake_disk_and_the_fingerprints(tmp_path: Pat
         assert bake_disk_size(ctx, ctx.os_builders[DOCKER_BASE], DOCKER) == 150
         assert bake_disk_size(ctx, ctx.os_builders["deb12-container"], DOCKER) == 200   # the OS builder's
         assert run.run(["base-image"], apply=False).ok
-    finally:
-        run.restore_cwd()
-
-
-def test_the_entry_disk_size_reaches_the_amazon_ebs_source(tmp_path: Path, monkeypatch):
-    """AWS-only (specification 007): the original of the case above, whose
-    amazon-ebs ``volume_size`` line is the AWS family's own emission."""
-    from cs_image_system.base.lineage import bake_disk_size
-    root = copy_config(tmp_path)
-    _edit(root / "cfg" / "os-builders.yml",
-          lambda d: _osb_entry(d, "basic-rhel-9", "pckr-ebs-ans").update(default_primary_disk_size=150))
-    run = FixtureRun(tmp_path, monkeypatch, config_root=root)
-    try:
-        ctx = run.ctx
-        rhel9 = ctx.os_builders["basic-rhel-9"]
-        assert bake_disk_size(ctx, rhel9, "aws-east2-runtime") == 150
-        assert bake_disk_size(ctx, ctx.os_builders["basic-rh-10"], "aws-east2-runtime") == 200   # the OS builder's
-        assert run.run(["base-image"], apply=False).ok
-        src = "".join(p.read_text() for p in run.generated.rglob("*source-basic-rhel-9*.pkr.hcl"))
-        assert "volume_size           = 150" in src or "volume_size = 150" in src, src
     finally:
         run.restore_cwd()
 

@@ -11,8 +11,9 @@ refuses an edited one by name; ``config: module_sources`` names a source
 for one module at a time and keeps an edit past a refresh.
 
 The installed modules these cases read are the docker family's and the
-engine's (specification 007). The cases marked AWS-only read the AWS
-family's own modules, and go to the AWS family's repository.
+engine's (specification 007). The AWS family's own modules are read by
+the AWS family's own repository; the counts here hold whether or not it is
+installed beside the workspace.
 """
 from __future__ import annotations
 
@@ -69,12 +70,6 @@ def test_every_plugin_ships_its_modules_under_its_namespace():
     assert {ns: names for ns, names in by_namespace.items() if ns not in AWS_EXPECTED} == EXPECTED
 
 
-# AWS-only (specification 007): the AWS family's own modules, under its namespace; T040 carries it.
-def test_the_aws_family_ships_its_modules_under_its_namespace():
-    by_namespace = _by_namespace()
-    assert {ns: names for ns, names in by_namespace.items() if ns in AWS_EXPECTED} == AWS_EXPECTED
-
-
 def _resolves(ep) -> None:
     package, sep, dirname = ep.value.partition(":")
     assert sep and dirname == "tfmodules", ep.value
@@ -87,15 +82,6 @@ def test_every_entry_point_value_resolves_to_an_existing_directory():
     assert len(eps) == len(EXPECTED), [e.value for e in eps]
     for ep in eps:
         _resolves(ep)
-
-
-# AWS-only (specification 007): the AWS family's own entry point; T040 carries it.
-def test_the_aws_entry_point_value_resolves_to_an_existing_directory():
-    eps = [e for e in entry_points(group=MODULES_ENTRY_POINT_GROUP) if e.value.startswith(AWS_PACKAGE)]
-    assert len(eps) == len(AWS_EXPECTED), [e.value for e in eps]
-    for ep in eps:
-        _resolves(ep)
-
 
 
 def test_the_bootstrap_module_ships_once_and_from_the_engine():
@@ -202,14 +188,6 @@ def test_materialise_writes_and_stamps_every_module(tmp_path: Path):
     assert (dest / "docker_volume" / m.STAMP_FILE).read_text().splitlines()[0] == "plugin: docker"
     assert report.lines()[0].startswith(f"modules: {TOTAL} written, 0 refreshed")
     assert "modules: docker_volume: written from the release" in report.lines()
-
-
-# AWS-only (specification 007): the AWS family's module stamped with its namespace; T040 carries it.
-def test_materialise_stamps_the_aws_module_with_its_plugin(tmp_path: Path):
-    dest = tmp_path / "tfmodules"
-    report = m.materialise_modules(dest)
-    assert (dest / "aws_instance" / m.STAMP_FILE).read_text().splitlines()[0] == "plugin: aws-runtime"
-    assert "modules: aws_instance: written from the release" in report.lines()
 
 
 def test_a_second_materialise_keeps_everything(tmp_path: Path):
@@ -360,14 +338,6 @@ def test_the_command_lists_and_writes(tmp_path: Path):
     (dest / "bootstrap_github" / "main.tf").write_text("# edited\n")
     refused = CliRunner().invoke(app, ["modules", "--write", str(dest), "--force"])
     assert refused.exit_code == 1 and "REFUSED bootstrap_github" in refused.output
-
-
-# AWS-only (specification 007): the command lists the AWS family's module first, with its namespace; T040
-# carries it.
-def test_the_command_lists_the_aws_module_with_its_namespace():
-    listed = CliRunner().invoke(app, ["modules"])
-    assert listed.exit_code == 0, listed.output
-    assert listed.output.strip().splitlines()[0].startswith("aws_instance  aws-runtime ")
 
 
 # ------------------------------------------------------------ the dry run's copy

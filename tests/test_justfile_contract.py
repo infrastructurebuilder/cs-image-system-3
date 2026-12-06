@@ -249,35 +249,12 @@ def test_preflight_reports_absent_sessions_and_exits_2(monkeypatch):
     assert not (FIXTURE_CONFIG / "meta-state").exists()                     # the load wrote nothing into the frozen fixture
 
 
-# AWS-only (specification 007): the AWS runtime's absent session and its own reason; T040 carries it.
-def test_preflight_reports_the_absent_aws_session_with_its_reason(monkeypatch):
-    # conftest: an empty AWS dir, no ADC -- every session absent
-    result = _preflight(monkeypatch)
-    assert result.exit_code == 2, result.output
-    assert "aws-east2-runtime" in result.output and "docker-fixture" in result.output
-    assert "not in" in result.output or "no SSO token" in result.output      # the aws line's reason
-    assert "EXPIRED" in result.output and "renew" in result.output
-
-
 def test_preflight_names_a_present_docker_daemon_by_its_answer(monkeypatch):
     """A docker runtime whose daemon answers is present in `preflight`'s
     output, its line carrying the daemon's own answer (the core's session
     report, read through the docker family's probe)."""
     result = _preflight(monkeypatch, daemon=True)
     assert "docker-fixture" in result.output and "engine stub" in result.output, result.output
-
-
-# AWS-only (specification 007): AWS's static keys, its own words ("env keys"); T040 carries it. The core rule
-# (a present session nobody can judge never makes the closing line green) is proven on the cloud double in
-# packages/system/tests/test_cloud_double_preflight_and_os_types.py.
-def test_preflight_passes_with_static_keys_and_an_adc(monkeypatch, tmp_path):
-    adc = tmp_path / "adc.json"                  # present while the fixture declares a Google Cloud session; inert after
-    adc.write_text(json.dumps({"type": "authorized_user"}))
-    result = _preflight(monkeypatch, daemon=True, AWS_ACCESS_KEY_ID="AKIA-test", GOOGLE_APPLICATION_CREDENTIALS=str(adc))
-    assert result.exit_code == 0, result.output
-    assert "env keys" in result.output and "engine stub" in result.output
-    # keys are present and NOT JUDGED, never "every session present"
-    assert "every session present" not in result.output and "NOT JUDGED" in result.output
 
 
 def test_preflight_fails_on_a_credential_that_is_set_but_empty(monkeypatch, tmp_path):
@@ -300,17 +277,6 @@ def test_preflight_fails_on_a_credential_that_is_set_but_empty(monkeypatch, tmp_
     assert result.exit_code == 2, result.output
     assert "TF_VAR_NOS_KEY" in result.output and "EMPTY" in result.output and secret not in result.output
     assert AWS_KEY not in result.output
-
-
-# AWS-only (specification 007): the AWS runtime declares the AWS_ prefix, so its empty secret is flagged; T040
-# carries it.
-def test_preflight_flags_an_empty_aws_secret_by_the_aws_prefix():
-    from cs_image_system.engine.commands.preflight import empty_environment_credentials
-    from cs_image_system.engine.loader import installed_registry
-    assert empty_environment_credentials(installed_registry(),
-                                         {"TF_VAR_X": "", "OKTA_API_TOKEN": "", "AWS_PROFILE": "p", "HOME": "",
-                                          "AWS_SECRET_ACCESS_KEY": ""}) == \
-        ["AWS_SECRET_ACCESS_KEY", "TF_VAR_X"]
 
 
 def test_the_looser_ci_recipe_is_gone_and_the_tofu_executing_recipes_take_the_lock():

@@ -14,17 +14,16 @@
 Shown on docker (specification 007): the fixture's ``imgfile-container``
 (``pckr-docker``, its two mods) and ``container-test``. The test's copy
 gives the image the declarations a release reads (``release:`` and post-bake
-tests) and takes ``release:`` off the AWS image that declares it, so only
-the docker image asks for the release step; the other series is the docker
-base ``rh10-container``. Docker marks a released build by moving the tag
-``<repository>:<series>--<model>`` onto it. The case that checks AWS's own
-marking line (``aws ec2 create-tags``) is AWS-only (for T040).
+tests), so the docker image asks for the release step; the other series is
+the docker base ``rh10-container``. Docker marks a released build by
+moving the tag ``<repository>:<series>--<model>`` onto it. AWS's own
+marking line (``aws ec2 create-tags``) is proven in the AWS family's own
+repository.
 
 History: EXPLORE "Automated Testing for Image Builds" (the release half).
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -41,7 +40,6 @@ from harness import (
     docker_manifest,
 )
 
-INST_BUILD = Path("instance-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl")
 #: a build of the docker image, and one no bake made
 BUILD, NOPE = docker_id("build imgfile-container"), docker_id("build nope")
 #: the tag docker's release marking moves onto the build
@@ -49,7 +47,7 @@ RELEASE_TAG = f"csis/fixture:{DOCKER_IMAGE}--secofs"
 
 
 def _docker_release_tree(root: Path) -> None:
-    """The docker image declares what a release reads; the AWS image no longer asks for the release step."""
+    """The docker image declares what a release reads."""
     def change(path: Path, fn) -> None:
         doc = yaml.safe_load(path.read_text())
         fn(doc)
@@ -60,12 +58,7 @@ def _docker_release_tree(root: Path) -> None:
         image["tests"]["post_bake"] = {"commands": [{"run": "python3 --version"}],
                                        "files": [{"path": "/var/lib/csis/launch-applied"}], "mounts": ["/mnt/data"]}
         image["release"] = {"model": "default"}
-
-    def aws(doc) -> None:
-        for image in doc["images"]:
-            image.pop("release", None)
     change(root / "images" / "image5.yaml", docker)
-    change(root / "images" / "image1.yaml", aws)
 
 
 @pytest.fixture
@@ -73,13 +66,6 @@ def docker_run(tmp_path, monkeypatch):
     root = copy_config(tmp_path)
     _docker_release_tree(root)
     run = FixtureRun(tmp_path, monkeypatch, config_root=root)
-    yield run
-    run.restore_cwd()
-
-
-@pytest.fixture
-def fixture_run(tmp_path, monkeypatch):
-    run = FixtureRun(tmp_path, monkeypatch)
     yield run
     run.restore_cwd()
 
@@ -100,22 +86,6 @@ def _docker_bake(run: FixtureRun, lifecycle: str, builds: dict[str, str]) -> Non
     run.ctx.current_lifecycle = Lifecycle(lifecycle)
     run.ctx.image_builders[DOCKER_IMAGE_BUILDER].post_finalize_phase(ExecutionLifecyclePhase.IMAGE_GENERATION)
     run.ctx.current_lifecycle = None
-
-
-def _passed_post_bake(ms, build_id: str) -> None:
-    """The AWS-only case's: the fixture's dask image declares tests.post_bake."""
-    ms.record_image_test(build_id, {"ok": True, "run": "post-bake", "instance": "test2",
-                                    "runtime": "aws-east2-runtime", "image": "imgfile-basic-dask", "time": "t", "checks": []})
-
-
-def _bake(fixture_run, lifecycle, block_dir, amis):
-    from cs_image_system.contract.lifecycle import ExecutionLifecyclePhase
-    from cs_image_system.contract.lifecycles import Lifecycle
-    (fixture_run.generated / block_dir / "manifest.json").write_text(json.dumps({"last_run_uuid": "u", "builds": [
-        {"name": n, "packer_run_uuid": "u", "artifact_id": f"us-east-2:{a}"} for n, a in amis.items()]}))
-    fixture_run.ctx.current_lifecycle = Lifecycle(lifecycle)
-    fixture_run.ctx.image_builders["pckr-ebs-ans"].post_finalize_phase(ExecutionLifecyclePhase.IMAGE_GENERATION)
-    fixture_run.ctx.current_lifecycle = None
 
 
 def test_release_requires_evidence_and_records(docker_run):
@@ -178,27 +148,6 @@ def test_the_release_lifecycle_marks_the_artifact_only_under_apply_release(docke
     assert summary.ok and summary.apply["release"] == "dry-run"
     script = (docker_run.generated / "release" / "run-release.sh").read_text()
     assert f"tag {BUILD} {RELEASE_TAG}" in script
-
-
-def test_release_lifecycle_defers_artifact_marking_only_when_enabled(fixture_run):
-    """AWS-only (specification 007, for T040): AWS's own marking line for
-    a released AMI. The core's rule (artifact marking only under
-    apply_release, `release --declared` always) is shown on docker above."""
-    from cs_image_system.engine.release import release
-    assert fixture_run.run(["instance-image"], apply=False).ok
-    _bake(fixture_run, "instance-image", INST_BUILD.parent, {"imgfile-basic-dask": "ami-0dask0001"})
-    _passed_post_bake(fixture_run.ctx.meta_state, "ami-0dask0001")   # dask declares post-bake tests
-    release(fixture_run.ctx, "imgfile-basic-dask", "ami-0dask0001", model="secofs")
-    assert fixture_run.run(["release"], apply=True).ok
-    # the dask image declares `release:`, so the runner exists for the
-    # deferred `release --declared` step; artifact marking still needs apply_release
-    script0 = (fixture_run.generated / "release" / "run-release.sh").read_text()
-    assert "release --declared" in script0 and "create-tags" not in script0   # apply_release off
-    fixture_run.ctx.config["apply_release"] = True
-    summary = fixture_run.run(["release"], apply=True)
-    assert summary.ok and summary.apply["release"] == "dry-run"
-    script = (fixture_run.generated / "release" / "run-release.sh").read_text()
-    assert "aws ec2 create-tags --region us-east-2 --resources ami-0dask0001 --tags Key=csis_release,Value=secofs Key=csis_series,Value=imgfile-basic-dask --profile noaa" in script
 
 
 def test_require_released_builds_gates_instance_pins(docker_run):

@@ -12,8 +12,8 @@ items, never to the builder; a storage that names no bucket takes its
 builder's.
 
 The foreign-key case breaks the docker container (specification 007); the
-case marked AWS-only proves the S3 storage builder's own default, and goes
-to the AWS family's repository.
+S3 storage builder's own default is proven in the AWS family's own
+repository.
 
 history: bundle II items 2 and 5, III items 2, 3 and 4, VI item 2.
 """
@@ -94,21 +94,3 @@ def test_the_fixture_resolves_every_foreign_key_and_an_unknown_one_is_refused(tm
 
 # ------------------------------------------------------------ defaults
 
-# AWS-only (specification 007): the S3 storage builder's own default bucket; T040 carries it.
-def test_the_builders_bucket_is_the_default_for_storages_naming_none(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-    from typing import Any, cast
-
-    from harness import load_context, stub_environment
-
-    from cs_image_system.aws_tofu_ebs_instance_plugin.tf_storage_builder import TofuS3StorageBuilder
-    stub_environment(monkeypatch)
-    ctx = load_context(copy_config(tmp_path))
-    s3b = cast(Any, ctx.storage_builders["aws-s3"])
-    bucket = TofuS3StorageBuilder._bucket_for
-    named = cast(Any, SimpleNamespace(bucket_name="its-own", get_name=lambda: "s"))
-    unnamed = cast(Any, SimpleNamespace(bucket_name=None, get_name=lambda: "s"))
-    assert bucket(s3b, named) == "its-own"
-    assert bucket(s3b, unnamed) == s3b.model.bucket_name, "the builder's bucket is the default"
-    s3b.model.bucket_name = ""
-    assert bucket(s3b, unnamed) == "s"

@@ -179,13 +179,12 @@ def test_the_standard_trees_are_minimal(standard_tree):
     assert len(ctx.instances) == 1, [i.get_name() for i in ctx.instances]
 
 
-# the cloud of each standard tree rendered here (standard-gce's, gcloud, is
-# checked where the Google Cloud family is installed: spec 005, research R11;
-# standard-aws's, aws, where the Okta identity plugin is: spec 008).
-# standard-docker's is this repository's own; standard-aws-posix's is the AWS
-# family's (AWS-only, specification 007), checked here only while that family
-# is installed and the starter renders (afterwards, by tests/cloud_starters)
-STANDARD_CLOUD = {"standard-aws-posix": "aws", "standard-docker": "docker"}
+# the cloud of each standard tree rendered here: standard-docker's is this
+# repository's own. standard-gce's (gcloud), standard-aws's and
+# standard-aws-posix's (aws) are checked where their families are installed
+# from their own releases (spec 005, research R11; spec 008; spec 007), by
+# tests/cloud_starters
+STANDARD_CLOUD = {"standard-docker": "docker"}
 #: the standard tree this repository always renders (its own docker family)
 OWN_STANDARD = "standard-docker"
 
