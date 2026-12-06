@@ -110,6 +110,8 @@ def test_the_classifier_walks_the_cause_chain_to_a_plugins_known_failure_and_nam
     assert f is not None and f.kind == "environment" and "direnv" in f.lines[1]
 
 
+# aws-only (T040 carries it): AWS's lapsed-token and refusal codes. The core's walk
+# is proven on docker just above.
 def test_the_classifier_walks_the_cause_chain_and_names_nothing_it_does_not_know():
     from botocore.exceptions import ClientError
 
