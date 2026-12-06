@@ -42,6 +42,12 @@ part in the docker plugin.
   contract gains an image-provider kind, the image work moves out of the
   docker runtime into the images registration, and the runtime keeps the
   daemon (the place).
+  *Note, the same day, after the answer:* the question's "no image plugin
+  kind" was loose. The loader has a kind named `image`, and it is the
+  image builders' (Packer today); it also has a `storage` kind that no
+  plugin registers under (storage roots register with the instance
+  roots). What has no kind is the image work a runtime does on its own
+  store, and that is what this answer splits out.
 - Q: How does the new kind come in, under the patch-only rule (only the
   third number moves) and the families' contract range (`>=0.5,<0.6`)? →
   A: Additively: the contract's 0.5 line gains the image-provider kind
@@ -64,8 +70,11 @@ root together, under one namespace, `tf-docker`. Someone changing how
 docker handles volumes, images or containers reads all of it to find
 their part.
 
-Image work is also the one concern the contract gives no plugin kind of
-its own: every runtime must carry it. The image builders are getting
+A runtime's image work is also the one concern with no plugin kind of
+its own: every runtime must carry it. (The kind named `image` is the
+image builders', the tools that bake; what a runtime does with the
+images in its own store, finding, listing, retagging, disposing and
+releasing them, is asked of the runtime.) The image builders are getting
 repositories of their own (the Packer and mkosi plugins), and a third
 cloud (Azure) is coming; each new runtime would copy the same mixing.
 
@@ -211,7 +220,8 @@ tests.
 **The contract and the core**
 
 - **FR-007**: The contract MUST gain an image-provider kind: a plugin that
-  answers image work for a named runtime. The addition MUST be additive
+  answers image work for a named runtime. It is distinct from the
+  existing `image` kind (the image builders), which does not change. The addition MUST be additive
   (the contract's third number moves) and MUST NOT remove or alter any
   runtime hook.
 - **FR-008**: The system MUST send image work for a runtime to its image
@@ -276,6 +286,10 @@ tests.
   move by their third number; nothing removed from a declared surface.
 - The image provider is found for its runtime by the runtime's type; a
   configuration writes no new word for it.
+- Which existing kind each part registers under (the storage part under
+  the `storage` kind, which no plugin uses today, or with the instance
+  roots as now) is the plan's to settle; the namespaces and the words in
+  FR-002 and FR-005 hold either way.
 - The docker naming rules (tag, repository and label rules) are shared by
   the images, instances and storage parts and stay one module the three
   import.
