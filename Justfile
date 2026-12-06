@@ -772,12 +772,14 @@ fixture-live *WORDS:
 families-with:
 	@uv run --no-sync python scripts/with-released-families --print
 
-# The starters that need every provider, the Google Cloud and AWS families' among them (tests/cloud_starters,
-# left out of the default collection; a `full-test` leg and a step of CI's `live` job, never `test`, whose
-# runs hold no package of a family released elsewhere): each such family is released from its own
-# repository and this workspace's venv does not hold it, so it is layered in from the index for this run
-# alone (`families-with`, scripts/with-released-families), under the strict session (pyproject.toml's
-# pytest settings), so a family that is absent fails instead of skipping (spec 005, research R11; spec 007). The index (or uv's cache); no cloud session: the starters'
+# The starters that need every provider, the AWS and Google Cloud families' among them (tests/cloud_starters:
+# standard-aws, standard-aws-posix, standard-gce and complete; left out of the default collection; a
+# `full-test` leg and a step of CI's `live` job, never `test`, whose runs hold no package of a family
+# released elsewhere): each such family (the AWS family, the Google Cloud family, the Okta plugin) is
+# released from its own repository and this workspace's venv does not hold it, so it is layered in from
+# the index for this run alone (`families-with`, scripts/with-released-families), under the strict session
+# (pyproject.toml's pytest settings), so a family that is absent fails instead of skipping (spec 005,
+# research R11; spec 007, research R9). The index (or uv's cache); no cloud session: the starters'
 # clouds are stubbed, as every starter test's are. A starter's runtimes name placeholder accounts,
 # so an installed command could not validate one without a real account's `validate --online`.
 [doc("The starters that need every provider (tests/cloud_starters), with the families released elsewhere from the index, strict; a full-test leg and CI live")]
