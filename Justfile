@@ -626,10 +626,11 @@ publish-starters dry="no":
 		[ -n "${STARTER_PUSH_TOKEN:-}" ] || { echo "publish-starters: STARTER_PUSH_TOKEN is not set -- the token that may push to the template repositories; nothing was published"; exit 2; }
 	fi
 	work=$(mktemp -d "${TMPDIR:-/tmp}/csis-starters.XXXXXX")
-	# a template carries the modules of the plugins installed where it is written: the Google Cloud
-	# family is not in this workspace's venv (spec 005), so it is layered in from the index for the
-	# writing alone (`gcloud-with`)
-	read -r -a with <<< "$(just gcloud-with)"
+	# a template carries the modules of the plugins installed where it is written: the families released
+	# from their own repositories (the Google Cloud family, the Okta plugin, the AWS family; specs 005,
+	# 008 and 007) are not in this workspace's venv, so they are layered in from the index for the
+	# writing alone (`families-with`)
+	read -r -a with <<< "$(just families-with)"
 	# every repository is read, and its tree built, gated and staged, before any is pushed: one that
 	# already holds v<version> on this release's tree, with main at or past it, is done (its main behind the
 	# tag -- a publish from before `--atomic` -- is moved there); one holding it on another tree refuses them all
@@ -765,24 +766,25 @@ fixture-live *WORDS:
 	exit $status
 
 # The `uv run` options that layer the families released from their own repositories (the Google
-# Cloud family) in from the index for one command (scripts/with-released-families --print)
+# Cloud family, the Okta plugin, the AWS family) in from the index for one command
+# (scripts/with-released-families --print)
 [private]
-gcloud-with:
+families-with:
 	@uv run --no-sync python scripts/with-released-families --print
 
-# The starters that need every provider, the Google Cloud family's among them (tests/cloud_starters,
+# The starters that need every provider, the Google Cloud and AWS families' among them (tests/cloud_starters,
 # left out of the default collection; a `full-test` leg and a step of CI's `live` job, never `test`, whose
-# runs hold no Google Cloud package): the family is released from its own repository
-# and this workspace's venv does not hold it, so it is layered in from the index for this run alone
-# (scripts/with-released-families), under the strict session (pyproject.toml's pytest settings), so a family that is absent fails instead
-# of skipping (spec 005, research R11). The index (or uv's cache); no cloud session: the starters'
+# runs hold no package of a family released elsewhere): each such family is released from its own
+# repository and this workspace's venv does not hold it, so it is layered in from the index for this run
+# alone (`families-with`, scripts/with-released-families), under the strict session (pyproject.toml's
+# pytest settings), so a family that is absent fails instead of skipping (spec 005, research R11; spec 007). The index (or uv's cache); no cloud session: the starters'
 # clouds are stubbed, as every starter test's are. A starter's runtimes name placeholder accounts,
 # so an installed command could not validate one without a real account's `validate --online`.
-[doc("The starters that need every provider (tests/cloud_starters), with the Google Cloud family from the index, strict; a full-test leg and CI live")]
+[doc("The starters that need every provider (tests/cloud_starters), with the families released elsewhere from the index, strict; a full-test leg and CI live")]
 test-cloud-starters:
 	#!/usr/bin/env bash
 	set -euo pipefail
-	read -r -a with <<< "$(just gcloud-with)"
+	read -r -a with <<< "$(just families-with)"
 	uv run --no-sync "${with[@]}" pytest tests/cloud_starters -q
 
 # Run the CLI against the reference configuration, e.g. `just cli validate`, `just cli config-drift`,
