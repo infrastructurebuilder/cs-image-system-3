@@ -9,9 +9,9 @@ AWS and GCE are each reached through a family of plugins released from
 its own repository: the AWS family from
 [cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws),
 installed with the `[aws]` extra, and the Google Cloud family from
-[cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud),
-installed with the `[gcloud]` extra. The docker host's plugins are in
-this repository.
+[cs-image-system-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-gcp-plugin),
+installed for now by its packages' own names ("Layout", below, says
+why). The docker host's plugins are in this repository.
 Its purpose is scientific compute: machine images that are correct for a
 given HPC model, formally released, whose users log in through Okta
 Privileged Access.
@@ -73,20 +73,28 @@ each with its own README ([docs/PLUGINS.md](docs/PLUGINS.md)
 describes them together). `uv tool install
 cs-image-system` installs the core and the plugins marked **bare**, each
 provider's plugins come with the extra marked beside them (`[aws]`,
-`[gcloud]`, `[docker]`, `[okta]`; `[all]` is every one), and the two
-marked **never published** are workspace-only. The AWS family's three
+`[docker]`, `[okta]`; `[all]` is every one), and the two marked **never
+published** are workspace-only. The AWS family's three
 plugins, the Google Cloud family's three and the Okta identity plugin are
 listed below too, but they are not in `packages/`: the AWS family lives in
 [cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws),
 the Google Cloud family in
-[cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud)
+[cs-image-system-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-gcp-plugin)
 and the Okta plugin in
 [cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta).
-Each is released there on a version line of its own, and the `[aws]`,
-`[gcloud]`, `[okta]` and `[all]` extras name them by that line's range, so
-this workspace's venv holds none of them ("Installing a release" in
+Each is released there on a version line of its own, and the `[aws]` and
+`[okta]` extras name theirs by that line's range, so this workspace's
+venv holds none of them ("Installing a release" in
 [docs/OPERATIONS.md](docs/OPERATIONS.md#installing-a-release) says how an
-operator installs them). The core (all **bare**):
+operator installs them). The `[gcloud]` extra, and `[all]` with it,
+still names the Google Cloud family's former packages
+(`cs-image-system-gcloud-*`), which take no further release: nothing the
+Google Cloud family releases under the `gcp` names below reaches an
+installation made through either extra, until a later change here
+renames the extra. Until then its packages are installed by their own
+names ("Installing" in the Google Cloud family's
+[README](https://github.com/infrastructurebuilder/cs-image-system-gcp-plugin/blob/develop/README.md#installing)
+says how). The core (all **bare**):
 
 - [contract](packages/contract/README.md) — the plugin contract: the
   protocols a plugin satisfies.
@@ -110,8 +118,8 @@ The plugins, discovered through Python entry points, one package each:
 
 - [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md) — the `aws`
   runtime: profiles, regions, VPCs and subnets. `[aws]`, in the AWS family's own repository
-- [gcloud-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/README.md) — the
-  `gcloud` runtime: projects, zones and networks. `[gcloud]`, in the Google Cloud family's own repository
+- [gcp-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-gcp-plugin/blob/develop/packages/gcp-runtime-plugin/README.md) — the
+  `gcp` runtime: projects, zones and networks. Installed by name, in the Google Cloud family's own repository
 - [docker-plugin](packages/docker-plugin/README.md) — the
   `docker` runtime (a host's container daemon), and containers and
   named volumes on it through OpenTofu's docker provider. `[docker]`
@@ -129,12 +137,12 @@ The plugins, discovered through Python entry points, one package each:
   POSIX groups and users on the machines, with declared ids. **bare**
 - [aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md) —
   the OpenTofu instance and storage builders for AWS. `[aws]`, in the AWS family's own repository
-- [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) — the OpenTofu
-  instance and storage builders for Google Cloud. `[gcloud]`, in the Google Cloud family's own repository
+- [gcp-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-gcp-plugin/blob/develop/packages/gcp-tofu-plugin/README.md) — the OpenTofu
+  instance and storage builders for Google Cloud. Installed by name, in the Google Cloud family's own repository
 - [aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md) — the `s3`
   state backend. `[aws]`, in the AWS family's own repository
-- [gcloud-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/README.md) — the `gcs`
-  state backend. `[gcloud]`, in the Google Cloud family's own repository
+- [gcp-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-gcp-plugin/blob/develop/packages/gcp-state-plugin/README.md) — the `gcs`
+  state backend. Installed by name, in the Google Cloud family's own repository
 - [local-state-plugin](packages/local-state-plugin/README.md) — the
   `local` state backend: a state file on disk. **bare**
 - [contract-example-plugin](packages/contract-example-plugin/README.md) —
