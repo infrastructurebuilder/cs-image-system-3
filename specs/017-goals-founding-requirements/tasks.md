@@ -52,6 +52,7 @@ Filled in as tasks complete.
 | T017 | 2026-12-04, the operator's word ("then update the records then merge"): committed as `96cfec75` and pushed; the branch's CI passed (verify, core-alone, terraform-alone, docker-alone, quickstart, live); squash-merged into `develop` as `d9d37dbe` with git-flow (`--squash --keep --push`), the message the outcome, `---`, the plan verbatim; `git diff develop feature/017-goals-founding-requirements` empty; the branch kept locally and on origin; `develop`'s CI and CI from scratch passed on `d9d37dbe` |
 | T019 | 2026-12-04: every task done and recorded; the converge run's two tasks done (the condition met); the quickstart walked (T014); squash-merged (`d9d37dbe`); no release applies (T018); `spec.md`'s status line and row 017 of `specs/README.md` say **complete**, 2026-12-04 |
 | T010 (accepted) | 2026-12-04, the operator: "The constitution edit in T009 is accepted." The amendment of `contracts/constitution-amendment.md` is made when its task runs, with the Sync Impact Report's header note dropped (analysis D1) |
+| T022 (its decision) | 2026-12-07, the operator: "T022: a". The amendment stands: the body from "Purpose" down is the operator's own text, amended after the merge (`62ab31ba`; then, uncommitted the same day, the list numbered 1 to 6 and two typos corrected, by the operator). FR-001 and SC-003 held at the merge (`d9d37dbe`: 0 lines differ from `00a4e71e`). Still to do under T022: the four statements that call the body verbatim (the constitution's a PATCH, on the operator's word); T023 and T024 follow from it |
 
 ---
 
@@ -140,3 +141,33 @@ carries the line first.
 
 - [X] T020 Widen `docs/DESIGN.md` §1's idempotency or meta-workflow row so it states what `GOALS.md`'s old table did and neither owner now does: each requested lifecycle wipes and regenerates its own `generated/<lifecycle>/` from nothing, byte-identically, a full run being `GOALS.md`'s step 0 (the clean slate), citing §2 Q5, §3B and `GOLDEN.md`; then `GOALS.md`'s opening is true in saying §1 reads every requirement per FR-003, US1/AC2 (partial)
 - [X] T021 Correct two citations in `docs/DESIGN.md` §1: the instance-image row's `require_released_builds` cites §3H (the deferred list, which never mentions it) where its ruling is §3F item 4; the base-image types row's refusal cites §3F1 where the hard stop is §3F item 2 per plan: rows cite the section holding their ruling (partial)
+
+---
+
+## Phase 7: Convergence
+
+The second `/speckit-converge` run (2026-12-07, an independent reader
+on `develop` at `e1b09c25`; each finding verified before it was written
+here). What this specification changed still holds: `GOALS.md` states
+no progress, each of the former table's sixteen requirements has its
+progress stated once, and the constitution requires the **Advances**
+line, which 017 and 018 carry. The founding body itself was amended by
+the operator after the merge (`62ab31ba`, "Update and clarify GOALS.md",
+2026-12-07): T022 decides how that stands, and T023 and T024 follow from
+it. T025 to T028 are the quickstart's own boxes and wording. Not
+appended, each read and set aside: the purpose's and the clouds' states
+read in both owners (the purpose's progress is stated once, in "Known
+limits", and §1 links to it; the clouds are different facts, what bakes
+where and which runtimes are real, as the finding set aside on
+2026-12-04); the constitution's Review naming Principle I and not the
+line (the line is Principle I's); the feature branch missing from this
+clone (it left with the clone lost on 2026-12-05; origin keeps it at
+`96cfec75`, whose tree is the squash's).
+
+- [ ] T022 **YOUR DECISION** (the operator's; default (a)): the founding body from "## Purpose" down differs from `d9d37dbe`'s in 20 lines since `62ab31ba` (the IaC formats gain UV-runnable Python scripts; the meta-workflow's list, numbered 0, 1, 2, 3, 4, 6 in the file, now cites "after #3", "after #4" and "(1-5)" as a view that numbers it from 1 shows it (the operator's view, 2026-12-07), while a view that keeps the list's starting 0, as CommonMark does, shows step 3 "after #3"; `XYZ` in backticks; "information"; the modification paragraph rewritten and a sentence added). Either (a) the operator's amendment stands: record that FR-001 and SC-003 held at the merge (`d9d37dbe`, 0 lines differ from `00a4e71e`) and that the body has since been amended by the operator, reword the four statements that call the body verbatim so they say it is the operator's own text, changed only by the operator (`GOALS.md` lines 3-4; `.specify/memory/constitution.md` lines 68-70, a PATCH on the operator's word; `docs/OPERATIONS.md` line 5155; the Ends-in cell of row 17 in `specs/README.md`), and, on the operator's word, number the list 1 to 6 in the file so every view shows what its references mean, then T023 and T024; or (b) restore the body to `d9d37dbe`'s text, and T023 and T024 fall away per FR-001, SC-003, US1/AC3 (contradicts)
+- [ ] T023 If T022 takes (a): widen `docs/DESIGN.md` §1's "IaC output" row (line 29) to say where UV-runnable Python scripts stand, and its "Modifications" row (line 34) to say where a generated Python script or another modifier stands and where the idempotency of modifications stands, each citing the section that holds its ruling per US1 Independent Test, FR-003 (missing)
+- [ ] T024 If T022 takes (a): the four citations of "GOALS.md 5.5" (`docs/DESIGN.md` line 627; the comments of `packages/engine/src/cs_image_system/engine/commands/run_lifecycles.py` line 418 and `packages/engine/src/cs_image_system/engine/finalizer.py` line 153; `tests/test_runner_gating.py` line 94) name the gating sub-step of a step `GOALS.md` now numbers 6, and two more cite "step 0" (`docs/DESIGN.md` lines 30 and 79), the clean slate the list now numbers 1 (the operator numbered it 1 to 6 on 2026-12-07, after this run): correct the six citations to 6.5 and step 1 per the specification's edge case on citations, Constitution X (contradicts)
+- [ ] T025 Make the quickstart's checks able to fail and show what they claim: box 2 compares the body with `00a4e71e` (the commit before this feature) by name, not with `develop`, which after the merge is the file itself; box 4 prints the **Advances** line (`grep -n 'Advances (GOALS.md)' specs/017-goals-founding-requirements/spec.md`), which `head -3` cuts off today; each box v2 with a line under it saying what changed per SC-003, SC-005, Constitution II (partial)
+- [ ] T026 Correct `docs/DESIGN.md` §1's "Upgrades are intentional" row (line 32), which calls `follow` the explicit act: in §3F5, the section it cites, the explicit act is the `upgrade` operation and a declared `follow` policy is its one sanctioned alternative per plan D1 (each row states the ruling of the section it cites) (contradicts)
+- [ ] T027 Add to `docs/DESIGN.md` §1's "Entirely plugin-based" row the two proofs the former table gave and neither owner states (a plugin that imports nothing but the contract; the docker family's tests passing with nothing else of this repository installed), citing where each is proved per FR-003 (partial)
+- [ ] T028 Make `GOALS.md`'s opening (lines 4-6) say what Principle I says: each specification names the requirement it advances, or says that it advances none and why, as `specs/README.md` lines 9-11 do per FR-002, Constitution VIII (partial)
