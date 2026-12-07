@@ -3335,6 +3335,11 @@ uv tool install 'cs-image-system[aws,okta]'   # any combination, in one line
 uv tool install 'cs-image-system[all]'        # every provider: what the reference configuration installs
 ```
 
+The kit's encryption library is a compiled package; what an install
+needs where no prebuilt package of it is published is in
+[the kit's README](../packages/base/README.md), beside its declared
+dependencies.
+
 **A release that renames a package.** A package a release renamed
 (specification 016 renamed some of the providers' packages;
 [PLUGINS.md](PLUGINS.md#the-plugins) lists them under its table of
@@ -4399,9 +4404,10 @@ and to materialize):
 - `just cli materialize <dir>` writes the private mirror of a generated root
   and prints where — what every deferred command runs through, and what to
   read when debugging emitted code that carries ciphertext;
-- [bin/gen_age.sh](../bin/gen_age.sh), [bin/crypt_age.sh](../bin/crypt_age.sh),
-  [bin/rotate_age.sh](../bin/rotate_age.sh) do the same in the `age` CLI's
-  format.
+- [bin/gen_age.sh](../bin/gen_age.sh) makes a key pair, an identity and
+  its recipient, in the format the `age` and `age-keygen` tools use;
+- where the system is not installed, the `age` tool opens a value:
+  `age -d -i <identity file>` on the marker's decoded base64.
 
 Identities are never committed. Operators keep theirs under
 `~/.config/cs-image-system/age/`; the CI identity is the

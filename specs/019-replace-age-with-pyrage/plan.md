@@ -108,17 +108,23 @@ documents
 
 ### Budget (Principle VII)
 
-Measured on `develop` at `e4726828`, 2026-12-07.
+Measured on `develop` at `e4726828`, 2026-12-07, and again at the
+start commit `d1f2c531` (T002), after spec 007's merges moved
+`develop`: the "Today" column holds the start commit's figures (at
+`e4726828` the test lines were 52,674 and the tests 2,774; spec 007's
+T110 removed cases defined twice). Lines are counted by `wc -l` over
+the tracked `.py` files (`bin/`: every tracked file). The "Actual"
+column was measured on the branch at T018, 2026-12-07.
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Source lines (`packages/*/src`, `src`) | 49,469 | +5 to +20 | the two refusals turned into `ValueError`, and the armored check (R2, R5) |
-| `bin/` | 428 | 88 (-340) | none: two scripts removed |
-| Test lines (`tests`, `packages/*/tests`) | 52,674 | +60 to +130 | the key maker's test (FR-012); no warning under warnings-as-errors (FR-002); the armored and the two key refusals (FR-006, the edge case) |
-| Tests (`just test`'s count) | 2,774 | +4 to +8 | as above |
-| Workspace packages | 16 | 16 | none |
-| Contract protocol members | unchanged | 0 | none |
-| Dependencies | the kit: `age` | the kit: `pyrage`; `dev`: `+pyrage-stubs` | the stubs make the type check pass without ignores (R7) |
+| Measure | Today | Expected | Actual (T018) | Reason for any growth |
+| --- | --- | --- | --- | --- |
+| Source lines (`packages/*/src`, `src`) | 49,469 | +5 to +20 | 49,516 (+47) | the two refusals turned into `ValueError`, and the armored check (R2, R5). Above the range: the review's refusal of a recipient of small order, before the library panics on it (its five keys and the read of an `age1…` key's bytes), and of a secret key given as a recipient, without repeating it |
+| `bin/` | 428 | 88 (-340) | 88 (-340) | none: two scripts removed |
+| Test lines (`tests`, `packages/*/tests`) | 52,396 | +60 to +130 | 52,675 (+279) | the key maker's test (FR-012); no warning under warnings-as-errors (FR-002); the armored and the two key refusals (FR-006, the edge case). Above the range: the tasks name 17 cases (T003 six, T004 seven, T009 four), and the review added three (a directory of two identities and the count; the recipient of small order; the secret key as a recipient) |
+| Tests (`just test`'s count) | 2,756 | +4 to +8 | 2,776 (+20) | as above |
+| Workspace packages | 16 | 16 | 16 | none |
+| Contract protocol members | unchanged | 0 | 0 (the contract untouched) | none |
+| Dependencies | the kit: `age` | the kit: `pyrage`; `dev`: `+pyrage-stubs` | as expected; `dev`'s `reuse` takes its `charset-normalizer` extra | the stubs make the type check pass without ignores (R7). The extra: `charset-normalizer` came only through `age`'s `requests`, and without it or `libmagic` `reuse lint` has no encoding module |
 
 ### Statements this change makes false (Principle X)
 
@@ -137,6 +143,11 @@ Measured on `develop` at `e4726828`, 2026-12-07.
 - An addition rather than a correction (FR-009):
   `docs/OPERATIONS.md` "Installing a release" (~3312) gains one sentence
   linking to the kit README's note on the compiled library.
+- Found by the implementation's review (2026-12-07): `docs/QUICKSTART.md`
+  "What you need first" names five tools for "macOS and Linux"; on a
+  Linux with no prebuilt package of the library (musl), the install
+  would also need a Rust toolchain. The page gains one sentence linking
+  to the same note; its five tools and its scope stay as they are.
 - Not changed, because they stay true:
   - every description of the format (`age-encryption.org/v1`,
     `ENC[age:…]`);

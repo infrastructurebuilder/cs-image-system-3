@@ -76,10 +76,12 @@ stat -f '%Lp %N' "${d}/k" "${d}"/k/*
 wc -l < "${d}/k/recipients.txt"
 m2=$(uv run --no-sync python -c 'import sys; from cs_image_system.base.encryption import encrypt_value; print(encrypt_value("two of two", sys.argv[1:]))' "$(cat "${d}/k/one.age-recipient")" "$(cat "${d}/k/two.age-recipient")")
 CSIS_CONFIG_IDENTITY="${d}/k/one.age-identity" uv run --no-sync cs-image-system decrypt "${m2}"; echo
-echo "${m2}" | sed -E 's/^ENC\[age:(.*)\]$/\1/' | base64 -d | age -d -i "${d}/k/two.age-identity"; echo
-CSIS_CONFIG_IDENTITY="${d}/k/two.age-identity" uvx --python 3.13 --index-url https://test.pypi.org/simple/ \
-  --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match \
-  --from "cs-image-system==${prev}" cs-image-system decrypt "${m2}" 2>/dev/null; echo
+for who in one two; do
+  echo "${m2}" | sed -E 's/^ENC\[age:(.*)\]$/\1/' | base64 -d | age -d -i "${d}/k/${who}.age-identity"; echo " | age, ${who}"
+  CSIS_CONFIG_IDENTITY="${d}/k/${who}.age-identity" uvx --python 3.13 --index-url https://test.pypi.org/simple/ \
+    --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match \
+    --from "cs-image-system==${prev}" cs-image-system decrypt "${m2}" 2>/dev/null; echo " | ${prev}, ${who}"
+done
 ls bin/
 ```
 
@@ -90,9 +92,9 @@ Expected:
 - The modes: `700` for the directory; `600` for each `*.age-identity`;
   `644` for each `*.age-recipient`. Then `2`: `recipients.txt` gained
   one line per holder, and none from the refused third run.
-- `two of two` three times: the system with the first identity, the
-  `age` tool with the second, and the release before this one with the
-  second.
+- `two of two` five times: the system with the first identity, then
+  the `age` tool and the release before this one, each with either
+  identity (SC-003).
 - `bin/` holds `gen_age.sh` alone.
 
 ## 6. The committed markers, the goldens and the acceptance tests (FR-004, FR-006, FR-007, SC-002, SC-004, SC-005)
@@ -122,17 +124,28 @@ Expected:
   marker of the reference opens under the new release, or the take's
   load fails.
 - The families, each in a throwaway clone so that nothing of theirs
-  changes:
+  changes here. The AWS family and the Okta plugin already carry the
+  one change FR-010 allows, `reuse[charset-normalizer]` in their `dev`
+  group (T031), merged to their `develop` before this step:
+
+  Each clone upgrades every `cs-image-system-*` package its lock
+  holds, not the kit alone: the system's packages pin the kit exactly,
+  so the kit 0.2.9 arrives only with the system release that pins it.
 
   ```sh
   t=$(mktemp -d)
   for r in cs-image-system-aws cs-image-system-google-cloud cs-image-system-okta; do
     git clone -q "../${r}" "${t}/${r}" && (cd "${t}/${r}" && unset VIRTUAL_ENV \
-      && uv lock -q --upgrade-package cs-image-system-base && just init >/dev/null && just test >"${t}/${r}.log" 2>&1; \
-      echo "${r}: exit $?"; uv pip list 2>/dev/null | grep -i -E '^(age|pyrage|cs-image-system-base) ')
+      && uv lock -q $(sed -n -E 's/^name = "(cs-image-system-[^"]*)"$/--upgrade-package \1/p' uv.lock) \
+      && just init >/dev/null && just test >"${t}/${r}.log" 2>&1; echo "${r}: exit $?"; \
+      l=$(uv pip list 2>/dev/null); echo "${l}" | grep -i -E '^(age|pyrage|cs-image-system-base|cs-image-system) '; \
+      if echo "${l}" | grep -q -E '^cs-image-system-base +0\.2\.9$' && echo "${l}" | grep -q '^pyrage ' \
+        && ! echo "${l}" | grep -q '^age '; then echo "${r}: the kit 0.2.9 and pyrage, no age"; \
+      else echo "${r}: FAILED, not the kit 0.2.9 with pyrage and without age"; fi)
   done
   ```
 
-  Expected: each `exit 0`, with `cs-image-system-base 0.2.9` and
-  `pyrage` listed and no `age`. The clones are thrown away; the
-  families' own repositories are untouched.
+  Expected: each `exit 0`, then `cs-image-system-base 0.2.9` and
+  `pyrage` listed with no `age`, the system release that pins the kit,
+  and `<family>: the kit 0.2.9 and pyrage, no age`. The clones are
+  thrown away; the families' own repositories are untouched.

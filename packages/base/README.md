@@ -46,10 +46,17 @@ licensed under Apache-2.0 and requires Python 3.13 or later.
 
 Declared dependencies ([`pyproject.toml`](pyproject.toml)):
 `cs-image-system-contract` (the one sibling it depends on; the contract
-depends on no sibling), `PyYAML`, `age`, `packaging`, `pydantic` and
+depends on no sibling), `PyYAML`, `pyrage`, `packaging`, `pydantic` and
 `typer`. The models are pydantic dataclasses; `packaging` parses
-version specifiers; `age` is the library behind every `ENC[age:...]`
+version specifiers; `pyrage` is the library behind every `ENC[age:...]`
 value.
+
+`pyrage` is a compiled package: bindings to `rage`, the Rust
+implementation of age. An install takes it prebuilt wherever the
+library publishes a package for the platform (the files of each of its
+releases on [PyPI](https://pypi.org/project/pyrage/#files) say which).
+Elsewhere the install builds it from source, which needs a Rust
+toolchain.
 
 The package declares one entry point, its public surface
 (`cs_image_system.sdk`, `cs_image_system.base.surface`), and nothing

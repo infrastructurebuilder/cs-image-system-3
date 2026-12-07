@@ -69,6 +69,16 @@ parses each one before and after the change, and what each refusal is.
   - A recipient the library cannot parse (an SSH key, a damaged
     `age1…`): a `ValueError` naming the recipient and the library's
     reason (plan D5).
+  - A secret key given as a recipient (the text holds
+    `AGE-SECRET-KEY-`): a `ValueError` naming
+    `encryption.recipients`, which never repeats the key. Added by the
+    implementation's review, 2026-12-07.
+  - An `age1…` key of small order (its X25519 point is one of the five
+    of small order, the zero key among them): a `ValueError` naming the
+    recipient, raised after the library parses it and before it
+    encrypts. The library reads such a key, then panics encrypting to
+    it, a `BaseException` past every `except Exception`. Added by the
+    implementation's review, 2026-12-07.
 
 ## Key pair made by `bin/gen_age.sh`
 

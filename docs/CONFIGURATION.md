@@ -2660,8 +2660,9 @@ identity; the suite exports it.
 | `cs-image-system materialize <dir> [dest]` | copies a generated root into the private mirror with every marker replaced by its plaintext, and prints where; what every deferred command runs through |
 | `cs-image-system public-safe [--staged] [--tree] [--config]` | refuses material that must not be public; `public_safe.allow` lists the exceptions |
 
-`bin/gen_age.sh`, `bin/crypt_age.sh` and `bin/rotate_age.sh` produce the
-same marker with the `age` CLI.
+[`bin/gen_age.sh`](../bin/gen_age.sh) makes a key pair, an identity and
+its `age1…` recipient, in the format the `age` and `age-keygen` tools
+use. Encrypting, decrypting and rotating are the commands above.
 
 **Emission and execution.** A decrypted value is emitted as the ciphertext
 it was read from — the committed artifact says `ENC[age:…]` wherever the

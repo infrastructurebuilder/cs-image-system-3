@@ -160,6 +160,13 @@ Nothing here was run in, or written to, this repository.
   still locked for the other two. `just init` installs neither of their
   extras, so the workspace's environment may no longer hold it. No
   other locked package imports DSA. The warning came from `age` alone.
+- **Found at implementation** (T005, T031): `age` also brought in
+  `requests`, and with it `charset-normalizer`, the one module `reuse`
+  could use to detect a file's encoding on a machine without the
+  `libmagic` system library. This repository, the AWS family and the
+  Okta plugin had no other source of it (the Google Cloud family keeps
+  `requests` through `google-api-core`). Each of the three now declares
+  `reuse[charset-normalizer]` in its `dev` group.
 
 ## R9. Versions
 

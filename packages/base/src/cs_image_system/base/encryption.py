@@ -22,18 +22,22 @@ encrypted entry by entry and a diff shows which entry changed.
 
 The decrypted value is a :class:`Decrypted` -- a ``str`` in every use, but
 its ``repr`` hides the text so a model dump in a log or an error never
-shows it. The same marker is what ``bin/crypt_age.sh``, ``bin/rotate_age.sh``
-and the ``age`` CLI produce, so any of them interoperate with the loader.
+shows it. The base64 in a marker is a binary age file, the form the ``age``
+tool reads and writes, so the tool and the loader interoperate: ``age -d -i
+<identity file>`` opens the decoded base64, and a file the tool wrote, put in
+a marker, loads. The tool's armored (text) form is refused, as a value no
+identity opens.
 """
 from __future__ import annotations
 
 import base64
-import io
 import os
 import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable
+
+import pyrage
 
 from cs_image_system.contract.hcl import emitted
 
@@ -112,11 +116,13 @@ except ImportError:                                  # pragma: no cover
 # ---------------------------------------------------------------- identities
 
 def _parse_identity_text(text: str, source: str):
-    from age.keys.agekey import AgePrivateKey
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("AGE-SECRET-KEY-1"):
-            return AgePrivateKey.from_private_string(line)
+            try:
+                return pyrage.x25519.Identity.from_str(line)
+            except pyrage.IdentityError as exc:         # the library's own class is no ValueError
+                raise ValueError(f"{source}: its AGE-SECRET-KEY-1 line is not a usable identity ({exc})") from exc
     raise MissingIdentityError(f"{source}: no AGE-SECRET-KEY-1 line")
 
 
@@ -152,34 +158,75 @@ def identities_from_env(env: dict[str, str] | None = None) -> tuple:
 
 # ---------------------------------------------------------------- values
 
+#: The first line of a binary age-encryption.org/v1 file, the one form a marker
+#: carries. The library would also open the armored (text) form; the kit does not.
+_BINARY_HEADER = b"age-encryption.org/v1\n"
+
+
+def _no_identity_opens(tried: int) -> ValueError:
+    return ValueError(f"no identity in {IDENTITY_ENV} can decrypt this value "
+                      f"({tried} tried; it was encrypted to other recipients)")
+
+
 def decrypt_marker(marker: str, identities: Iterable | None = None) -> str:
-    from age.file import Decryptor
     m = MARKER_RE.match(marker.strip())
     if not m:
         raise ValueError("not an ENC[age:...] marker")
     ids = tuple(identities) if identities is not None else identities_from_env()
     raw = base64.b64decode(m.group(1))
+    if not raw.startswith(_BINARY_HEADER):      # armored, or no age file: refused as no identity opening it
+        raise _no_identity_opens(len(ids))
     last: Exception | None = None
     for ident in ids:
         try:
-            with Decryptor([ident], io.BytesIO(raw)) as d:
-                return d.read().decode("utf-8")
+            return pyrage.decrypt(raw, [ident]).decode("utf-8")
         except Exception as exc:                 # not a recipient of this value
             last = exc
-    raise ValueError(f"no identity in {IDENTITY_ENV} can decrypt this value "
-                     f"({len(ids)} tried; it was encrypted to other recipients)") from last
+    raise _no_identity_opens(len(ids)) from last
+
+
+#: The X25519 public keys of small order, by u-coordinate mod p. The library
+#: reads one as a recipient, then panics encrypting to it -- a BaseException,
+#: past every ``except Exception``, with a line on stderr blaming the RNG.
+_P = 2**255 - 19
+_SMALL_ORDER = frozenset({
+    0, 1, _P - 1,
+    325606250916557431795983626356110631294008115727848805560023387167927233504,
+    39382357235489614581723060781553021112529911719440698176882885853963445705823,
+})
+_BECH32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+
+
+def _small_order(recipient: str) -> bool:
+    """Whether a recipient the library has read (its bech32 checks out) is a
+    key of small order: its 32 bytes as X25519 reads them, top bit masked."""
+    text = recipient.strip().lower()
+    groups = text[text.rindex("1") + 1:-6]              # the key's 5-bit groups; the last six are the checksum
+    n = 0
+    for c in groups:
+        n = n * 32 + _BECH32.index(c)
+    key = (n >> (len(groups) * 5 - 256)).to_bytes(32, "big")
+    return (int.from_bytes(key, "little") & ((1 << 255) - 1)) % _P in _SMALL_ORDER
+
+
+def _parse_recipient(recipient: str):
+    if "AGE-SECRET-KEY-" in recipient.upper():          # a secret key in the public slot: never repeated
+        raise ValueError("a recipient in encryption.recipients is an AGE-SECRET-KEY-1 secret key, "
+                         "not its age1... public key")
+    try:
+        key = pyrage.x25519.Recipient.from_str(recipient)
+    except pyrage.RecipientError as exc:                # the library's own class is no ValueError
+        raise ValueError(f"recipient {recipient}: not an age1... recipient ({exc})") from exc
+    if _small_order(recipient):
+        raise ValueError(f"recipient {recipient}: a key of small order, which no value can be encrypted to")
+    return key
 
 
 def encrypt_value(plaintext: str, recipients: Iterable[str]) -> str:
-    from age.file import Encryptor
-    from age.keys.agekey import AgePublicKey
-    keys = [AgePublicKey.from_public_string(r) for r in recipients]
+    keys = [_parse_recipient(r) for r in recipients]
     if not keys:
         raise ValueError("no recipients: declare encryption.recipients in cfg/_config.yml")
-    buf = io.BytesIO()
-    with Encryptor(keys, buf) as e:
-        e.write(plaintext.encode("utf-8"))
-    return MARKER_PREFIX + base64.b64encode(buf.getvalue()).decode("ascii") + "]"
+    return MARKER_PREFIX + base64.b64encode(pyrage.encrypt(plaintext.encode("utf-8"), keys)).decode("ascii") + "]"
 
 
 # The decoder an ``EncryptedStr`` field opens a marker with.

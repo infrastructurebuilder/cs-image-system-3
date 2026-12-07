@@ -24,7 +24,7 @@ requires-python = ">=3.13"
 # names exactly (tests/test_contract_version.py holds both).
 dependencies = [
     "cs-image-system-ansible-plugin==0.1.19.dev1",
-    "cs-image-system-base==0.2.8",
+    "cs-image-system-base==0.2.9",
     "cs-image-system-bash-mod-plugin==0.1.19.dev1",
     "cs-image-system-default-os-plugin==0.1.19.dev1",
     "cs-image-system-contract==0.5.6",
@@ -101,6 +101,12 @@ only-include = ["README.md", "LICENSE", "src"]
 # the extras table, read by the core when a `type:` word resolves to no installed plugin
 [project.entry-points."cs_image_system.extras"]
 umbrella = "cs_image_system.extras"
+
+# The kit's encryption library, pyrage, is a compiled package. The workspace refuses to build it from its
+# source, so every `just init` (the operator's, and every CI job's) fails rather than compiles where no prebuilt
+# package fits: a passing `init` is the proof that the prebuilt one was used (specification 019, FR-008).
+[tool.uv]
+no-build-package = ["pyrage"]
 
 [tool.uv.workspace]
 members = ["packages/*"]
@@ -278,9 +284,13 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.15",
     "pyright>=1.1.390",
-    "reuse>=6.2.0",
+    # reuse needs a module that detects a file's encoding; this extra names one that needs no system library
+    # (the kit's old encryption library brought it in by chance; specification 019)
+    "reuse[charset-normalizer]>=6.2.0",
     "bump-my-version>=1.2",
     "pytest-xdist>=3.6",
+    # the types of the kit's encryption library, which ships none (specification 019)
+    "pyrage-stubs>=1.4,<2",
 ]
 
 [tool.ruff]
