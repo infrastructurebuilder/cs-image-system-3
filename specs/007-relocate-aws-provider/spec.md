@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-19
 
-**Status**: Draft
+**Status**: **Complete, 2026-12-07**, under the constitution's definition of done (T089; [tasks.md](tasks.md), 100 of 100). The AWS family is built, tested and released from its own repository (0.2.0), and this repository passes without it. Phase 1 merged `4d51f5dc` and released in 0.1.18.dev1; phase 3 merged 2026-12-06 (`2e147543`) and released in 0.1.19.dev1 with every run green, taken by the reference with its drift check at exit 0; the one converge run, 2026-12-06, appended T093 to T100, all done; the quickstart walked to its end; the Google Cloud family's 0.2.4 carries the last links (T085). Both feature branches kept.
 
 ## Clarifications
 
