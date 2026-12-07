@@ -52,10 +52,14 @@ Expected: `quickstart 019`.
 
 ## 4. The release before this one opens it too (FR-005, US2 scenario 3)
 
+`prev` is the newest release published when the walk starts; step 5
+uses it too.
+
 ```sh
+prev=$(curl -s https://test.pypi.org/pypi/cs-image-system/json | jq -r '.releases | keys[]' | sort -V | tail -1); echo "prev: ${prev}"
 uvx --python 3.13 --index-url https://test.pypi.org/simple/ \
   --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match \
-  --from 'cs-image-system==0.1.19.dev1' cs-image-system decrypt "${m}"; echo
+  --from "cs-image-system==${prev}" cs-image-system decrypt "${m}"; echo
 ```
 
 Expected: `quickstart 019`. Its stderr carries the old library's two DSA
@@ -75,7 +79,7 @@ CSIS_CONFIG_IDENTITY="${d}/k/one.age-identity" uv run --no-sync cs-image-system 
 echo "${m2}" | sed -E 's/^ENC\[age:(.*)\]$/\1/' | base64 -d | age -d -i "${d}/k/two.age-identity"; echo
 CSIS_CONFIG_IDENTITY="${d}/k/two.age-identity" uvx --python 3.13 --index-url https://test.pypi.org/simple/ \
   --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match \
-  --from 'cs-image-system==0.1.19.dev1' cs-image-system decrypt "${m2}" 2>/dev/null; echo
+  --from "cs-image-system==${prev}" cs-image-system decrypt "${m2}" 2>/dev/null; echo
 ls bin/
 ```
 

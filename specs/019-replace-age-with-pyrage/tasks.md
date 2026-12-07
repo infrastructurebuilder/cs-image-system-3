@@ -48,13 +48,14 @@ Filled in as tasks complete.
 | --- | --- |
 | D1-D7 (decided) | 2026-12-07, the operator: "Take the defaults for all 019 decisions". In force: `pyrage>=1.4,<2`; `no-build-package = ["pyrage"]`; `pyrage-stubs` in `dev`; armored refused as today; a bad key refused as a `ValueError` naming its source; the cross-implementation checks in the quickstart; the kit 0.2.9 and the next development release with the lighter gate |
 | SC-005 (reworded) | 2026-12-07, the operator: "SC-005: reword". The spec's SC-005 covers the environments that install the kit this change makes, and names the low-end runs that keep the old kit (research R11); a Clarifications entry records it; the spec's branch line says the branch starts with implementation |
+| Analysis fixes | 2026-12-07, the operator: "019 fixes: apply", after `/speckit-analyze 019` (1 critical, 1 high, 2 medium, 9 low). C1: T003 asserts the refusals' classes and the names their messages carry, not their wording (Constitution IX). H1: T018 runs `just full-test` on the branch (SC-005); the release keeps the lighter gate (D7). M1: T009 also proves loading (`decrypt_tree`) and rotating (`rotate_text`) under warnings-as-errors (FR-002, US1). M2: T002 measures the budget again at the start commit; the release before this one and the next are read from the index when they are needed (T019, T026, quickstart steps 4 and 5, plan D7). The nine low findings were not applied |
 
 ---
 
 ## Phase 1: Setup
 
 - [ ] T001 Read the shared tree first (`git reflog -5 --date=iso`, `git status --short` in the main checkout). Back up `cs-image-system-3.code-workspace` to the scratchpad's `ws/`. Start the branch in a linked worktree: `git worktree add -b feature/019-replace-age-with-pyrage .claude/worktrees/019 develop`. Run `just init` there and record the start commit
-- [ ] T002 In the worktree, run `just test` to a log before any change. Record the pytest line (2,774 passed and 24 warnings expected, each `CryptographyDeprecationWarning` from `age/openssh_keys.py`), the type check (0 errors) and each isolated run's line. Confirm the Budget's "Today" column in `specs/019-replace-age-with-pyrage/plan.md`, measured at `e4726828`; only `specs/` has changed since
+- [ ] T002 In the worktree, run `just test` to a log before any change. Record the pytest line (at `e4726828`: 2,774 passed and 24 warnings, each `CryptographyDeprecationWarning` from `age/openssh_keys.py`), the type check (0 errors) and each isolated run's line. Measure the Budget again at the start commit. If spec 007 or anything else merged into `develop` after `e4726828`, write the new figures and the start commit into the "Today" column of `specs/019-replace-age-with-pyrage/plan.md`
 
 ---
 
@@ -64,10 +65,10 @@ Filled in as tasks complete.
 (FR-001, FR-003, FR-006, contracts/encryption.md).
 
 - [ ] T003 In `tests/test_encrypted_values.py`, with today's library still installed, add these cases:
-  - **An armored marker is refused.** Build one from a marker `encrypt_value` made: wrap its decoded bytes in age's armor (`-----BEGIN AGE ENCRYPTED FILE-----`, standard base64 in 64-column lines, `-----END AGE ENCRYPTED FILE-----`), then base64 that text into `ENC[age:…]`. With the right identity set, `decrypt_marker` raises `ValueError` matching "other recipients" (plan D4, research R5).
+  - **An armored marker is refused.** Build one from a marker `encrypt_value` made: wrap its decoded bytes in age's armor (`-----BEGIN AGE ENCRYPTED FILE-----`, standard base64 in 64-column lines, `-----END AGE ENCRYPTED FILE-----`), then base64 that text into `ENC[age:…]`. With the right identity set, `decrypt_marker` raises `ValueError` and not `MissingIdentityError` (the class a value encrypted to someone else gets), its message naming `CSIS_CONFIG_IDENTITY` (plan D4, research R5).
   - **A bad key line is refused.** `CSIS_CONFIG_IDENTITY` set to `AGE-SECRET-KEY-1QQQQ`: `decrypt_marker` raises `ValueError`. With the variable naming an identity file whose key line is `AGE-SECRET-KEY-1QQQQ`: `ValueError`, its message naming that file's path (D5).
   - **A bad recipient is refused.** `encrypt_value("x", [<an ssh-ed25519 public key line>])` and `encrypt_value("x", ["age1qqqq"])` each raise `ValueError` naming the recipient (D5).
-  - **No recipients**: `encrypt_value("x", [])` raises `ValueError` matching "no recipients", as today.
+  - **No recipients**: `encrypt_value("x", [])` raises `ValueError`, its message naming `encryption.recipients`, as today.
 
   Run them and record: the classes and the armored refusal hold today; the two messages naming their source fail (D5 is new)
 - [ ] T004 [P] Create `tests/test_gen_age.py` with the SPDX header its neighbours carry. It runs `bin/gen_age.sh` with the workspace's interpreter (`[sys.executable, "bin/gen_age.sh", …, "--dir", <tmp>/k]`, research R10). The script must do what data-model.md's "Key pair made by `bin/gen_age.sh`" says:
@@ -109,6 +110,8 @@ Filled in as tasks complete.
 - [ ] T009 [US1] In `tests/test_encrypted_values.py`, add a case running a subprocess under Python's `-W error`, with `CSIS_CONFIG_IDENTITY` set to the fixture's committed `.age-identity`. Its recipient is read from the fixture's `cfg/_config.yml` with `recipients_from_config(FIXTURE_CONFIG)`.
   - **(a)** `encrypt_value` then `decrypt_marker` round-trip a value: exit 0, stderr empty.
   - **(b)** The command line, through its entry point (`[sys.executable, "-W", "error", "-c", "from cs_image_system.system.cli import app; app()", "decrypt", "--json"]`, as each generated root runs at plan time): a JSON object of one marker and one plain value on stdin. Exit 0; stdout is the JSON with the plaintext; stderr names no warning.
+  - **(c)** `decrypt_tree` over the fixture's encrypted roster (`tests/fixtures/config/groups/users.yaml`), which is what loading a configuration and `materialize` do: exit 0, stderr empty.
+  - **(d)** `rotate_text` over that roster's text, to the fixture's recipient, which is what `reencrypt` does: exit 0, stderr empty.
   - Record the result. The old library fails (a) at import (research R1).
 - [ ] T010 [US1] Checkpoint: `just test-one tests/test_encrypted_values.py -q` passes, and its summary line names no warning
 
@@ -167,15 +170,15 @@ FR-009).
   - every isolated run passed;
   - `grep -c CryptographyDeprecationWarning <log>` gives 0, against 2 lines (24 warnings) at T002 (SC-001).
 
-  Measure the budget again and write the plan's "Actual" column, with a reason for any figure outside its range
-- [ ] T019 Walk quickstart steps 1 to 6 on the final code and record each result. Steps 3 to 5 use the `age` tool and the release before this one (0.1.19.dev1) from the index (D6)
+  Then run `just full-test` to a log (25 to 29 minutes) and record its result (SC-005). This is the branch's proof; the release keeps the lighter gate (D7). Measure the budget again and write the plan's "Actual" column, with a reason for any figure outside its range
+- [ ] T019 Walk quickstart steps 1 to 6 on the final code and record each result. Steps 3 to 5 use the `age` tool and the release before this one from the index (D6): the newest release published when the walk starts, which quickstart step 4 reads as `prev`
 - [ ] T020 Run `/speckit-converge 019` with an independent read-only reader, each finding checked before it is appended; complete any task it appends, and record what it found
 - [ ] T021 Bring the specification's files up to date: the status line of `specs/019-replace-age-with-pyrage/spec.md`, and row 019 of `specs/README.md` (its State, Tasks, Converged and Last converge check), with the date
 - [ ] T022 **The operator's word**: commit and push the branch
 - [ ] T023 The branch's CI passes on every job. Record the `just init` line of the `quickstart` job (`ubuntu:24.04`) and of one job in the runner image (AlmaLinux 10): each installed `pyrage` with nothing built (FR-008, SC-005)
 - [ ] T024 **The operator's word**: squash-merge `feature/019-replace-age-with-pyrage` into `develop` with git-flow, keeping the branch: `--squash --keep --push`, the message the outcome, then `---`, then the plan verbatim. `git diff develop feature/019-replace-age-with-pyrage` is empty
 - [ ] T025 After the merge, `develop`'s CI and CI from scratch pass on the merge commit
-- [ ] T026 **RELEASE**, the operator's word (D7; FR-011): the next development release, `just release patch` (0.1.20.dev1) with the lighter gate unless the operator says `--full`. Then `GH_PAGER=cat just release-watch <version>`: every run it started passes
+- [ ] T026 **RELEASE**, the operator's word (D7; FR-011): the next development release after the newest one published, `just release patch`, with the lighter gate unless the operator says `--full`. Then `GH_PAGER=cat just release-watch <version>`: every run it started passes
 - [ ] T027 **The operator's word**: the reference configuration takes the release, and `config-drift` exits 0 with every encrypted value opening under it (FR-011, SC-007). Record the take and the drift check
 - [ ] T028 Walk quickstart step 7 for the families (SC-006, FR-010): the AWS family, the Google Cloud family and the Okta plugin, each in a throwaway clone with `cs-image-system-base` upgraded in its lock. Each `just test` passes, with the kit 0.2.9, `pyrage` and no `age`. Nothing of theirs changes
 - [ ] T029 The definition of done (constitution 1.4.0): every task checked and recorded; the converge condition met (T020); the quickstart walked (T019, T028); squash-merged (T024); released and taken (T026, T027). Then `spec.md`'s status line and row 019 of `specs/README.md` say **complete**, with the date

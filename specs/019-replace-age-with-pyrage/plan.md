@@ -183,8 +183,10 @@ defaults for all 019 decisions").
 - **D7. Versions and the release** (R9). The kit moves 0.2.8 -> 0.2.9
   (`just sdk-bump kit last`); the contract does not move. The release
   that carries it is the system's next development release (`just
-  release patch`, 0.1.19.dev1 -> 0.1.20.dev1), on the operator's word.
-  **Default: the lighter gate.** A full test is probably **not** needed:
+  release patch`, after the newest one published), on the operator's
+  word. **Default: the lighter gate.** SC-005's `just full-test` runs on
+  the branch (T018), not as the release's gate. A full test at the
+  release is probably **not** needed:
   - no provider, runtime or root changes;
   - every live decryption goes through the same functions `just test`
     proves over all 53 committed markers;
@@ -254,7 +256,8 @@ arguments.
    workspace: the no-build guard and the stubs. Then `just init`.
 3. `bin/`: the two scripts removed, `gen_age.sh` carried.
 4. The documents (Principle X, FR-009).
-5. `just sdk-bump kit last` (0.2.9), then `just test`.
+5. `just sdk-bump kit last` (0.2.9), then `just test` and `just
+   full-test` (SC-005).
 6. The quickstart walked, each result recorded. Then
    `/speckit-converge`, then the merge, on the operator's word.
 7. On the operator's word: the release (D7), its take by the reference
