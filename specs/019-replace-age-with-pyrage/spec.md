@@ -6,20 +6,20 @@
 
 **Created**: 2026-12-07
 
-**Status**: In progress, 2026-12-07 ([tasks](tasks.md), 28 of 35
-tasks): merged to `develop` (`4fdbd1e9`), the branch kept; `just test`
-and `just full-test` pass; the branch's CI and `develop`'s CI pass, CI
-from scratch on `develop` was running when this was written; quickstart
-steps 1 to 6 walked; converged once, six tasks appended, four of them
-done (T030 follows the release; T031, the families' one-line change the
-operator chose, is merged to their `develop`, and its lint on the kit
-0.2.9 is T028's). The release, the reference's take and the families'
-walk follow, each on the operator's word. Tasks ready the same day (29
-tasks); planned
-the same day ([plan](plan.md)), its seven decisions
-taken at their defaults and SC-005 reworded on the operator's word the
-same day; drafted the same day, with its one question answered
-(Clarifications)
+**Status**: Complete, 2026-12-07 ([tasks](tasks.md), 35 of 35 tasks,
+the definition of done met at T029): released in 0.1.20.dev1 (the kit
+0.2.9) and taken by the reference, `config-drift` exit 0; the published
+release, installed as an operator installs it, encrypts and decrypts
+with no warning (T030); the AWS family, the Google Cloud family and the
+Okta plugin pass their `just test` on the kit 0.2.9 with no change of
+theirs beyond the AWS family's and the Okta plugin's one `dev` line
+(T028, T031); merged to `develop` (`4fdbd1e9`), the branch kept; `just
+test` and `just full-test` pass; `develop`'s CI and CI from scratch
+pass; the quickstart walked; converged once, the six tasks it appended
+all done. Tasks ready the same day (29 tasks); planned the same day
+([plan](plan.md)), its seven decisions taken at their defaults and
+SC-005 reworded on the operator's word the same day; drafted the same
+day, with its one question answered (Clarifications)
 
 **Input**: User description: "specify replacing age with pyrage" (the
 operator, 2026-12-07), after asking "Should we change anything about how
