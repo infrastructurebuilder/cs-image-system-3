@@ -149,6 +149,9 @@ Measured on `develop` at `e4726828`, 2026-12-07.
 
 Each is the operator's to change; the default is taken unless said.
 
+**Decided 2026-12-07**: the operator took every default ("Take the
+defaults for all 019 decisions").
+
 - **D1. The declared range** (research R6). **Default:
   `pyrage>=1.4,<2`.** 1.4.0 is the version proven here. Every 1.x since
   1.2.4 has published the same four wheels, and the no-build guard (D2)
@@ -195,9 +198,9 @@ SC-005 says "no environment this repository builds holds the `age`
 library". The "low end" isolated runs of `just test` install the oldest
 published kit the docker plugin's and `tofu-roots`' ranges admit, 0.2.5,
 which depends on `age` (R11). They keep doing so, and keep printing its
-warning, until those floors move. This plan reads SC-005 as **the
-environments that install the kit this change makes**. On the operator's
-word the spec's SC-005 says so.
+warning, until those floors move. SC-005 covers **the environments that
+install the kit this change makes**: the spec says so since 2026-12-07,
+on the operator's word ("SC-005: reword").
 
 ## Project Structure
 

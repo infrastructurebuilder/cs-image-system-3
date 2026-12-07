@@ -2,11 +2,15 @@
 
 **Feature Directory**: `specs/019-replace-age-with-pyrage`
 
-**Feature Branch**: `feature/019-replace-age-with-pyrage` (to be created from `develop` when planning starts)
+**Feature Branch**: `feature/019-replace-age-with-pyrage` (to be created from `develop` when implementation starts)
 
 **Created**: 2026-12-07
 
-**Status**: Drafted, 2026-12-07, with its one question answered the same day (Clarifications)
+**Status**: Tasks ready, 2026-12-07 ([tasks](tasks.md), 29 tasks); planned
+the same day ([plan](plan.md)), its seven decisions
+taken at their defaults and SC-005 reworded on the operator's word the
+same day; drafted the same day, with its one question answered
+(Clarifications)
 
 **Input**: User description: "specify replacing age with pyrage" (the
 operator, 2026-12-07), after asking "Should we change anything about how
@@ -39,6 +43,11 @@ requirement moves.
   retire all three (`age-keygen` makes keys)? → A: B: retire
   `crypt_age.sh` and `rotate_age.sh`, and carry `gen_age.sh` to the new
   library (FR-012).
+- Q: SC-005 says no environment this repository builds holds the `age`
+  library, but the low-end runs of `just test` install the oldest published
+  kit, which depends on it: what does SC-005 cover? → A: the environments
+  that install the kit this change makes (the operator, "SC-005: reword",
+  at planning).
 
 ## Why
 
@@ -344,8 +353,10 @@ in the installer's output that the library came prebuilt.
 - **SC-004**: The shared golden and the core golden: 0 files changed.
 - **SC-005**: `just test` and `just full-test` pass; on the CI runner and
   in the runner image the installer's output shows the library installed
-  prebuilt; no environment this repository builds holds the `age`
-  library.
+  prebuilt; no environment that installs the kit this change makes holds
+  the `age` library. (The low-end runs of `just test` install the oldest
+  published kit their ranges admit, which brings `age` with it, until
+  those floors move: research R11.)
 - **SC-006**: The released AWS and Google Cloud families and the Okta
   plugin install with the system release that carries this change, with
   0 changes of their own, and their acceptance tests pass.

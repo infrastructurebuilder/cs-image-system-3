@@ -208,9 +208,9 @@ Nothing here was run in, or written to, this repository.
   warnings until the ranges' floors move. SC-005's "no environment this
   repository builds holds the `age` library" cannot hold for them
   without raising those floors, which would end what those runs prove.
-  The plan reads SC-005 as the environments that install the kit this
-  change makes, and proposes that wording to the operator (plan, "A
-  note on SC-005").
+  SC-005 was reworded on the operator's word, 2026-12-07 ("SC-005:
+  reword"): it covers the environments that install the kit this change
+  makes (plan, "A note on SC-005").
 
 ## R12. Where the cross-implementation proofs run
 
