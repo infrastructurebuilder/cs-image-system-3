@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """Shared harness for the tests that run the meta-workflow with every
-provider installed.
+provider this repository holds installed (the families released from
+their own repositories are not; their own suites prove them).
 
 Every such test runs the real pipeline over a private COPY of the frozen
 fixture (``tests/fixtures/config``: owned by the tests, never a

@@ -89,11 +89,11 @@ it. So the golden carries
 path = "../../../../state/docker_volume.tfstate"
 ```
 
-and, in every instance root that reads the volume root's outputs, a
+and, in every instance root that reads the volume root's outputs (in
+the golden, `tofu-docker`, whose own state is local too), a
 `data "terraform_remote_state" "docker_volume"` with `backend = "local"`
-and `config = { path = "../../../../state/docker_volume.tfstate" }` --
-in `open-tofu`, a read across backend types, since that root keeps its
-own state in S3. The runner header lists `# state: workspace
+and `config = { path = "../../../../state/docker_volume.tfstate" }`. The
+storage runner's header lists `# state: workspace
 docker-volume -> local://state/docker_volume.tfstate`.
 
 ## Example configuration

@@ -351,9 +351,6 @@ operator's local machine meet.
 ```yaml
 ---
 executables:
-  - name: aws-cli
-    version: ">=2.32"
-    binary: aws
   - name: packer
     version: ">=1.14, <1.15"
     binary: /usr/local/bin/packer
