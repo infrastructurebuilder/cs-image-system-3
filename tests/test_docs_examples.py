@@ -25,8 +25,8 @@ trees are pinned minimal, the complete tree is pinned to name every plugin
 type, and every ``ENC[age:...]`` marker in the trees must open with the
 test identity. The wheel test alone reads the SOURCE under
 ``docs/examples``. A starter whose providers are not installed here (the
-Google Cloud family and the Okta identity plugin are released from their
-own repositories) is left out (its markers are still read, from its
+AWS family, the Google Cloud family and the Okta identity plugin are
+released from their own repositories) is left out (its markers are still read, from its
 source), and
 ``complete``'s own tests are in ``tests/cloud_starters`` (``just
 test-cloud-starters``). Documentation only: nothing here changes what the
@@ -62,15 +62,12 @@ STANDARD = [name for name in TREES if name != "complete"]
 # test double, never a configured builder) are not part of the contract.
 PLUGIN_TYPES: dict[str, set[str]] = {
     "ansible-plugin": {"ansible"},
-    "aws-runtime-plugin": {"aws"},
     "bash-mod-plugin": {"bash-remote"},
     "default-os-plugin": {"rhel", "debian", "ubuntu"},      # fedora and alpine are the same plugin, unused here
     "docker-plugin": {"docker", "tofu-docker", "tf-docker-volume"},
     "local-state-plugin": {"local"},
     "posix-identity-plugin": {"posix"},
     "packer-plugin": {"packer"},
-    "aws-tofu-ebs-instance-plugin": {"tofu", "tf-aws-ebs", "tf-aws-efs", "tf-aws-s3"},
-    "aws-state-plugin": {"s3"},
 }
 NOT_PLUGINS = {"base", "engine", "contract", "contract-example-plugin", "system", "hashicorp-utils", "tofu-roots",
                "dummy-plugin"}
@@ -96,20 +93,13 @@ def _runtimes(root: Path) -> list[dict]:
 
 
 def stub_networks_from(monkeypatch, root: Path) -> None:
-    """The harness answers cloud discovery from the frozen fixture's ids; an
-    example tree names its own placeholders, so the answers come from the
-    tree under test instead (which VPCs and subnets exist is a live-account
-    fact these tests must not restate): the AWS family's own stub, asked
-    only of a tree that declares an AWS runtime (a docker tree discovers no
-    network, and the family need not be installed for it)."""
-    runtimes = _runtimes(root)
-    if any(r.get("type") == "aws" for r in runtimes):
-        from cs_image_system.aws_runtime import testing as aws_testing
-        aws_testing.stub_declared_networks(monkeypatch, runtimes)
-    # a load adopts the record a real run would have written
-    # instead of asking the clouds; the harness writes it, saying what the
-    # stubs above answer, so `validate` passes offline as it would after
-    # `validate --online`
+    """A load adopts the record a real run's discovery would have written
+    instead of asking the clouds; the harness writes it for ``root``, so
+    `validate` passes offline as it would after `validate --online`. A
+    docker tree discovers no network; a tree that declares a cloud family
+    released elsewhere has that family's own stubs answer for its
+    declared networks (tests/cloud_starters), never the fixture's ids."""
+    del monkeypatch                    # kept, so the callers keep one signature
     record_network_facts(root)
 
 
@@ -179,13 +169,12 @@ def test_the_standard_trees_are_minimal(standard_tree):
     assert len(ctx.instances) == 1, [i.get_name() for i in ctx.instances]
 
 
-# the cloud of each standard tree rendered here (standard-gce's, gcloud, is
-# checked where the Google Cloud family is installed: spec 005, research R11;
-# standard-aws's, aws, where the Okta identity plugin is: spec 008).
-# standard-docker's is this repository's own; standard-aws-posix's is the AWS
-# family's (AWS-only, specification 007), checked here only while that family
-# is installed and the starter renders (afterwards, by tests/cloud_starters)
-STANDARD_CLOUD = {"standard-aws-posix": "aws", "standard-docker": "docker"}
+# the cloud of each standard tree rendered here: standard-docker's is this
+# repository's own. standard-gce's (gcloud), standard-aws's and
+# standard-aws-posix's (aws) are checked where their families are installed
+# from their own releases (spec 005, research R11; spec 008; spec 007), by
+# tests/cloud_starters
+STANDARD_CLOUD = {"standard-docker": "docker"}
 #: the standard tree this repository always renders (its own docker family)
 OWN_STANDARD = "standard-docker"
 
@@ -294,7 +283,7 @@ def test_every_example_is_a_whole_repository_a_team_can_copy(rendered_starters):
     # the modules this repository's own plugins and engine install (the docker
     # family's two and the bootstrap's); a provider family installed beside
     # them adds its own (9 until the Okta identity plugin left, spec 008; 8
-    # while the AWS family is here, specification 007)
+    # until the AWS family left, specification 007)
     assert {"docker_container", "docker_volume", "bootstrap_github"} <= set(modules), sorted(modules)
     assert len(modules) >= 3, sorted(modules)
     assert OWN_STANDARD in TREES, TREES

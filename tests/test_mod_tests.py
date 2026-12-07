@@ -22,7 +22,38 @@ from pathlib import Path
 
 import pytest
 import yaml
-from harness import FixtureRun
+from harness import FixtureRun, copy_config
+
+#: the fixture's posix-owned container image (from rh10-container, AlmaLinux 10), whose bash modification
+#: these cases test
+IMAGE = "imgfile-container"
+#: the bash modification under test: inline lines, a script file and declarative steps. The fixture's AWS
+#: image that declared it left with the AWS family (spec 007), so a copy of the fixture gives it to IMAGE in
+#: place of IMAGE's own inline-only one
+DERIVATIVE_SETUP = {
+    "name": "derivative-setup",
+    "type": "bash-remote",
+    "script": ["echo 'derivative setup'",
+               "sudo mkdir -p /opt/derivative && echo 1.0.0 | sudo tee /opt/derivative/VERSION"],
+    "scripts": ["mod_image.sh"],
+    "ensure": {
+        "packages": ["git"],
+        "files": [{"path": "/etc/derivative.conf", "content": "version=1.0.0\n", "mode": "0644"}],
+        "commands": [{"run": "sudo mkdir -p /opt/derivative/data", "unless": "test -d /opt/derivative/data"}],
+    },
+    "config": {"derivative_version": "1.0.0"},
+}
+
+
+def derivative_tree(tmp_path: Path) -> Path:
+    """A copy of the fixture whose IMAGE carries DERIVATIVE_SETUP as its one bash modification."""
+    root = copy_config(tmp_path)
+    path = root / "images" / "image5.yaml"
+    doc = yaml.safe_load(path.read_text())
+    image = next(i for i in doc["images"] if i["name"] == IMAGE)
+    image["modifications"] = [m for m in image["modifications"] if m["type"] != "bash-remote"] + [DERIVATIVE_SETUP]
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    return root
 
 
 class FakeTarget:
@@ -70,7 +101,7 @@ class FakeTarget:
 
 @pytest.fixture
 def fixture_run(tmp_path, monkeypatch):
-    run = FixtureRun(tmp_path, monkeypatch)
+    run = FixtureRun(tmp_path, monkeypatch, config_root=derivative_tree(tmp_path))
     FakeTarget.instances.clear()
     yield run
     run.restore_cwd()
@@ -85,18 +116,17 @@ def _only_bash(ctx):
 
 def test_container_image_is_derived_from_the_root_os(fixture_run):
     from cs_image_system.engine.mod_tests import test_image_for
-    dask = fixture_run.ctx.images_map["imgfile-basic-dask"]           # <- basic-rh-10
-    assert test_image_for(fixture_run.ctx, dask) == "almalinux:10"     # family_version 10; AlmaLinux from 10
-    ds = fixture_run.ctx.images_map["imgfile-data-science"]           # <- my-deb-12
-    assert test_image_for(fixture_run.ctx, ds) == "debian:12"
-    fixture_run.ctx.os_builders["basic-rh-10"].model.local_test_image = "registry.example/ubi8"
-    assert test_image_for(fixture_run.ctx, dask) == "registry.example/ubi8"
+    image = fixture_run.ctx.images_map[IMAGE]                         # <- rh10-container
+    assert test_image_for(fixture_run.ctx, image) == "almalinux:10"    # family_version 10; AlmaLinux from 10
+    # (another family's stand-in, debian:12, is the catalog's: tests/test_image_sources.py)
+    fixture_run.ctx.os_builders["rh10-container"].model.local_test_image = "registry.example/ubi8"
+    assert test_image_for(fixture_run.ctx, image) == "registry.example/ubi8"
 
 
 def test_bash_mod_passes_and_is_idempotent(fixture_run):
     from cs_image_system.engine.mod_tests import run_mod_tests
     _only_bash(fixture_run.ctx)
-    results = run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], make_target=lambda img: FakeTarget(img))
+    results = run_mod_tests(fixture_run.ctx, images=[IMAGE], make_target=lambda img: FakeTarget(img))
     assert [r.status for r in results] == ["pass"]
     r = results[0]
     assert r.mod == "derivative-setup" and r.idempotent is True and r.changes_on_rerun == []
@@ -114,7 +144,7 @@ def test_bash_mod_passes_and_is_idempotent(fixture_run):
 def test_non_idempotent_mod_is_reported(fixture_run):
     from cs_image_system.engine.mod_tests import run_mod_tests
     _only_bash(fixture_run.ctx)
-    results = run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"],
+    results = run_mod_tests(fixture_run.ctx, images=[IMAGE],
                             make_target=lambda img: FakeTarget(img, idempotent=False))
     r = results[0]
     assert r.status == "pass" and r.idempotent is False
@@ -124,17 +154,17 @@ def test_non_idempotent_mod_is_reported(fixture_run):
 def test_failing_mod_is_reported_and_cached_results_are_reused(fixture_run):
     from cs_image_system.engine.mod_tests import run_mod_tests
     _only_bash(fixture_run.ctx)
-    results = run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"],
+    results = run_mod_tests(fixture_run.ctx, images=[IMAGE],
                             make_target=lambda img: FakeTarget(img, fail_first=True))
     assert results[0].status == "fail" and results[0].first_run_rc == 1 and "boom" in results[0].detail
     # a pass is cached by content hash; the next run does not touch a target
-    ok = run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], make_target=lambda img: FakeTarget(img))
+    ok = run_mod_tests(fixture_run.ctx, images=[IMAGE], make_target=lambda img: FakeTarget(img))
     assert ok[0].status == "pass"
     n = len(FakeTarget.instances)
-    again = run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], make_target=lambda img: FakeTarget(img))
+    again = run_mod_tests(fixture_run.ctx, images=[IMAGE], make_target=lambda img: FakeTarget(img))
     assert again[0].status == "pass" and again[0].detail.startswith("cached")
     assert len(FakeTarget.instances) == n
-    forced = run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], make_target=lambda img: FakeTarget(img), force=True)
+    forced = run_mod_tests(fixture_run.ctx, images=[IMAGE], make_target=lambda img: FakeTarget(img), force=True)
     assert forced[0].status == "pass" and len(FakeTarget.instances) == n + 1
 
 
@@ -148,7 +178,7 @@ def test_without_a_daemon_results_are_skipped_not_failed(fixture_run, monkeypatc
     from cs_image_system.engine import mod_tests
     monkeypatch.setattr(local_target, "docker_available", lambda docker="docker": False)
     _only_bash(fixture_run.ctx)
-    results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"])
+    results = mod_tests.run_mod_tests(fixture_run.ctx, images=[IMAGE])
     assert [r.status for r in results] == ["skipped"]
     assert "docker" in re.split(r"[\s:;,()]+", results[0].detail)    # the runtime's type, from the registry
 
@@ -165,11 +195,11 @@ def test_the_target_comes_from_the_runtime_that_offers_one(fixture_run, monkeypa
         seen.append((image, executables))
         return FakeTarget(image)
     monkeypatch.setattr(mod_tests, "stand_in_target_factory", lambda classes, named=None, **kw: ("fake", factory))
-    results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"])
+    results = mod_tests.run_mod_tests(fixture_run.ctx, images=[IMAGE])
     assert [r.status for r in results] == ["pass"]
     assert seen == [("almalinux:10", fixture_run.ctx.executables)]
     monkeypatch.setattr(mod_tests, "stand_in_target_factory", lambda classes, named=None, **kw: None)
-    results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], force=True)
+    results = mod_tests.run_mod_tests(fixture_run.ctx, images=[IMAGE], force=True)
     assert [r.status for r in results] == ["skipped"]
     assert "local test target" in results[0].detail
 
@@ -190,12 +220,12 @@ def test_a_stand_in_named_under_a_namespace_not_its_own_is_refused_by_the_run(fi
     for osb in fixture_run.ctx.os_builders.values():
         monkeypatch.setattr(osb.model, "local_test_image", "almalinux:10", raising=False)
     if serves:
-        results = mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], stand_in=named)
+        results = mod_tests.run_mod_tests(fixture_run.ctx, images=[IMAGE], stand_in=named)
         # the skip names the stand-in by the word the registry lists it by
         assert [r.status for r in results] == ["skipped"] and "docker" in re.split(r"[\s:;,()]+", results[0].detail)
     else:
         with pytest.raises(StandInChoiceError) as e:
-            mod_tests.run_mod_tests(fixture_run.ctx, images=["imgfile-basic-dask"], stand_in=named)
+            mod_tests.run_mod_tests(fixture_run.ctx, images=[IMAGE], stand_in=named)
         assert named in str(e.value)
 
 

@@ -305,7 +305,8 @@ def test_report_file_is_public_safe_json(world):
 
 def test_report_refuses_secret_shaped_reality(world):
     run, reality = world
-    reality["images"] = {_runtime(run.ctx): [{"image_id": ODD, "tags": {"note": "AK" + "IAABCDEFGHIJKLMNOP"}}]}
+    token = "gh" + "p_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123"          # a shape the scan knows on its own
+    reality["images"] = {_runtime(run.ctx): [{"image_id": ODD, "tags": {"note": token}}]}
     from cs_image_system.engine.public_safe import PublicSafeError
     with pytest.raises(PublicSafeError):
         sq.query_state(run.ctx)

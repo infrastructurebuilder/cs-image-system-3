@@ -689,7 +689,9 @@ of these.
   drives a dry `run --all` over this package's own fixture and checks the
   emitted docker sources, what validation refuses, the builder's answer
   for an unreachable daemon and its session hook. What the core and the
-  other plugins do with a docker runtime beside every other provider (an
+  other plugins do with a docker runtime in the system's shared fixture,
+  whose one provider it is since the AWS family left for its own
+  repository (an
   identity plugin's objection, the preflight's line per session) is the
   system's [tests/test_container_runtime.py](../../tests/test_container_runtime.py).
 - [tests/live/](tests/live) holds the one test that needs a real daemon:
@@ -786,7 +788,8 @@ failure's symptom, its meaning and what to do.
 - [cs-image-system-tofu-roots](../tofu-roots/README.md#the-terraform-roots):
   the provider-neutral terraform roots this plugin subclasses, their
   hooks and the version checker.
-- [cs-image-system-aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md):
-  the AWS root on the same bases, for comparison; not a dependency.
+- [cs-image-system-aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md):
+  the AWS root on the same bases, for comparison; not a dependency, and
+  in the AWS family's own repository.
 - `tfmodules/docker_container`, `tfmodules/docker_volume`: the modules.
 - `docs/OPERATIONS.md`: the cycle, power states and generations.

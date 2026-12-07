@@ -377,10 +377,12 @@ executables:
 ## 4. `cfg/runtime-builders.yml`
 
 Key: `runtime_builders`. Types: `aws`
-([`aws_runtime_models.py`](../packages/aws-runtime-plugin/src/cs_image_system/aws_runtime/aws_runtime_models.py))
-and `gcloud`
+([`aws_runtime_models.py`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/src/cs_image_system/aws_runtime/aws_runtime_models.py),
+in the AWS family's repository),
+`gcloud`
 ([`gcp_runtime_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/src/cs_image_system/gcloud_runtime/gcp_runtime_models.py),
-in the Google Cloud family's repository).
+in the Google Cloud family's repository) and `docker` (4.6, in this
+repository's `docker-plugin`).
 A runtime is where images are baked and instances stand; other builders
 name it through `runtime:`.
 
@@ -432,28 +434,22 @@ image, instance and storage builders) add:
 
 ### 4.3 `aws`
 
-`AwsCloudBuilderModel`.
-
-| Field | Type | Default | Meaning and allowed values |
-| --- | --- | --- | --- |
-| `account_id` | str or null | null | the account (a number is coerced to a string) |
-| `state_configuration` | str | `default` | a state backend (section 10); `default` inherits the runtime's, else the default backend |
-| `ena_support` | bool or null | null | emitted into the amazon-ebs packer source when declared; unset, packer's default applies |
-| `sriov_support` | bool or null | null | emitted into the amazon-ebs packer source when declared; unset, packer's default applies |
-| `iam_instance_profile` | str or null | null | instance profile attached to build VMs when `session_instance_profile` is unset; with both set the SSM profile wins |
-| `session_mechanism` | str or null | null | `ssm`: bakes and debug sessions go through SSM (the agent is baked into base images) |
-| `session_instance_profile` | str or null | null | the profile attached to launched instances for SSM sessions |
-| `ssh_username` | str | `default` | the bake ssh user for every image on this runtime that names none more specifically: step 4 of the bake-user order (5.1.1); an entry's own `ssh_username` wins over it |
-| `networking` | mapping or null | null | 4.5 with the AWS additions |
-| `credentials` | mapping | `{}` | `AwsCredentials`: `profile_name`, `aws_access_key_id`, `aws_secret_access_key`, `aws_session_token` (all str or null). Values belong in the environment: name a profile, or carry `{{ ENV['…'] }}` templates. |
-
-The AWS runtime checks the account's VPCs and security groups:
-`networking.network` must be a VPC of the account (or `default`,
-resolved to the default VPC); every security group must exist; more than
-five in total is refused. A load reads them offline, from the recorded
-`meta-state/runtime-facts.yaml`; `validate --online` and every real run
-read the account with these credentials and record what they found, so
-those need a live AWS session and a load does not.
+`AwsCloudBuilderModel`, registered by the AWS family's
+`aws-runtime-plugin`, which is released from its own repository and
+installed with the `aws` extra: an AWS account and region that AMIs are
+baked in and EC2 instances stand in, reached through a named profile
+(or keys from the environment) and, for sessions, through SSM. Its
+fields (the account, the packer source's ENA and SR-IOV switches, the
+instance profiles, the session mechanism, the bake ssh user, the
+credentials, and the AWS additions to the networking block: the security
+groups instances wear and the ones SSH ingress comes from) and what the
+load checks against the account (the VPC, the subnets and the security
+groups, read online by `validate --online` and every real run, and
+offline from `meta-state/runtime-facts.yaml` by every other load) are
+in the one reference for them,
+[the AWS family's `docs/CONFIGURATION.md`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/docs/CONFIGURATION.md#the-aws-runtime).
+The fields common to every builder (4.1) and to every runtime (4.2), and
+the networking block (4.5), are this document's and apply as well.
 
 ### 4.4 `gcloud`
 
@@ -487,10 +483,11 @@ the networking block (4.5), are this document's and apply as well.
 | `subnets[].availability_zone` | str or null | null | the subnet's zone, read by `validate`'s zone check (section 12a) |
 | `subnets[].config` | mapping | `{}` | free-form; accepted, not read |
 | `availability_zones` | list | `[]` | entries `{name, is_default}`; on AWS the default zone is passed to the instance root; on GCE the instance root takes the runtime's `zone` and the default here is read by `validate`'s zone check only |
-| `security_group_ids` (aws) | | | **refused** at load: `addl_security_groups` is the list instances wear ([when this changed](CHANGES.md#s63)) |
-| `addl_security_groups` (aws) | list[str] | `[]` | existing groups every instance also wears; never modified |
-| `ssh_ingress_security_group_ids` (aws) | list[str] | `[]` | groups whose members may SSH in; when set, port-22 ingress references only these groups, never a CIDR |
 | `network_tags` (gcloud) | list[str] | `[]` | network tags that select firewall rules |
+
+The `aws` runtime adds the security groups its instances wear and the
+ones SSH ingress comes from; those fields are in
+[the AWS family's `docs/CONFIGURATION.md`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/docs/CONFIGURATION.md#the-aws-runtime).
 
 ### 4.6 `docker`
 
@@ -542,8 +539,37 @@ smallest working tree on this runtime; the bootstrap's `docker` section
 ### 4.7 Examples
 
 [`cfg/runtime-builders.yml`](../tests/fixtures/config/cfg/runtime-builders.yml)
-(the AWS default; the fixture also declares `aws-east1`, `west1` and a
-docker runtime):
+(the fixture's default runtime, a docker daemon; the fixture also
+declares a second one, `docker-fixture-2`, and no cloud runtime since the
+AWS family moved to its own repository):
+
+```yaml
+---
+runtime_builders:
+    - name: docker-fixture
+      type: docker
+      is_default: true
+      context: csis-fixture-daemon
+      executable: docker
+      repository: csis/fixture
+      state_configuration: local-dev
+      credentials: {}
+      tags:
+        project: MyProject
+        environment: development
+      default_machine_type: small
+      default_image_builder: pckr-docker
+      machine_types:
+        small: { cpus: 1, memory: 1g }
+        medium: { cpus: 2, memory: 4g }
+      networking:
+        network: bridge
+```
+
+An AWS runtime, in a tree that installs the AWS family (its own fixture
+declares this entry, as its default runtime, beside `aws-east1` and
+`west1`, in
+[`tests/fixture/cfg/runtime-builders.yml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/cfg/runtime-builders.yml)):
 
 ```yaml
 ---
@@ -759,7 +785,35 @@ Assertions run as the last packer provisioner; a failing one fails the bake.
 ### 5.4 Example
 
 [`cfg/os-builders.yml`](../tests/fixtures/config/cfg/os-builders.yml), the
-default base (the fixture also declares `my-deb-12` and `basic-rhel-9`):
+fixture's one base, AlmaLinux 10 as a container on its docker runtime:
+
+```yaml
+---
+os_builders:
+  - name: rh10-container
+    is_default: true
+    identity_types: [posix]
+    storage_types: [volume]
+    type: rhel
+    family: alma-linux
+    family_version: 10
+    update:
+      policy: security
+      exclude: ["kernel*"]
+    tests:
+      commands:
+        - run: "id -u csisadmin"
+    runtimes:
+    -   name: docker-rh10
+        image_builder: pckr-docker
+        ssh_username: root
+```
+
+A base on an AWS runtime, in a tree that installs the AWS family (its
+own fixture declares a fuller one, `basic-rh-10`, beside `my-deb-12` and
+`basic-rhel-9`, in
+[`tests/fixture/cfg/os-builders.yml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/cfg/os-builders.yml)),
+lists the AWS family's storage types and an AWS entry:
 
 ```yaml
 ---
@@ -971,7 +1025,8 @@ type, written in the SYSTEM's own query vocabulary, which each runtime
 translates to its own. The release's catalog is split by runtime: each
 runtime plugin ships its own part as package data, the blocks keyed by
 its type (the `aws` blocks in
-[the aws plugin's `image-sources.yml`](../packages/aws-runtime-plugin/src/cs_image_system/aws_runtime/data/image-sources.yml),
+[the aws plugin's `image-sources.yml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/src/cs_image_system/aws_runtime/data/image-sources.yml),
+in the AWS family's repository,
 the `gcloud` blocks in
 [the gcloud plugin's](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/src/cs_image_system/gcloud_runtime/data/image-sources.yml),
 in the Google Cloud family's repository,
@@ -1179,10 +1234,10 @@ older keys, `packer-ebs`, `packer-gce` and `packer-docker`, still load as
 the same builder for one release, so a tree that wrote one keeps working;
 `validate` logs one INFO line per such builder naming the replacement
 (`image builder 'pckr-ebs-ans': \`type: packer-ebs\` is an older name of
-\`packer\`, kept for one release; say \`type: packer\``). The examples
-below are the frozen fixture's (the GCE one the Google Cloud family's
-fixture's) and still carry the older keys; a tree written today says
-`packer`.
+\`packer\`, kept for one release; say \`type: packer\``). The first
+three examples below are fixtures' (this repository's, the AWS
+family's and the Google Cloud family's) and still carry the older keys;
+a tree written today says `packer`.
 
 | Field | Type | Default | Meaning and allowed values |
 | --- | --- | --- | --- |
@@ -1191,7 +1246,30 @@ fixture's) and still carry the older keys; a tree written today says
 | `default_machine_type` | str | `default` | machine type for this builder's bakes when the image's (or base image's) runtime entry names none; `default` means "not declared" and passes to the runtime's `default_machine_type`. The order is: the runtime entry's `machine_type`, else this field, else the runtime's, for base images and instance images alike |
 | `required_plugins` | list | `[]` | packer plugins: `{name (required), version (required), source, config}` |
 
-[`cfg/image-builders.yml`](../tests/fixtures/config/cfg/image-builders.yml):
+[`cfg/image-builders.yml`](../tests/fixtures/config/cfg/image-builders.yml),
+the fixture's one image builder, on its docker runtime:
+
+```yaml
+---
+image_builders:
+  - name: pckr-docker
+    type: packer-docker
+    is_default: true
+    runtime: docker-fixture
+    executable: packer
+    required_plugins:
+      - name: docker
+        source: github.com/hashicorp/docker
+        version: '>= 1.0.0'
+      - name: ansible
+        source: github.com/hashicorp/ansible
+        version: '>= 1.0.0'
+```
+
+Builders on an AWS runtime, in a tree that installs the AWS family (its
+own fixture declares them in
+[`tests/fixture/cfg/image-builders.yml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/cfg/image-builders.yml)),
+name the `amazon` and `ansible` plugins:
 
 ```yaml
 ---
@@ -1211,7 +1289,7 @@ image_builders:
   - name: some-other-builder
     type: packer-ebs
     runtime: default
-    executable: packer-1.9.4
+    executable: packer
     required_plugins:
       - name: amazon
         source: github.com/hashicorp/amazon
@@ -1370,7 +1448,11 @@ mod_builders:
       some_unknown_mod_builder_setting: "{{ ENV.USER }} and some_value"
 ```
 
-Items, from [`images/image1.yaml`](../tests/fixtures/config/images/image1.yaml):
+Items, from the AWS family's fixture,
+[`tests/fixture/images/image1.yaml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/images/image1.yaml)
+(the items are the core's: they read the same on any runtime; this
+repository's fixture carries one of each type on its container image,
+in [`images/image5.yaml`](../tests/fixtures/config/images/image5.yaml)):
 
 ```yaml
     modifications:
@@ -1405,14 +1487,19 @@ Items, from [`images/image1.yaml`](../tests/fixtures/config/images/image1.yaml):
 
 ### 8.1 Instance builders
 
-Key: `instance_builders`. One terraform root per builder. Model:
-`TofuInstanceBuilderModel`
-([`tf_instance_models.py`](../packages/aws-tofu-ebs-instance-plugin/src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_instance_models.py)),
-types `tofu` (AWS), `tofu-gce` (GCE, same fields; the Google Cloud
-family's, in its repository:
-[`tf_gcp_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/src/cs_image_system/gcloud_tofu_plugin/tf_gcp_models.py))
-and `tofu-docker` (a container on a `docker` runtime, same fields,
-[`tf_docker_models.py`](../packages/docker-plugin/src/cs_image_system/tf_docker_plugin/tf_docker_models.py)).
+Key: `instance_builders`. One terraform root per builder. Every type
+subclasses tofu-roots' provider-neutral `TofuInstanceBuilderModelBase`
+([`tofu_models.py`](../packages/tofu-roots/src/cs_image_system/tofu_roots/tofu_models.py))
+and has the fields below: `tofu-docker` (a container on a `docker`
+runtime,
+[`tf_docker_models.py`](../packages/docker-plugin/src/cs_image_system/tf_docker_plugin/tf_docker_models.py)),
+`tofu` (an EC2 instance on an `aws` runtime, `TofuInstanceBuilderModel`;
+the AWS family's, in its repository:
+[`tf_instance_models.py`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_instance_models.py),
+described in
+[its `docs/CONFIGURATION.md`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/docs/CONFIGURATION.md#the-tofu-instance-builder))
+and `tofu-gce` (GCE; the Google Cloud family's, in its repository:
+[`tf_gcp_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/src/cs_image_system/gcloud_tofu_plugin/tf_gcp_models.py)).
 A `tofu-docker` root names no address of its own: the runtime's daemon rides
 in the environment of every tofu process the root runs, and the root calls
 the release's `tfmodules/docker_container`, which declares the container
@@ -1428,10 +1515,28 @@ runtime's, which for a tree with no cloud is a `local` backend.
 | `required_plugins` | list | `[]` | terraform providers: `{name (required), version (required), source, config}`; `config` is accepted and not read by the storage and instance builders (only the Okta workspace reads a provider's config) |
 | `state_configuration` | str | `default` | the state backend of this root; `default` inherits the runtime's, else the default backend |
 
-[`cfg/instance-builders.yml`](../tests/fixtures/config/cfg/instance-builders.yml):
+[`cfg/instance-builders.yml`](../tests/fixtures/config/cfg/instance-builders.yml)
+(no `state_configuration`: the root inherits its runtime's, `local-dev`):
 
 ```yaml
 ---
+instance_builders:
+  - name: tofu-docker
+    type: tofu-docker
+    is_default: true
+    runtime: docker-fixture
+    executable: open-tofu-1
+    required_plugins:
+      - name: docker
+        source: kreuzwerker/docker
+        version: '>= 3.0.0'
+```
+
+An AWS instance root, in a tree that installs the AWS family (its own
+fixture declares it in
+[`tests/fixture/cfg/instance-builders.yml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/cfg/instance-builders.yml)):
+
+```yaml
 instance_builders:
   - name: open-tofu
     type: tofu
@@ -1443,15 +1548,6 @@ instance_builders:
         source: hashicorp/aws
         version: '>= 4.0.0'
     state_configuration: s3-east2
-  - name: tofu-docker
-    type: tofu-docker
-    runtime: docker-host
-    executable: open-tofu-1
-    state_configuration: local-dev
-    required_plugins:
-      - name: docker
-        source: kreuzwerker/docker
-        version: '>= 3.0.0'
 ```
 
 A GCE instance root, in a tree that installs the Google Cloud family
@@ -1473,10 +1569,11 @@ instance_builders:
 
 Key: `storage_builders`. One terraform root per builder; each realizes one
 kind of storage on one runtime. Models:
-[`tf_storage_models.py`](../packages/aws-tofu-ebs-instance-plugin/src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_storage_models.py),
+[`tf_docker_models.py`](../packages/docker-plugin/src/cs_image_system/tf_docker_plugin/tf_docker_models.py);
+[`tf_storage_models.py`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_storage_models.py)
+(the AWS family's, in its repository);
 [`tf_gcp_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/src/cs_image_system/gcloud_tofu_plugin/tf_gcp_models.py)
-(the Google Cloud family's, in its repository),
-[`tf_docker_models.py`](../packages/docker-plugin/src/cs_image_system/tf_docker_plugin/tf_docker_models.py).
+(the Google Cloud family's, in its repository).
 
 Fields common to every storage builder (`TofuStorageBuilderModel`):
 
@@ -1493,13 +1590,16 @@ Per type:
 
 | Type | Capability token | Attachment | POSIX | Own fields | `variables` keys |
 | --- | --- | --- | --- | --- | --- |
-| `tf-aws-ebs` | `ebs` | single instance | yes | `size: int = 100` (GB) | `volume_type: str`, `encrypted: bool`, `tags` |
-| `tf-aws-efs` | `efs` | many | yes | — | `performance_mode: str`, `encrypted: bool`, `tags` |
-| `tf-aws-s3` | `s3` | many | no | `bucket_name: str` (required) | `force_destroy: bool`, `tags` |
 | `tf-gcp-pd` | `pd` | single instance | yes | `size: int = 100`, `disk_type: str = pd-balanced` | `tags` (emitted as labels) |
 | `tf-gcp-filestore` | `filestore` | many | yes | `tier: str = BASIC_HDD`, `capacity_gb: int = 1024` | `tags` |
 | `tf-gcp-gcs` | `gcs` | many | no | `bucket_name: str` (required), `location: str or null` | `tags` |
 | `tf-docker-volume` | `volume` | many | yes | none | `driver: str`, `driver_opts: mapping`, `tags` (emitted as labels) |
+
+The AWS family's three, `tf-aws-ebs` (capability `ebs`, one instance at
+a time), `tf-aws-efs` (`efs`, many) and `tf-aws-s3` (`s3`, many, no
+POSIX ownership), with their own fields, their `variables` keys and the
+lifecycle declarations they accept, are in the one reference for them,
+[the AWS family's `docs/CONFIGURATION.md`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/docs/CONFIGURATION.md#the-aws-storage-builders).
 
 `variables.tags` are builder-wide default tags; a storage item's own tags
 win key by key. Every other variable is passed only when set, so the
@@ -1512,13 +1612,9 @@ Attachment cardinality is enforced: two instances attaching one `ebs` or
 `pd` storage is refused.
 
 **Lifecycle declarations** (`lifecycle:` on a storage item, section 11.4)
-are validated by the builder: `tf-aws-efs` accepts `ia_days` (one of 1, 7,
-14, 30, 60, 90, 180, 270, 365) and `archive_days` (90, 180, 270, 365);
-`tf-aws-s3` accepts `transition_days` (positive int), `storage_class` (one
-of `STANDARD_IA`, `ONEZONE_IA`, `INTELLIGENT_TIERING`, `GLACIER_IR`,
-`GLACIER`, `DEEP_ARCHIVE`; needs `transition_days`), `expire_days`
-(positive int) and `prefix`, and needs at least one of `transition_days`
-or `expire_days`. Every other builder refuses a `lifecycle`.
+are validated by the builder. Of the AWS family's, `tf-aws-efs` and
+`tf-aws-s3` accept one, each with its own keys (its reference, above,
+lists them); every other builder refuses a `lifecycle`.
 
 The requested state of a storage (`active`, `archived`, `destroyed`) is
 realized by the builder: on AWS, archived EBS is a tag-named snapshot with
@@ -1531,50 +1627,53 @@ the volume and sets its owner and mode. A volume's labels cannot change in
 place, and a change to them would replace the volume with its data, so the
 module ignores them after creation.
 
-[`cfg/storage-builders.yml`](../tests/fixtures/config/cfg/storage-builders.yml):
+[`cfg/storage-builders.yml`](../tests/fixtures/config/cfg/storage-builders.yml)
+(the root inherits its runtime's backend, `local-dev`):
 
 ```yaml
 ---
+storage_builders:
+  - name: docker-volume
+    type: tf-docker-volume
+    is_default: true
+    runtime: docker-fixture
+    executable: open-tofu-1
+    variables:
+      tags:
+        project: MyProject
+```
+
+AWS storage roots, in a tree that installs the AWS family (its own
+fixture declares these in
+[`tests/fixture/cfg/storage-builders.yml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/cfg/storage-builders.yml),
+on its `s3-east1` backend):
+
+```yaml
 storage_builders:
   - name: aws-efs
     type: tf-aws-efs
     executable: open-tofu-1
     runtime: aws-east2-runtime
+    state_configuration: s3-east1
     variables:
       performance_mode: generalPurpose
       encrypted: true
-      tags:
-        Project: MyProject
-        Environment: Development
   - name: aws-ebs
     type: tf-aws-ebs
     executable: open-tofu-1
     is_default: true
     runtime: aws-east2-runtime
+    state_configuration: s3-east1
     size: 100
     variables:
       volume_type: gp3
       encrypted: true
-      tags:
-        Project: MyProject
-        Environment: Development
   - name: aws-s3
     type: tf-aws-s3
     executable: open-tofu-1
     runtime: aws-east2-runtime
+    state_configuration: s3-east1
     bucket_name: noscsb-csis-test-514190660293-default-bucket
-    variables:
-      tags:
-        Project: MyProject
-        Environment: Development
-  - name: docker-volumes
-    type: tf-docker-volume
-    executable: open-tofu-1
-    runtime: docker-host
-    state_configuration: local-dev
-    variables:
-      tags:
-        project: example
 ```
 
 GCE storage roots, in a tree that installs the Google Cloud family (its
@@ -1745,17 +1844,17 @@ is one written to be copied, every decision marked.
 
 ## 10. `cfg/state-backends*.yml`
 
-Key: `state_backends`. Three types exist: `s3`, model
-`TofuS3StateBuilderModel`
-([`tf_s3_state_models.py`](../packages/aws-state-plugin/src/cs_image_system/aws_state_plugin/tf_s3_state_models.py)),
-`local`, model `LocalStateBuilderModel`
+Key: `state_backends`. Three types exist: `local`, model `LocalStateBuilderModel`
 ([`local_state_models.py`](../packages/local-state-plugin/src/cs_image_system/local_state_plugin/local_state_models.py)),
-and `gcs`, model `GcsStateBuilderModel`
+in this repository; `s3`, model `TofuS3StateBuilderModel`
+([`tf_s3_state_models.py`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/src/cs_image_system/aws_state_plugin/tf_s3_state_models.py)),
+which comes with the AWS family from its own repository; and `gcs`, model `GcsStateBuilderModel`
 ([`gcs_state_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-state-plugin/src/cs_image_system/gcloud_state_plugin/gcs_state_models.py)),
 which comes with the Google Cloud family from its own repository.
 A type is a plugin: a model plus a *kind* that renders a root's location,
-its backend file and a consumer's data source (the S3 plugin's README has
-the recipe). Every terraform root names one backend through
+its backend file and a consumer's data source (the S3 plugin's README,
+[in the AWS family's repository](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md),
+has the recipe). Every terraform root names one backend through
 `state_configuration`, or inherits its runtime's, or takes the default;
 roots on different types read each other's state through
 `terraform_remote_state` all the same. A root's state file is
@@ -1806,90 +1905,46 @@ is empty and the next plan would create everything again. A root with
 nothing deployed moves freely. The escape is the operation
 `run --no-dry-run … --migrate-state <root>` (OPERATIONS, "Where state
 lives"); there is no flag that merely proceeds past the refusal. The
-fixture binds its AWS storage roots to `s3-east1`, its AWS instance root
-to the default `s3-east2`, and its docker roots, through their runtime,
-to the `local` backend `local-dev` (it has no identity root: its groups
-are POSIX ones), so its golden carries both buckets and two local files;
-the live configuration keeps every root on its default backend by
-decision.
+fixture binds its docker roots, through their runtime, to the `local`
+backend `local-dev`, the default, and declares a second `local` backend,
+`local-2`, that its second docker runtime names (it has no identity
+root: its groups are POSIX ones, and no cloud root since the AWS family
+moved to its own repository, whose fixture binds its roots to two `s3`
+backends); the live configuration keeps every root on its default
+backend by decision.
 
 ### `s3`
 
-| Field | Type | Default | Meaning and allowed values |
-| --- | --- | --- | --- |
-| common builder fields (4.1) | | | `is_default` marks the backend `default` resolves to |
-| `bucket` | str | required | the state bucket |
-| `key` | str | required, non-empty | the key prefix; a trailing `/` is added |
-| `region` | str | `us-east-2` | the bucket's region |
-| `profile` | str or null | null | the AWS profile terraform uses for the backend |
-| `encrypt` | bool | `false` | server-side encryption of the state objects |
-| `use_lockfile` | bool | `true` | S3 lockfile locking |
-| `executable` | str or null | null | the `cfg/executables.yml` entry these roots run; when declared `validate` refuses a name that is not in the list, and the entry is version-checked like any other; unset, nothing is checked |
-| `allowed_account_ids`, `forbidden_account_ids` | list[str] | `[]` | backend argument, passed through when non-empty |
-| `http_proxy`, `https_proxy` | str or null | null | backend argument, passed through when set |
-| `no_proxy` | list[str] | `[]` | backend argument, passed through when non-empty as a comma string |
-| `insecure` | bool | `false` | backend argument, passed through when true |
-| `max_retries` | int | `5` | backend argument, passed through when not 5 |
-| `shared_config_file`, `shared_credentials_file` | str or null | null | passed through when set, as `shared_config_files = [...]` / `shared_credentials_files = [...]` |
-| `skip_credentials_validation`, `skip_region_validation`, `skip_requesting_account_id`, `skip_metadata_api_check`, `skip_s3_checksum` | bool | `false` | backend arguments, passed through when true |
-| `use_dualstack_endpoint`, `use_fips_endpoint` | bool | `false` | backend arguments, passed through when true |
-| `endpoints` | mapping or null | null | `{dynamodb, s3, sts, iam, sso}`; passed through as an object |
-| `assume_role` | mapping or null | null | `{role_arn (required), duration, external_id, policy, policy_arns, session_name, source_identity, tags, transitive_tag_keys}`; passed through as an object |
-| `assume_role_with_web_identity` | mapping or null | null | `{role_arn (required), duration, policy, policy_arns, session_name, web_identity_token, web_identity_token_file}`; passed through as an object |
-
-Refused at load, each naming what to do instead: `access_key` and
-`secret_key` (static keys never live in the tree: name a `profile` or an
-`assume_role`), `skips_credentials_validation` (the old spelling; the
-argument is `skip_credentials_validation`) and `required_plugins` (a
-backend has no plugins). A nested object refuses a member it does not
-know.
-
-A root's location is `s3://<bucket>/<key>/<root name>.tfstate`; the backend
-file carries `bucket`, `key`, `region`, `encrypt`, `use_lockfile` and the
-profile; a consumer's data source `bucket`, `key`, `region` and the profile.
-Both also carry every passed-through argument that is declared, so a
-consumer reads the state the way the root writes it. A setting declared
-encrypted is written as its ciphertext and restored in the private copy
-tofu runs from. A root's `state_configuration` may name a backend by its
-`name` or by one of its `aliases`.
-
-[`cfg/state-backends.yml`](../tests/fixtures/config/cfg/state-backends.yml)
-and [`cfg/state-backends-2.yml`](../tests/fixtures/config/cfg/state-backends-2.yml):
-
-```yaml
----
-state_backends:
-  - name: s3-east1
-    type: s3
-    encrypt: true
-    bucket: my-east1-tfstate-bucket
-    key: statefiles/csia/
-    region: us-east-1
-    profile: noaa
----
-state_backends:
-  - name: s3-east2
-    type: s3
-    encrypt: true
-    is_default: true
-    bucket: noaa-ioos-cloud-sandbox-tfstate
-    key: statefiles/csia-image-system-test/
-    region: us-east-2
-    profile: noaa
-```
+An S3 bucket, registered by the AWS family's `aws-state-plugin`, so a
+tree can declare it only when the AWS family is installed (the `aws`
+extra). A root's state is an object under the backend's key prefix, and
+the location a run records is `s3://<bucket>/<key>/<root name>.tfstate`;
+locking is S3's own lockfile. Its fields (the bucket, the key prefix, the
+region, the AWS profile, encryption and locking, and the S3 backend's
+other arguments, which are passed through to OpenTofu when declared),
+what it refuses at load (static keys among them: a tree names a profile
+or a role to assume, never a key), what the backend file and a
+consumer's data source carry, and an example are in the one reference
+for them,
+[the AWS family's `docs/CONFIGURATION.md`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/docs/CONFIGURATION.md#the-s3-state-backend).
+This repository's fixture declares no `s3` backend; the reference
+configuration keeps every root, its GCE roots included, on S3 by the
+standing decision. As for every type, a root's `state_configuration`
+may name a backend by its `name` or by one of its `aliases`.
 
 ### `local`
 
 A state file on disk: no cloud, no credentials, so a developer or a test
 can run a real `tofu init` against it. The live configuration keeps every
-root on S3 by the standing decision; the fixture's identity roots use this
-type, so its golden carries two backend types and reads across them.
+root on S3 by the standing decision. It is this repository's fixture's
+only backend type: its docker roots keep their state in `local-dev`, and
+its golden carries that backend's files.
 
 | Field | Type | Default | Meaning and allowed values |
 | --- | --- | --- | --- |
 | common builder fields (4.1) | | | `is_default` marks the backend `default` resolves to |
 | `path` | str | `state` | a directory, relative to the configuration root or absolute; non-empty; a `.` or `..` segment inside a longer path and a bare `/` are refused at load, while `.` alone (the configuration root) is accepted, so that one directory has one spelling: `a/../b` and `b` cannot be two locations to the collision check, and `/` cannot render `//<root>.tfstate` |
-| `executable` | str or null | null | as for `s3` |
+| `executable` | str or null | null | the `cfg/executables.yml` entry these roots run; when declared `validate` refuses a name that is not in the list, and the entry is version-checked like any other; unset, nothing is checked |
 
 A root's location is `local://<directory>/<root name>.tfstate`. The backend
 file and a consumer's data source carry one setting, `path`: the absolute
@@ -1945,9 +2000,9 @@ Model `BaseImage`
 `tags`, `owners`), `description`, `identity_types`, `storage_types`,
 `admin_user`, `admin_public_keys`, `tests`. The collection is registered
 as base-only and **the loader does not read it**. Declare base images as
-OS builders (section 5). The fixture's
-[`base_images/base-images1.yaml`](../tests/fixtures/config/base_images/base-images1.yaml)
-is inert.
+OS builders (section 5). This repository's fixture declares none; the
+AWS family's fixture keeps an inert one,
+[`tests/fixture/base_images/base-images1.yaml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/base_images/base-images1.yaml).
 
 ### 11.2 `images/`
 
@@ -1996,8 +2051,55 @@ owned by exactly one group.
 | `type` | str | the image builder | set by the loader |
 | `description`, `aliases` | | | accepted |
 
-[`images/image1.yaml`](../tests/fixtures/config/images/image1.yaml)
-(the `imgfile-basic-dask` entry; its modifications are shown in 7.3):
+[`images/image5.yaml`](../tests/fixtures/config/images/image5.yaml),
+this repository's fixture's two instance images, posix-owned, on its
+docker image builder. The first is built from an OS builder and declares
+a release; the second is built from the first, so its bake is the
+builder's second block (comments removed):
+
+```yaml
+images:
+  - name: imgfile-container
+    group: pxgroup
+    tags:
+      container: "true"
+    source_image: rh10-container
+    description: "A container image: the posix-owned node the docker roots stand."
+    type: pckr-docker
+    runtimes:
+      - image_builder: pckr-docker
+        machine_type: medium
+    tests:
+      packages: [git]
+      commands:
+        - run: "python3 --version"
+          contains: "Python 3"
+    release:
+      model: default
+    modifications:
+      - name: container-shell
+        type: bash-remote
+        script:
+          - echo hello
+      - name: container-ansible
+        type: ansible-default
+        playbooks:
+          - setup_dask.yml
+  - name: imgfile-container-chained
+    group: pxgroup
+    tags:
+      container: "true"
+    source_image: imgfile-container
+    description: "A container image built from imgfile-container: the second link of the chain."
+    type: pckr-docker
+    runtimes:
+      - image_builder: pckr-docker
+```
+
+An image on an AWS runtime, in a tree that installs the AWS family (the
+`imgfile-basic-dask` entry its own fixture declares in
+[`tests/fixture/images/image1.yaml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/images/image1.yaml);
+its modifications are shown in 7.3), with post-bake tests and a release:
 
 ```yaml
 images:
@@ -2094,7 +2196,29 @@ decommissioning the machine, editing the `name`, applying the storage
 root and relaunching; the old filesystem keeps its data, mounted nowhere,
 still declared.
 
-[`instances/instances.yaml`](../tests/fixtures/config/instances/instances.yaml):
+[`instances/instances.yaml`](../tests/fixtures/config/instances/instances.yaml),
+this repository's fixture's one instance, a container on its docker
+runtime with a docker volume attached:
+
+```yaml
+---
+instances:
+  - name: container-test
+    image: imgfile-container
+    runtime: docker-fixture
+    type: tofu-docker
+    machine_type: small
+    description: The fixture's container instance
+    tags:
+      purpose: proof
+    storages:
+      - name: container_data
+        mount_point: /mnt/data
+```
+
+AWS instances, in a tree that installs the AWS family (its own fixture
+declares them in
+[`tests/fixture/instances/instances.yaml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/instances/instances.yaml)):
 
 ```yaml
 ---
@@ -2161,7 +2285,25 @@ A storage is realized by its builder's root; the YAML declares the
 | `source` | mapping[str, str] | `{}` | accepted; not read |
 | `description`, `aliases` | | | as elsewhere |
 
-[`storages/storage0.yaml`](../tests/fixtures/config/storages/storage0.yaml):
+[`storages/container.yaml`](../tests/fixtures/config/storages/container.yaml),
+this repository's fixture's one storage, a named docker volume:
+
+```yaml
+storages:
+  - name: container_data
+    type: docker-volume
+    runtime: docker-fixture
+    mount_point: /mnt/data
+    groups:
+      - pxgroup
+    state: active
+    tags:
+      purpose: data
+```
+
+AWS storages, in a tree that installs the AWS family (its own fixture
+declares them in
+[`tests/fixture/storages/storage0.yaml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/storages/storage0.yaml)):
 
 ```yaml
 storages:
@@ -2358,16 +2500,19 @@ flag, needing no file: `--undeclare instance:gce-test`,
 singular.
 
 This repository's fixture carries one overlay,
-[`overlays/aws-cycle-decommission.yaml`](../tests/fixtures/config/overlays/aws-cycle-decommission.yaml),
-the `undeclare` form on its AWS runtime:
+[`overlays/docker-cycle-decommission.yaml`](../tests/fixtures/config/overlays/docker-cycle-decommission.yaml),
+the `undeclare` form on its docker runtime:
 
 ```yaml
 config:
-  apply_instances: [aws-east2-runtime]
+  apply_instances: [docker-fixture]
 instances:
-  - name: test2
+  - name: container-test
     undeclare: true
 ```
+
+The AWS family's fixture carries the same form on its AWS runtime, in
+[`tests/fixture/overlays/aws-cycle-decommission.yaml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/overlays/aws-cycle-decommission.yaml).
 
 The three overlays of a GCE change cycle are a tree that installs the
 Google Cloud family; its own fixture carries them, under

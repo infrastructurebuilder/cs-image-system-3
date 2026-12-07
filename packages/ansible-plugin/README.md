@@ -209,9 +209,9 @@ The fixture carries no such item.
 ## Emission
 
 Nothing under `generated/` belongs to this plugin alone; its output is
-embedded in the Packer plugin's files. From the golden emission for
+embedded in the Packer plugin's files. From the AWS family's golden emission for
 `imgfile-basic-dask` in
-[pckr-ebs-ans-image-generation-block-000-build.pkr.hcl](../../tests/fixtures/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl):
+[pckr-ebs-ans-image-generation-block-000-build.pkr.hcl](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl):
 
 ```hcl
 # Modifications for dask-setup-jeffy of type ansible-default
@@ -234,7 +234,7 @@ Files it causes to exist beside the Packer root
 | File | Origin |
 |---|---|
 | `setup_dask.yml`, `setup_data_science.yml` | Item playbooks, copied by `generate_items_during_modification`. |
-| [csis-mods/imgfile-basic-dask/01-dask-setup-jeffy/](../../tests/fixtures/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/csis-mods/imgfile-basic-dask/01-dask-setup-jeffy/MANIFEST.yaml) `MANIFEST.yaml`, `run.sh`, `setup_dask.yml` | The local bundle entry the Packer plugin writes for this item. |
+| [csis-mods/imgfile-basic-dask/01-dask-setup-jeffy/](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/csis-mods/imgfile-basic-dask/01-dask-setup-jeffy/MANIFEST.yaml) `MANIFEST.yaml`, `run.sh`, `setup_dask.yml` | The local bundle entry the Packer plugin writes for this item. |
 
 The GCE builder's root, pinned by the Google Cloud family's own golden
 in its repository (this repository's fixture declares no GCE
@@ -260,7 +260,7 @@ mod_builders:
 ```
 
 An item that selects it without a `type:` (so `default`), from
-[tests/fixtures/config/images/image1.yaml](../../tests/fixtures/config/images/image1.yaml):
+[the AWS family's tests/fixture/images/image1.yaml](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/images/image1.yaml):
 
 ```yaml
 images:
@@ -284,7 +284,7 @@ images:
 ```
 
 The playbook path is relative to the configuration root
-([tests/fixtures/config/setup_data_science.yml](../../tests/fixtures/config/setup_data_science.yml)).
+([the AWS family's tests/fixture/setup_data_science.yml](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/setup_data_science.yml)).
 The same file's `imgfile-basic-dask` names the builder explicitly
 (`type: ansible-default`) and carries an ansible item next to a bash one;
 [setup_dask.yml](../../tests/fixtures/config/setup_dask.yml) is a playbook

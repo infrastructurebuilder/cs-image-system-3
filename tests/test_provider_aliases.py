@@ -14,8 +14,8 @@ The hook cases run over a POSIX-owned instance, whose server registry is
 kept in the configuration's records: the registry is seeded by writing
 that record, and the runtime is faked at its hook seams. The instance is
 the docker family's (specification 007): the fixture's container
-``container-test``, beside a second container of its image, over a copy
-that leaves out the AWS family's instances (``tests/test_posix_registry.py``).
+``container-test``, beside a second container of its image, over the
+fixture copy ``tests/test_posix_registry.py`` makes.
 """
 from __future__ import annotations
 

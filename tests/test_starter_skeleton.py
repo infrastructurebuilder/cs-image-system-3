@@ -91,9 +91,9 @@ def test_a_root_of_the_older_layout_renders_each_tree_as_it_is(tmp_path: Path):
     """A previous release's wheel holds whole trees, ``tfmodules/`` inside and
     no ``_skeleton``; ``render`` reads them as they are."""
     old = _old_layout_root(tmp_path / "old")
-    rendered = starters.render("standard-aws", old)
-    assert "Justfile" in rendered and "tfmodules/aws_instance/main.tf" in rendered
-    assert rendered["Justfile"] == starters.render("standard-aws")["Justfile"]
+    rendered = starters.render("standard-docker", old)
+    assert "Justfile" in rendered and "tfmodules/docker_container/main.tf" in rendered
+    assert rendered["Justfile"] == starters.render("standard-docker")["Justfile"]
     assert STAMP_FILE not in {Path(r).name for r in rendered}
 
 
@@ -117,12 +117,12 @@ def _old_layout_root(into: Path) -> Path:
 
 def test_write_starter_writes_the_modules_with_stamps_into_the_declared_base(tmp_path: Path):
     dest = tmp_path / "tree"
-    written = starters.write_starter("standard-aws", dest, version="9.9.9")
+    written = starters.write_starter("standard-docker", dest, version="9.9.9")
     assert written == sorted(written) and ".csis-version" in written and "Justfile" in written
     assert (dest / ".csis-version").read_text() == "9.9.9\n"
     assert "module_source_base: tfmodules" in (dest / "cfg" / "_config.yml").read_text()
     modules = installed_modules()
-    assert len(modules) >= 8                      # 9 until the Okta identity plugin left (spec 008)
+    assert len(modules) >= 3        # 9 until the Okta identity plugin left (spec 008); 8 until the AWS family left (spec 007)
     for name, module in modules.items():
         copy = dest / "tfmodules" / name
         stamp = Stamp.read(copy / STAMP_FILE)
@@ -153,7 +153,7 @@ def test_init_config_into_an_empty_directory_is_write_starter(tmp_path: Path):
 
 # ------------------------------------------- init-config refreshes the modules
 
-def _tree(tmp_path: Path, name: str = "standard-aws") -> Path:
+def _tree(tmp_path: Path, name: str = "standard-docker") -> Path:
     tree = tmp_path / "tree"
     assert _invoke(str(tree), "--from", name).exit_code == 0
     return tree
@@ -161,36 +161,36 @@ def _tree(tmp_path: Path, name: str = "standard-aws") -> Path:
 
 def test_init_config_refreshes_an_unmodified_copy_of_another_release(tmp_path: Path):
     tree = _tree(tmp_path)
-    copy = tree / "tfmodules" / "aws_instance"
+    copy = tree / "tfmodules" / "docker_container"
     main = copy / "main.tf"
     main.write_text(main.read_text() + "\n# the previous release's line\n")
-    Stamp(plugin="aws-runtime", release="0.0.1", hash=content_hash(copy)).write(copy / STAMP_FILE)   # unmodified since written
+    Stamp(plugin="docker", release="0.0.1", hash=content_hash(copy)).write(copy / STAMP_FILE)   # unmodified since written
     result = _invoke(str(tree))
     assert result.exit_code == 0, result.output
-    assert "aws_instance: refreshed" in result.output and ": 1 written, " in result.output   # counted as written
-    assert main.read_bytes() == (installed_modules()["aws_instance"].path / "main.tf").read_bytes()
-    assert Stamp.read(copy / STAMP_FILE).release == installed_modules()["aws_instance"].version   # type: ignore[union-attr]
+    assert "docker_container: refreshed" in result.output and ": 1 written, " in result.output   # counted as written
+    assert main.read_bytes() == (installed_modules()["docker_container"].path / "main.tf").read_bytes()
+    assert Stamp.read(copy / STAMP_FILE).release == installed_modules()["docker_container"].version   # type: ignore[union-attr]
 
 
 def test_init_config_adopts_an_unstamped_identical_copy(tmp_path: Path):
     tree = _tree(tmp_path)
-    (tree / "tfmodules" / "aws_storage_s3" / STAMP_FILE).unlink()
+    (tree / "tfmodules" / "docker_volume" / STAMP_FILE).unlink()
     result = _invoke(str(tree))
     assert result.exit_code == 0, result.output
-    assert "aws_storage_s3: adopted" in result.output
-    assert (tree / "tfmodules" / "aws_storage_s3" / STAMP_FILE).is_file()
+    assert "docker_volume: adopted" in result.output
+    assert (tree / "tfmodules" / "docker_volume" / STAMP_FILE).is_file()
 
 
 def test_init_config_refuses_an_edited_copy_by_name_even_with_force(tmp_path: Path):
     tree = _tree(tmp_path)
-    main = tree / "tfmodules" / "aws_storage_ebs" / "main.tf"
+    main = tree / "tfmodules" / "docker_volume" / "main.tf"
     edited = main.read_text() + "\n# our change\n"
     main.write_text(edited)
     for args in ((str(tree),), (str(tree), "--force")):
         result = _invoke(*args)
         assert result.exit_code == 1, (args, result.output)
-        assert "REFUSED aws_storage_ebs" in result.output and "edited after it was written" in result.output, args
-        assert "module_sources (aws_storage_ebs:" in result.output, "the report says how to keep it"
+        assert "REFUSED docker_volume" in result.output and "edited after it was written" in result.output, args
+        assert "module_sources (docker_volume:" in result.output, "the report says how to keep it"
         assert main.read_text() == edited                                     # left alone
     assert (tree / "Justfile").is_file()                                      # the rest was refreshed as usual
 
@@ -199,13 +199,13 @@ def test_init_config_skips_a_module_named_in_module_sources(tmp_path: Path):
     tree = _tree(tmp_path)
     cfg = tree / "cfg" / "_config.yml"
     cfg.write_text(cfg.read_text().replace("  module_source_base: tfmodules",
-                                           "  module_sources:\n    aws_instance: ../our-modules/aws_instance\n"
+                                           "  module_sources:\n    docker_container: ../our-modules/docker_container\n"
                                            "  module_source_base: tfmodules", 1))
-    main = tree / "tfmodules" / "aws_instance" / "main.tf"
+    main = tree / "tfmodules" / "docker_container" / "main.tf"
     main.write_text("# ours, kept\n")                                          # an edit that would be refused otherwise
     result = _invoke(str(tree))
     assert result.exit_code == 0, result.output
-    assert "aws_instance: skipped -- config: module_sources names it" in result.output
+    assert "docker_container: skipped -- config: module_sources names it" in result.output
     assert main.read_text() == "# ours, kept\n"
 
 
@@ -223,35 +223,35 @@ def test_init_config_writes_no_module_when_the_base_is_outside_the_tree(tmp_path
 def test_changes_since_an_older_layout_lists_nothing_when_nothing_changed_and_a_changed_module(tmp_path: Path):
     previous = _old_layout_root(tmp_path / "previous")
     tree = _tree(tmp_path)
-    report = starters.changes_since(tree, previous, "standard-aws")
+    report = starters.changes_since(tree, previous, "standard-docker")
     assert report.clear, report.lines()
     assert report.unchanged >= len(installed_modules())                     # the release-owned files and every module
     # the previous release's module differed, and the tree still holds that release's copy, unstamped
     # as that layout wrote it: one refresh entry for the module
-    old_main = previous / "standard-aws" / "tfmodules" / "aws_instance" / "main.tf"
+    old_main = previous / "standard-docker" / "tfmodules" / "docker_container" / "main.tf"
     old_main.write_text(old_main.read_text() + "\n# older\n")
-    copy = tree / "tfmodules" / "aws_instance"
+    copy = tree / "tfmodules" / "docker_container"
     (copy / "main.tf").write_bytes(old_main.read_bytes())
     (copy / STAMP_FILE).unlink()
-    report = starters.changes_since(tree, previous, "standard-aws")
-    assert report.refresh == ["tfmodules/aws_instance/"] and report.edited == [] and report.added == []
+    report = starters.changes_since(tree, previous, "standard-docker")
+    assert report.refresh == ["tfmodules/docker_container/"] and report.edited == [] and report.added == []
     # the tree's copy differs from both: edited
     (copy / "main.tf").write_text("# ours\n")
-    assert starters.changes_since(tree, previous, "standard-aws").edited == ["tfmodules/aws_instance/"]
+    assert starters.changes_since(tree, previous, "standard-docker").edited == ["tfmodules/docker_container/"]
 
 
 def test_changes_since_a_current_layout_previous_root_judges_each_module_by_its_stamp(tmp_path: Path):
     previous = tmp_path / "previous"
     shutil.copytree(starters.starters_root(), previous, ignore=shutil.ignore_patterns("generated", "_private", "__pycache__"))
     tree = _tree(tmp_path)
-    report = starters.changes_since(tree, previous, "standard-aws")
+    report = starters.changes_since(tree, previous, "standard-docker")
     assert report.clear, report.lines()
     with_modules = report.unchanged
-    (tree / "tfmodules" / "aws_instance" / "main.tf").write_text("# ours\n")           # edited since its stamp
-    report = starters.changes_since(tree, previous, "standard-aws")
-    assert report.edited == ["tfmodules/aws_instance/"] and report.unchanged == with_modules - 1
+    (tree / "tfmodules" / "docker_container" / "main.tf").write_text("# ours\n")           # edited since its stamp
+    report = starters.changes_since(tree, previous, "standard-docker")
+    assert report.edited == ["tfmodules/docker_container/"] and report.unchanged == with_modules - 1
     shutil.rmtree(tree / "tfmodules" / "docker_volume")
-    assert "tfmodules/docker_volume/" in starters.changes_since(tree, previous, "standard-aws").added
+    assert "tfmodules/docker_volume/" in starters.changes_since(tree, previous, "standard-docker").added
 
 
 # ------------------------------------------------------ the published tree

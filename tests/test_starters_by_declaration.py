@@ -40,3 +40,21 @@ def test_a_word_is_read_with_its_classification(monkeypatch):
     assert "aws" not in support.extras_a_starter_needs("standard-gce")
     monkeypatch.setattr(support, "installed_extras", lambda: {"docker"})
     assert "standard-docker" in support.starters_this_workspace_renders()
+
+
+def test_the_aws_familys_starters_are_selected_out_here_and_rendered_with_the_families_layered_in():
+    """Spec 007, T066: with the AWS family absent (released from its own
+    repository, not installed by `just init`), the starters this workspace
+    renders exclude the three that declare it and include its own docker
+    starter; none of the three is skipped: each is rendered, validated and
+    dry-run by tests/cloud_starters (`just test-cloud-starters`, T065)."""
+    import ast
+
+    assert "aws" not in support.installed_extras()
+    chosen = set(support.starters_this_workspace_renders())
+    absent = {"standard-aws", "standard-aws-posix", "complete"}
+    assert "standard-docker" in chosen and not absent & chosen, sorted(chosen)
+    named = {node.value for path in (support.REPO / "tests" / "cloud_starters").glob("test_*.py")
+             for node in ast.walk(ast.parse(path.read_text()))
+             if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+    assert absent <= named, sorted(absent - named)

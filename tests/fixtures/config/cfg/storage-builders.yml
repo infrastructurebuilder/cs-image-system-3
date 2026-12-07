@@ -7,48 +7,6 @@
 # flags left for expansion, where data could be transported
 # between storage types
 storage_builders:
-  - name: aws-efs
-    type: tf-aws-efs
-    executable: open-tofu-1
-    runtime: aws-east2-runtime # Refers to the runtime builder named aws-east2-runtime
-    state_configuration: s3-east1   # the storage roots keep their state in the second backend
-    # inputs to the module call (tfmodules/aws_storage_efs/variables.tf), typed --
-    # `performance-mode` (the old spelling) is refused; both values equal the module defaults
-    variables:
-      performance_mode: generalPurpose
-      encrypted: true
-      tags:
-        Project: MyProject
-        Environment: Development
-  - name: aws-ebs
-    type: tf-aws-ebs
-    executable: open-tofu-1
-    is_default: false
-    runtime: aws-east2-runtime # Refers to the runtime builder named aws-east2-runtime  
-    state_configuration: s3-east1   # the storage roots keep their state in the second backend
-    # `size` is the builder's own field (GB); the rest are inputs to the module
-    # call (tfmodules/aws_storage_ebs/variables.tf). Declared to MATCH the live mnt_data
-    # volume (gp3, 100 GB; operator decision, snapshot snap-08b1ebbccfbdd7570
-    # taken first) -- the earlier gp2/8 GB would have forced its replacement
-    size: 100
-    variables:
-      volume_type: gp3
-      encrypted: true
-      tags:
-        Project: MyProject
-        Environment: Development
-  - name: aws-s3
-    type: tf-aws-s3
-    executable: open-tofu-1
-    runtime: aws-east2-runtime # Refers to the runtime builder named aws-east2-runtime  
-    state_configuration: s3-east1   # the storage roots keep their state in the second backend
-    bucket_name: noscsb-csis-test-514190660293-default-bucket
-    # builder-wide default tags (tfmodules/aws_storage_s3/variables.tf); a
-    # storage item's own tags win key by key
-    variables:
-      tags:
-        Project: MyProject
-        Environment: Development
   # Named docker volumes on the fixture's docker runtime,
   # mounted by the platform; the root inherits the runtime's backend (local-dev).
   # The fixture's default storage builder (spec 007).

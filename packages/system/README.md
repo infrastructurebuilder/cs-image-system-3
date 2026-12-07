@@ -269,6 +269,15 @@ YAML, the `Justfile`, the workflow, the public-safe hook, `.gitignore`,
 `tfmodules/` (`module_source_base: tfmodules`) and
 `.csis-version` pinned to the running release.
 
+Four of the starters declare a family released from its own repository:
+`standard-aws`, `standard-aws-posix` and `complete` the AWS family
+(the `aws` extra), `standard-gce` and `complete` the Google Cloud family
+(the `gcloud` extra). `init-config` writes any of them whatever is
+installed, but `tfmodules/` holds the modules of the plugins installed
+where it runs, so a starter that declares a family is written from an
+install that carries its extra; where the extra is missing, the tree's
+`validate` fails with one line naming the extra to install.
+
 A starter is assembled from two parts (`starters.render`): the
 **skeleton**, `docs/examples/_skeleton/`, which holds the files every
 starter shares byte for byte (the `Justfile`, `CI_SETUP.md`, the hook,
@@ -1334,9 +1343,9 @@ warnings and goes on.
 - The plugins whose steps the runner scripts call through this CLI:
   [okta-opa-plugin](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md) (`export-gids`,
   `prune-attachments`, `identity-attributes`),
-  [aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md) and
+  [aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md) and
   [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) (`verify instance`,
-  `unmount storage`), [hashicorp-utils](../hashicorp-utils/README.md)
+  `unmount storage`; each in its family's own repository), [hashicorp-utils](../hashicorp-utils/README.md)
   (the gated sequence, `state-migration`).
 - [The Justfile](../../Justfile): `just cli`, `preflight`, `test-mods`,
   `fixture-live`; the starter Justfile the release ships

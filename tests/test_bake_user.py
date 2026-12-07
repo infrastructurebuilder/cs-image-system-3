@@ -87,14 +87,6 @@ def test_the_fixture_resolves_as_it_always_baked(tmp_path: Path, monkeypatch):
     assert _resolve(ctx, DOCKER_IMAGE, DOCKER) == "root"            # its chain root's
 
 
-def test_the_aws_family_defaults_resolve_as_they_always_baked(tmp_path: Path, monkeypatch):
-    """AWS-only (specification 007): the AWS runtime's own family defaults."""
-    ctx = _ctx(copy_config(tmp_path), monkeypatch)
-    assert _resolve(ctx, "basic-rhel-9", "aws-east2-runtime") == "ec2-user"   # family default
-    assert _resolve(ctx, "my-deb-12", "aws-east2-runtime") == "admin"
-    assert _resolve(ctx, "imgfile-data-science", "aws-east2-runtime") == "admin"
-
-
 # ------------------------------- 22. the two config_username fields live
 
 def test_config_username_is_read_and_beats_the_runtimes_user(tmp_path: Path, monkeypatch):
@@ -111,21 +103,6 @@ def test_config_username_is_read_and_beats_the_runtimes_user(tmp_path: Path, mon
     assert _resolve(ctx, DOCKER_BASE, DOCKER) == "cloud-user"
     # an OS builder without config_username falls to the runtime's user
     assert _resolve(ctx, SECOND_BASE, DOCKER) == "runtime-user"
-
-
-def test_config_username_is_read_and_beats_the_runtimes_ssh_username(tmp_path: Path, monkeypatch):
-    """AWS-only (specification 007): the AWS runtime model's own
-    ``ssh_username``; T040 carries it. The core rule (a runtime's user is the
-    bake user unless the OS builder names one) is proven on the cloud double,
-    ``packages/system/tests/test_cloud_double_runtime_rules.py``."""
-    root = copy_config(tmp_path)
-    _edit(root / "cfg" / "os-builders.yml", lambda d: _osb(d, "basic-rhel-9").update(config_username="cloud-user"))
-    _edit(root / "cfg" / "runtime-builders.yml",
-          lambda d: _runtime(d, "aws-east2-runtime").update(ssh_username="runtime-user"))
-    ctx = _ctx(root, monkeypatch)
-    assert _resolve(ctx, "basic-rhel-9", "aws-east2-runtime") == "cloud-user"
-    # an OS builder without config_username falls to the runtime's user
-    assert _resolve(ctx, "basic-rh-10", "aws-east2-runtime") == "runtime-user"
 
 
 def test_default_config_username_is_the_runtimes_fallback(tmp_path: Path, monkeypatch):
@@ -181,12 +158,3 @@ def test_an_image_entry_user_is_the_most_specific(tmp_path: Path, monkeypatch):
     assert _resolve(ctx, DOCKER_IMAGE, DOCKER) == "dask-user"
 
 
-def test_the_resolver_is_what_the_source_emits(tmp_path: Path, monkeypatch):
-    """The packer source no longer carries its own fallback.
-
-    AWS-only (specification 007): it reads the AWS family's packer source."""
-    import inspect
-
-    from cs_image_system.aws_runtime import aws_packer_source
-    src = inspect.getsource(aws_packer_source)
-    assert "resolve_bake_user(" in src and "model.ssh_username" not in src, aws_packer_source.__name__

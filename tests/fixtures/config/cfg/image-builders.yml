@@ -4,35 +4,6 @@
 # The image buuilder's task is to take images and generate a useable artifact
 # for a runtime
 image_builders:
-  - name: pckr-ebs-ans
-    is_default: false
-    type: packer-ebs
-    # Optional, but if the version is specified, it must actually match
-    runtime: aws-east2-runtime
-    executable: packer    
-    # `parameters: [build, .]` is not a field -- argv the packer plugin assembles itself;
-    # the field is retired (a module call's inputs are a storage builder's `variables:`)
-    required_plugins:
-      - name: amazon
-        source: github.com/hashicorp/amazon
-        version: '>= 1.0.0'
-      - name: ansible
-        source: github.com/hashicorp/ansible
-        version: '>= 1.0.0'    
-  - name: some-other-builder
-    type: packer-ebs
-    # Optional, but if the version is specified, it must actually match
-    runtime: aws-east2-runtime
-    executable: packer   # every declared executable must exist
-    # `parameters: [build, .]` is not a field -- argv the packer plugin assembles itself;
-    # the field is retired (a module call's inputs are a storage builder's `variables:`)
-    required_plugins:
-      - name: amazon
-        source: github.com/hashicorp/amazon
-        version: '>= 1.0.0'
-      - name: ansible
-        source: github.com/hashicorp/ansible
-        version: '>= 1.0.0'
   # Bakes on the fixture's docker runtime (packer's docker
   # source; the result committed and tagged on the daemon). The fixture's
   # default image builder: an entry that names none bakes on docker (spec 007)

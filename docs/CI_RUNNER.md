@@ -63,9 +63,10 @@ once, in
   age identity, the role ARNs or service account names. In a starter's
   workflow a job with none configured is skipped and says so in its
   summary (its green conclusion is then no proof that anything ran); one
-  with some missing fails by name. This system's own repository is
-  stricter: its `live` jobs fail, naming `AWS_ROLE_ARN`, when that secret
-  is missing or empty, and do not run at all in a fork.
+  with some missing fails by name. This system's own repository's `live`
+  job reads no such secret: its frozen fixture declares no cloud runtime
+  since the AWS family left for its own repository, so the job has no
+  gate, fails unless its steps ran, and does not run at all in a fork.
 - **The network it must reach:** the package indexes (PyPI and
   TestPyPI), the registries the tools come from (below) and Docker Hub
   for the test images, the clouds' APIs (AWS in the runtime's region,
@@ -81,6 +82,17 @@ the versions are what the image carries (its `/etc/csis-ci/tools.txt`
 is the same list, and the probe `csis-ci-probe` asks each tool). Where
 the starters pin a path (`/usr/local/bin/<tool>`), the tool must answer
 there.
+
+The image is the configurations' runner as much as this repository's,
+so it keeps every cloud's tools whether or not this repository's own
+jobs call them. The AWS CLI and the Session Manager plugin stay although
+this repository's frozen fixture declares no AWS runtime since the AWS
+family moved to its own repository (spec 007): a configuration
+repository that declares the AWS family runs in this image, and its
+`live` and `perform` jobs call `aws` for the state bucket, the sessions
+and the archives, and the Session Manager plugin for SSM sessions to its
+machines. The Google Cloud CLI stays for the same reason, for the
+configurations that run the Google Cloud family.
 
 | Tool | Floor | In the image | Source |
 | --- | --- | --- | --- |

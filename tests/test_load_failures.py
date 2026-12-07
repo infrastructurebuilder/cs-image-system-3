@@ -55,22 +55,6 @@ def test_a_shell_with_no_age_identity_is_told_so_in_one_line(cli_root, monkeypat
     assert "Traceback" not in result.output
 
 
-# aws-only (T040 carries it): AWS's own classifier and its words. The core's
-# "a plugin's known failure is one line, exit 2" is proven on docker below.
-def test_lapsed_aws_keys_are_the_environments_failure_with_the_remedy_for_keys(cli_root, monkeypatch):
-    from botocore.exceptions import ClientError
-
-    from cs_image_system.system import cli as gc  # patched where it is read
-    err = ClientError({"Error": {"Code": "RequestExpired", "Message": "Request has expired."}}, "DescribeVpcs")
-
-    def boom(*a, **kw):
-        raise RuntimeError("Failed to create EC2 client") from err         # wrapped, as the runtime wraps it
-    monkeypatch.setattr(gc, "read_config_and_transform", boom)
-    result = _invoke(cli_root, "validate")
-    assert result.exit_code == 2, result.output
-    assert "RequestExpired" in result.output and "Traceback" not in result.output
-
-
 def test_an_unknown_failure_keeps_its_traceback_and_so_does_verbose(cli_root, monkeypatch):
     from cs_image_system.system import cli as gc  # patched where it is read
 
@@ -121,25 +105,6 @@ def test_the_classifier_walks_the_cause_chain_to_a_plugins_known_failure_and_nam
     assert f is not None and f.kind == "environment" and f.code == 2 and "the daemon cannot be reached" in f.lines[0]
     other = RuntimeError("Error response from daemon: No such image: csis/fixture:none")
     assert classify_load_failure(other) is None                       # a refusal is not an unreachable daemon
-    assert classify_load_failure(ValueError("TF_VAR_x is odd")) is None   # not the credential message
-    f = classify_load_failure(MissingIdentityError("cfg: x: an encrypted value is present but CSIS_CONFIG_IDENTITY is not set"))
-    assert f is not None and f.kind == "environment" and "direnv" in f.lines[1]
-
-
-# aws-only (T040 carries it): AWS's lapsed-token and refusal codes. The core's walk
-# is proven on docker just above.
-def test_the_classifier_walks_the_cause_chain_and_names_nothing_it_does_not_know():
-    from botocore.exceptions import ClientError
-
-    from cs_image_system.base.encryption import MissingIdentityError
-    from cs_image_system.engine.commands.load_failures import classify_load_failure
-    inner = ClientError({"Error": {"Code": "ExpiredToken", "Message": "The security token included in the request is expired"}}, "ListBuckets")
-    outer = RuntimeError("wrapped")
-    outer.__cause__ = inner
-    f = classify_load_failure(outer)
-    assert f is not None and f.kind == "environment" and f.code == 2 and "ExpiredToken" in f.lines[0]
-    other = ClientError({"Error": {"Code": "AccessDenied", "Message": "no"}}, "ListBuckets")
-    assert classify_load_failure(other) is None                       # a refusal is not a lapse
     assert classify_load_failure(ValueError("TF_VAR_x is odd")) is None   # not the credential message
     f = classify_load_failure(MissingIdentityError("cfg: x: an encrypted value is present but CSIS_CONFIG_IDENTITY is not set"))
     assert f is not None and f.kind == "environment" and "direnv" in f.lines[1]

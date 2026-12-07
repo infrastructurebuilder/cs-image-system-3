@@ -222,9 +222,9 @@ re-applies the declarative `ensure` form too.
 ## Emission
 
 Nothing under `generated/` belongs to this plugin alone; its output is
-embedded in the Packer plugin's files. From the golden emission for the
+embedded in the Packer plugin's files. From the AWS family's golden emission for the
 `derivative-setup` item of `imgfile-basic-dask` in
-[pckr-ebs-ans-image-generation-block-000-build.pkr.hcl](../../tests/fixtures/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl):
+[pckr-ebs-ans-image-generation-block-000-build.pkr.hcl](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl):
 
 ```hcl
 # Modifications for derivative-setup of type bash-remote (shell)
@@ -251,7 +251,7 @@ The three `ensure` lines (package, file, command) come first, then the two
 | File | Origin |
 |---|---|
 | `mod_image.sh` | The item's script file, copied by `copy_external_assets`. |
-| [csis-mods/imgfile-basic-dask/02-derivative-setup/](../../tests/fixtures/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/csis-mods/imgfile-basic-dask/02-derivative-setup/MANIFEST.yaml) `MANIFEST.yaml`, `run.sh`, `inline.sh`, `mod_image.sh` | The local bundle entry the Packer plugin writes for this item (`operation: bash`, `idempotent: unknown`, `files: [mod_image.sh, inline.sh]`). |
+| [csis-mods/imgfile-basic-dask/02-derivative-setup/](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/golden/generated/instance-image/pckr-ebs-ans/image-generation/block-000/csis-mods/imgfile-basic-dask/02-derivative-setup/MANIFEST.yaml) `MANIFEST.yaml`, `run.sh`, `inline.sh`, `mod_image.sh` | The local bundle entry the Packer plugin writes for this item (`operation: bash`, `idempotent: unknown`, `files: [mod_image.sh, inline.sh]`). |
 
 The GCE builder's root, pinned by the Google Cloud family's own golden
 in its repository (this repository's fixture declares no GCE
@@ -277,7 +277,7 @@ mod_builders:
 ```
 
 The item that uses it, from
-[tests/fixtures/config/images/image1.yaml](../../tests/fixtures/config/images/image1.yaml)
+[the AWS family's tests/fixture/images/image1.yaml](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/images/image1.yaml)
 (the enclosing image is `imgfile-basic-dask`; comments removed):
 
 ```yaml
@@ -303,7 +303,7 @@ The item that uses it, from
 ```
 
 The script path is relative to the configuration root
-([tests/fixtures/config/mod_image.sh](../../tests/fixtures/config/mod_image.sh)).
+([the AWS family's tests/fixture/mod_image.sh](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/fixture/mod_image.sh)).
 Note the quoted `mode: "0644"`. An unquoted `0644` also works: YAML reads
 it as the integer 420, and the loader renders an integer back in octal
 (`install -m 0644`). What does NOT work is an unquoted `644` without the

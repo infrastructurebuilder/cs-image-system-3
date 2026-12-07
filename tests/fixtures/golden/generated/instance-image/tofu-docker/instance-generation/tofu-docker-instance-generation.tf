@@ -25,36 +25,6 @@ variable "enrollment_token" {
     description = "Identity enrollment token handed to instances at launch (TF_VAR_...); empty = no enrollment"
     sensitive = true
 }
-data "terraform_remote_state" "aws_efs" {
-    backend = "s3"
-    
-    config = {
-        bucket = "my-east1-tfstate-bucket"
-        key = "statefiles/csia/aws_efs.tfstate"
-        region = "us-east-1"
-        profile = "noaa"
-    }
-}
-data "terraform_remote_state" "aws_ebs" {
-    backend = "s3"
-    
-    config = {
-        bucket = "my-east1-tfstate-bucket"
-        key = "statefiles/csia/aws_ebs.tfstate"
-        region = "us-east-1"
-        profile = "noaa"
-    }
-}
-data "terraform_remote_state" "aws_s3" {
-    backend = "s3"
-    
-    config = {
-        bucket = "my-east1-tfstate-bucket"
-        key = "statefiles/csia/aws_s3.tfstate"
-        region = "us-east-1"
-        profile = "noaa"
-    }
-}
 data "terraform_remote_state" "docker_volume" {
     backend = "local"
     

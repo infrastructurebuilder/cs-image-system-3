@@ -21,8 +21,8 @@ test target (``local_test_target()``).
 
 The core's rules are proven on the docker runtime and, where a rule needs
 a runtime type that is not the stand-in beside it, on the test kit's
-cloud double declared beside docker (specification 007); the cases marked
-AWS-only read the AWS family's own catalog part or its own words.
+cloud double declared beside docker (specification 007); the AWS family's
+own catalog part and words are proven in its own repository.
 """
 from __future__ import annotations
 
@@ -47,11 +47,9 @@ from harness import (
     stub_environment,
 )
 
-from cs_image_system.contract.image import QUERY_KEYS, ImageQuery
+from cs_image_system.contract.image import ImageQuery
 from cs_image_system.system.testing import cloud_double
 
-AWS_RUNTIME = "aws-east2-runtime"
-ALMA_AWS_ACCOUNT = "764336703387"
 #: the docker base's entry on the fixture's docker image builder
 DOCKER_ENTRY = "docker-rh10"
 
@@ -199,26 +197,7 @@ def test_the_split_catalog_merges_back_to_exactly_what_the_one_file_held():
         assert entry.description, (f, v)                     # every family keeps a description
 
 
-def test_the_split_catalog_with_the_aws_part_merges_back_to_exactly_what_the_one_file_held():
-    """AWS-only (specification 007): the AWS runtime's part merged with
-    docker's, against the one file's every row."""
-    from cs_image_system.base.image_sources import packaged_default_entries
-    from cs_image_system.engine.loader import installed_registry
-    ours = {word: cls for word, cls in installed_registry().runtime_builder_classes().items() if word in ("aws", "docker")}
-    entries = packaged_default_entries(ours)
-    merged = {(e.family, tuple(e.versions), rt) for e in entries for rt in e.sources}
-    assert len(CATALOG_BEFORE_THE_SPLIT) == 14
-    assert merged == {(f, v, rt) for f, v, rt, _ in CATALOG_BEFORE_THE_SPLIT}
-    assert sum(len(e.sources) for e in entries) == 14                       # no block counted twice
-    for f, v, rt, q in CATALOG_BEFORE_THE_SPLIT:
-        entry = next(e for e in entries if e.family == f and tuple(e.versions) == v)
-        assert entry.sources[rt] == q, (f, v, rt)
-        assert entry.is_ == IS_BEFORE_THE_SPLIT.get(f), f
-        assert entry.description, (f, v)                     # every family keeps a description
-
-
 @pytest.mark.parametrize("package, runtime_type", [
-    ("cs_image_system.aws_runtime.aws_runtime_builders", "aws"),
     ("cs_image_system.docker_runtime.docker_runtime_builders", "docker"),
 ])
 def test_each_runtime_ships_only_its_own_blocks(package: str, runtime_type: str):
@@ -289,19 +268,6 @@ def test_the_tree_layer_lands_on_the_releases_and_a_version_on_the_generic(tmp_p
     assert container_reference(_block(cat, "rhel", "10", "docker")) == "almalinux:10"     # the version entry lands
 
 
-def test_the_tree_layer_lands_on_the_aws_part_and_a_version_on_the_generic(ctx):
-    """AWS-only (specification 007): the fixture's layer over the AWS
-    runtime's part, and the AWS part's generic rhel block."""
-    from cs_image_system.base.image_sources import container_reference
-    cat = ctx.image_sources   # the run's: the tree's layer over the release's
-    debian = cat.block("debian", "12", "aws")
-    assert debian is not None and debian.publisher == ("self", "amazon", "136693071363")   # the fixture's layer
-    assert debian.name == "debian-12-amd64-*" and debian.root_device == "ebs"
-    assert container_reference(_block(cat, "rhel", "9", "docker")) == "rockylinux:9"
-    assert container_reference(_block(cat, "rhel", "10", "docker")) == "almalinux:10"      # the version entry lands
-    assert _block(cat, "rhel", "10", "aws").name == "RHEL-10*x86_64*"                      # the generic still answers
-
-
 def test_a_family_is_what_the_catalog_says_it_is(ctx_beside_the_double):
     from cs_image_system.base.image_sources import container_reference
     from cs_image_system.engine.mod_tests import test_image_for
@@ -350,34 +316,6 @@ def test_the_effective_query_is_the_catalog_under_the_declarations(tmp_path, mon
     assert rhel9.get_query() == rhel9.image_query().to_mapping()
 
 
-def test_the_effective_query_is_the_aws_part_under_the_declarations(ctx):
-    """AWS-only (specification 007): the AWS runtime's part under the
-    fixture's AWS entries."""
-    aws = _entry(ctx, "basic-rh-10", "pckr-ebs-ans")
-    assert aws.runtime_type() == "aws"
-    assert aws.image_query().to_mapping() == {"name": "AlmaLinux OS 10*x86_64*", "publisher": [ALMA_AWS_ACCOUNT],
-                                              "virtualization": "hvm", "root_device": "ebs"}
-    # a declared query lands on the catalog's block; declared owners replace its publisher
-    rhel9 = _entry(ctx, "basic-rhel-9", "pckr-ebs-ans")
-    assert rhel9.image_query().to_mapping() == {"name": "RHEL-9.5*x86_64*", "publisher": ["self", "amazon"],
-                                                "virtualization": "hvm", "root_device": "ebs"}
-    assert dict(rhel9.query) == {"filters": {"name": "RHEL-9.5*x86_64*", "root_device_type": "ebs"}}   # as declared
-    assert rhel9.get_query() == rhel9.image_query().to_mapping()
-
-
-def test_the_aws_runtime_translates_the_query_into_its_own_words(ctx):
-    """AWS-only (specification 007): the AWS runtime's own words."""
-    aws = ctx.runtime_builders[AWS_RUNTIME]
-    native = aws.translate_image_query(_entry(ctx, "basic-rh-10", "pckr-ebs-ans").image_query())
-    assert native == {"owners": [ALMA_AWS_ACCOUNT],
-                      "filters": {"name": "AlmaLinux OS 10*x86_64*", "root-device-type": "ebs",
-                                  "virtualization-type": "hvm", "state": "available"},
-                      "most_recent": True}
-    assert "root_device" in aws.supported_query_keys()
-    assert "family" not in aws.supported_query_keys()
-    assert set(QUERY_KEYS) > aws.supported_query_keys()
-
-
 def test_the_fingerprint_hashes_the_effective_query(ctx):
     from cs_image_system.base.lineage import _vendor_source
     # the base image exists only after a resolution; the hash reads the OS builder by the image's name
@@ -405,19 +343,6 @@ def test_validate_prints_every_resolved_query_in_both_vocabularies(tmp_path, mon
     declared = {rt["name"] for rt in yaml.safe_load((FIXTURE_CONFIG / "cfg" / "runtime-builders.yml").read_text())["runtime_builders"]}
     named = {ln.split(" on runtime ")[1].split(" ")[0] for ln in lines}
     assert len(lines) >= 4 and named <= declared and DOCKER_RUNTIME in named, lines   # one line per (OS builder, runtime)
-
-
-def test_validate_prints_every_resolved_aws_query_in_both_vocabularies(ctx, caplog):
-    """AWS-only (specification 007): the AWS runtime's words in the line."""
-    from cs_image_system.engine.commands.validate import check_image_sources
-    with caplog.at_level(logging.INFO, logger="cs_image_system.engine.commands.validate"):
-        assert check_image_sources(ctx) == []
-    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("image source:")]
-    assert any(ln.startswith("image source:") and "'basic-rh-10'" in ln and AWS_RUNTIME in ln and "name=AlmaLinux OS 10*x86_64*" in ln
-               and "'root-device-type': 'ebs'" in ln for ln in lines), lines
-    declared = {rt["name"] for rt in yaml.safe_load((FIXTURE_CONFIG / "cfg" / "runtime-builders.yml").read_text())["runtime_builders"]}
-    named = {ln.split(" on runtime ")[1].split(" ")[0] for ln in lines}
-    assert len(lines) >= 4 and named <= declared and AWS_RUNTIME in named, lines   # one line per (OS builder, runtime)
 
 
 def _errors(tmp_path, monkeypatch, change) -> list[str]:

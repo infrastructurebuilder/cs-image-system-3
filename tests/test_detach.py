@@ -13,8 +13,8 @@ Proven on the fixture's docker container (container-test mounts
 container_data at /mnt/data, on tofu-docker): the unmount runs over the
 runtime's own session (``docker exec``, answered by an in-process daemon),
 and a container's mount is an attribute of the container, so nothing is
-whitelisted for it. The case whitelisting AWS's attachment resource stays
-as AWS-only.
+whitelisted for it. The case whitelisting AWS's attachment resource is in
+the AWS family's own repository (specification 007).
 """
 from __future__ import annotations
 
@@ -39,7 +39,6 @@ from tests.harness import (
     launched_container,
 )
 
-AWS_ROOT = "open-tofu/instance-generation"
 #: the subject's instance root
 ROOT = f"{DOCKER_INSTANCE_BUILDER}/instance-generation"
 #: the subject: the fixture's container with a mount (container-test mounts container_data at /mnt/data)
@@ -150,24 +149,6 @@ def test_any_other_launch_parameter_change_is_still_refused(prepared):
     summary = run.run(["instance-image"], apply=False, only=["none"])
     assert not summary.ok
     assert any("immutable" in e for e in summary.validation_errors)
-
-
-def test_aws_detach_whitelists_the_attachment_resource(prepared):
-    """AWS-only (specification 007): the AWS instance root's attachment is a
-    resource of its own (``aws_volume_attachment``), so the detach
-    whitelists its destroy."""
-    root, make = prepared
-    probe = make()
-    _record_current_mounts(probe, root, "test2", "ami-dask-1")
-    _drop_mount(root, "test2", "mnt_data")
-    run = make()
-    run.ctx.config["apply_instances"] = ["aws-east2-runtime"]
-    summary = run.run(["instance-image"], apply=True, only=["none"])
-    assert summary.ok, summary.validation_errors or summary.error
-    gate = next(ln for ln in _lines_in((run.generated / "instance-image" / "run-instance-image.sh").read_text(), AWS_ROOT)
-                if "gate-plan" in ln)
-    assert "--allow-destroy module.instance_test2.aws_volume_attachment.this" in gate
-    assert "--require-unmounted test2:mnt_data" in gate
 
 
 def test_gate_plan_requires_the_unmount_receipt(tmp_path, monkeypatch):

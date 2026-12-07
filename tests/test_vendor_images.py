@@ -195,4 +195,6 @@ def test_a_family_that_says_what_the_image_is_draws_no_warning(tmp_path, monkeyp
     ctx = load_context(copy_config(tmp_path))                                  # the fixture: alma-linux, the catalog's query
     with caplog.at_level(logging.INFO, logger="cs_image_system.engine.commands.validate"):
         assert check_image_sources(ctx) == []
-    assert not [r for r in caplog.records if r.levelno == logging.WARNING and "names" in r.getMessage()]
+    # no query is read as naming another family (the fixture's tree layer still carries blocks for the AWS
+    # family, released elsewhere since spec 007, which draw their own warning: never read here)
+    assert not [r for r in caplog.records if r.levelno == logging.WARNING and "the query names" in r.getMessage()]

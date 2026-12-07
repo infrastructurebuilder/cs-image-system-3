@@ -12,8 +12,8 @@ A new machine takes its kind's NEXT generation, and the ledger opens exactly
 that generation after the apply: one number, decided once at render time.
 
 The machine is the docker family's (specification 007): the fixture's
-container ``container-test``, over a copy that leaves out the AWS family's
-instances (``tests/test_posix_registry.py``).
+container ``container-test``, over the fixture copy
+``tests/test_posix_registry.py`` makes.
 """
 from __future__ import annotations
 

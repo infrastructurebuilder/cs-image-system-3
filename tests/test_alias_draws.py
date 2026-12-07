@@ -9,8 +9,8 @@ back, and the name is free again; a draw the launch gave a machine stays
 spent, and another run cannot give it back.
 
 The machine that draws is the docker family's (specification 007): the
-fixture's container ``container-test``, the first instance of a copy that
-leaves out the AWS family's instances (``tests/test_posix_registry.py``).
+fixture's container ``container-test``, the first instance of the fixture
+copy ``tests/test_posix_registry.py`` makes.
 
 history: bundle VIII item 5.
 """
