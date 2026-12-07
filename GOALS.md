@@ -150,11 +150,11 @@ So the meta workflow should be able to run multiple lifecycles in a specific ord
 
 A normal execution of the system is to: 
 
-0. Delete all existing IaC from the configuration repository, so that the system can start from a clean slate.
-1. Run the identity lifecycle to create IaC to users and groups.
-2. Optionally then run the storage lifecycle to create IaC to storage.
-3. Optionally after #3 then run the base image lifecycle to create IaC to base images.
-4. Optionally after #4 then run the instance image lifecycle to create IaC to instance images.
+1. Delete all existing IaC from the configuration repository, so that the system can start from a clean slate.
+2. Run the identity lifecycle to create IaC to users and groups.
+3. Optionally then run the storage lifecycle to create IaC to storage.
+4. Optionally after #3 then run the base image lifecycle to create IaC to base images.
+5. Optionally after #4 then run the instance image lifecycle to create IaC to instance images.
 6. Optionally apply the generated IaC to create users and groups, storage, base images, and instance images.
    1. Applied IaC should be idempotent.
    2. As such, each phase (1-5) above must be state-managed independently.
@@ -175,6 +175,6 @@ Instance images that USE a type not defined by their base are invalid and the wh
 
 ## Modifications: shell scripts AND ansible playbooks
 
-A modification is something that alters an image.  It could be  an ansible playbook set, a shell script set (inline lines, script files and `ensure` items), a generated Python script, or some other modifier.  Each must be emitted as the matching image provisioner, each recorded per build in lineage with its content hash, and each covered by the fixture so the golden emission proves it.  All modifications must remain idempotent, such that running the same bake produces the same result.
+A modification is something that alters an image.  It could be an ansible playbook set, a shell script set (inline lines, script files and `ensure` items), a generated Python script, or some other modifier.  Each must be emitted as the matching image provisioner, each recorded per build in lineage with its content hash, and each covered by the fixture so the golden emission proves it.  All modifications must remain idempotent, such that running the same bake produces the same result.
 
-This can obviouslyB be constrained by things like linear time.  If a modification alters a package configuration, but on a second bake the package materially changes such that the config itself is also materially different, that has to be accepted.
+This can obviously be constrained by things like linear time.  If a modification alters a package configuration, but on a second bake the package materially changes such that the config itself is also materially different, that has to be accepted.
