@@ -14,7 +14,7 @@ and the families' and this repository's tests.
 | `identities_from_env` | `(env: dict[str, str] \| None = None) -> tuple` | the identities `CSIS_CONFIG_IDENTITY` names, as the library's objects | `MissingIdentityError`; `ValueError` for a key the library cannot parse |
 | `_identities_for` | `(value: str) -> tuple` (cached) | as above, for one value | as above |
 | `decrypt_marker` | `(marker: str, identities: Iterable \| None = None) -> str` | the plaintext | `ValueError` (not a marker; no identity opens it; armored); `MissingIdentityError` when `identities` is `None` and the variable is unset |
-| `encrypt_value` | `(plaintext: str, recipients: Iterable[str]) -> str` | a marker encrypted to every recipient | `ValueError` (no recipients; a recipient the library cannot parse) |
+| `encrypt_value` | `(plaintext: str, recipients: Iterable[str]) -> str` | a marker encrypted to every recipient | `ValueError` (no recipients; a recipient the library cannot parse; a secret key given as a recipient, not repeated; an `age1…` key of small order, refused after the library parses it and before it encrypts) |
 | `rotate_text`, `encrypt_fields_in_text`, `decrypt_fields_in_text`, `decrypt_tree`, `substitute_markers` | unchanged | unchanged | what the four above raise, at the same points |
 
 Rules:

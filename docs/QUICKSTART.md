@@ -30,6 +30,11 @@ OrbStack, colima or the engine on a Linux host, started. Linux ships
 bash 5; macOS ships 3.2, so on macOS install a newer bash (for example
 from Homebrew) and keep it ahead of `/bin/bash` on your `PATH`.
 
+The system's encryption library is a compiled package. Where no prebuilt
+package of it is published for your platform, the install builds it
+from source; what that needs is in
+[the kit's README](../packages/base/README.md).
+
 ## 1. Install the system
 
 ```sh

@@ -6,7 +6,13 @@
 
 **Created**: 2026-12-07
 
-**Status**: Tasks ready, 2026-12-07 ([tasks](tasks.md), 29 tasks); planned
+**Status**: In progress, 2026-12-07 ([tasks](tasks.md), 26 of 35
+tasks): implemented on its branch, committed and pushed; `just test` and
+`just full-test` pass; quickstart steps 1 to 6 walked; converged once,
+six tasks appended, four of them done (T030 follows the release; T031,
+the families' one-line change the operator chose, is made on their
+branches and waits for their merge). Tasks ready the same day (29
+tasks); planned
 the same day ([plan](plan.md)), its seven decisions
 taken at their defaults and SC-005 reworded on the operator's word the
 same day; drafted the same day, with its one question answered
@@ -48,6 +54,15 @@ requirement moves.
   kit, which depends on it: what does SC-005 cover? → A: the environments
   that install the kit this change makes (the operator, "SC-005: reword",
   at planning).
+- Q: In the AWS family and the Okta plugin, `charset-normalizer` came
+  only through the old library (by way of `requests`), and their
+  `reuse lint` needs it on a machine without `libmagic`: install
+  `libmagic` where the families are tested, run their tests in a
+  container that has it, or change the families? → A: change the
+  families: each declares `reuse[charset-normalizer]` in its `dev`
+  group, a change to what they develop with, not to what they publish,
+  so no release follows (the operator, "pick #3", at implementation,
+  T031). FR-010 and SC-006 name this one exception.
 
 ## Why
 
@@ -293,7 +308,11 @@ in the installer's output that the library came prebuilt.
   released from their own repositories (the AWS family, the Google Cloud
   family, the Okta plugin) MUST need no change and no release: their
   ranges on the kit admit the new kit, and they take it when they next
-  rebuild their locks.
+  rebuild their locks. One exception, decided at implementation (see
+  Clarifications): the AWS family and the Okta plugin each declare
+  `reuse[charset-normalizer]` in their `dev` group, which the old library
+  had supplied by chance; it changes nothing they publish, so they still
+  need no release.
 - **FR-011**: The system's release that carries the new kit MUST be
   published with every run it starts passing, and taken by the reference
   configuration with `config-drift` exit 0, every encrypted value of the
@@ -359,7 +378,8 @@ in the installer's output that the library came prebuilt.
   those floors move: research R11.)
 - **SC-006**: The released AWS and Google Cloud families and the Okta
   plugin install with the system release that carries this change, with
-  0 changes of their own, and their acceptance tests pass.
+  0 changes of their own beyond FR-010's one exception, and their
+  acceptance tests pass.
 - **SC-007**: The reference configuration takes that release with
   `config-drift` exit 0.
 - **SC-008**: `bin/` holds `gen_age.sh` and neither of the two removed
