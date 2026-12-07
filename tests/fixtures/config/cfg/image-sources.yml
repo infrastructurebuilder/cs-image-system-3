@@ -19,7 +19,9 @@ image_sources:
         version: "{version}"
   # a custom family: a RHEL rebuild the tree names its own way, treated as
   # rhel everywhere (the type, the bake user) while its image is its own:
-  # here its own container, which the modification tests run on
+  # here its own container, the stand-in a modification test of an OS
+  # builder of this family would run on (the fixture declares no such
+  # builder; tests/test_image_sources.py reads the entry)
   - family: rhel-from-fixture
     is: rhel
     versions: ["10"]
