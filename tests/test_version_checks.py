@@ -11,9 +11,10 @@ an executable is information, never a warning apiece. The fixture declares
 a checked requirement for every tool it names.
 
 The core's lookup rule is proven on the docker family's checker and the
-core's own (specification 007). The AWS family's own checker of
-`aws-cli` is proven in the AWS family's own repository; here the
-fixture's `aws-cli` entry is read by the generic checker.
+core's own (specification 007); the generic checker reads the fixture's
+`yq` and `jq`. The AWS family's own checker of `aws-cli` is proven in
+the AWS family's own repository, and the fixture declares no `aws-cli`
+(specification 007, T101).
 
 history: bundle II item 5, III item 1.
 """
@@ -112,13 +113,13 @@ def test_the_fixture_declares_a_checked_requirement_for_every_tool(plugins):
     from cs_image_system.base.models.executable import ExecutableModel
     from cs_image_system.engine.commands.validate import version_checker_for
     entries = yaml.safe_load((FIXTURE_CONFIG / "cfg" / "executables.yml").read_text())["executables"]
-    tools = ["aws-cli", "packer", "ansible-playbook", "bash", "docker", "open-tofu-1", "yq", "jq"]
+    tools = ["packer", "ansible-playbook", "bash", "docker", "open-tofu-1", "yq", "jq"]
     assert [e["name"] for e in entries if e["name"] in tools] == tools
     for e in entries:
         assert e.get("version"), f"{e['name']} declares no requirement"
         checker = version_checker_for(ExecutableModel(name=e["name"], type_=e.get("type", "executable")), plugins)
         assert checker is not None, e["name"]
-    assert not [e for e in entries if e["name"] == "packer-1.9.4"]
+    assert not [e for e in entries if e["name"] in ("packer-1.9.4", "aws-cli")]
     referenced = set()
     for path in (FIXTURE_CONFIG / "cfg").glob("*-builders.yml"):
         referenced |= set(re.findall(r"^\s+executable: ([\w.-]+)", path.read_text(), flags=re.M))
