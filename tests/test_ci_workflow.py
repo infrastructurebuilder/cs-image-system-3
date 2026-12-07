@@ -5,8 +5,9 @@
 """The CI workflow calls only `just` targets and splits into the
 credential-free bar (with the parts proved alone and the quickstart page's
 run, test-quickstart) and
-the read-only `live` job that proves the system against real clouds over the
-FROZEN FIXTURE. Nothing here uploads: a pushed `v*` tag is published by its
+the `live` job, which takes no cloud identity: the cloud starters with
+their clouds stubbed, then the system's live proof over the FROZEN
+FIXTURE, whose one runtime is docker. Nothing here uploads: a pushed `v*` tag is published by its
 own workflow, publish.yml, which tests/test_publish_commands_parse.py holds.
 Recording and performing
 the reference configuration left this workflow for the configuration

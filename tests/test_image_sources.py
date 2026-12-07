@@ -101,12 +101,13 @@ def ctx(tmp_path, monkeypatch):
 def ctx_beside_the_double(tmp_path, monkeypatch):
     """A copy with the test kit's cloud double declared beside docker: an OS
     builder (``CLOUD_BASE``) on a runtime type that is not the stand-in, and
-    the fixture's custom family given a block of that type in the tree's
-    layer (the frozen fixture gives it the AWS family's alone)."""
+    the fixture's custom family given, in place of its own container (the
+    frozen fixture's docker block), a block of that type alone: a custom
+    family with no container of its own."""
     root = copy_config(tmp_path)
     declare_cloud_double(root)
-    _edit_image_sources(root, lambda entries: _tree_entry(entries, "rhel-from-fixture")["sources"].update(
-        {cloud_double.CLOUD: {"publisher": ["self"], "name": "fixture-rhel10-golden-*"}}))
+    _edit_image_sources(root, lambda entries: _tree_entry(entries, "rhel-from-fixture").update(
+        sources={cloud_double.CLOUD: {"publisher": ["self"], "name": "fixture-rhel10-golden-*"}}))
     stub_cloud_double(monkeypatch)
     stub_environment(monkeypatch)
     yield load_context(root)
@@ -253,19 +254,16 @@ def test_a_conflict_between_two_runtimes_parts_is_said_and_a_disputed_block_is_n
     assert merge_entries([("beta", b), ("alpha", a)])[0].runtime_types() == ["beta"]
 
 
-def test_the_tree_layer_lands_on_the_releases_and_a_version_on_the_generic(tmp_path, monkeypatch):
+def test_the_tree_layer_lands_on_the_releases_and_a_version_on_the_generic(ctx):
     from cs_image_system.base.image_sources import container_reference
-    root = copy_config(tmp_path)
-    # the tree narrows the release's debian block for docker, as the fixture's layer does for AWS
-    _edit_image_sources(root, lambda entries: _tree_entry(entries, "debian")["sources"].update(
-        {"docker": {"publisher": ["mirror.example"], "name": "debian", "version": "{version}-slim"}}))
-    stub_environment(monkeypatch)
-    cat = load_context(root).image_sources   # the run's: the tree's layer over the release's
+    cat = ctx.image_sources   # the run's: the fixture's tree layer over the release's
     debian = cat.block("debian", "12", "docker")
-    assert debian is not None and debian.publisher == ("mirror.example",)                 # the tree's layer
-    assert debian.name == "debian" and container_reference(debian) == "mirror.example/debian:12-slim"
+    assert debian is not None and debian.publisher == ("docker.io/library",)              # the tree's layer
+    assert debian.name == "debian" and container_reference(debian) == "docker.io/library/debian:12"
     assert container_reference(_block(cat, "rhel", "9", "docker")) == "rockylinux:9"      # the generic answers
     assert container_reference(_block(cat, "rhel", "10", "docker")) == "almalinux:10"     # the version entry lands
+    # a custom family's own container is its stand-in, before the family it IS
+    assert container_reference(cat.stand_in_block("rhel-from-fixture", "10")) == "almalinux:10-minimal"
 
 
 def test_a_family_is_what_the_catalog_says_it_is(ctx_beside_the_double):
@@ -277,8 +275,8 @@ def test_a_family_is_what_the_catalog_says_it_is(ctx_beside_the_double):
     assert type(model).families() == ("rhel", "alma-linux", "rocky-linux", "centos", "centos-stream")
     assert test_image_for(ctx, ctx.images_map[DOCKER_IMAGE]) == "almalinux:10"
     cat = ctx.image_sources
-    # the fixture's custom family: treated as rhel, queried its own way on a runtime that is not the
-    # stand-in, tested as what it is
+    # the fixture's custom family with no container of its own: treated as rhel, queried its own way
+    # on a runtime that is not the stand-in, tested as what it is
     assert cat.effective_family("rhel-from-fixture", "10") == "rhel"
     assert _block(cat, "rhel-from-fixture", "10", cloud_double.CLOUD).name == "fixture-rhel10-golden-*"
     assert cat.block("rhel-from-fixture", "10", "docker") is None
@@ -298,7 +296,7 @@ def test_container_references():
 # ------------------------------------------------------------------- the stack
 def test_the_effective_query_is_the_catalog_under_the_declarations(tmp_path, monkeypatch):
     root = copy_config(tmp_path)
-    # a second docker base whose entry declares a query and owners, as basic-rhel-9's AWS entry does
+    # a second docker base whose entry declares a query and owners
     declare_docker_base(root, "rh9-container", family="rhel", family_version=9, os_type="rhel")
     _edit_os_builders(root, lambda entries: next(e for e in entries if e["name"] == "rh9-container")["runtimes"][0]
                       .update(owners=["quay.io/rockylinux"], query={"version": "9.5"}))

@@ -221,8 +221,11 @@ expected output.
 **What stays outside.** A provider's suite tests the provider. What the
 core or another plugin does with it beside other providers (an identity
 plugin's objection to a container runtime, the preflight's line for each
-session) needs more than the provider installed, and is tested in the
-repository's own `tests/`, where every provider is.
+session) needs more than the provider installed, and is tested where
+those providers are installed together: in this repository's `tests/`
+for the providers it holds (the docker family and the always-installed
+plugins), and in a family's own repository for what that family does
+beside them.
 
 ## What the test kit gives it
 

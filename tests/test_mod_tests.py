@@ -118,7 +118,7 @@ def test_container_image_is_derived_from_the_root_os(fixture_run):
     from cs_image_system.engine.mod_tests import test_image_for
     image = fixture_run.ctx.images_map[IMAGE]                         # <- rh10-container
     assert test_image_for(fixture_run.ctx, image) == "almalinux:10"    # family_version 10; AlmaLinux from 10
-    # (another family's stand-in, debian:12, is the catalog's: tests/test_image_sources.py)
+    # (another family's stand-in, debian's, is the fixture's own layer: tests/test_image_sources.py)
     fixture_run.ctx.os_builders["rh10-container"].model.local_test_image = "registry.example/ubi8"
     assert test_image_for(fixture_run.ctx, image) == "registry.example/ubi8"
 
