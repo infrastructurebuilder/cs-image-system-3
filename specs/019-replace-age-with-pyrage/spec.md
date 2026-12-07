@@ -6,12 +6,15 @@
 
 **Created**: 2026-12-07
 
-**Status**: In progress, 2026-12-07 ([tasks](tasks.md), 26 of 35
-tasks): implemented on its branch, committed and pushed; `just test` and
-`just full-test` pass; quickstart steps 1 to 6 walked; converged once,
-six tasks appended, four of them done (T030 follows the release; T031,
-the families' one-line change the operator chose, is made on their
-branches and waits for their merge). Tasks ready the same day (29
+**Status**: In progress, 2026-12-07 ([tasks](tasks.md), 28 of 35
+tasks): merged to `develop` (`4fdbd1e9`), the branch kept; `just test`
+and `just full-test` pass; the branch's CI and `develop`'s CI pass, CI
+from scratch on `develop` was running when this was written; quickstart
+steps 1 to 6 walked; converged once, six tasks appended, four of them
+done (T030 follows the release; T031, the families' one-line change the
+operator chose, is merged to their `develop`, and its lint on the kit
+0.2.9 is T028's). The release, the reference's take and the families'
+walk follow, each on the operator's word. Tasks ready the same day (29
 tasks); planned
 the same day ([plan](plan.md)), its seven decisions
 taken at their defaults and SC-005 reworded on the operator's word the
