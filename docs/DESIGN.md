@@ -76,7 +76,7 @@ The stakeholder rulings in §2–§2n are binding on §3. Their labels
   revision (§H). There is no `ALL` magic value.
 - **Q5 (firm; revision expected later) — Per-lifecycle deletion.** A
   run wipes and regenerates only the lifecycles it was asked to
-  generate; a full run is equivalent to GOALS.md's "delete all" step 0.
+  generate; a full run is equivalent to GOALS.md's "delete all" step 1.
   This is the rule, recorded with the expectation that a later version
   revises it (N18).
 - **Q6 — Nothing is completely deprecated.** EBS/EFS remain; packer is
