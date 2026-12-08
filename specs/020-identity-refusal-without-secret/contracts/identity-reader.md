@@ -33,8 +33,15 @@ words change; no exit code changes.
 | --- | --- | --- |
 | `cs-image-system decrypt <marker>` | `decrypt: <refusal>` on stderr | 1 |
 | `cs-image-system decrypt --json` (a generated root's plan) | `decrypt: <refusal>` on stderr | 1 |
-| a load (`validate`, a run, `reencrypt`, `mask`, `materialize`) | `the configuration cannot load: <source>: <path>: <refusal>` and its remedy | 2 |
+| a load (`validate`, a run) | `the configuration cannot load: <source>: <path>: <refusal>` and its remedy: the `.envrc` remedy when the variable is unset or blank, otherwise that its value is to be corrected as the refusal says (convergence, T028) | 2 |
 | a load with `--verbose` | the same, then the traceback: messages only, no local variables (research R4) | 1 |
+| a load meeting a key line the library cannot read (in the value, an identity file's content or a file) | `Error reading config file : <refusal>`, then the traceback (no local variables) | 1 |
+| `reencrypt` (loads nothing; reads the identity first) | `reencrypt: NOTHING written -- <refusal>` on stderr | 1 |
+| `mask` (loads nothing; opens each file's markers) | `mask: <file>: <refusal>` for each file, then `mask: FAILED -- ...` | 1 |
+| `materialize` (loads nothing) | `materialize: <refusal>` on stderr | 1 |
+
+Corrected at convergence (T033): `reencrypt`, `mask` and `materialize`
+were listed as loads; none of them loads the configuration.
 
 ## What the documents say
 

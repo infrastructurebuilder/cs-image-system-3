@@ -509,8 +509,8 @@ runner script runs each block through `cs-image-system materialize .
 --root-dir "$CSIS_ROOT"` and `packer build .` in the private mirror it
 prints (`_private/<same relative path>`), so the process running the
 script needs `CSIS_CONFIG_IDENTITY` (the `AGE-SECRET-KEY-1...` string, an
-identity file, or a directory of `*.age-identity` files) exactly as a
-configuration load does. Packer's `manifest.json` is written in the
+identity file, an identity file's content, or a directory of
+`*.age-identity` files) exactly as a configuration load does. Packer's `manifest.json` is written in the
 mirror; the plugin reads it from there first.
 
 **From the core, nothing to install:** `meta-state/lineage.yaml` and

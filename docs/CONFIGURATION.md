@@ -2643,9 +2643,20 @@ which pydantic keeps the decrypted value's identity without help.
 
 **The identity** comes from `CSIS_CONFIG_IDENTITY`: the
 `AGE-SECRET-KEY-1…` string itself, the path of an identity file in the
-age-keygen layout, or a directory of `*.age-identity` files (each tried
-until one opens the value). The fixture's `.age-identity` is the test
-identity; the suite exports it.
+age-keygen layout, such a file's content (its comment lines, then its key
+line, as `export CSIS_CONFIG_IDENTITY="$(cat <file>)"` gives it), or a
+directory of `*.age-identity` files (each tried until one opens the
+value). No refusal repeats a value that could hold a key. A file or a
+directory that holds no usable key is refused naming it, as before; a
+key line the library cannot read is refused with the library's reason.
+Any other value it cannot use is refused naming the variable and listing
+these forms. A key the kit cannot read as given (in quotes, as a whole
+`export` line, not in capitals, with other text, or of a kind it does
+not read, such as a post-quantum key from `age-keygen -pq`) is refused
+naming each mistake, without the value. Any other value is named only
+when it reads as a path (a `/`, or a leading `~` or `.`), and withheld
+otherwise. The fixture's `.age-identity` is the test identity; the suite
+exports it.
 
 **Commands** (none loads the tree; `encrypt` needs no identity):
 

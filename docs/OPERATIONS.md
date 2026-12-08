@@ -4324,7 +4324,7 @@ in that environment can open.
 | storage and instance roots (terraform), bakes (packer) on AWS; every terraform root's S3 state backend, GCE roots included | AWS | the profile the runtime names: `aws sso login --profile noaa`; or `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN` |
 | bakes and roots on GCE, the GCP state query | GCP Application Default Credentials, impersonated | one-time `gcloud auth application-default login --impersonate-service-account=csis-runner@<project>.iam.gserviceaccount.com` (needs Token Creator on the runner); no key files |
 | bakes, roots and the state query on a docker runtime | the daemon, reached by the `docker` CLI; nothing else (state is `local`) | whatever the runtime's `host:` or `context:` names, else the caller's `DOCKER_HOST`; the system exports `DOCKER_HOST`/`DOCKER_CONTEXT` (and the TLS pair) into every tofu and packer process it runs, an `ENC[age:…]` host opened where the line runs. Reaching a daemon IS root on its host (section 5, Container hosts) |
-| every configuration load | the age identity that opens `ENC[age:…]` values | `CSIS_CONFIG_IDENTITY`: the `AGE-SECRET-KEY-1…` string, an identity file, or a directory of `*.age-identity` files |
+| every configuration load | the age identity that opens `ENC[age:…]` values | `CSIS_CONFIG_IDENTITY`: the `AGE-SECRET-KEY-1…` string, an identity file, an identity file's content, or a directory of `*.age-identity` files |
 | instance launch: identity enrollment | none by default: the identity root mints one enrollment token per project and the instance root reads it by sensitive remote-state reference | `TF_VAR_enrollment_token` is an explicit override and the fallback for identity plugins that mint no token; with neither, instances launch un-enrolled |
 
 `OKTA_API_SCOPES` stays at the read scopes; DPoP stays off; the `*.manage`
@@ -4379,7 +4379,7 @@ hides it.
 
 The rules -- where a marker may not stand (a mapping key, part of a
 longer string, the keys read before the configuration loads), what
-`EncryptedStr` fields exist, and the three forms `CSIS_CONFIG_IDENTITY`
+`EncryptedStr` fields exist, and the forms `CSIS_CONFIG_IDENTITY`
 takes -- are [CONFIGURATION.md, section 13](CONFIGURATION.md#13-encrypted-values).
 Each is a named refusal, and the check itself needs no identity. This
 section is the operating side: how to encrypt, rotate, mask and

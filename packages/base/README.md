@@ -1144,17 +1144,24 @@ A decrypted value is a `Decrypted`, a `str` whose `repr` is
 emission can refer to the ciphertext instead of the text.
 
 The identity that decrypts comes from the environment variable
-`CSIS_CONFIG_IDENTITY`, in one of three forms:
+`CSIS_CONFIG_IDENTITY`, in one of these forms:
 
 | Value | Meaning |
 | ------- | --------- |
 | an `AGE-SECRET-KEY-1...` string | The key itself. |
 | a file path | An identity file in the `age-keygen` layout (the first `AGE-SECRET-KEY-1` line is used). |
+| an identity file's content (more than one line) | Read as that file's text is: its comment lines, then its key line, as `"$(cat <file>)"` gives it. |
 | a directory path | Every `*.age-identity` file in it; each is tried until one opens the value. |
 
-A marked value with no identity set is a load-time `MissingIdentityError`
-naming the variable, never a silent plaintext. A value none of the
-identities can open is a `ValueError`.
+A marked value with no identity set (or a blank one) is a load-time
+`MissingIdentityError` naming the variable, never a silent plaintext. A
+value it cannot use is a `MissingIdentityError` too, and never repeats a
+value that could hold a key: a file or a directory is named; a key the
+kit cannot read as given (in quotes, as a whole assignment, not in
+capitals, with other text, or of a kind it does not read) is refused
+naming each mistake; and any other value is named only when it reads as
+a path. A key line the library cannot read is a `ValueError` with the
+library's reason, and so is a value none of the identities can open.
 
 The emission under `generated/` carries the ciphertext a `Decrypted`
 remembers (emission by reference), and

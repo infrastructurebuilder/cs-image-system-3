@@ -13,12 +13,16 @@ encrypted to every recipient listed in ``cfg/_config.yml`` under
 declared :data:`EncryptedStr` decrypts such a value at load with the
 identity the environment supplies in :data:`IDENTITY_ENV` -- the
 ``AGE-SECRET-KEY-1…`` string itself, the path of an identity file in the
-age-keygen layout, or a directory of ``*.age-identity`` files, each tried
-until one opens the value. An unmarked value passes through untouched; a
-marked value with no identity is a load-time refusal naming the variable,
-never a silent plaintext. The type composes: ``list[EncryptedStr]`` and
-``set[EncryptedStr]`` decrypt each element on its own, so a roster is
-encrypted entry by entry and a diff shows which entry changed.
+age-keygen layout, such a file's content (its comment lines, then its key
+line), or a directory of ``*.age-identity`` files, each tried until one
+opens the value. An unmarked value passes through untouched; a marked
+value with no identity is a load-time refusal naming the variable, never a
+silent plaintext. A refusal of the variable's value never repeats a value
+that could hold a key: it names a file or a directory, and a path that is
+not there, and otherwise says what was wrong without the value. The type
+composes: ``list[EncryptedStr]`` and ``set[EncryptedStr]`` decrypt each
+element on its own, so a roster is encrypted entry by entry and a diff
+shows which entry changed.
 
 The decrypted value is a :class:`Decrypted` -- a ``str`` in every use, but
 its ``repr`` hides the text so a model dump in a log or an error never
@@ -54,6 +58,9 @@ from cs_image_system.contract.secrets import (  # noqa: F401
 )
 
 IDENTITY_ENV = "CSIS_CONFIG_IDENTITY"
+#: The forms :data:`IDENTITY_ENV` takes, worded once for every refusal that lists them.
+_FORMS = ("the AGE-SECRET-KEY-1 string, an identity file, an identity file's content, "
+          "or a directory of *.age-identity files")
 INLINE_MARKER_RE = re.compile(r"ENC\[age:([A-Za-z0-9+/=]+)\]")
 
 
@@ -126,33 +133,79 @@ def _parse_identity_text(text: str, source: str):
     raise MissingIdentityError(f"{source}: no AGE-SECRET-KEY-1 line")
 
 
+def _key_given_the_wrong_way(value: str) -> MissingIdentityError:
+    """The refusal of a value that holds a key the kit cannot read as given:
+    each recognised mistake named with what to give instead, and never the
+    value, nor any part of it."""
+    assignment = f"{IDENTITY_ENV}=" in value or value.startswith("export ")
+    after = value.partition("=")[2].lstrip() if assignment else ""
+    mistakes = []
+    if "age-secret-key-1" not in value.lower():       # AGE-SECRET-KEY-PQ-1..., from `age-keygen -pq`, say
+        mistakes.append("it is not a kind of key the kit reads: give an X25519 key (AGE-SECRET-KEY-1...), "
+                        "as age-keygen writes it without -pq")
+    if assignment:
+        mistakes.append(f"it is a whole assignment: give only what follows {IDENTITY_ENV}=")
+    if value.startswith(("'", '"')) or after.startswith(("'", '"')):
+        mistakes.append("it is in quotes: give the key without them")
+    if "age-secret-key-1" in value.lower() and "AGE-SECRET-KEY-1" not in value:
+        mistakes.append("its letters are not in capitals: give the key as age-keygen wrote it")
+    if not mistakes:
+        mistakes.append("it holds a key with other text: give the key alone")
+    return MissingIdentityError(
+        f"{IDENTITY_ENV} holds an age key the kit cannot read as given, so its value is not shown -- "
+        f"{'; '.join(mistakes)}. {IDENTITY_ENV} takes {_FORMS}")
+
+
+def _reads_as_path(value: str) -> bool:
+    """Whether a refused value may be named: one line, holding no key in any
+    letter case, and shaped as a path. Any other value could be part of a
+    key, and is withheld."""
+    return (len(value.splitlines()) == 1 and "age-secret-key-" not in value.lower()
+            and ("/" in value or value.startswith(("~", "."))))
+
+
 # shared by every run in the process: keyed by the environment's value, which every run in it reads alike
 @lru_cache(maxsize=8)
 def _identities_for(value: str) -> tuple:
     """The identities the environment value names -- the key itself, an
-    identity file, or a directory of them. Cached per value: a load
-    decrypts many values with the same keys."""
+    identity file, an identity file's content, or a directory of identity
+    files. Cached per value: a load decrypts many values with the same keys.
+    A value it cannot use is refused without repeating any value that could
+    hold a key: a file or a directory is named, any other value only when it
+    reads as a path (:func:`_reads_as_path`)."""
     value = value.strip()
+    if len(value.splitlines()) > 1:                   # an identity file's content: read as the file's text is
+        return (_parse_identity_text(value, f"{IDENTITY_ENV} (an identity file's content)"),)
     if value.startswith("AGE-SECRET-KEY-1"):
         return (_parse_identity_text(value, IDENTITY_ENV),)
     path = Path(os.path.expanduser(value))
-    if path.is_dir():
+    try:
+        is_dir, is_file = path.is_dir(), path.is_file()
+    except OSError:                                   # a name too long to look up, say: its error would repeat it
+        is_dir = is_file = False
+    if is_dir:
         files = sorted(path.glob("*.age-identity"))
         if not files:
             raise MissingIdentityError(f"{IDENTITY_ENV}={value}: no *.age-identity files in that directory")
         return tuple(_parse_identity_text(f.read_text(), str(f)) for f in files)
-    if path.is_file():
+    if is_file:
         return (_parse_identity_text(path.read_text(), str(path)),)
-    raise MissingIdentityError(f"{IDENTITY_ENV}={value!r}: not an AGE-SECRET-KEY-1 string, an identity file or a directory")
+    if "age-secret-key-" in value.lower():            # after the paths: a file may be named for its key
+        raise _key_given_the_wrong_way(value)
+    shown = (f"{IDENTITY_ENV}={value!r}" if _reads_as_path(value)
+             else f"{IDENTITY_ENV} (a value of {len(value)} characters, not shown)")
+    relative = "" if value.startswith(("/", "~")) else " (a relative path is read from the current directory)"
+    raise MissingIdentityError(f"{shown} is not an identity and names no readable file or directory{relative} -- "
+                               f"{IDENTITY_ENV} takes {_FORMS}")
 
 
 def identities_from_env(env: dict[str, str] | None = None) -> tuple:
     lookup = os.environ if env is None else env
     value = lookup.get(IDENTITY_ENV)
-    if not value:
+    if not value or not value.strip():                # a blank value is not set, never the current directory
         raise MissingIdentityError(
             f"an encrypted value is present but {IDENTITY_ENV} is not set -- export the age identity "
-            f"(the AGE-SECRET-KEY-1 string, an identity file, or a directory of *.age-identity files)")
+            f"({_FORMS})")
     return _identities_for(value)
 
 

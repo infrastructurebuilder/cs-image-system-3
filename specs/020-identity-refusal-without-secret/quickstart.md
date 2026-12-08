@@ -46,10 +46,16 @@ other text around the key (the last).
 
 ## 2. A load, and a load under `--verbose` (FR-001, FR-005, US1 scenario 4, SC-001, SC-004)
 
+A load under `--verbose` writes the rendered document under its root's
+`_private/`, so these run on a copy: written into the frozen fixture, it
+would be carried into every copy the suite makes, and fail
+`test_a_verbose_load_dumps_the_rendered_document_under_the_roots_private_directory`.
+
 ```sh
+root="$(mktemp -d)/config"; cp -R tests/fixtures/config "$root"
 export CSIS_CONFIG_IDENTITY="\"$K\""
-uv run --no-sync cs-image-system --root-dir tests/fixtures/config validate >"$out" 2>&1; echo "exit $? leaks $(leaks "$out")"
-uv run --no-sync cs-image-system --root-dir tests/fixtures/config --verbose validate >"$out" 2>&1; echo "exit $? leaks $(leaks "$out")"
+uv run --no-sync cs-image-system --root-dir "$root" validate >"$out" 2>&1; echo "exit $? leaks $(leaks "$out")"
+uv run --no-sync cs-image-system --root-dir "$root" --verbose validate >"$out" 2>&1; echo "exit $? leaks $(leaks "$out")"
 unset CSIS_CONFIG_IDENTITY
 ```
 
