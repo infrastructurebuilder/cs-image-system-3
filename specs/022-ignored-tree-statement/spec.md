@@ -7,14 +7,14 @@
 
 **Created**: 2026-12-08
 
-**Status**: In progress, 2026-12-08 ([tasks](tasks.md), 24 of 28
-tasks): implemented, proven and converged on the branch
-`feature/022-ignored-tree-statement`, committed and pushed. The guide and the source comment
-are true, the four cases pass and fail without the skip, and the commit
-no longer fails on a tree holding nothing git knows (Clarification Q4).
-`just test` and `just full-test` (12 legs) passed on the final code.
-The branch's CI, the merge and the definition of done follow, the
-merge on the operator's word.
+**Status**: Complete, 2026-12-08 ([tasks](tasks.md), 28 of 28 tasks,
+the definition of done met at T019): squash-merged into `develop` as
+`be2325ae`, the branch kept; `develop`'s CI and CI from scratch passed
+on it. The guide and the source comment are true, the four cases pass
+and fail without the skip, and the commit no longer fails on a tree
+holding nothing git knows (Clarification Q4). No release of its own
+(Clarification "A"): the next system release carries it, the fix of
+Q4 with it.
 
 Given its tasks the same day (19, then 20 with T020, then 28 with
 convergence's eight): the proof first (User Story 2), then the
@@ -83,11 +83,11 @@ X.
   ignores (a line `generated/*`, or `*.tf` over a tree of `.tf` files),
   or an empty `meta-state/`. How should 022 handle it? → A: fix it in
   022. The commit names only the trees with staged changes; case 4 then
-       passes as written (the operator, during implementation; FR-004).
-       Refined at convergence (research R10): the commit names the trees
-       git knows (those with staged changes or files it tracks), so a
-       tracked tree with nothing staged is still named and the run-local
-       files set aside under it still leave the index.
+  passes as written (the operator, during implementation; FR-004).
+  Refined at convergence (research R10): the commit names the trees
+  git knows (those with staged changes or files it tracks), so a
+  tracked tree with nothing staged is still named and the run-local
+  files set aside under it still leave the index.
 
 ## Why
 
