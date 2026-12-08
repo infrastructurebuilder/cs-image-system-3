@@ -1026,10 +1026,12 @@ global `--force` (see [Global options](#global-options)).
   existing report stands and the validator reads that.
 - **`--commit` versus `--no-commit`.** `--commit` records the run and
   makes one commit of `meta-state/` and the generated tree in the
-  configuration repository (the run-local files are never staged); a root
-  outside a git repository or a gitignored path is skipped with a warning
-  and `meta_state_commit` stays `null`. Without it the summary and journal
-  are still written.
+  configuration repository (the run-local files are never staged); a
+  root outside a git repository is skipped with a warning and
+  `meta_state_commit` stays `null`; a gitignored tree is left out with a
+  warning and the other committed, and `meta_state_commit` is `null`
+  only when both are ignored or nothing changed. Without it the summary
+  and journal are still written.
 - **Scope: `--only`, `--only-runtime`, `--apply-runtime`,
   `--allow-unscoped-bakes`.** `--only` names images (unknown names fail
   the run); `--only none` bakes nothing. `--only-runtime` expands to
@@ -1344,8 +1346,9 @@ environment credential is set but empty (see above)`; (exit 1 with
 Silent behaviour to know about (`mask` is not among it: a file it
 cannot read for masking ends it with `mask: FAILED` naming each file and
 exit 1, so a CI step that cannot mask fails instead of printing nothing):
-`run --commit` outside a git repository or over a gitignored `generated/`
-logs a warning and reports `meta_state_commit: null`; a plain `run` logs
+`run --commit` outside a git repository logs a warning and reports
+`meta_state_commit: null`, and over a gitignored `generated/` it logs a
+warning and commits `meta-state/` alone; a plain `run` logs
 `preflight session: ...` warnings and `state query: <unavailable>`
 warnings and goes on.
 

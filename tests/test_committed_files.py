@@ -8,16 +8,22 @@ The emitted root ``.gitignore`` names every run-local file and the
 lifecycle ignores name none; a run's commit drops run-local files an older
 tree tracked and never stages them again; packer's manifest is one of them;
 the identity builder's sanction list is another, and a copy under
-``generated/`` is residue to the drift comparison. A starter's
+``generated/`` is residue to the drift comparison. A tree the repository
+ignores is left out of a run's commit with a warning naming it: with both
+ignored nothing is committed, with neither both are, and files ignored
+inside a tree that is not itself ignored are never staged and named by no
+warning (unless git already tracks them). A starter's
 ``.gitignore`` ignores every dotfile unless the tree names it, proved with
 git itself; the starters share that one file. The IDE's workspace file is
 the repository's to ignore, not to track. Usernames are public: the
 starters commit them in clear and the documentation says so.
 
-history: bundle II items 1 and 6, III item 6, XII items 4, 15 and 24, XXI item 2.
+history: bundle II items 1 and 6, III item 6, XII items 4, 15 and 24, XXI item 2;
+specification 022.
 """
 from __future__ import annotations
 
+import logging
 import shutil
 import subprocess
 from pathlib import Path
@@ -111,6 +117,29 @@ def test_a_run_commit_drops_tracked_run_local_files_and_never_stages_them(tmp_pa
     assert commit_meta_state(repo, generated, "run2", ["identity"], dry_run=True) is None
 
 
+def test_a_run_commit_drops_tracked_run_local_files_when_only_the_records_changed(tmp_path):
+    """The commit names the generated tree even when nothing in it was staged,
+    so the run-local files an older tree tracked still leave the index."""
+    repo = tmp_path / "cfg"
+    generated = repo / "generated"
+    generated.mkdir(parents=True)
+    (repo / "meta-state").mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    _git(repo, "config", "user.email", "t@example.org")
+    _git(repo, "config", "user.name", "t")
+    (repo / "meta-state" / "runs.yaml").write_text("runs: []\n")
+    for name in RUN_LOCAL_FILENAMES:
+        (generated / name).write_text('{"older": true}\n')
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "an older tree that tracked the run-local files")
+    (repo / "meta-state" / "runs.yaml").write_text("runs: [run1]\n")        # the records change, nothing else
+    assert commit_meta_state(repo, generated, "run1", ["identity"], dry_run=True)
+    tracked = _git(repo, "ls-files").split()
+    assert not any(p.endswith(RUN_LOCAL_FILENAMES) for p in tracked), tracked
+    for name in RUN_LOCAL_FILENAMES:
+        assert (generated / name).read_text() == '{"older": true}\n'       # on disk, untouched
+
+
 def test_packers_manifest_is_run_local(tmp_path, monkeypatch):
     from cs_image_system.contract.constants import PACKER_MANIFEST_FILENAME
     from cs_image_system.packer_plugin.packer_image_builder import MANIFEST_FILENAME
@@ -139,6 +168,66 @@ def test_the_sanction_list_is_ignored_by_the_emission_and_is_not_drift(tmp_path,
         assert not stray.exists(), "a copy under generated/ is residue to the comparison"
     finally:
         run.restore_cwd()
+
+
+# ------------------------------------------------------- a tree the repository ignores
+
+def _ignored_tree_repo(tmp_path: Path, ignore_lines: list[str]) -> Path:
+    """A configuration repository holding both trees, its ignore lines committed alone."""
+    repo = tmp_path / "cfg"
+    (repo / "generated" / "identity" / "ws").mkdir(parents=True)
+    (repo / "meta-state").mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    _git(repo, "config", "user.email", "t@example.org")
+    _git(repo, "config", "user.name", "t")
+    (repo / "meta-state" / "runs.yaml").write_text("runs: []\n")
+    (repo / "generated" / "identity" / "ws" / "main.tf").write_text("locals { v = 1 }\n")
+    (repo / ".gitignore").write_text("".join(f"{line}\n" for line in ignore_lines))
+    _git(repo, "add", ".gitignore")
+    _git(repo, "commit", "-q", "-m", "the ignore lines")
+    return repo
+
+
+def _ignored_tree_commit(repo: Path, caplog: pytest.LogCaptureFixture) -> tuple[str | None, list[str], set[str]]:
+    """The run's commit: its sha, the paths the HEAD commit changed, and the trees a warning names."""
+    with caplog.at_level(logging.WARNING, logger="cs_image_system.engine.meta_state"):
+        sha = commit_meta_state(repo, repo / "generated", "run1", ["identity"], dry_run=True)
+    held = _git(repo, "show", "--name-only", "--format=", "HEAD").split()
+    warnings = [r.getMessage() for r in caplog.records
+                if r.name == "cs_image_system.engine.meta_state" and r.levelno == logging.WARNING]
+    named = {tree for tree in ("meta-state", "generated") if any(str(repo / tree) in w for w in warnings)}
+    return sha, held, named
+
+
+def test_an_ignored_tree_is_left_out_of_the_commit_and_a_warning_names_it(tmp_path, caplog):
+    repo = _ignored_tree_repo(tmp_path, ["generated/"])
+    sha, held, named = _ignored_tree_commit(repo, caplog)
+    assert sha and "meta-state/runs.yaml" in held
+    assert not any(p.startswith("generated/") for p in held), held
+    assert named == {"generated"}
+
+
+def test_two_ignored_trees_make_no_commit_and_a_warning_names_each(tmp_path, caplog):
+    repo = _ignored_tree_repo(tmp_path, ["meta-state/", "generated/"])
+    before = _git(repo, "rev-parse", "HEAD")
+    sha, _, named = _ignored_tree_commit(repo, caplog)
+    assert sha is None and _git(repo, "rev-parse", "HEAD") == before   # not an error: nothing to commit
+    assert named == {"meta-state", "generated"}
+
+
+def test_with_no_ignored_tree_both_are_committed_and_no_warning_names_either(tmp_path, caplog):
+    repo = _ignored_tree_repo(tmp_path, [])
+    sha, held, named = _ignored_tree_commit(repo, caplog)
+    assert sha and {"meta-state/runs.yaml", "generated/identity/ws/main.tf"} <= set(held)
+    assert named == set()
+
+
+def test_a_not_ignored_tree_commits_none_of_the_files_ignored_inside_it_and_no_warning_names_it(tmp_path, caplog):
+    repo = _ignored_tree_repo(tmp_path, ["generated/*"])   # the files inside, not the folder
+    sha, held, named = _ignored_tree_commit(repo, caplog)
+    assert sha and "meta-state/runs.yaml" in held
+    assert not any(p.startswith("generated/") for p in held), held
+    assert named == set()
 
 
 # ------------------------------------------------------- the starter's .gitignore

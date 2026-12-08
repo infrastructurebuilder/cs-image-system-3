@@ -1,9 +1,9 @@
 # Data model: the meta-state commit and the repository's ignore rules
 
-There is no stored data, and nothing in this specification changes what
-the commit does. The one structure is the set of cases the guide
-describes and the test proves: what the configuration repository's
-ignore rules say about each of the commit's two trees.
+There is no stored data. This specification changes what the commit does
+in one place only (Rules, below). The one structure is the set of cases
+the guide describes and the test proves: what the configuration
+repository's ignore rules say about each of the commit's two trees.
 
 ## The trees
 
@@ -31,12 +31,19 @@ ignore rules say about each of the commit's two trees.
 
 ## Rules
 
-- The commit never stages a path the ignore rules cover. It leaves a
-  covered folder out itself, with a warning, because naming an ignored
-  folder to git makes the staging fail (research R4). Git leaves the
-  covered files inside an uncovered folder out on its own, and the
-  commit gives no warning for them (research R3).
-- When no tree is left, there is no commit. That is not an error.
+- The commit never stages an untracked path the ignore rules cover. It
+  leaves a covered folder out itself, with a warning, because naming an
+  ignored folder to git makes the staging fail (research R4). Git leaves
+  the covered files inside an uncovered folder out on its own, unless it
+  already tracks them, and the commit gives no warning for them
+  (research R3).
+- The commit names to `git commit` only the trees git knows (those with
+  staged changes or files it tracks) (Clarification Q4, research R10). A
+  tree holding nothing git knows, such as one whose files are all
+  ignored or an empty `meta-state/`, is no longer named, so it no longer
+  fails the commit.
+- When no tree is left, or none has staged changes, there is no commit.
+  That is not an error.
 - The files the commit never stages whatever the rules say (plans,
   state, key material: the guide's list above the sentence) are
   unchanged and out of this model.

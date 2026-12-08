@@ -1478,8 +1478,15 @@ whatever an operator had staged by hand is never swept into a
 - every file about to be staged passes the public-safe scanner with the
   configuration's allow list; one finding refuses the whole commit.
 
-A gitignored tree (this repository ignores the fixture's `generated/`) is
-skipped with a warning; a root outside a git repository skips the commit.
+A configuration repository whose ignore rules cover `meta-state/` or the
+run's `generated/` tree (a `.gitignore` line `generated/`, say) has that
+tree left out of the commit, with a warning that names it; when both are
+covered, nothing is committed, and that is not an error. The starters
+commit both trees, so this arises only where a repository chose to
+ignore one. Files the repository ignores inside a tree it does not
+ignore (a line `generated/*`, say) are never staged unless git already
+tracks them, and no warning names them. A root outside a git repository
+skips the commit.
 The message is templated (`cs-image-system run <id>: <lifecycles>`, or
 `dry-run generation` for a dry run). Every run stamps its id into the
 emission, so a bare `git status` after a run says only that a run
