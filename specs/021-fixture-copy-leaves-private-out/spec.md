@@ -7,7 +7,12 @@
 
 **Created**: 2026-12-08
 
-**Status**: Clarified, 2026-12-08: its two questions answered
+**Status**: Tasks ready, 2026-12-08 ([tasks](tasks.md), 19 tasks).
+Planned the same day ([plan](plan.md)): the copy builds its list from
+the engine's dry-run list and adds `meta-state` and the state files;
+its three decisions (D1 to D3) taken at their defaults by the
+operator, each asked on its own.
+Clarified the same day, its two questions answered
 (Clarifications): it is done at the merge, with no release of its own;
 the copy leaves out `_private/` and any other output the system writes
 inside a configuration root that no repository commits, as the plan
@@ -214,6 +219,12 @@ the same file for file.
 
 ### Key Entities
 
+- **Test kit**: the system's support for tests,
+  `cs_image_system.system.testing`, part of the system package
+  (`cs-image-system-system[testing]`) and released with the system's
+  own version. It is not the kit (`cs-image-system-base`), the SDK a
+  plugin is written against (Constitution VI). Its `copy_fixture` makes
+  every fixture copy.
 - **Fixture**: a configuration tree committed for tests (this
   repository's frozen fixture, a plugin's or a family's own). Tests
   work on a copy of it.
