@@ -872,8 +872,11 @@ load writes under `<root>/generated/` (or the tree's
 prints the names of what it needs and never a value.
 
 - `CSIS_CONFIG_IDENTITY`: the age identity (an `AGE-SECRET-KEY-1...`
-  string, an identity file, or a directory of `*.age-identity` files) that
-  opens every `ENC[age:...]` value. Read by every configuration load and by
+  string, an identity file, an identity file's content, or a directory of
+  `*.age-identity` files) that opens every `ENC[age:...]` value. A refusal
+  never repeats a value that could hold a key: it names a file or a
+  directory, and any other value only when it reads as a path. Read by
+  every configuration load and by
   `decrypt`, `reencrypt`, `mask` and `materialize`. Operators keep theirs
   under `~/.config/cs-image-system/age/`; CI's is a repository secret; the
   workspace's `.envrc` exports it (the tool shell has no direnv: `source
@@ -961,7 +964,7 @@ base and the plugins ([docs/CONFIGURATION.md](../../docs/CONFIGURATION.md)).
 
 | Variable | Read by | Meaning |
 | --- | --- | --- |
-| `CSIS_CONFIG_IDENTITY` | every configuration load; `decrypt`, `reencrypt`, `mask`, `materialize` | the age identity (a key string, an identity file, or a directory of `*.age-identity` files); required only when a marker is present |
+| `CSIS_CONFIG_IDENTITY` | every configuration load; `decrypt`, `reencrypt`, `mask`, `materialize` | the age identity (a key string, an identity file, an identity file's content, or a directory of `*.age-identity` files); required only when a marker is present |
 | `AWS_PROFILE` | `preflight`; the `run`/`state` session check; every load through the AWS plugin | the profile when a runtime names none |
 | `AWS_ACCESS_KEY_ID` | `preflight`; the `run`/`state` session check | static keys are reported as present with no readable expiry, when no profile is named |
 | `CSIS_AWS_DIR` | `preflight`; the `run`/`state` session check; `state query --strict` | the `~/.aws` directory to read `config` and `sso/cache` from |
@@ -1231,15 +1234,32 @@ The load (exit 1, `Error reading config file : <e>` then a traceback):
 `Failed to read configuration from <root>/cfg` (no tree there);
 `--undeclare '<spec>': expected <kind>:<name>` or `unknown kind`;
 `Overlay <path> does not exist` / `must be a mapping` / `unknown top-level
-key(s)` / `'<key>' must be a list of named entries`; `an encrypted value
-is present but CSIS_CONFIG_IDENTITY is not set -- export the age identity
-(...)`; `CSIS_CONFIG_IDENTITY=<value>: not an AGE-SECRET-KEY-1 string, an
-identity file or a directory`; `no identity in CSIS_CONFIG_IDENTITY can
-decrypt this value (N tried; it was encrypted to other recipients)`; `No
-runtime providers configured.`; `Working directory <path> does not exist.`;
-and every plugin's own load-time refusal (the AWS and GCE networking
-checks, the Okta workspace's credential assertions). Look at the line
-before the traceback; the message names the file or value.
+key(s)` / `'<key>' must be a list of named entries`; `no identity in
+CSIS_CONFIG_IDENTITY can decrypt this value (N tried; it was encrypted to
+other recipients)`; `<source>: its AGE-SECRET-KEY-1 line is not a usable
+identity (<the library's reason>)`, for a key line the library cannot
+read, in `CSIS_CONFIG_IDENTITY`, in an identity file's content given
+there, or in a file; `No runtime providers configured.`; `Working
+directory <path> does not exist.`; and every plugin's own load-time
+refusal (the AWS and GCE networking checks, the Okta workspace's
+credential assertions). Look at the line before the traceback; the
+message names the file or value.
+
+An identity the load cannot have is the environment's (exit 2, `the
+configuration cannot load: <e>` and a remedy in parentheses, no
+traceback; `--verbose` adds the traceback and exits 1). The remedy is to
+load `.envrc` when the variable is unset or blank, and to correct the
+value as the line above it says when it is set. The refusals: `an
+encrypted value is present but CSIS_CONFIG_IDENTITY is not set -- export
+the age identity (...)` (also for a blank value); `CSIS_CONFIG_IDENTITY
+holds an age key the kit cannot read as given, so its value is not shown
+-- <each mistake, with what to give instead>. ...`; `CSIS_CONFIG_IDENTITY='<path>' is not an
+identity and names no readable file or directory -- ...`, which names the
+value only when it reads as a path (a `/`, or a leading `~` or `.`) and
+otherwise says `CSIS_CONFIG_IDENTITY (a value of <n> characters, not
+shown)`; and `<file>: no AGE-SECRET-KEY-1 line` for a file (or an
+identity file's content) with no key line. None repeats a value that
+could hold a key.
 
 The run (exit 1, `Run <id> FAILED: <error>` and the summary's `error`):
 `--only names unknown image(s): <names>; known: <names>`; `Validation
@@ -1262,9 +1282,9 @@ written -- <reason>` when the recipients (or, for `reencrypt`, the
 identity) cannot be read: for example `encrypt: <root>/cfg/_config.yml:
 no encryption.recipients declared`, or `reencrypt: NOTHING written -- an
 encrypted value is present but CSIS_CONFIG_IDENTITY is not set -- export
-the age identity (the AGE-SECRET-KEY-1 string, an identity file, or a
-directory of *.age-identity files)`; both are messages, never a
-traceback.
+the age identity (the AGE-SECRET-KEY-1 string, an identity file, an
+identity file's content, or a directory of *.age-identity files)`; both
+are messages, never a traceback.
 
 The gates (exit 3): `DETACH NOT UNMOUNTED: <instance>:<storage> has no
 successful unmount receipt (unmount storage ..., or unmount storage

@@ -108,14 +108,14 @@ Measured on `develop` at `556600d9`, 2026-12-07 (research R10). Lines
 are counted by `wc -l` over the tracked `.py` files. T002 measures them
 again at the start commit.
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Source lines (`packages/*/src`, `src`) | 49,516 | +20 to +40 | the fourth form (two lines), the blank value (one), the named mistakes and the withheld value (about 20), the forms' words once (a few), one argument on the app |
-| Test lines (`tests`, `packages/*/tests`) | 52,675 | +120 to +200 | the cases FR-009 names, the fixture's markers compared both ways, and the command line's routes |
-| Tests (`just test`'s count) | 2,776 | +35 to +50 | the reader's cases (about 25, most of them parametrised), the fourth form's (about 6) and the command line's (about 14: `decrypt` over the ten wrong values, `--json`, two loads, `reencrypt`), after the analysis's fixes |
-| Workspace packages | 16 | 16 | none |
-| Contract protocol members | unchanged | 0 | none |
-| Dependencies | unchanged | unchanged | none |
+| Measure | Today | Expected | Reason for any growth | Actual (T016, after convergence) |
+| --- | --- | --- | --- | --- |
+| Source lines (`packages/*/src`, `src`) | 49,516 | +20 to +40 | the fourth form (two lines), the blank value (one), the named mistakes and the withheld value (about 20), the forms' words once (a few), one argument on the app | 49,586, +70: above the range. The reader +53 (`encryption.py`): the mistakes in a function of their own with a docstring, `_reads_as_path`, a guard found while implementing (a value too long for a file's name made the path check raise an error repeating it), and docstrings that now say what a refusal never holds. The load's second remedy +14 (`load_failures.py`, convergence T028); the app +3 |
+| Test lines (`tests`, `packages/*/tests`) | 52,675 | +120 to +200 | the cases FR-009 names, the fixture's markers compared both ways, and the command line's routes | 52,962, +287: above the range. The helpers `_messages` and `_opened`; two cases found while implementing (a value too long for a file's name; a key's secret part without its prefix); the convergence's cases (paths named for a key, a post-quantum key, `mask`, `materialize`, a damaged key line through a load, the load's two remedies) |
+| Tests (`just test`'s count) | 2,776 | +35 to +50 | the reader's cases (about 25, most of them parametrised), the fourth form's (about 6) and the command line's (about 14: `decrypt` over the ten wrong values, `--json`, two loads, `reencrypt`), after the analysis's fixes | 2,823, +47 |
+| Workspace packages | 16 | 16 | none | 16 |
+| Contract protocol members | unchanged | 0 | none | 0 (the contract 0.5.6, untouched) |
+| Dependencies | unchanged | unchanged | none | unchanged (the kit's own version 0.2.10 only) |
 
 ### Statements this change makes false (Principle X)
 

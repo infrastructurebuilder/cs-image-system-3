@@ -7,14 +7,16 @@ No stored data changes. Two things are modelled: the text of
 
 The text of `CSIS_CONFIG_IDENTITY`, trimmed of spaces and line breaks
 at both ends. It is read in this order; the first rule that matches
-decides.
+decides, except that rows 5 and 6 are tried before row 4 (convergence,
+T029): a value naming an existing directory or file is read as on
+`develop`, even when its name holds `age-secret-key-1`.
 
 | # | The value, trimmed | Read as | Outcome |
 | --- | --- | --- | --- |
 | 1 | absent, empty, or nothing but spaces and line breaks | not set | refused: the not-set refusal (FR-007 adds the blank case) |
 | 2 | more than one line | **an identity file's content** (new, FR-004) | the first `AGE-SECRET-KEY-1` line opens values, as in a file; no such line, or one the library cannot read, is refused as a file's text is |
 | 3 | one line starting with `AGE-SECRET-KEY-1` | the key | the library reads it; a line it cannot read is refused with the library's reason (a `ValueError`, not a `MissingIdentityError`) |
-| 4 | one line holding `age-secret-key-` in any letter case, anywhere else | a key with something wrong around it | refused, naming each recognised mistake (below); never treated as a path (new) |
+| 4 | one line holding `age-secret-key-` in any letter case, anywhere else, naming no existing directory or file | a key with something wrong around it | refused, naming each recognised mistake (below) (new) |
 | 5 | one line naming an existing directory | a directory of `*.age-identity` files | each file is read and tried, as today; none there is refused naming the directory |
 | 6 | one line naming an existing file | an identity file | read, as today; its refusals name the file |
 | 7 | anything else | nothing usable | refused; the value is named when it reads as a path, withheld otherwise (research R5) |
@@ -33,6 +35,7 @@ that apply are named together:
 | quotes | the value, or what follows an assignment's `=`, starts with `"` or `'` | the value is in quotes; give it without them |
 | an assignment | the value holds `CSIS_CONFIG_IDENTITY=`, or starts with the word `export` and a space | the value holds the assignment too; give only what follows `=` |
 | letter case | the value holds `age-secret-key-1` in some case other than `AGE-SECRET-KEY-1` | the key must be in capitals, as `age-keygen` writes it |
+| a kind not read | the value holds `age-secret-key-` but no `age-secret-key-1` in any case (a post-quantum `AGE-SECRET-KEY-PQ-1` key from `age-keygen -pq`; convergence, T030) | the key is of a kind the kit does not read; it reads X25519 keys |
 | none of these | the prefix is there with other text around it | the value holds a key with other text; give the key alone |
 
 A key whose prefix is in capitals but whose secret part is in lower or

@@ -19,15 +19,18 @@ import os
 import subprocess
 import sys
 from dataclasses import field
+from pathlib import Path
 
 import pyrage
 import pytest
-from harness import FIXTURE_CONFIG, FixtureRun
+from harness import FIXTURE_CONFIG, FixtureRun, copy_config
 from pydantic import ValidationError
 from pydantic.dataclasses import dataclass
 
 from cs_image_system.base.encryption import (
+    _FORMS,
     IDENTITY_ENV,
+    INLINE_MARKER_RE,
     MARKER_PREFIX,
     MARKER_RE,
     Decrypted,
@@ -36,6 +39,7 @@ from cs_image_system.base.encryption import (
     decrypt_marker,
     encrypt_fields_in_text,
     encrypt_value,
+    identities_from_env,
     is_marker,
     recipients_from_config,
     rotate_text,
@@ -350,3 +354,268 @@ def test_the_decrypt_command_a_generated_root_runs_raises_no_warning():
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout) == {"secret": "plan-time secret", "plain": "as is"}
     assert done.stderr == ""
+
+
+# ---- a refused identity never repeats the key (specification 020)
+#
+# A refusal of CSIS_CONFIG_IDENTITY is asserted by its class, by what it never
+# holds -- no run of 8 characters of a key's secret part, in any letter case --
+# and by the names it carries (the variable, the forms); never by its sentences.
+# Every key here is made for the test, or is the frozen fixture's public TEST key.
+
+_KEY_PREFIX = "AGE-SECRET-KEY-1"
+
+
+def _secret_runs(key: str) -> set[str]:
+    """Every run of 8 characters of the key's secret part (what follows the
+    prefix every key shares), lower-cased."""
+    secret = key[len(_KEY_PREFIX):].lower()
+    return {secret[i:i + 8] for i in range(len(secret) - 7)}
+
+
+def _holds_part_of(key: str, text: str) -> bool:
+    low = text.lower()
+    return any(run in low for run in _secret_runs(key))
+
+
+def _messages(exc: BaseException) -> str:
+    """The message of ``exc`` and of every exception chained to it."""
+    out: list[str] = []
+    seen: set[int] = set()
+    e: BaseException | None = exc
+    while e is not None and id(e) not in seen:
+        seen.add(id(e))
+        out.append(str(e))
+        e = e.__cause__ or e.__context__
+    return "\n".join(out)
+
+
+def _wrong_values(key: str) -> list[str]:
+    """The recognised mistakes of FR-002 and their variants, each holding the key."""
+    return [f'"{key}"', f"'{key}'", f'" {key} "',
+            f"export CSIS_CONFIG_IDENTITY={key}", f'export CSIS_CONFIG_IDENTITY="{key}"',
+            f"CSIS_CONFIG_IDENTITY={key}", f"CSIS_CONFIG_IDENTITY='{key}'",
+            key.lower(), key[:20].lower() + key[20:], f"mine: {key}"]
+
+
+_WRONG_IDS = ["double-quotes", "single-quotes", "quotes-and-spaces", "export", "export-quoted",
+              "assignment", "assignment-quoted", "lower-case", "mixed-case", "other-text"]
+
+
+def _cli(args: list[str], identity_value: str, stdin: str | None = None,
+         cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    """The command line through its entry point, with the identity set to ``identity_value``."""
+    env = {**os.environ, IDENTITY_ENV: identity_value}
+    return subprocess.run([sys.executable, "-c", "from cs_image_system.system.cli import app; app()", *args],
+                          input=stdin, env=env, cwd=cwd, capture_output=True, text=True, timeout=300)
+
+
+def test_the_leak_check_finds_a_key_in_either_case_and_not_the_shared_prefix():
+    k, _ = _keypair()
+    assert _holds_part_of(str(k), str(k)) and _holds_part_of(str(k), str(k).lower())
+    assert not _holds_part_of(str(k), _KEY_PREFIX)
+
+
+@pytest.mark.parametrize("which", range(len(_WRONG_IDS)), ids=_WRONG_IDS)
+def test_a_key_given_the_wrong_way_is_refused_without_repeating_it(which):
+    k, _ = _keypair()
+    with pytest.raises(MissingIdentityError) as ei:
+        identities_from_env({IDENTITY_ENV: _wrong_values(str(k))[which]})
+    assert not _holds_part_of(str(k), _messages(ei.value))
+    assert IDENTITY_ENV in str(ei.value) and _FORMS in str(ei.value)
+
+
+@pytest.mark.parametrize("damage", ["trailing-comment", "checksum", "truncated"])
+def test_a_key_the_library_cannot_read_is_refused_without_repeating_it(damage):
+    k, _ = _keypair()
+    key = str(k)
+    value = {"trailing-comment": key + " # mine",
+             "checksum": key[:-3] + ("Q" if key[-3] != "Q" else "P") + key[-2:],
+             "truncated": key[:-10]}[damage]
+    with pytest.raises(ValueError) as ei:
+        identities_from_env({IDENTITY_ENV: value})
+    assert not isinstance(ei.value, MissingIdentityError)              # the library's refusal, as today
+    assert isinstance(ei.value.__cause__, pyrage.IdentityError)
+    assert not _holds_part_of(key, _messages(ei.value))
+
+
+def test_a_path_that_names_nothing_is_named_in_its_refusal(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    for value in (str(tmp_path / "nowhere" / "me.age-identity"), "~/nowhere-020/me.age-identity", ".age-identiy"):
+        with pytest.raises(MissingIdentityError) as ei:
+            identities_from_env({IDENTITY_ENV: value})
+        assert value in str(ei.value)
+        assert IDENTITY_ENV in str(ei.value) and _FORMS in str(ei.value)
+
+
+def test_any_other_refused_value_is_withheld(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(MissingIdentityError) as ei:
+        identities_from_env({IDENTITY_ENV: "key.txt"})                  # no '/', and nothing of that name here
+    assert "key.txt" not in str(ei.value)
+    assert IDENTITY_ENV in str(ei.value) and _FORMS in str(ei.value)
+
+
+def test_a_secret_part_without_its_prefix_and_a_name_too_long_are_withheld(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    k, _ = _keypair()
+    for value in (str(k)[len(_KEY_PREFIX):], "Q" * 300):              # the second too long for a file's name
+        with pytest.raises(MissingIdentityError) as ei:
+            identities_from_env({IDENTITY_ENV: value})
+        assert not _holds_part_of(str(k), _messages(ei.value)) and value[:8] not in _messages(ei.value)
+        assert IDENTITY_ENV in str(ei.value) and _FORMS in str(ei.value)
+
+
+@pytest.mark.parametrize("blank", [" ", "\t", "\n\n"], ids=["space", "tab", "blank-lines"])
+def test_a_blank_value_is_not_set_and_never_the_current_directory(blank, tmp_path, monkeypatch):
+    k, _ = _keypair()
+    (tmp_path / "me.age-identity").write_text(f"{k}\n")                # an identity the current directory would offer
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(MissingIdentityError) as ei:
+        identities_from_env({IDENTITY_ENV: blank})
+    assert IDENTITY_ENV in str(ei.value) and _FORMS in str(ei.value)
+
+
+#: The frozen fixture's public TEST key, for the command line's routes: the fixture's
+#: markers and its configuration are encrypted to it.
+_FIXTURE_KEY = next(line.strip() for line in (FIXTURE_CONFIG / ".age-identity").read_text().splitlines()
+                    if line.startswith(_KEY_PREFIX))
+
+
+@pytest.mark.parametrize("which", range(len(_WRONG_IDS)), ids=_WRONG_IDS)
+def test_decrypt_refuses_a_key_given_the_wrong_way_without_printing_it(which, tmp_path):
+    marker = encrypt_value("cli 020", FIXTURE_RECIPIENTS)
+    done = _cli(["decrypt", marker], _wrong_values(_FIXTURE_KEY)[which], cwd=tmp_path)
+    assert done.returncode == 1
+    assert not _holds_part_of(_FIXTURE_KEY, done.stdout + done.stderr)
+    assert IDENTITY_ENV in done.stderr
+
+
+def test_a_generated_roots_decrypt_refuses_without_printing_the_key(tmp_path):
+    marker = encrypt_value("cli 020", FIXTURE_RECIPIENTS)
+    done = _cli(["decrypt", "--json"], f"export CSIS_CONFIG_IDENTITY={_FIXTURE_KEY}",
+                stdin=json.dumps({"s": marker}), cwd=tmp_path)
+    assert done.returncode == 1
+    assert not _holds_part_of(_FIXTURE_KEY, done.stdout + done.stderr)
+    assert IDENTITY_ENV in done.stderr
+
+
+@pytest.mark.parametrize("verbose, code", [(False, 2), (True, 1)], ids=["load", "load-verbose"])
+def test_a_load_refuses_a_quoted_key_without_printing_it(verbose, code, tmp_path):
+    root = copy_config(tmp_path)                                        # a verbose load writes under the root's _private/
+    args = ["--root-dir", str(root), *(["--verbose"] if verbose else []), "validate"]
+    done = _cli(args, f'"{_FIXTURE_KEY}"', cwd=tmp_path)
+    out = done.stdout + done.stderr
+    assert done.returncode == code
+    assert not _holds_part_of(_FIXTURE_KEY, out)                       # the traceback included, under --verbose
+    assert IDENTITY_ENV in out
+
+
+def test_reencrypt_refuses_a_quoted_key_without_printing_it(tmp_path):
+    done = _cli(["--root-dir", str(copy_config(tmp_path)), "reencrypt", "--dry-run"], f'"{_FIXTURE_KEY}"', cwd=tmp_path)
+    assert done.returncode == 1
+    assert not _holds_part_of(_FIXTURE_KEY, done.stdout + done.stderr)
+    assert IDENTITY_ENV in done.stderr
+
+
+# ---- an identity file's content as the value: the fourth form (specification 020)
+
+def _content(k, pub: str) -> str:
+    """An identity file's content as age-keygen writes it: two comment lines, then the key."""
+    return f"# created: 2026-12-07\n# public key: {pub}\n{k}\n"
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+def test_an_identity_files_content_opens_values(newline):
+    k, pub = _keypair()
+    content = _content(k, pub).replace("\n", newline)
+    assert decrypt_marker(encrypt_value("v", [pub]), identities_from_env({IDENTITY_ENV: content})) == "v"
+
+
+def _opened(marker: str, identities) -> str:
+    """What a marker gives: its plaintext, or the class of its refusal."""
+    try:
+        return "plaintext:" + decrypt_marker(marker, identities)
+    except Exception as exc:                                            # the class is the result compared
+        return "refused:" + type(exc).__name__
+
+
+def test_the_content_opens_what_the_path_opens():
+    path = FIXTURE_CONFIG / ".age-identity"
+    by_path = identities_from_env({IDENTITY_ENV: str(path)})
+    by_content = identities_from_env({IDENTITY_ENV: path.read_text()})
+    markers = [m.group(0)
+               for f in sorted(FIXTURE_CONFIG.rglob("*"))
+               if f.is_file() and "_private" not in f.relative_to(FIXTURE_CONFIG).parts   # a run's output, never committed
+               for m in INLINE_MARKER_RE.finditer(f.read_text(errors="replace"))]
+    assert len(markers) >= 50                                           # 50 at specification 020, in 7 files
+    for marker in markers:
+        assert _opened(marker, by_content) == _opened(marker, by_path)
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+def test_content_whose_key_line_cannot_be_used_is_refused_as_a_files_text_is(newline):
+    k, pub = _keypair()
+    key = str(k)
+    lower = _content(key.lower(), pub).replace("\n", newline)
+    comments_only = f"# created: 2026-12-07{newline}# public key: {pub}{newline}"
+    for content in (lower, comments_only):
+        with pytest.raises(MissingIdentityError) as ei:
+            identities_from_env({IDENTITY_ENV: content})
+        assert not _holds_part_of(key, _messages(ei.value))
+    damaged = _content(key[:-3] + ("Q" if key[-3] != "Q" else "P") + key[-2:], pub).replace("\n", newline)
+    with pytest.raises(ValueError) as ei:
+        identities_from_env({IDENTITY_ENV: damaged})
+    assert not isinstance(ei.value, MissingIdentityError)              # the library's refusal, as a file's text gets
+    assert not _holds_part_of(key, _messages(ei.value))
+
+
+# ---- found at convergence (specification 020, T029, T030, T033, T034)
+
+def test_a_file_or_directory_named_for_a_key_is_read_as_a_path(tmp_path):
+    k, pub = _keypair()
+    marker = encrypt_value("v", [pub])
+    named_file = tmp_path / "ci-age-secret-key-1.age-identity"
+    named_file.write_text(f"{k}\n")
+    named_dir = tmp_path / "AGE-SECRET-KEY-store"
+    named_dir.mkdir()
+    (named_dir / "me.age-identity").write_text(f"{k}\n")
+    for value in (str(named_file), str(named_dir)):
+        assert decrypt_marker(marker, identities_from_env({IDENTITY_ENV: value})) == "v"
+
+
+def test_a_key_of_a_kind_the_kit_does_not_read_is_refused_without_repeating_it():
+    k, _ = _keypair()
+    value = "AGE-SECRET-KEY-PQ-1" + str(k)[len(_KEY_PREFIX):]           # the shape of `age-keygen -pq`'s key
+    with pytest.raises(MissingIdentityError) as ei:
+        identities_from_env({IDENTITY_ENV: value})
+    assert not _holds_part_of(str(k), _messages(ei.value))
+    assert IDENTITY_ENV in str(ei.value) and _FORMS in str(ei.value)
+
+
+def test_mask_refuses_a_quoted_key_without_printing_it(tmp_path):
+    done = _cli(["--root-dir", str(copy_config(tmp_path)), "mask"], f'"{_FIXTURE_KEY}"', cwd=tmp_path)
+    assert done.returncode == 1
+    assert not _holds_part_of(_FIXTURE_KEY, done.stdout + done.stderr)
+    assert IDENTITY_ENV in done.stderr
+
+
+def test_materialize_refuses_a_quoted_key_without_printing_it(tmp_path):
+    root = tmp_path / "root"
+    (root / "generated").mkdir(parents=True)
+    source = root / "generated" / "main.tf"
+    source.write_text(f'secret = "{encrypt_value("cli 020", FIXTURE_RECIPIENTS)}"\n')
+    done = _cli(["--root-dir", str(root), "materialize", str(source), str(tmp_path / "mirror" / "main.tf")],
+                f'"{_FIXTURE_KEY}"', cwd=tmp_path)
+    assert done.returncode == 1
+    assert not _holds_part_of(_FIXTURE_KEY, done.stdout + done.stderr)
+    assert IDENTITY_ENV in done.stderr
+
+
+def test_a_load_meeting_a_damaged_key_line_prints_no_part_of_it(tmp_path):
+    key = _FIXTURE_KEY
+    damaged = key[:-3] + ("Q" if key[-3] != "Q" else "P") + key[-2:]
+    content = f"# created: 2026-12-07\n{damaged}\n"
+    done = _cli(["--root-dir", str(copy_config(tmp_path)), "validate"], content, cwd=tmp_path)
+    assert done.returncode == 1                                         # the library's refusal: unclassified, a traceback
+    assert not _holds_part_of(key, done.stdout + done.stderr)
