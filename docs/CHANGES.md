@@ -25,6 +25,7 @@ the entry without naming the number in its text.
 
 | Stage | Landed | Released in | Squash subject |
 | --- | --- | --- | --- |
+| <a id="r0-1-21-dev1"></a>release 0.1.21.dev1 | 2026-12-08 | 0.1.21.dev1 | release 0.1.21.dev1 |
 | <a id="r0-1-20-dev1"></a>release 0.1.20.dev1 | 2026-12-07 | 0.1.20.dev1 | release 0.1.20.dev1 |
 | <a id="r0-1-19-dev1"></a>release 0.1.19.dev1 | 2026-12-06 | 0.1.19.dev1 | release 0.1.19.dev1 |
 | <a id="r0-1-18-dev1"></a>release 0.1.18.dev1 | 2026-12-05 | 0.1.18.dev1 | release 0.1.18.dev1 |
