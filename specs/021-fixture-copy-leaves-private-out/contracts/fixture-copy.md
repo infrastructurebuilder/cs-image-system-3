@@ -47,6 +47,6 @@ The full list and the reason for each name: [data-model.md](../data-model.md).
   packages).
 - The docker and Ansible plugins' tests here: at the merge.
 - The AWS family, the Google Cloud family and the Okta plugin: with the
-  first system release after the merge, inside the range they already
-  admit (`>=0.1.18.dev1,<0.2`), with no change of their own
-  (Clarification "A").
+  first system release after the merge, inside the range each already
+  admits (each below `0.2`; research R7 gives each family's), with no
+  change of their own (Clarification "A").

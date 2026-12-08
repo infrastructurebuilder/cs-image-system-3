@@ -138,7 +138,8 @@ DOCKER_DIGEST = docker_testing.DIGEST
 
 
 def copy_config(tmp_path: Path, name: str = "config") -> Path:
-    """A private copy of the frozen fixture (without any generated output).
+    """A private copy of the frozen fixture, holding none of a run's output
+    (the test kit's ``copy_fixture`` leaves it behind, specification 021).
     The transient apply_* flags are normalized to false -- a live run's
     TEMP flag flip must never leak into tests (found live, when the fixture
     was still the live tree); tests that want a flag on set ``ctx.config``

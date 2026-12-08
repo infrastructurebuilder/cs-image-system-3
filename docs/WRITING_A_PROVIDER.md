@@ -235,7 +235,7 @@ imports none.
 
 | It offers | For |
 | --- | --- |
-| `Run(tmp_path, monkeypatch, fixture=..., stubs=(...))` | A private copy of the fixture, loaded, with every external command recorded instead of executed, a fixed clock and the fixture's own test identity. `run("all")` drives the lifecycles. |
+| `Run(tmp_path, monkeypatch, fixture=..., stubs=(...))` | A private copy of the fixture, with none of a run's output, loaded, with every external command recorded instead of executed, a fixed clock and the fixture's own test identity. `run("all")` drives the lifecycles. |
 | `copy_fixture`, `stub_core`, `load_context`, `drive_lifecycles` | The same in separate steps, for a test that needs to stand between them. |
 | `emitted(generated, meta_state)`, `assert_matches(golden, emitted, ...)` | Comparing what a run emitted with a golden, with a unified diff per file on a difference. |
 | `validation_errors(ctx)` | What `validate` would print for a loaded configuration; empty when it is valid. |

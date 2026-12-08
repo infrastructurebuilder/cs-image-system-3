@@ -7,7 +7,7 @@
 
 **Created**: 2026-12-08
 
-**Status**: Tasks ready, 2026-12-08 ([tasks](tasks.md), 19 tasks).
+**Status**: In progress, 2026-12-08 ([tasks](tasks.md), 20 of 25 tasks: implemented, proven and converged on `feature/021-fixture-copy-leaves-private-out`; the commit, push, merge and definition of done wait for the operator's word).
 Planned the same day ([plan](plan.md)): the copy builds its list from
 the engine's dry-run list and adds `meta-state` and the state files;
 its three decisions (D1 to D3) taken at their defaults by the
