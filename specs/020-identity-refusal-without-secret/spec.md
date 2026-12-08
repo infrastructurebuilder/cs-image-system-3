@@ -7,13 +7,13 @@
 
 **Created**: 2026-12-07
 
-**Status**: In progress, 2026-12-07 ([tasks](tasks.md), 27 of 35
-tasks): implemented on its branch, not yet committed. `just test`
+**Status**: In progress, 2026-12-07 ([tasks](tasks.md), 29 of 35
+tasks): committed on its branch (`a49e3461`), pushed, its CI passed. `just test`
 (2,823 passed) and `just full-test` (12 legs) passed on the final code.
 One converge run with an independent reader appended eight tasks
 (T028 to T035), all done, so the converge condition is met. The kit is
-0.2.10. What remains is the operator's: commit and push (T020), CI, the
-squash-merge, the release, the reference's take and the families.
+0.2.10. What remains is the operator's: the squash-merge (T022), the
+release, the reference's take and the families.
 Tasks ready the same day (27 tasks). Planned the same day ([plan](plan.md)), its five decisions taken at
 their defaults; SC-001's measure made exact at planning (a run of eight
 characters of the key's secret part, since every key and some
