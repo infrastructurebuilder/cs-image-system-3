@@ -7,7 +7,15 @@
 
 **Created**: 2026-12-08
 
-**Status**: Drafted, 2026-12-08.
+**Status**: Clarified, 2026-12-08, its three questions answered
+(Clarifications):
+
+- the skip gets a test, with four cases;
+- the guide also says that files ignored inside a tree are never
+  staged, with no warning;
+- done at the merge, with no release of its own.
+
+Drafted the same day.
 
 **Input**: User description: "spec the OPERATIONS.md generated/ fix"
 (the operator, 2026-12-08). The fix corrects `docs/OPERATIONS.md`,
@@ -16,6 +24,7 @@ whose `--commit` section says "this repository ignores the fixture's
 021's converge run.
 
 **Users served**:
+
 - the operator, and an adopting team, who read the operations guide to
   learn what a `--commit` run puts in their configuration repository's
   history and what it leaves out;
@@ -26,6 +35,27 @@ whose `--commit` section says "this repository ignores the fixture's
 comment describe the commit that serves "Meta-workflow" (the generated
 IaC committed back to the configuration repository). The commit itself
 does not change. The correction is Constitution, Principle X.
+
+## Clarifications
+
+### Session 2026-12-08
+
+- Q: Should spec 022 add a test that proves a `--commit` run leaves out
+  a tree the repository ignores, or only correct the two false
+  statements? → A: add the test. It covers one tree ignored, both
+  ignored and neither, and is seen to fail once without the skip (the
+  operator, "A"; User Story 2, FR-005).
+- Q: When a repository ignores the files inside `generated/` but not
+  the folder itself (a `.gitignore` line such as `generated/*`), should
+  the guide say what a `--commit` run does with them? → A: yes, in one
+  sentence: files the repository ignores inside a committed tree are
+  never staged, and no warning names them. The test gains a case that
+  proves it (the operator, "A"; FR-001, FR-005).
+- Q: Is spec 022 done once it is merged, or must a system release
+  carry it first? → A: done at the merge, once `just test` and
+  `just full-test` pass, with no release of its own. The next system
+  release carries it, and 022 does not track that release (the
+  operator, "A"; FR-006).
 
 ## Why
 
@@ -106,9 +136,8 @@ README's account go false.
 **Why this priority**: the guide and the engine README both promise
 the skip, and no test proves it. A corrected statement that nothing
 guards can go false again unseen (Constitution, Principle IX: tests
-guard behaviour). This is the default taken for the operator's "Decide
-too whether the skip gets a test" (Assumptions). It is P2 because the
-correction in Story 1 stands without it.
+guard behaviour). The operator chose the test (Clarifications). It is
+P2 because the correction in Story 1 stands without it.
 
 **Independent Test**: in a git repository made in the test's own
 temporary directory, holding a configuration root with both a
@@ -126,6 +155,10 @@ meta-state commit. Then ignore both and run it again.
    warning names each tree.
 3. **Given** a repository that ignores neither tree, **When** the
    meta-state commit runs, **Then** both trees are committed, as today.
+4. **Given** a repository that ignores the files inside `generated/`
+   but not the folder itself, **When** the meta-state commit runs,
+   **Then** the commit holds none of those files, and no warning names
+   the tree.
 
 ---
 
@@ -135,6 +168,12 @@ meta-state commit. Then ignore both and run it again.
   error. The guide says so, if it describes the case at all.
 - **A root outside a git repository.** The commit is skipped with a
   warning, as today. The guide's account of this stays.
+- **Files ignored inside a tree that is not itself ignored** (for
+  example a `.gitignore` line `generated/*`). The run's check looks only
+  at the folder, so it gives no warning. Git leaves those files out of
+  the commit. Checked 2026-12-08 in a throwaway repository: the folder
+  is not ignored, and staging it stages none of its files. The guide
+  says so in one sentence, and the test proves it (Clarifications).
 - **The incident record of 2026-09-02.** It stays as written: it was
   true of the live tree of that day. The corrected guide does not
   repeat it as a description of today.
@@ -156,7 +195,9 @@ meta-state commit. Then ignore both and run it again.
   run does then: it leaves that tree out of the commit with a warning,
   and commits nothing when both trees are ignored. It also says that
   the starters commit both trees, so the case arises only where a
-  repository chose to ignore one.
+  repository chose to ignore one. One more sentence covers files the
+  repository ignores inside a tree it does not ignore: they are never
+  staged, and no warning names them (Clarifications).
 - **FR-002**: The comment above the skip in the engine's source MUST
   make the same correction. It MAY keep the history (the skip was found
   live at the first successful bake's commit). It MUST NOT say that any
@@ -177,18 +218,20 @@ meta-state commit. Then ignore both and run it again.
   and the core golden: 0 files changed (Constitution, Principle IV).
 - **FR-005**: A test MUST prove the skip (User Story 2). It runs in a
   git repository made in its own temporary directory, never in a
-  committed fixture. It asserts what the commit holds, whether a commit
-  was made, and that a warning names each left-out tree. It asserts no
-  wording (Constitution, Principle IX). The test is seen to fail when
+  committed fixture. Its four cases are User Story 2's four scenarios.
+  It asserts what the commit holds, whether a commit was made, and
+  whether a warning names each left-out tree. It asserts no wording
+  (Constitution, Principle IX). The test is seen to fail when
   the skip is taken out, and to pass with it.
 
 **Releases**
 
 - **FR-006**: No kit, terraform library or contract version moves. The
   change to the engine is a comment, and the test is new, so the
-  system's next release carries both, whenever it comes. The
-  specification is done at the merge, with no release of its own
-  (Assumptions).
+  system's next release carries both, whenever it comes, and is not
+  one of this specification's tasks. The specification is done at the
+  merge, once SC-001 to SC-004 hold, with no release of its own: a
+  release would change nothing any user runs (Clarifications).
 
 ### Key Entities
 
@@ -223,12 +266,10 @@ meta-state commit. Then ignore both and run it again.
 - The facts in "Why" were measured on 2026-12-08, on `develop` at
   `593edc4a`, and in the four sibling repositories at that day's
   checkouts.
-- Two defaults were taken; the operator may overturn either at
-  clarification. First, the skip gets a test (User Story 2, FR-005),
-  answering the operator's "Decide too whether the skip ... gets a
-  test". The other choice was to correct the two statements alone.
-  Second, the specification is done at the merge with no release of
-  its own, as the operator chose for specification 021.
+- The skip gets a test (User Story 2, FR-005): the operator's answer
+  (Clarifications).
+- The specification is done at the merge, with no release of its own:
+  the operator's answer (Clarifications).
 - The engine README's account of the skip is true and stays.
 - The patch-only rule holds. Only the system's own version moves, and
   only when it is next released.
