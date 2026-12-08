@@ -7,7 +7,13 @@
 
 **Created**: 2026-12-08
 
-**Status**: Clarified, 2026-12-08, its three questions answered
+**Status**: Planned, 2026-12-08 ([plan](plan.md)). The four cases go
+into the existing test module for what a tree commits; the guide's
+example is an ignore line, not a repository; the engine README stays.
+These are the plan's three decisions (D1 to D3), each with a default
+the operator has not yet been asked about.
+
+Clarified the same day, its three questions answered
 (Clarifications):
 
 - the skip gets a test, with four cases;
