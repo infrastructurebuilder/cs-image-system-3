@@ -7,7 +7,11 @@
 
 **Created**: 2026-12-08
 
-**Status**: Drafted, 2026-12-08
+**Status**: Clarified, 2026-12-08: its two questions answered
+(Clarifications): it is done at the merge, with no release of its own;
+the copy leaves out `_private/` and any other output the system writes
+inside a configuration root that no repository commits, as the plan
+finds them. Drafted the same day
 
 **Input**: User description: "spec the copy_config fix" (the operator,
 2026-12-08): make the tests' copy of a fixture leave out the fixture's
@@ -25,6 +29,22 @@ Google Cloud family and the Okta plugin in their own repositories).
 on a file `git status` does not show cannot be trusted either way, and
 the acceptance tests are how every specification here ends
 (Constitution, Principle II).
+
+## Clarifications
+
+### Session 2026-12-08
+
+- Q: When does spec 021 count as done: when it is merged and proven in
+  this repository, or only when a system release carries it and the
+  three families pass on it? → A: done at the merge, once `just test`,
+  `just full-test` and the check of the families' fixtures pass. It
+  goes out with whatever system release comes next, and 021 does not
+  track that release (the operator, "A"; FR-006, SC-004).
+- Q: Should the test copy leave out only `_private/`, or also other
+  output the system writes inside a configuration root that git never
+  commits, such as the provider plugin cache `.tofu-plugin-cache`? → A:
+  `_private/` and every other such output the plan finds, each left out
+  unless the plan says why it is kept (the operator, "B"; FR-002).
 
 ## Why
 
@@ -97,25 +117,26 @@ see it pass, and remove the dump.
 ### User Story 2 - A provider's tests get the same copy (Priority: P2)
 
 A provider author's harness copies the provider's own fixture with the
-test kit. With the system release that carries this change, the copy
-leaves the fixture's `_private/` behind too, and the author changes
-nothing.
+test kit. Once a system release carries this change, the copy leaves
+the fixture's `_private/` behind too, and the author changes nothing.
 
 **Why this priority**: the families' fixtures can hold a stray
 `_private/` in the same way, and their harnesses all go through the
 same copy. The fix reaches them through the system release they
-already take; it is not separate work.
+already take; it is not separate work, and that release is not one of
+this specification's steps (Clarifications).
 
 **Independent Test**: each family's committed fixture holds no
-`_private/` path, so leaving it out removes nothing a family's test
-copies today; the family's acceptance tests pass on the system release
-that carries the change, with no change of their own.
+`_private/` path, so leaving it out removes nothing from any copy a
+family's tests make today: what they copy, and so what they test, is
+the same file for file.
 
 **Acceptance Scenarios**:
 
-1. **Given** a family whose harness calls the test kit's copy, **When**
-   it installs the system release that carries this change, **Then**
-   its tests pass with no change to the family.
+1. **Given** a family whose committed fixture holds no `_private/`,
+   **When** its harness copies the fixture with the changed test kit,
+   **Then** the copy holds the same files as today's, and its tests
+   need no change.
 
 ---
 
@@ -155,7 +176,9 @@ that carries the change, with no change of their own.
   MUST be left out of the copy as well, or the plan MUST say why it is
   kept. The dry run's copy of a configuration, which already leaves out
   `.git`, `generated/`, `_private/` and the provider plugin cache, is
-  where the plan starts.
+  where the plan starts; the plan lists every name it finds and what it
+  decided for each (Clarifications). A test guards each name left out,
+  as FR-004 guards `_private/`.
 - **FR-003**: Everything else the copy does stays as it is: what it
   copies, where the copy goes and the root it returns, and the
   `apply_*` flags and the runtimes' `ephemeral` setting turned off in
@@ -184,7 +207,10 @@ that carries the change, with no change of their own.
   kit's (`cs-image-system-base`), the terraform libraries' or the
   contract's version. The families MUST need no change: they receive
   the change with the first system release in the range they already
-  admit.
+  admit. The specification is done at the merge, once SC-001 to SC-004
+  hold; it has no release of its own, and the system release that next
+  carries it, whenever it comes, is not one of its tasks
+  (Clarifications).
 
 ### Key Entities
 
@@ -208,12 +234,14 @@ that carries the change, with no change of their own.
   passes: 0 tests fail because of it. On 2026-12-08 one failed, and the
   release's full proof refused.
 - **SC-002**: The test kit's copy of a fixture that holds `_private/`
-  at its top and in a subdirectory holds 0 `_private/` directories.
+  at its top and in a subdirectory holds 0 `_private/` directories, and
+  0 of any other name the plan leaves out (FR-002).
 - **SC-003**: `just test` and `just full-test` pass on a clean
   checkout; the shared golden and the core golden: 0 files changed.
-- **SC-004**: The three families' committed fixtures hold 0
-  `_private/` paths, and their acceptance tests pass on the system
-  release that carries the change with 0 changes of their own.
+- **SC-004**: At the merge, the three families' committed fixtures
+  hold 0 `_private/` paths, so every copy their tests make is the same,
+  file for file, with the change as without it, and they need 0
+  changes of their own.
 
 ## Assumptions
 
@@ -225,10 +253,10 @@ that carries the change, with no change of their own.
   repository and the AWS family, the Google Cloud family and the Okta
   plugin's repositories each hold 0), so the copy loses nothing a test
   reads today.
-- It needs no release of its own. In this repository the tests use the
-  workspace's packages, so the fix holds as soon as it is merged; the
-  families receive it with the next system release, whenever that is.
-  SC-004's family runs are read on that release.
+- It needs no release of its own (Clarifications). In this repository
+  the tests use the workspace's packages, so the fix holds as soon as
+  it is merged; the families receive it with the next system release,
+  whenever that is, and no run of theirs is part of this specification.
 - The patch-only rule holds; only the system's own version moves, and
   only when it is next released.
 - Commits, merges and releases are the operator's, on the operator's
