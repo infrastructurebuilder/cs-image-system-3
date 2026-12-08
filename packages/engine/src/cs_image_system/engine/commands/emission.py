@@ -87,6 +87,7 @@ Progress = Callable[[str], None]
 #: the disk. The copy's dry run never reads it: the child process inherits
 #: ``TF_PLUGIN_CACHE_DIR``, which still names the original tree's cache.
 PROVIDER_CACHE = ".tofu-plugin-cache"
+#: the test kit's fixture copy leaves these out too, and adds names of its own
 LEFT_OUT_OF_THE_COPY: tuple[str, ...] = (".git", "generated", "_private", ".DS_Store", PROVIDER_CACHE)
 
 #: the dry run's log lines that say where it is (both logged at INFO by the run;

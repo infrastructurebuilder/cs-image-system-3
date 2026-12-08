@@ -5,7 +5,9 @@ Walked in the branch's own checkout, the worktree of
 checkout: step 1 writes a file into the frozen fixture on purpose, as
 the stray of 2026-12-08 was written. Step 1 is walked at the start of
 the implementation, before the fix; steps 2 to 5 on the final code.
-Nothing needs a cloud or a credential. Record each result in
+Only step 4's full test needs the operator's cloud sessions and the
+reference's identity, from the main checkout's `.envrc`; the other
+steps need no cloud and no credential. Record each result in
 `tasks.md`'s records.
 
 What each step proves is in [the contract](contracts/fixture-copy.md)
@@ -73,12 +75,18 @@ Expected: `0`.
 
 The new test (`packages/system/tests/test_fixture_copy.py`) runs in
 `just test`. `just full-test` from a worktree needs the reference's
-path, about 25 minutes:
+path, and the main checkout's `.envrc` sourced from the main
+checkout's directory (the worktree has none) with the noaa profile:
+its `preflight` gate reads the reference's runtime sessions, and the
+reference loads with the operator's identity. About 27 minutes:
 
 ```sh
-# 4 -- box 1 of 1 -- v1 -- about 35 minutes
+# 4 -- box 1 of 1 -- v2 -- about 36 minutes
 just test; echo "test exit $?"
-CSIS_CONFIG_ROOT=/Volumes/MiniSSD/git/Work/Lynker/cs-image-system-testconfig just full-test; echo "full-test exit $?"
+( cd /Volumes/MiniSSD/git/Work/Lynker/cs-image-system-3 && set -a && source ./.envrc && set +a \
+  && export AWS_PROFILE=noaa && cd "$W" \
+  && export PATH="$(echo "$PATH" | tr ':' '\n' | grep -v -F '/cs-image-system-3/.venv' | paste -sd: -)" \
+  && CSIS_CONFIG_ROOT=/Volumes/MiniSSD/git/Work/Lynker/cs-image-system-testconfig just full-test ); echo "full-test exit $?"
 git -C "$W" diff --stat develop -- '*golden*' | tail -1 | wc -l
 ```
 
@@ -88,12 +96,12 @@ golden file changed).
 ## 5. The families' fixtures (SC-004, US2)
 
 ```sh
-# 5 -- box 1 of 1 -- v1
+# 5 -- box 1 of 1 -- v2
 for r in cs-image-system-3 cs-image-system-aws cs-image-system-google-cloud cs-image-system-okta; do
   printf '%s ' "$r"
   git -C "/Volumes/MiniSSD/git/Work/Lynker/$r" ls-files \
     | grep -v -E '(^|/)(generated|meta-state)/' \
-    | grep -c -E '(^|/)(_private|\.tofu-plugin-cache)(/|$)|(^|/)[^/]*\.tfstate(\.[^/]*)?$'
+    | grep -c -E '(^|/)(_private|\.tofu-plugin-cache)(/|$)|(^|/)[^/]*\.tfstate(\.[^/]*)?(/|$)'
 done
 ```
 

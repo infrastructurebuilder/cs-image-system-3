@@ -142,8 +142,11 @@ local state plugin's README, and the reference configuration's
 - **Finding**: the test kit is in `cs-image-system-system`
   (`version = "0.1.21.dev1"`), released with the system's own version;
   the engine moves with it. `.bumpversion-kit.toml` governs only the kit
-  (`cs-image-system-base`) and its pins. The families admit
-  `cs-image-system-system[testing]>=0.1.18.dev1,<0.2`.
+  (`cs-image-system-base`) and its pins. Each family admits
+  `cs-image-system-system[testing]` in a range of its own, each below
+  `0.2`: the AWS family `>=0.1.18.dev1,<0.2`, the Google Cloud family
+  `>=0.1.17.dev1,<0.2`, the Okta plugin `>=0.1.13.dev1,<0.2` and its
+  OPA plugin package `>=0.1.11,<0.2`.
 - **Decision**: no version moves in this change; no release of its own
   (Clarification "A"). The next system release carries it to the
   families.

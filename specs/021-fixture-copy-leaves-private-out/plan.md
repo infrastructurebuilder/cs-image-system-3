@@ -24,8 +24,9 @@ the one call that makes every test's copy ([data model](data-model.md)):
 The first five names come from the engine's own list for its dry-run
 copy, `LEFT_OUT_OF_THE_COPY`, so the two copies agree on them by
 construction (R4, D1). A new test makes a fixture in its own temporary
-directory with every left-out name at its top and in a subdirectory,
-and asserts that the copy holds exactly the fixture's other files
+directory with each of the four names this specification adds at its
+top and in a subdirectory (and the two it already left out, at its
+top), and asserts that the copy holds exactly the fixture's other files
 (FR-004, D2). The copy's descriptions and the provider guide's table
 say what it leaves out (FR-005, D3). No version moves and nothing is
 released (Clarification "A"); the families receive it with the next
@@ -98,14 +99,18 @@ Measured on `develop` at `596ce301`, 2026-12-08 (research R8). Lines
 are counted by `wc -l` over the tracked `.py` files. The first
 implementation task measures them again at the start commit.
 
-| Measure | Today | Expected | Reason for any growth |
-| --- | --- | --- | --- |
-| Source lines (`packages/*/src`, `src`) | 49,586 | +3 to +10 | the list built from the engine's constant with three names added, an import, the docstring's sentence, the constant's comment |
-| Test lines (`tests`, `packages/*/tests`) | 52,962 | +30 to +60 | one test file: a small fixture made in `tmp_path`, every left-out name at two depths, one assertion over the copy's files |
-| Tests (`just test`'s count) | 2,823 | +1 to +3 | the copy's test, perhaps parametrised over the two depths |
-| Workspace packages | 16 | 16 | none |
-| Contract protocol members | unchanged | 0 | none |
-| Dependencies | unchanged | unchanged | none |
+| Measure | Today | Expected | Actual | Reason for any growth |
+| --- | --- | --- | --- | --- |
+| Source lines (`packages/*/src`, `src`) | 49,586 | +3 to +10 | 49,597 (+11) | the list built from the engine's constant with three names added, an import, the docstring's sentence, the constant's comment. Actual one line above the range: converge's T020 gave each kind in the constant's comment its own reason, one line longer |
+| Test lines (`tests`, `packages/*/tests`) | 52,962 | +30 to +60 | 53,038 (+76) | one test file: a small fixture made in `tmp_path`, each of the four names this specification adds at two depths, one assertion over the copy's files. Actual above the range: the file is 75 lines, because it holds a second case (a clean fixture copied file for file, added by the first analysis, U1), the module's docstring and the SPDX header; `copy_config`'s docstring gained 1 line |
+| Tests (`just test`'s count) | 2,823 | +1 to +3 | 2,825 (+2) | the copy's test, perhaps parametrised over the two depths. Actual: two cases, not parametrised |
+| Workspace packages | 16 | 16 | 16 | none |
+| Contract protocol members | unchanged | 0 | 0 | none |
+| Dependencies | unchanged | unchanged | unchanged | none |
+
+Actual measured 2026-12-08 in the worktree after converge's tasks
+(T020 to T025), by the same method, counting the new, not yet
+committed test file (T011, run again under T013).
 
 ### Statements this change makes false (Principle X)
 

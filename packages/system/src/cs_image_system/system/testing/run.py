@@ -42,6 +42,7 @@ from cs_image_system.engine import config_loader, in_process, loader, modules
 from cs_image_system.engine import mod_tests as _mod_tests
 from cs_image_system.engine.commands import run_lifecycles as _run_lifecycles
 from cs_image_system.engine.commands import validate as _validate
+from cs_image_system.engine.commands.emission import LEFT_OUT_OF_THE_COPY
 
 FIXED_NOW = datetime(2026, 8, 26, 12, 0, 0)
 FIXED_TIMESTAMP = "20260826_120000"          # FIXED_NOW in the fixtures' dateformat
@@ -61,6 +62,15 @@ RECIPIENT_FILE = ".age-recipient"
 #: provider's (or one library's) calls to the outside world.
 Stub = Callable[[Any], None]
 
+#: what a fixture's copy leaves out, by name at any depth (specification
+#: 021). First the names the dry run's own copy leaves out: git's directory
+#: and macOS's folder files, part of no configuration; the emission, which
+#: a test makes for itself; the private mirror with a verbose load's dump,
+#: and the provider cache, which a run leaves behind. Then two kinds a dry
+#: run must keep and a test starts without: the records of live resources,
+#: and the local state backend's state files with their backups and locks.
+LEFT_OUT_OF_A_FIXTURE_COPY: tuple[str, ...] = (*LEFT_OUT_OF_THE_COPY, "meta-state", "*.tfstate", "*.tfstate.*")
+
 
 class _FixedDT(datetime):
     @classmethod
@@ -69,18 +79,18 @@ class _FixedDT(datetime):
 
 
 def copy_fixture(fixture: Path, tmp_path: Path, name: str = "config") -> Path:
-    """A private copy of the fixture at ``fixture`` (without any generated
-    output or meta-state), under ``tmp_path/name``; the copy's root is
-    returned. The transient ``apply_*`` flags are normalised to false -- a
-    live run's temporary flag flip must never leak into a test -- and so is
-    a runtime's ``ephemeral: true``: a copy starts non-ephemeral, and a
-    test that wants either sets it itself."""
+    """A private copy of the fixture at ``fixture``, holding none of a run's
+    output (``LEFT_OUT_OF_A_FIXTURE_COPY``), under ``tmp_path/name``; the
+    copy's root is returned. The transient ``apply_*`` flags are normalised
+    to false -- a live run's temporary flag flip must never leak into a test
+    -- and so is a runtime's ``ephemeral: true``: a copy starts
+    non-ephemeral, and a test that wants either sets it itself."""
     dst = tmp_path / name
-    # A fixture carries no generated output and no meta-state (records of
-    # live resources); the ignore list is the guard that keeps a copy so
-    # should either ever be found in one.
-    shutil.copytree(fixture, dst,
-                    ignore=shutil.ignore_patterns("generated", "meta-state", ".git", ".DS_Store"))
+    # A run against a fixture in place leaves output in it -- the emission,
+    # records of live resources, the private mirror and a verbose load's
+    # dump, the provider cache, state files -- that no test may start with;
+    # the ignore list keeps every copy free of it.
+    shutil.copytree(fixture, dst, ignore=shutil.ignore_patterns(*LEFT_OUT_OF_A_FIXTURE_COPY))
     cfg = dst / "cfg" / "_config.yml"
     cfg.write_text(re.sub(r"^(  apply_\w+:) \S+.*$", r"\1 false", cfg.read_text(), flags=re.M))
     rb = dst / "cfg" / "runtime-builders.yml"
