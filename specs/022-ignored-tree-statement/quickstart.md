@@ -31,15 +31,16 @@ Expected: `feature/022-ignored-tree-statement`.
 
 ## 1. The false statements, counted (SC-001)
 
-This search reads every tracked document and source file except
-`ATTIC/`, `specs/` and the dated records of `docs/INCIDENTS.md`. It
-undoes line wraps and comment prefixes first, then prints each claim
-that this repository or a fixture ignores a `generated/` tree, and the
-count.
+This search reads every tracked document, Python file, configuration
+file, shell script, Terraform file and ignore file, and the Justfile,
+except `ATTIC/`, `specs/` and the dated records of
+`docs/INCIDENTS.md`. It undoes line wraps and comment prefixes first,
+then prints each claim that this repository or a fixture ignores a
+`generated/` tree, and the count.
 
 ```sh
-# 1 -- box 1 of 1 -- v1
-git -C "$W" ls-files -- '*.md' '*.py' '*.yml' '*.yaml' '*.toml' Justfile \
+# 1 -- box 1 of 1 -- v2
+git -C "$W" ls-files -- '*.md' '*.py' '*.yml' '*.yaml' '*.toml' '*.sh' '*.tf' '*.hcl' '*.tftpl' '*.gitignore' Justfile \
   | grep -v -E '^(ATTIC|specs)/|^docs/INCIDENTS\.md$' \
   | (cd "$W" && uv run --no-project python -c '
 import re, sys
@@ -59,11 +60,12 @@ Expected before the change: two lines, `docs/OPERATIONS.md` and
 
 ## 2. The skip, proven (FR-005, User Story 2)
 
-The four cases' test names hold the word `ignored`.
+The four cases' test names hold `ignored_tree`. The word `ignored`
+alone would also select two of the module's existing tests.
 
 ```sh
-# 2 -- box 1 of 1 -- v1
-just test-one tests/test_committed_files.py -k ignored -q; echo "exit $?"
+# 2 -- box 1 of 1 -- v2
+just test-one tests/test_committed_files.py -k ignored_tree -q; echo "exit $?"
 ```
 
 Expected: `4 passed`, `exit 0`.
@@ -75,16 +77,16 @@ four cases, and puts the file back from a copy kept aside. It removes
 nothing.
 
 ```sh
-# 3 -- box 1 of 1 -- v1
+# 3 -- box 1 of 1 -- v2
 F="$W/packages/engine/src/cs_image_system/engine/meta_state.py"
 K="$(mktemp -d)/meta_state.py.kept" && cp -p "$F" "$K"
 uv run --no-project python -c '
 import sys; p = sys.argv[1]; t = open(p).read()
 assert t.count("        if ignored:\n") == 1
 open(p, "w").write(t.replace("        if ignored:\n", "        if False:  # quickstart 022 step 3\n"))' "$F"
-just test-one tests/test_committed_files.py -k ignored -q; echo "without the skip: exit $?"
+just test-one tests/test_committed_files.py -k ignored_tree -q; echo "without the skip: exit $?"
 cp -p "$K" "$F" && cmp "$F" "$K" && echo "meta_state.py put back"
-just test-one tests/test_committed_files.py -k ignored -q; echo "with the skip: exit $?"
+just test-one tests/test_committed_files.py -k ignored_tree -q; echo "with the skip: exit $?"
 ```
 
 Expected:

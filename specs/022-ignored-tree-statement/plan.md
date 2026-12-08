@@ -133,7 +133,9 @@ These are not changed, because they stay true or are records
 
 ## Decisions in this plan
 
-Each is the operator's to change; the default stands unless said.
+Each is the operator's to change; the default stands unless said. The
+operator took all three defaults on 2026-12-08, each asked on its own
+(the records of [tasks.md](tasks.md)).
 
 - **D1. Where the test goes** (research R5). **Default: four cases in
   `tests/test_committed_files.py`.** That module is about what a

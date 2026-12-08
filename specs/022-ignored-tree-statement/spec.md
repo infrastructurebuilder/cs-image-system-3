@@ -7,11 +7,15 @@
 
 **Created**: 2026-12-08
 
-**Status**: Planned, 2026-12-08 ([plan](plan.md)). The four cases go
-into the existing test module for what a tree commits; the guide's
-example is an ignore line, not a repository; the engine README stays.
-These are the plan's three decisions (D1 to D3), each with a default
-the operator has not yet been asked about.
+**Status**: Tasks ready, 2026-12-08 ([tasks](tasks.md), 19 tasks).
+The proof is built first (User Story 2), then the corrections (User
+Story 1), as the plan's delivery order says.
+
+Planned the same day ([plan](plan.md)). The four cases go into the
+existing test module for what a tree commits; the guide's example is an
+ignore line, not a repository; the engine README stays. These are the
+plan's three decisions (D1 to D3); the operator took each default,
+asked one at a time, the same day.
 
 Clarified the same day, its three questions answered
 (Clarifications):
@@ -171,7 +175,7 @@ meta-state commit. Then ignore both and run it again.
 ### Edge Cases
 
 - **Both trees ignored.** The run commits nothing. That is not an
-  error. The guide says so, if it describes the case at all.
+  error. The guide says so (FR-001).
 - **A root outside a git repository.** The commit is skipped with a
   warning, as today. The guide's account of this stays.
 - **Files ignored inside a tree that is not itself ignored** (for
@@ -260,8 +264,8 @@ meta-state commit. Then ignore both and run it again.
   the guide's sentence and the source comment.
 - **SC-002**: The guide's `--commit` section describes a gitignored
   tree in a way that is true of every repository checked: this one, the
-  reference configuration and the three families, which commit their
-  `generated/`.
+  reference configuration, the AWS family, the Google Cloud family and
+  the Okta plugin, which commit their `generated/`.
 - **SC-003**: The new test passes. It is seen to fail at least once
   when the skip is taken out, which proves it guards the skip.
 - **SC-004**: `just test` and `just full-test` pass on a clean
