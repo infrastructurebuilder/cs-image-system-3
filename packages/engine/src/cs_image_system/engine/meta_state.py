@@ -709,9 +709,10 @@ def commit_meta_state(config_root: Path, generated_root: Path, run_id: str,
     for candidate in paths:
         if not Path(candidate).exists():
             continue
-        # A repo may gitignore a tree (this repo ignores the fixture's
-        # generated/); adding it would fail, so skip it with a warning --
-        # found live at the first successful bake's meta-state commit.
+        # A configuration repository may ignore one of the trees (a
+        # .gitignore line generated/, say); naming an ignored folder to git
+        # fails the staging, so skip it with a warning -- found live at the
+        # first successful bake's meta-state commit.
         ignored = subprocess.run(["git", "-C", str(top), "check-ignore", "-q", candidate],
                                  check=False, capture_output=True).returncode == 0
         if ignored:
@@ -757,11 +758,19 @@ def _commit_staged(top: Path, existing: list[str], run_id: str, lifecycles: list
     pathspecs = [*existing, *_never_staged_pathspecs()]
     subprocess.run(["git", "-C", str(top), "add", "-A", "--", *pathspecs, *_run_local_exclude_pathspecs()],
                    check=True, capture_output=True, text=True)
-    staged = subprocess.run(["git", "-C", str(top), "diff", "--cached", "--quiet"],
-                            check=False, capture_output=True, text=True)
-    if staged.returncode == 0:
+    changed = [p for p in existing
+               if subprocess.run(["git", "-C", str(top), "diff", "--cached", "--quiet", "--", p],
+                                 check=False, capture_output=True).returncode != 0]
+    if not changed:
         log.info("Meta-state commit: nothing changed")
         return None
+    # name to `git commit` each tree git knows (staged changes, or files it
+    # tracks, so a run-local file set aside under it still leaves the index);
+    # a tree holding nothing git knows -- an empty folder, or only files the
+    # repository ignores -- is a pathspec the commit refuses (specification 022)
+    named = [p for p in existing if p in changed
+             or subprocess.run(["git", "-C", str(top), "ls-files", "--error-unmatch", "--", p],
+                               check=False, capture_output=True).returncode == 0]
     mode = "dry-run generation" if dry_run else ("run (FAILED)" if failed else "run")
     message = (f"cs-image-system {mode} {run_id}: {', '.join(lifecycles) or 'no lifecycles'}\n\n"
                f"Meta-state commit: read-models, pins, lineage, launch parameters and "
@@ -770,7 +779,7 @@ def _commit_staged(top: Path, existing: list[str], run_id: str, lifecycles: list
     # commit ONLY the paths this run staged -- the config repo is
     # where operators edit configuration, and a bare `git commit` would sweep
     # whatever they had staged into a "cs-image-system run" commit
-    subprocess.run(["git", "-C", str(top), "commit", "-q", "-m", message, "--", *pathspecs],
+    subprocess.run(["git", "-C", str(top), "commit", "-q", "-m", message, "--", *named, *_never_staged_pathspecs()],
                    check=True, capture_output=True, text=True)
     # the bootstrap's tfvars IS committed (a decision, see docs/CHANGES.md#s70) -- it holds the
     # interview's answers, names and ids, never a value. The exclude pathspecs

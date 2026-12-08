@@ -7,9 +7,18 @@
 
 **Created**: 2026-12-08
 
-**Status**: Tasks ready, 2026-12-08 ([tasks](tasks.md), 19 tasks).
-The proof is built first (User Story 2), then the corrections (User
-Story 1), as the plan's delivery order says.
+**Status**: In progress, 2026-12-08 ([tasks](tasks.md), 24 of 28
+tasks): implemented, proven and converged on the branch
+`feature/022-ignored-tree-statement`, committed and pushed. The guide and the source comment
+are true, the four cases pass and fail without the skip, and the commit
+no longer fails on a tree holding nothing git knows (Clarification Q4).
+`just test` and `just full-test` (12 legs) passed on the final code.
+The branch's CI, the merge and the definition of done follow, the
+merge on the operator's word.
+
+Given its tasks the same day (19, then 20 with T020, then 28 with
+convergence's eight): the proof first (User Story 2), then the
+corrections (User Story 1), as the plan's delivery order says.
 
 Planned the same day ([plan](plan.md)). The four cases go into the
 existing test module for what a tree commits; the guide's example is an
@@ -44,7 +53,9 @@ whose `--commit` section says "this repository ignores the fixture's
 **Advances (GOALS.md)**: none. It corrects how the guide and one source
 comment describe the commit that serves "Meta-workflow" (the generated
 IaC committed back to the configuration repository). The commit itself
-does not change. The correction is Constitution, Principle X.
+changes in one place only: it no longer fails on a tree holding nothing
+git knows (Clarification Q4). The correction is Constitution, Principle
+X.
 
 ## Clarifications
 
@@ -66,6 +77,17 @@ does not change. The correction is Constitution, Principle X.
   `just full-test` pass, with no release of its own. The next system
   release carries it, and 022 does not track that release (the
   operator, "A"; FR-006).
+- Q: The fourth case found that a `--commit` run fails at `git commit`
+  ("pathspec ... did not match any file(s) known to git") when one tree
+  exists but holds nothing git knows: only files the repository
+  ignores (a line `generated/*`, or `*.tf` over a tree of `.tf` files),
+  or an empty `meta-state/`. How should 022 handle it? → A: fix it in
+  022. The commit names only the trees with staged changes; case 4 then
+       passes as written (the operator, during implementation; FR-004).
+       Refined at convergence (research R10): the commit names the trees
+       git knows (those with staged changes or files it tracks), so a
+       tracked tree with nothing staged is still named and the run-local
+       files set aside under it still leave the index.
 
 ## Why
 
@@ -181,9 +203,14 @@ meta-state commit. Then ignore both and run it again.
 - **Files ignored inside a tree that is not itself ignored** (for
   example a `.gitignore` line `generated/*`). The run's check looks only
   at the folder, so it gives no warning. Git leaves those files out of
-  the commit. Checked 2026-12-08 in a throwaway repository: the folder
-  is not ignored, and staging it stages none of its files. The guide
-  says so in one sentence, and the test proves it (Clarifications).
+  the staging: the folder is not ignored, and staging it stages none of
+  its files. When the tree then holds no file git knows, the commit
+  itself failed until this specification: it named the tree to
+  `git commit`, which refuses such a pathspec (found by case 4,
+  2026-12-08). The commit now names only the trees git knows (those with
+  staged changes or files it tracks) (Clarification Q4). The guide says
+  in one sentence that such files are never staged unless git already
+  tracks them, and the test proves it (Clarifications).
 - **The incident record of 2026-09-02.** It stays as written: it was
   true of the live tree of that day. The corrected guide does not
   repeat it as a description of today.
@@ -207,7 +234,8 @@ meta-state commit. Then ignore both and run it again.
   the starters commit both trees, so the case arises only where a
   repository chose to ignore one. One more sentence covers files the
   repository ignores inside a tree it does not ignore: they are never
-  staged, and no warning names them (Clarifications).
+  staged unless git already tracks them, and no warning names them
+  (Clarifications).
 - **FR-002**: The comment above the skip in the engine's source MUST
   make the same correction. It MAY keep the history (the skip was found
   live at the first successful bake's commit). It MUST NOT say that any
@@ -224,8 +252,12 @@ meta-state commit. Then ignore both and run it again.
 - **FR-004**: The commit's behaviour MUST stay as it is: which trees it
   stages, the skip of an ignored tree and its warning, the skip of a
   root outside a git repository, the commit's message and its refusals.
-  Every test that passes today passes with no change. The shared golden
-  and the core golden: 0 files changed (Constitution, Principle IV).
+  One thing changes (Clarification Q4): the commit names to `git commit`
+  only the trees git knows (those with staged changes or files it
+  tracks), so a tree holding nothing git knows no longer fails it; with
+  no tree changed, nothing is committed. Every test that passes today
+  passes with no change. The shared golden and the core golden: 0 files
+  changed (Constitution, Principle IV).
 - **FR-005**: A test MUST prove the skip (User Story 2). It runs in a
   git repository made in its own temporary directory, never in a
   committed fixture. Its four cases are User Story 2's four scenarios.
@@ -237,11 +269,13 @@ meta-state commit. Then ignore both and run it again.
 **Releases**
 
 - **FR-006**: No kit, terraform library or contract version moves. The
-  change to the engine is a comment, and the test is new, so the
+  change to the engine is a comment and the fix of Clarification Q4,
+  which ship with the system's own version, and the test is new, so the
   system's next release carries both, whenever it comes, and is not
   one of this specification's tasks. The specification is done at the
-  merge, once SC-001 to SC-004 hold, with no release of its own: a
-  release would change nothing any user runs (Clarifications).
+  merge, once SC-001 to SC-004 hold, with no release of its own
+  (Clarifications). The fix of Clarification Q4 reaches users with that
+  next system release.
 
 ### Key Entities
 
@@ -267,7 +301,9 @@ meta-state commit. Then ignore both and run it again.
   reference configuration, the AWS family, the Google Cloud family and
   the Okta plugin, which commit their `generated/`.
 - **SC-003**: The new test passes. It is seen to fail at least once
-  when the skip is taken out, which proves it guards the skip.
+  when the skip is taken out, which proves it guards the skip. Its
+  fourth case is seen to fail on the code before the fix of
+  Clarification Q4.
 - **SC-004**: `just test` and `just full-test` pass on a clean
   checkout. The shared golden and the core golden: 0 files changed.
 

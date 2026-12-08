@@ -105,7 +105,7 @@ paragraph after the list of files never staged). It describes the
 ignored-tree case with an ignore line as its example. It says the
 starters commit both trees, that nothing is committed when both are
 ignored, and that files ignored inside a tree that is not ignored are
-never staged, with no warning.
+never staged unless git already tracks them, with no warning.
 
 ## 5. The proof on a clean checkout (FR-004, SC-004)
 

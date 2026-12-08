@@ -87,10 +87,12 @@ it, stages it by pathspec and commits those paths only. It returns
   `meta-state/` tree absent, the `generated/` pathspec alone also exits
   0 and lists nothing.
 - **Decision**: the guide says so in one sentence (Clarifications,
-  FR-001), and the test proves it (FR-005, case 4). The behaviour does
-  not change (FR-004). Making the run warn about ignored files inside a
-  tree would be a new behaviour, which the specification does not ask
-  for.
+  FR-001), and the test proves it (FR-005, case 4). Making the run warn
+  about ignored files inside a tree would be a new behaviour, which the
+  specification does not ask for.
+- **Correction (2026-12-08, during implementation)**: this probe ran
+  only `git add --dry-run`. The whole commit, run by case 4, failed
+  where the tree held nothing git knows: R10.
 
 ## R4. What fails without the skip
 
@@ -145,7 +147,8 @@ it, stages it by pathspec and commits those paths only. It returns
   that the starters commit both trees, so the case arises only where a
   repository chose to ignore one. It also says that nothing is
   committed when both are ignored, and that files ignored inside a tree
-  that is not itself ignored are never staged, with no warning.
+  that is not itself ignored are never staged unless git already tracks
+  them, with no warning.
 - **Decision (D3)**: the engine README stays as it is. Its account is
   true, and the further sentence on files inside a tree is the guide's
   alone (Constitution, Principle VIII: one source per fact; the guide is
@@ -157,8 +160,8 @@ it, stages it by pathspec and commits those paths only. It returns
 ## R7. Versions and the release
 
 - **Finding**: the engine ships with the system's own version. The
-  change to it is a comment. The test is in `tests/`, which no package
-  ships.
+  change to it is a comment and the fix of R10. The test is in
+  `tests/`, which no package ships.
 - **Decision**: no version moves, and there is no release of its own
   (Clarifications). `git diff --name-only develop` at the end lists no
   `pyproject.toml`, `uv.lock` or `.bumpversion*` file.
@@ -185,3 +188,40 @@ Measured at `6f223b3c` with `git ls-files` and `wc -l`:
   checkout's directory, with `AWS_PROFILE=noaa` and `CSIS_CONFIG_ROOT`
   set to the reference. Every other step needs no cloud and no
   credential.
+
+## R10. A tree holding nothing git knows (found during implementation)
+
+- **Finding**: case 4 failed on the code as it was, at `git commit`
+  ("pathspec ... did not match any file(s) known to git"), not at
+  `git add`. `_commit_staged` named both trees to `git commit`, and git
+  refuses a pathspec that matches no file in the index or `HEAD`.
+- **Finding (probe, 2026-12-08, the commit itself, git 2.50.1)**: the
+  commit failed when one tree had staged changes and the other existed
+  but held nothing git knows:
+  - `generated/*` ignored, nothing under `generated/` tracked: failed;
+  - `*.tf` ignored, `generated/` holding only `.tf` files: failed;
+  - no ignore line, `meta-state/` an empty folder: failed;
+  - `*.tf` ignored with a lock file beside the `.tf` file, or
+    `generated/*` ignored with one file under it tracked from before:
+    committed.
+- **Decision (D4, the operator: Clarification Q4)**: after staging,
+  the commit names to `git commit` only the trees with staged changes
+  (`git diff --cached --quiet -- <tree>`), and makes no commit when
+  none has. That replaces the check of the whole index, so files an
+  operator staged by hand elsewhere no longer carry a run with no
+  changes of its own on to `git commit`. Case 4 passes as written.
+- **Refinement (convergence, finding F2)**: naming only the trees with
+  staged changes broke one case. A partial commit records the
+  working-tree state of the paths it names, and the run-local files an
+  older tree tracked leave the index only because the commit names
+  `generated/` while they are set aside; with nothing else staged there,
+  `generated/` was no longer named and they stayed tracked (probe: all
+  three still tracked; on `develop`'s code, none). The commit now names
+  the trees git knows (those with staged changes or files it tracks)
+  (`git ls-files --error-unmatch -- <tree>`), which drops only a tree
+  git knows nothing of. A test proves the run-local case
+  (`test_a_run_commit_drops_tracked_run_local_files_when_only_the_records_changed`);
+  the six probes above all commit.
+- **Alternatives considered**: a specification of its own for the
+  failure, with 022 kept to its words; dropping the guide's sentence and
+  case 4 until then.

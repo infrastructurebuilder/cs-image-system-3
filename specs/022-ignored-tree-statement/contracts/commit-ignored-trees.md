@@ -5,7 +5,8 @@ configuration repository (`commit_meta_state`,
 `packages/engine/src/cs_image_system/engine/meta_state.py:692`). The
 operations guide (`docs/OPERATIONS.md`, `--commit`) is where an
 operator reads this contract. This specification changes how the guide
-words it and adds a test. The behaviour does not change.
+words it and adds a test. The behaviour changes in one place only
+(below, "What changes").
 
 ## What stays exactly as it is
 
@@ -21,6 +22,15 @@ words it and adds a test. The behaviour does not change.
 - The warning's text for a skipped tree: `Meta-state commit: <path> is
   gitignored here; not committing it`.
 
+## What changes
+
+The commit names to `git commit` only the trees git knows (those with
+staged changes or files it tracks), and makes no commit when none has
+staged changes (Clarification Q4, research R10). Before, it named both
+trees, and `git commit` refused a tree that held nothing git knows: a
+tree of ignored files only, or an empty `meta-state/`. The run then
+failed instead of committing the other tree.
+
 ## The ignore cases, as the guide states them and the test proves them
 
 The [data model](../data-model.md) gives the four cases in full. In
@@ -33,8 +43,8 @@ words:
    error.
 3. When neither is ignored, both are committed.
 4. Files the repository ignores inside a tree it does not ignore (a
-   line `generated/*` or `*.tf`) are never staged, and no warning names
-   them or the tree.
+   line `generated/*` or `*.tf`) are never staged unless git already
+   tracks them, and no warning names them or the tree.
 
 The starters commit both trees, so cases 1, 2 and 4 arise only in a
 repository that chose to ignore one. The guide says so.
