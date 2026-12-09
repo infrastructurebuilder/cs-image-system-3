@@ -7,16 +7,16 @@
 
 **Created**: 2026-12-07
 
-**Status**: In progress, 2026-12-08 ([tasks](tasks.md), 32 of 35
+**Status**: In progress, 2026-12-08 ([tasks](tasks.md), 33 of 35
 tasks): squash-merged into `develop` as `b73fbc68` (2026-12-07), the
 branch kept; `develop`'s CI and CI from scratch passed on it. Released
-in 0.1.21.dev1 (2026-12-08, with `--full`), the kit 0.2.10; every run
-the release started passed. `just test` (2,823 passed) and
+in 0.1.21.dev1 (2026-12-08, with `--full`), the kit 0.2.10, and taken
+by the reference the same day with `config-drift` exit 0; every run
+`release-watch` reads passed. `just test` (2,823 passed) and
 `just full-test` (12 legs) passed on the final code. One converge run
 with an independent reader appended eight tasks (T028 to T035), all
-done, so the converge condition is met. What remains: the reference's
-take of 0.1.21.dev1 with `config-drift` (T025, the operator's word),
-the families' walk (T026) and the definition of done (T027).
+done, so the converge condition is met. What remains: the families'
+walk (T026) and the definition of done (T027).
 Tasks ready the same day (27 tasks). Planned the same day ([plan](plan.md)), its five decisions taken at
 their defaults; SC-001's measure made exact at planning (a run of eight
 characters of the key's secret part, since every key and some
