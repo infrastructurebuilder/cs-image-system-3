@@ -119,7 +119,8 @@ def test_dropping_a_mount_is_allowed_and_planned_as_a_detach_after_an_unmount(pr
     assert f"--mount-point {MOUNT_POINT}" in lines[unmount] and "--root-dir" in lines[unmount]
     assert f"--require-unmounted {INSTANCE}:{STORAGE}" in gate
     # a container's mount is an attribute of the container: no attachment destroy is whitelisted
-    # (AWS: the attachment is a resource, so its destroy is whitelisted -- the AWS test below)
+    # (AWS: the attachment is a resource, so its destroy is whitelisted -- proven in the AWS family's
+    # repository, tests/pipeline/test_detach_aws.py)
     assert "--allow-destroy" not in gate
     # the record keeps the mount until the detach applied
     assert [m["storage"] for m in run.ctx.meta_state.launch_params()[INSTANCE]["mounts"]] == [STORAGE]

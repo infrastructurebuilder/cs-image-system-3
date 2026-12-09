@@ -196,15 +196,21 @@ S3_BACKEND = """  - name: s3-east1
 """
 
 
-@pytest.mark.parametrize(("file", "key", "declared", "says", "extra", "namespace"), [
-    ("runtime-builders.yml", "runtime_builders", GCLOUD_RUNTIME, "runtime type 'gcloud'", "gcloud", "gcloud-runtime"),
-    ("state-backends-3.yml", "state_backends", S3_BACKEND, "type 's3'", "aws", "aws-state"),
+def _names_only_the_extra(output: str, extra: str) -> bool:
+    """The validation's error list (its ` - ` lines) holds one error, and it names the extra installing
+    the family (the log above it may quote the same words)."""
+    errors = [line for line in output.splitlines() if line.startswith(" - ")]
+    return len(errors) == 1 and f"cs-image-system[{extra}]" in errors[0]
+
+
+@pytest.mark.parametrize(("file", "key", "declared", "extra", "namespace"), [
+    ("runtime-builders.yml", "runtime_builders", GCLOUD_RUNTIME, "gcloud", "gcloud-runtime"),
+    ("state-backends-3.yml", "state_backends", S3_BACKEND, "aws", "aws-state"),
 ])
-def test_validate_names_the_missing_extra_in_one_line(tmp_path, monkeypatch, file, key, declared, says, extra,
-                                                      namespace):
+def test_validate_names_the_missing_extra_in_one_line(tmp_path, monkeypatch, file, key, declared, extra, namespace):
     """A copy of the fixture given a declaration of a family released elsewhere and not installed here (the
-    Google Cloud family's runtime; the AWS family's `s3` backend, spec 007's edge case 1) is told in one line
-    which extra installs it."""
+    Google Cloud family's runtime; the AWS family's `s3` backend, spec 007's edge case 1) fails validation
+    with one error, which names the extra that installs it, and no traceback."""
     stub_environment(monkeypatch)
     assert namespace not in {k.namespace for k in installed_registry().registration_keys()}
     assert extra in extras.EXTRAS and namespace in extras.EXTRAS[extra]
@@ -214,24 +220,26 @@ def test_validate_names_the_missing_extra_in_one_line(tmp_path, monkeypatch, fil
     from cs_image_system.system.cli import app
     result = runner.invoke(app, ["--root-dir", str(root), "validate"], catch_exceptions=False, input="")
     assert result.exit_code == 1, result.output
-    assert says in result.output and f"cs-image-system[{extra}]" in result.output, result.output
-    assert "Validation failed with 1 error(s)." in result.output
+    assert _names_only_the_extra(result.output, extra), result.output
     assert "Traceback" not in result.output and "UnknownTypeError" not in result.output
 
 
 def test_the_aws_starter_says_which_extra_it_needs_while_the_family_is_absent(tmp_path, monkeypatch):
     """Spec 007, edge case 2: the default starter, `standard-aws`, is still offered with the AWS family
-    absent; `init-config` writes it, and `validate` over it says in one line which extra it needs."""
+    absent; `init-config` writes its whole tree, and `validate` over it fails with one error, which names
+    the extra it needs."""
+    from cs_image_system.system.starters import render_sources
     stub_environment(monkeypatch)
     assert "aws-runtime" not in {k.namespace for k in installed_registry().registration_keys()}
     from cs_image_system.system.cli import app
     dest = tmp_path / "tree"
     written = runner.invoke(app, ["init-config", str(dest), "--from", "standard-aws"], catch_exceptions=False)
-    assert written.exit_code == 0 and "the whole tree of standard-aws" in written.output, written.output
+    assert written.exit_code == 0, written.output
+    missing = [rel for rel in render_sources("standard-aws") if not (dest / rel).is_file()]
+    assert not missing, missing
     result = runner.invoke(app, ["--root-dir", str(dest), "validate"], catch_exceptions=False, input="")
     assert result.exit_code == 1, result.output
-    assert "runtime type 'aws'" in result.output and "cs-image-system[aws]" in result.output, result.output
-    assert "Validation failed with 1 error(s)." in result.output
+    assert _names_only_the_extra(result.output, "aws"), result.output
     assert "Traceback" not in result.output and "UnknownTypeError" not in result.output
 
 
