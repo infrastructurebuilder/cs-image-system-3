@@ -304,8 +304,9 @@ The second form is a development install, and is never to be read as
 proof against a release. No container daemon is needed: the suite's
 runs are stubbed.
 
-The same suite also runs in the workspace's environment, beside every
-other provider, as part of `just pytest`, against the same golden.
+The same suite also runs in the workspace's environment, beside the
+other providers this repository holds, as part of `just pytest`, against
+the same golden.
 Passing in both places is what shows that installing other providers
 beside this one does not change what it emits.
 

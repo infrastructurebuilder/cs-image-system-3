@@ -10,7 +10,7 @@ read the rewritten files one by one.
 
 The same test runs in two places and must agree with one golden in both:
 with only this package installed (``just test-docker-alone``) and with
-every provider installed beside it (``just pytest``).
+the providers this repository holds installed beside it (``just pytest``).
 """
 from __future__ import annotations
 

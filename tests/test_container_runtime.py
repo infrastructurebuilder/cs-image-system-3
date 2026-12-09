@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""A container runtime (``type: docker``) beside every other provider: what
+"""A container runtime (``type: docker``) beside the other providers this
+repository holds: what
 the core and the other plugins do with it, over an overlay of the frozen
 fixture. No daemon: the runtime's queries and docker calls are stubbed as
 the clouds' are; the live cycle is tests/containers/test_docker_cycle_live.py (``just

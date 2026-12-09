@@ -19,8 +19,9 @@ bake, the containers and the volumes, with no daemon.
 
 What the core does with these answers beside other providers (the
 preflight's line per session, an identity plugin's objection to a
-container runtime, the delivery of a launch script) is tested where every
-provider is installed, in the repository's ``tests/test_container_runtime.py``.
+container runtime, the delivery of a launch script) is tested where the
+providers the repository holds are installed together, in its
+``tests/test_container_runtime.py``.
 """
 from __future__ import annotations
 
