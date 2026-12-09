@@ -1,8 +1,9 @@
 # System goals
 
 This document is the system's founding statement: what it is for and the
-properties it keeps, kept verbatim from "Purpose" down. Specifications
-draw from it, each naming the requirement it advances (the
+properties it keeps. From "Purpose" down it is the operator's own text,
+changed only by the operator. Specifications draw from it: each names
+the requirement it advances, or says that it advances none and why (the
 [constitution](.specify/memory/constitution.md)'s Principle I).
 
 How far each requirement stands is recorded in one place,

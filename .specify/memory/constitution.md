@@ -1,26 +1,31 @@
 <!--
 Sync Impact Report (the amendments' record)
 
-Version change: 1.3.0 -> 1.4.0
-Bump: MINOR. A principle materially expanded (Governance): Principle I
-  gains a rule, each specification naming the GOALS.md requirement it
-  advances; no principle removed or redefined.
-Amended: 2026-12-04, by the operator (specification 017: "C with B2",
-  then "A", then "The constitution edit in T009 is accepted").
-Modified principles: I. Purpose first: a second paragraph names
-  GOALS.md as the founding requirements, its progress recorded in
-  docs/DESIGN.md section 1, and requires every specification written
-  from 1.4.0 on to name the requirement it advances or say it advances
-  none and why (those written before are not changed); the rationale
-  gains "and a named requirement".
+Version change: 1.4.0 -> 1.4.1
+Bump: PATCH. A clarification of wording; no rule added, removed or
+  redefined.
+Amended: 2026-12-09, by the operator (specification 017's T022: "T022:
+  a" on 2026-12-07, then "Amend it, PATCH 1.4.1" on 2026-12-09).
+Modified principles: I. Purpose first: its second paragraph no longer
+  calls GOALS.md "kept verbatim"; GOALS.md from "Purpose" down is the
+  operator's own text, changed only by the operator, who amended it
+  after specification 017's merge (62ab31ba, 6c308016).
 Added sections: none
 Removed sections: none
 Templates: plan, spec and tasks templates read this file at run time and
-  were not modified (specification 017, research R5).
-Deferred items: none. GOALS.md, docs/DESIGN.md section 1 and
-  specs/README.md change with this amendment (specification 017).
+  were not modified.
+Deferred items: none. GOALS.md's opening, docs/OPERATIONS.md's table of
+  documents and specs/README.md's row 17 say the same with this
+  amendment (specification 017, T022).
 
 Earlier amendments:
+  1.3.0 -> 1.4.0 (2026-12-04): Principle I gained a second paragraph:
+    GOALS.md the founding requirements, its progress recorded in
+    docs/DESIGN.md section 1, and every specification written from
+    1.4.0 on naming the requirement it advances or saying it advances
+    none and why (those written before not changed); the rationale
+    gained "and a named requirement" (specification 017: "C with B2",
+    then "A", then "The constitution edit in T009 is accepted").
   1.2.0 -> 1.3.0 (2026-11-27): Additional Constraints, its first bullet:
     an interim release until 1.0 is gated by the lighter check, the full
     proof only with `--full`, saying when it is probably needed
@@ -66,8 +71,9 @@ it serves from the list above. Work that serves none of them MUST state
 its reason in its specification.
 
 The system's founding requirements are [GOALS.md](../../GOALS.md): what
-the system is for and the properties it keeps, kept verbatim; how far
-each stands is recorded in `docs/DESIGN.md` §1. Every specification
+the system is for and the properties it keeps, the operator's own text,
+changed only by the operator; how far each stands is recorded in
+`docs/DESIGN.md` §1. Every specification
 written from version 1.4.0 on MUST name the `GOALS.md` requirement
 it advances, or say that it advances none and why; those written
 before are not changed for it.
@@ -240,4 +246,4 @@ document is corrected.
   before it is planned: it names its user and ends in an executable
   acceptance.
 
-**Version**: 1.4.0 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-12-04
+**Version**: 1.4.1 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-12-09
