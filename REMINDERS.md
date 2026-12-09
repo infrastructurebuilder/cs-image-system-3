@@ -212,6 +212,27 @@ raised.
   the core's tests to an outside repository whose tests need the core
   (what specification 007's phase 1 removed for AWS).
 
+**The checks.**
+
+- 2026-12-09: checked again when the question was raised (the operator:
+  "is it still ok to think about extracting the contract?"). Still not
+  yet for the contract; thinking and drafting are fine. Since
+  2026-12-06 no commit on `develop` has changed the contract's source:
+  specifications 019, 020, 021 and 022, 007's phase 3 and its second to
+  fourth converge rounds, 017's second round and three releases
+  (0.1.19.dev1 to 0.1.21.dev1) left it alone, and the analysis remedies'
+  0.5.7 (`e9b7ff69`) changed only its README and version: the first
+  evidence for "when specifications stop changing it with the core".
+  But specification 018, next in line (drafted, its questions answered,
+  not planned), adds the image-provider kind to it with the kit and the
+  docker plugin: from a repository of its own, two releases with the
+  index's wait between them. Only a system `v*` tag still publishes it
+  (`.github/workflows/publish.yml`). Recommended: move nothing before
+  018 is done, and look again then; if a different pace is what is
+  wanted, a contract-only release from this repository, on its own tag,
+  is the smaller step. `cs-image-system-hashicorp-utils` and
+  `cs-image-system-default-os-plugin` were not checked again.
+
 - Before 1.0: (open)
 
 ### The four variable-override ignores left
