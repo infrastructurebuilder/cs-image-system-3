@@ -2,11 +2,11 @@
 
 **Feature Directory**: `specs/018-docker-plugin-by-concern`
 
-**Feature Branch**: `feature/018-docker-plugin-by-concern` (to be created from `develop` when planning starts, after specification 007's phase 3 merges)
+**Feature Branch**: `feature/018-docker-plugin-by-concern` (made 2026-12-06 with this specification; 007's phase 3, which the work waits on, merged the same day)
 
 **Created**: 2026-12-06
 
-**Status**: Drafted, 2026-12-06, with its three questions answered the same day (Clarifications)
+**Status**: Clarified, 2026-12-09, three more questions answered (Clarifications); drafted 2026-12-06, with its first four questions answered the same day
 
 **Input**: User description: "Refactor docker plugin for storage, images, and instances." (the operator, 2026-12-06)
 
@@ -56,6 +56,28 @@ part in the docker plugin.
   image work through their runtimes until their own repositories move
   them; removing the runtime-held path is a later specification, at a
   contract middle-number bump the operator calls.
+
+### Session 2026-12-09
+
+- Q: During a docker bake, which part answers the questions about the
+  temporary build container (the user the bake runs as, the commands
+  that prepare it, how Ansible connects to it, how a session reaches
+  it)? → A: B: they stay runtime questions in the contract, answered in
+  the docker plugin's instances part, like power state and sessions;
+  the images part answers only what makes and names an image: the
+  Packer source and post-processor blocks, the source type, and the
+  build id taken from Packer's result.
+- Q: Should the rule that each part of the docker plugin imports nothing
+  from another part (except the shared docker naming rules) be guarded
+  by a permanent test, or checked once when the work merges? → A: A:
+  checked once at the merge, by a quickstart command whose output is
+  recorded; no permanent test (Principle IX).
+- Q: If something asks the docker runtime itself for image work, rather
+  than the images part (a Packer plugin released from its own repository
+  before this change lands, say), what should it get? → A: A: the runtime
+  forwards: when a runtime has an image provider registered, the kit's
+  runtime base answers each image question by asking that provider, so
+  callers need not change.
 
 ## Why
 
@@ -158,8 +180,9 @@ tests.
 **Acceptance Scenarios**:
 
 1. **Given** a runtime with an image provider registered for it,
-   **When** the system needs image work on that runtime, **Then** it asks
-   the image provider.
+   **When** the system or a plugin needs image work on that runtime,
+   **Then** the image provider answers it, whether the caller asked the
+   provider or the runtime.
 2. **Given** a runtime with no image provider registered (the AWS and
    Google Cloud families as released), **When** the system needs image
    work, **Then** it asks the runtime as it does today, and the result is
@@ -173,13 +196,17 @@ tests.
   kind arrives on the same line, so it installs with the system's next
   release unchanged.
 - The image-bake source still reaches the Packer builder through the
-  image work; when the Packer plugin leaves for its own repository it
-  asks the image provider, not the runtime, and never names docker.
+  image work, and the Packer builder never names docker. A Packer plugin
+  released from its own repository before this change lands still asks
+  the runtime; the runtime forwards to the image provider, so its bakes
+  are unchanged (FR-008). Asking the provider directly is that
+  repository's own later change.
 - The instance-side questions a runtime answers (a container's power
-  state, sessions, identity, verification) stay runtime questions in the
-  contract; in the docker plugin they live in its instances part, but
-  they are answered for the runtime. Giving them a kind of their own is
-  not part of this specification.
+  state, sessions, identity, verification, and a bake's build container:
+  its user, settle commands and Ansible's connection) stay runtime
+  questions in the contract; in the docker plugin they live in its
+  instances part, but they are answered for the runtime. Giving them a
+  kind of their own is not part of this specification.
 - The terraform modules (`docker_container`, `docker_volume`) stay
   package data of the one distribution, listed by `cs-image-system
   modules` as before.
@@ -187,6 +214,7 @@ tests.
   does not move.
 - Specification 007 is still in progress and changes the test double and
   the core fixture; this specification starts after its phase 3 merges.
+  *(2026-12-09: 007's phase 3 merged 2026-12-06, and 007 is complete.)*
 
 ## Requirements *(mandatory)*
 
@@ -205,9 +233,13 @@ tests.
   the daemon (its address, its environment, its session status, its
   version check, its local stand-in); every piece of image work MUST be in
   the images part; the instance root and the container-side answers MUST be
-  in the instances part; the volume root MUST be in the storage part.
+  in the instances part, the build container's during a bake among them
+  (the bake user, the settle commands, Ansible's connection, the session
+  mechanism), which stay runtime questions in the contract; the volume
+  root MUST be in the storage part.
 - **FR-004**: The Packer source and post-processor blocks for a docker
-  bake MUST come from the images part, byte-identical to today's.
+  bake, its source type and the build id taken from Packer's result MUST
+  come from the images part, the blocks byte-identical to today's.
 - **FR-005**: The bare words `docker`, `tofu-docker` and
   `tf-docker-volume`, and the qualified `docker-runtime/docker`, MUST load
   as before; `tf-docker/tofu-docker` and `tf-docker/tf-docker-volume` MUST
@@ -226,14 +258,19 @@ tests.
   runtime hook.
 - **FR-008**: The system MUST send image work for a runtime to its image
   provider when one is registered, and to the runtime itself when none
-  is; two providers for one runtime MUST be refused at load.
+  is; two providers for one runtime MUST be refused at load. The routing
+  MUST live in the kit's runtime base: when a provider is registered for
+  a runtime, each image question asked of the runtime is answered by
+  asking the provider, so a caller that asks the runtime (a plugin
+  released before this change among them) gets the provider's answer.
 - **FR-009**: The test double MUST serve its images through an image
   provider of its own, so the core's tests prove both paths (a runtime
   with an image provider: the double; a runtime without one: a case the
   core's tests keep).
 - **FR-010**: The SDK (the kit and the Terraform line) MUST offer the base
-  an image provider is written against, as an addition to its declared
-  surface (third number).
+  an image provider is written against, and the runtime base's
+  forwarding (FR-008), as additions to its declared surface (third
+  number).
 
 **Proof and statements**
 
@@ -254,9 +291,11 @@ tests.
   session status, version check and local stand-in.
 - **The image provider**: the plugin that answers image work for one
   runtime: source images, listing, inventory, retagging, disposal,
-  release, the bake's source blocks, image naming rules.
+  release, the bake's source and post-processor blocks, its source type
+  and the build id taken from Packer's result, image naming rules.
 - **The instance root**: containers as OpenTofu module calls, and the
-  answers about a running container.
+  answers about a container: a running one, and a bake's build container
+  (its user, settle commands, Ansible's connection, session mechanism).
 - **The storage root**: volumes as OpenTofu module calls.
 - **A namespace**: the prefix of a qualified `type:` word, one per
   registration.
@@ -265,11 +304,15 @@ tests.
 
 ### Measurable Outcomes
 
-- **SC-001**: The docker runtime builder holds zero image-work hooks;
-  every one is answered by the docker images registration.
+- **SC-001**: The docker runtime builder holds zero image-work hooks of
+  its own (the forwarding it inherits from the kit is not the docker
+  plugin's); every one is answered by the docker images registration,
+  whether it was asked of the runtime or of the provider.
 - **SC-002**: The installed docker plugin lists exactly four
   registrations, each under its own namespace, and each part's code
   imports nothing of another part but the shared docker naming rules.
+  The import rule is checked once, at the merge, by a quickstart command
+  whose output is recorded; no permanent test guards it (Principle IX).
 - **SC-003**: The docker plugin's golden and the shared golden are
   byte-identical before and after (zero files changed), and the two
   former qualified words are refused in one line each.
