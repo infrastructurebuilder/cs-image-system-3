@@ -157,22 +157,17 @@ def test_the_release_catalog_knows_the_families_the_plugins_serve():
 
 
 #: every (family, versions, runtime type, query) the release catalog carried
-#: for this repository's runtimes (aws, docker) when it was one file in the
-#: base package: the split by runtime must lose none of them and invent none
+#: for this repository's runtime (docker) when it was one file in the base
+#: package: the split by runtime must lose none of them and invent none (the
+#: AWS rows went with the AWS family: its tests/pipeline/test_image_sources_aws.py)
 CATALOG_BEFORE_THE_SPLIT: list[tuple[str, tuple[str, ...], str, dict]] = [
-    ('rhel', (), 'aws', {'publisher': ['309956199498'], 'name': 'RHEL-{version}*x86_64*', 'root_device': 'ebs', 'virtualization': 'hvm'}),
     ('rhel', (), 'docker', {'publisher': ['library'], 'name': 'rockylinux', 'version': '{version}'}),
     ('rhel', ('10',), 'docker', {'publisher': ['library'], 'name': 'almalinux', 'version': '{version}'}),
-    ('alma-linux', (), 'aws', {'publisher': ['764336703387'], 'name': 'AlmaLinux OS {version}*x86_64*', 'root_device': 'ebs', 'virtualization': 'hvm'}),
     ('alma-linux', (), 'docker', {'publisher': ['library'], 'name': 'almalinux', 'version': '{version}'}),
-    ('rocky-linux', (), 'aws', {'publisher': ['792107900819'], 'name': 'Rocky-{version}-EC2-Base*x86_64*', 'root_device': 'ebs', 'virtualization': 'hvm'}),
     ('rocky-linux', (), 'docker', {'publisher': ['library'], 'name': 'rockylinux', 'version': '{version}'}),
     ('centos-stream', (), 'docker', {'publisher': ['quay.io/centos'], 'name': 'centos', 'version': 'stream{version}'}),
-    ('fedora', (), 'aws', {'publisher': ['125523088429'], 'name': 'Fedora-Cloud-Base*{version}*x86_64*', 'root_device': 'ebs', 'virtualization': 'hvm'}),
     ('fedora', (), 'docker', {'publisher': ['library'], 'name': 'fedora', 'version': '{version}'}),
-    ('debian', (), 'aws', {'publisher': ['136693071363'], 'name': 'debian-{version}-amd64-*', 'root_device': 'ebs'}),
     ('debian', (), 'docker', {'publisher': ['library'], 'name': 'debian', 'version': '{version}'}),
-    ('ubuntu', (), 'aws', {'publisher': ['099720109477'], 'name': 'ubuntu/images/hvm-ssd*/ubuntu-*-{version}*-amd64-server-*', 'root_device': 'ebs'}),
     ('ubuntu', (), 'docker', {'publisher': ['library'], 'name': 'ubuntu', 'version': '{version}'}),
 ]
 #: what each family said it IS before the split

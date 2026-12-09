@@ -338,7 +338,8 @@ every run, by name. The checker is looked up under the entry's `name`
 first -- `packer` (`packer version -machine-readable`), `tofu`
 (`--version -json`), `gcloud` (the `Google Cloud SDK` line; registered by
 the Google Cloud family, so present when it is installed), `aws-cli`
-(`aws --version`), `ansible-playbook` (`[core x.y.z]`) and `bash` have
+(`aws --version`; registered by the AWS family, so present when it is
+installed), `ansible-playbook` (`[core x.y.z]`) and `bash` have
 their own -- then under its `type` (`type: packer` on an entry with
 another name); the default type, `executable`, is the generic checker:
 `<binary> --version`, the first dotted number on the first line (`jq`,
