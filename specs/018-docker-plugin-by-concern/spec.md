@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-06
 
-**Status**: Clarified, 2026-12-09, three more questions answered (Clarifications); drafted 2026-12-06, with its first four questions answered the same day
+**Status**: Planned, 2026-12-09 ([plan](plan.md)); clarified the same day, three more questions answered (Clarifications); drafted 2026-12-06, with its first four questions answered the same day
 
 **Input**: User description: "Refactor docker plugin for storage, images, and instances." (the operator, 2026-12-06)
 
@@ -128,6 +128,11 @@ image question; every existing configuration's emission is unchanged.
    on it (a source image, a listing, the inventory, a retag, a disposal, a
    release, a bake's source blocks), **Then** the docker images
    registration answers it, and the runtime builder holds none of it.
+   *Note, 2026-12-09, the plan's decision D6 (the operator's choice):*
+   the inventory answers for the whole daemon, so it stays the runtime's
+   question; the images part lists its images, the instances part the
+   containers and the storage part the volumes, and the runtime joins
+   the three.
 3. **Given** a bake on a docker runtime, **When** the Packer builder asks
    for its source and post-processor blocks, **Then** it gets them from
    the docker images part, as before, byte for byte.
@@ -293,6 +298,8 @@ tests.
   runtime: source images, listing, inventory, retagging, disposal,
   release, the bake's source and post-processor blocks, its source type
   and the build id taken from Packer's result, image naming rules.
+  *Note, 2026-12-09, the plan's decision D6:* of the inventory, the
+  images' part; the runtime joins it with the containers and volumes.
 - **The instance root**: containers as OpenTofu module calls, and the
   answers about a container: a running one, and a bake's build container
   (its user, settle commands, Ansible's connection, session mechanism).
