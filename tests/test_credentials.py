@@ -24,21 +24,10 @@ from cs_image_system.engine.loader import installed_registry
 from cs_image_system.engine.orchestrator import PydanticConverter
 
 
-def _aws_model():
-    from cs_image_system.aws_runtime.aws_runtime_models import AwsCloudBuilderModel
-    return AwsCloudBuilderModel
-
-
 def _converter():
     """A converter over a registry of the call's own, the installed plugins
     loaded into it: what it structures is registered there and nowhere else."""
     return PydanticConverter(installed_registry())
-
-
-def _base(name: str) -> dict:
-    """One runtime entry; each test names its own."""
-    return {"name": name, "type": "aws", "region": "us-east-2",
-            "default_machine_type": "t3.micro"}
 
 
 def _docker_model():
@@ -54,16 +43,6 @@ def _docker(name: str) -> dict:
             "state_configuration": "local-dev", "default_machine_type": "small"}
 
 
-# aws-only (T040 carries it): AWS's own credentials class and its fields. The
-# core rule, a declared field reaching the model as a mapping, is proven on the
-# cloud double's own class (packages/system/tests/test_cloud_double_credentials_and_sessions.py).
-def test_declared_credentials_reach_the_model_and_convert_to_a_mapping():
-    m = _converter().structure({**_base("cred-a"), "credentials": {"profile_name": "noaa"}}, _aws_model())
-    assert m.credentials.profile_name == "noaa"
-    # every consumer wants a mapping (boto3 kwargs, the --profile flag)
-    assert m.get_credentials() == {"profile_name": "noaa"}
-
-
 def test_a_typo_inside_credentials_is_an_error_naming_its_path():
     """The whole point of the stage: this was silent, and its consequence --
     no profile -- surfaced far away as an auth failure."""
@@ -73,15 +52,6 @@ def test_a_typo_inside_credentials_is_an_error_naming_its_path():
     assert "credentials" in str(exc.value)
 
 
-# aws-only (T040 carries it): AWS's own optional fields. The core rule is proven
-# on the cloud double's own class (packages/system/tests/test_cloud_double_credentials_and_sessions.py).
-def test_unset_fields_are_omitted_rather_than_passed_as_none():
-    """A client library must not receive aws_access_key_id=None."""
-    m = _converter().structure({**_base("cred-c"), "credentials": {"profile_name": "noaa"}}, _aws_model())
-    assert m.get_credentials() == {"profile_name": "noaa"}
-    assert "aws_access_key_id" not in m.get_credentials()
-
-
 def test_absent_credentials_are_falsy_so_the_old_question_still_answers():
     """`if self.credentials:` asked "did the operator declare any?" of a dict;
     a dataclass instance is always truthy, so the base defines __bool__."""
@@ -89,14 +59,6 @@ def test_absent_credentials_are_falsy_so_the_old_question_still_answers():
     assert not m.credentials
     assert m.get_credentials() == {}
     assert not CredentialsBase()
-
-
-# aws-only (T040 carries it): the AWS client configuration is AWS's own.
-def test_the_aws_client_config_passes_the_declared_values_through():
-    m = _converter().structure({**_base("cred-e"), "credentials": {"profile_name": "noaa"}}, _aws_model())
-    cfg = m.self_to_aws_client_config()
-    assert cfg["profile_name"] == "noaa"
-    assert cfg["region_name"] == "us-east-2"
 
 
 def test_a_runtime_needing_no_declaration_still_works():

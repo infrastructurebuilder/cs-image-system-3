@@ -46,10 +46,17 @@ licensed under Apache-2.0 and requires Python 3.13 or later.
 
 Declared dependencies ([`pyproject.toml`](pyproject.toml)):
 `cs-image-system-contract` (the one sibling it depends on; the contract
-depends on no sibling), `PyYAML`, `age`, `packaging`, `pydantic` and
+depends on no sibling), `PyYAML`, `pyrage`, `packaging`, `pydantic` and
 `typer`. The models are pydantic dataclasses; `packaging` parses
-version specifiers; `age` is the library behind every `ENC[age:...]`
+version specifiers; `pyrage` is the library behind every `ENC[age:...]`
 value.
+
+`pyrage` is a compiled package: bindings to `rage`, the Rust
+implementation of age. An install takes it prebuilt wherever the
+library publishes a package for the platform (the files of each of its
+releases on [PyPI](https://pypi.org/project/pyrage/#files) say which).
+Elsewhere the install builds it from source, which needs a Rust
+toolchain.
 
 The package declares one entry point, its public surface
 (`cs_image_system.sdk`, `cs_image_system.base.surface`), and nothing
@@ -1137,17 +1144,24 @@ A decrypted value is a `Decrypted`, a `str` whose `repr` is
 emission can refer to the ciphertext instead of the text.
 
 The identity that decrypts comes from the environment variable
-`CSIS_CONFIG_IDENTITY`, in one of three forms:
+`CSIS_CONFIG_IDENTITY`, in one of these forms:
 
 | Value | Meaning |
 | ------- | --------- |
 | an `AGE-SECRET-KEY-1...` string | The key itself. |
 | a file path | An identity file in the `age-keygen` layout (the first `AGE-SECRET-KEY-1` line is used). |
+| an identity file's content (more than one line) | Read as that file's text is: its comment lines, then its key line, as `"$(cat <file>)"` gives it. |
 | a directory path | Every `*.age-identity` file in it; each is tried until one opens the value. |
 
-A marked value with no identity set is a load-time `MissingIdentityError`
-naming the variable, never a silent plaintext. A value none of the
-identities can open is a `ValueError`.
+A marked value with no identity set (or a blank one) is a load-time
+`MissingIdentityError` naming the variable, never a silent plaintext. A
+value it cannot use is a `MissingIdentityError` too, and never repeats a
+value that could hold a key: a file or a directory is named; a key the
+kit cannot read as given (in quotes, as a whole assignment, not in
+capitals, with other text, or of a kind it does not read) is refused
+naming each mistake; and any other value is named only when it reads as
+a path. A key line the library cannot read is a `ValueError` with the
+library's reason, and so is a value none of the identities can open.
 
 The emission under `generated/` carries the ciphertext a `Decrypted`
 remembers (emission by reference), and
@@ -1354,14 +1368,17 @@ itself needs is short.
   image builder, no OS builder, no storage, group, user, instance or mod
   builder and no state backend; every one comes from a plugin that
   subclasses a base here and registers through the contract's entry
-  points. The plugin READMEs say what each needs (the Google Cloud
+  points. The plugin READMEs say what each needs (the AWS family's
+  three, `aws-runtime-plugin`, `aws-state-plugin` and
+  `aws-tofu-ebs-instance-plugin`, are in its own repository, from which
+  it is released; so are the Google Cloud
   family's three, `gcloud-runtime-plugin`, `gcloud-state-plugin` and
-  `gcloud-tofu-plugin`, are in its own repository, from which it is
-  released):
+  `gcloud-tofu-plugin`, in theirs, and the Okta identity plugin in its
+  own):
   [ansible-plugin](../ansible-plugin/README.md),
-  [aws-runtime-plugin](../aws-runtime-plugin/README.md),
-  [aws-state-plugin](../aws-state-plugin/README.md),
-  [aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md),
+  [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md),
+  [aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md),
+  [aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md),
   [bash-mod-plugin](../bash-mod-plugin/README.md),
   [contract-example-plugin](../contract-example-plugin/README.md),
   [default-os-plugin](../default-os-plugin/README.md),

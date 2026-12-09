@@ -13,27 +13,35 @@ encrypted to every recipient listed in ``cfg/_config.yml`` under
 declared :data:`EncryptedStr` decrypts such a value at load with the
 identity the environment supplies in :data:`IDENTITY_ENV` -- the
 ``AGE-SECRET-KEY-1…`` string itself, the path of an identity file in the
-age-keygen layout, or a directory of ``*.age-identity`` files, each tried
-until one opens the value. An unmarked value passes through untouched; a
-marked value with no identity is a load-time refusal naming the variable,
-never a silent plaintext. The type composes: ``list[EncryptedStr]`` and
-``set[EncryptedStr]`` decrypt each element on its own, so a roster is
-encrypted entry by entry and a diff shows which entry changed.
+age-keygen layout, such a file's content (its comment lines, then its key
+line), or a directory of ``*.age-identity`` files, each tried until one
+opens the value. An unmarked value passes through untouched; a marked
+value with no identity is a load-time refusal naming the variable, never a
+silent plaintext. A refusal of the variable's value never repeats a value
+that could hold a key: it names a file or a directory, and a path that is
+not there, and otherwise says what was wrong without the value. The type
+composes: ``list[EncryptedStr]`` and ``set[EncryptedStr]`` decrypt each
+element on its own, so a roster is encrypted entry by entry and a diff
+shows which entry changed.
 
 The decrypted value is a :class:`Decrypted` -- a ``str`` in every use, but
 its ``repr`` hides the text so a model dump in a log or an error never
-shows it. The same marker is what ``bin/crypt_age.sh``, ``bin/rotate_age.sh``
-and the ``age`` CLI produce, so any of them interoperate with the loader.
+shows it. The base64 in a marker is a binary age file, the form the ``age``
+tool reads and writes, so the tool and the loader interoperate: ``age -d -i
+<identity file>`` opens the decoded base64, and a file the tool wrote, put in
+a marker, loads. The tool's armored (text) form is refused, as a value no
+identity opens.
 """
 from __future__ import annotations
 
 import base64
-import io
 import os
 import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable
+
+import pyrage
 
 from cs_image_system.contract.hcl import emitted
 
@@ -50,6 +58,9 @@ from cs_image_system.contract.secrets import (  # noqa: F401
 )
 
 IDENTITY_ENV = "CSIS_CONFIG_IDENTITY"
+#: The forms :data:`IDENTITY_ENV` takes, worded once for every refusal that lists them.
+_FORMS = ("the AGE-SECRET-KEY-1 string, an identity file, an identity file's content, "
+          "or a directory of *.age-identity files")
 INLINE_MARKER_RE = re.compile(r"ENC\[age:([A-Za-z0-9+/=]+)\]")
 
 
@@ -112,74 +123,163 @@ except ImportError:                                  # pragma: no cover
 # ---------------------------------------------------------------- identities
 
 def _parse_identity_text(text: str, source: str):
-    from age.keys.agekey import AgePrivateKey
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("AGE-SECRET-KEY-1"):
-            return AgePrivateKey.from_private_string(line)
+            try:
+                return pyrage.x25519.Identity.from_str(line)
+            except pyrage.IdentityError as exc:         # the library's own class is no ValueError
+                raise ValueError(f"{source}: its AGE-SECRET-KEY-1 line is not a usable identity ({exc})") from exc
     raise MissingIdentityError(f"{source}: no AGE-SECRET-KEY-1 line")
+
+
+def _key_given_the_wrong_way(value: str) -> MissingIdentityError:
+    """The refusal of a value that holds a key the kit cannot read as given:
+    each recognised mistake named with what to give instead, and never the
+    value, nor any part of it."""
+    assignment = f"{IDENTITY_ENV}=" in value or value.startswith("export ")
+    after = value.partition("=")[2].lstrip() if assignment else ""
+    mistakes = []
+    if "age-secret-key-1" not in value.lower():       # AGE-SECRET-KEY-PQ-1..., from `age-keygen -pq`, say
+        mistakes.append("it is not a kind of key the kit reads: give an X25519 key (AGE-SECRET-KEY-1...), "
+                        "as age-keygen writes it without -pq")
+    if assignment:
+        mistakes.append(f"it is a whole assignment: give only what follows {IDENTITY_ENV}=")
+    if value.startswith(("'", '"')) or after.startswith(("'", '"')):
+        mistakes.append("it is in quotes: give the key without them")
+    if "age-secret-key-1" in value.lower() and "AGE-SECRET-KEY-1" not in value:
+        mistakes.append("its letters are not in capitals: give the key as age-keygen wrote it")
+    if not mistakes:
+        mistakes.append("it holds a key with other text: give the key alone")
+    return MissingIdentityError(
+        f"{IDENTITY_ENV} holds an age key the kit cannot read as given, so its value is not shown -- "
+        f"{'; '.join(mistakes)}. {IDENTITY_ENV} takes {_FORMS}")
+
+
+def _reads_as_path(value: str) -> bool:
+    """Whether a refused value may be named: one line, holding no key in any
+    letter case, and shaped as a path. Any other value could be part of a
+    key, and is withheld."""
+    return (len(value.splitlines()) == 1 and "age-secret-key-" not in value.lower()
+            and ("/" in value or value.startswith(("~", "."))))
 
 
 # shared by every run in the process: keyed by the environment's value, which every run in it reads alike
 @lru_cache(maxsize=8)
 def _identities_for(value: str) -> tuple:
     """The identities the environment value names -- the key itself, an
-    identity file, or a directory of them. Cached per value: a load
-    decrypts many values with the same keys."""
+    identity file, an identity file's content, or a directory of identity
+    files. Cached per value: a load decrypts many values with the same keys.
+    A value it cannot use is refused without repeating any value that could
+    hold a key: a file or a directory is named, any other value only when it
+    reads as a path (:func:`_reads_as_path`)."""
     value = value.strip()
+    if len(value.splitlines()) > 1:                   # an identity file's content: read as the file's text is
+        return (_parse_identity_text(value, f"{IDENTITY_ENV} (an identity file's content)"),)
     if value.startswith("AGE-SECRET-KEY-1"):
         return (_parse_identity_text(value, IDENTITY_ENV),)
     path = Path(os.path.expanduser(value))
-    if path.is_dir():
+    try:
+        is_dir, is_file = path.is_dir(), path.is_file()
+    except OSError:                                   # a name too long to look up, say: its error would repeat it
+        is_dir = is_file = False
+    if is_dir:
         files = sorted(path.glob("*.age-identity"))
         if not files:
             raise MissingIdentityError(f"{IDENTITY_ENV}={value}: no *.age-identity files in that directory")
         return tuple(_parse_identity_text(f.read_text(), str(f)) for f in files)
-    if path.is_file():
+    if is_file:
         return (_parse_identity_text(path.read_text(), str(path)),)
-    raise MissingIdentityError(f"{IDENTITY_ENV}={value!r}: not an AGE-SECRET-KEY-1 string, an identity file or a directory")
+    if "age-secret-key-" in value.lower():            # after the paths: a file may be named for its key
+        raise _key_given_the_wrong_way(value)
+    shown = (f"{IDENTITY_ENV}={value!r}" if _reads_as_path(value)
+             else f"{IDENTITY_ENV} (a value of {len(value)} characters, not shown)")
+    relative = "" if value.startswith(("/", "~")) else " (a relative path is read from the current directory)"
+    raise MissingIdentityError(f"{shown} is not an identity and names no readable file or directory{relative} -- "
+                               f"{IDENTITY_ENV} takes {_FORMS}")
 
 
 def identities_from_env(env: dict[str, str] | None = None) -> tuple:
     lookup = os.environ if env is None else env
     value = lookup.get(IDENTITY_ENV)
-    if not value:
+    if not value or not value.strip():                # a blank value is not set, never the current directory
         raise MissingIdentityError(
             f"an encrypted value is present but {IDENTITY_ENV} is not set -- export the age identity "
-            f"(the AGE-SECRET-KEY-1 string, an identity file, or a directory of *.age-identity files)")
+            f"({_FORMS})")
     return _identities_for(value)
 
 
 # ---------------------------------------------------------------- values
 
+#: The first line of a binary age-encryption.org/v1 file, the one form a marker
+#: carries. The library would also open the armored (text) form; the kit does not.
+_BINARY_HEADER = b"age-encryption.org/v1\n"
+
+
+def _no_identity_opens(tried: int) -> ValueError:
+    return ValueError(f"no identity in {IDENTITY_ENV} can decrypt this value "
+                      f"({tried} tried; it was encrypted to other recipients)")
+
+
 def decrypt_marker(marker: str, identities: Iterable | None = None) -> str:
-    from age.file import Decryptor
     m = MARKER_RE.match(marker.strip())
     if not m:
         raise ValueError("not an ENC[age:...] marker")
     ids = tuple(identities) if identities is not None else identities_from_env()
     raw = base64.b64decode(m.group(1))
+    if not raw.startswith(_BINARY_HEADER):      # armored, or no age file: refused as no identity opening it
+        raise _no_identity_opens(len(ids))
     last: Exception | None = None
     for ident in ids:
         try:
-            with Decryptor([ident], io.BytesIO(raw)) as d:
-                return d.read().decode("utf-8")
+            return pyrage.decrypt(raw, [ident]).decode("utf-8")
         except Exception as exc:                 # not a recipient of this value
             last = exc
-    raise ValueError(f"no identity in {IDENTITY_ENV} can decrypt this value "
-                     f"({len(ids)} tried; it was encrypted to other recipients)") from last
+    raise _no_identity_opens(len(ids)) from last
+
+
+#: The X25519 public keys of small order, by u-coordinate mod p. The library
+#: reads one as a recipient, then panics encrypting to it -- a BaseException,
+#: past every ``except Exception``, with a line on stderr blaming the RNG.
+_P = 2**255 - 19
+_SMALL_ORDER = frozenset({
+    0, 1, _P - 1,
+    325606250916557431795983626356110631294008115727848805560023387167927233504,
+    39382357235489614581723060781553021112529911719440698176882885853963445705823,
+})
+_BECH32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+
+
+def _small_order(recipient: str) -> bool:
+    """Whether a recipient the library has read (its bech32 checks out) is a
+    key of small order: its 32 bytes as X25519 reads them, top bit masked."""
+    text = recipient.strip().lower()
+    groups = text[text.rindex("1") + 1:-6]              # the key's 5-bit groups; the last six are the checksum
+    n = 0
+    for c in groups:
+        n = n * 32 + _BECH32.index(c)
+    key = (n >> (len(groups) * 5 - 256)).to_bytes(32, "big")
+    return (int.from_bytes(key, "little") & ((1 << 255) - 1)) % _P in _SMALL_ORDER
+
+
+def _parse_recipient(recipient: str):
+    if "AGE-SECRET-KEY-" in recipient.upper():          # a secret key in the public slot: never repeated
+        raise ValueError("a recipient in encryption.recipients is an AGE-SECRET-KEY-1 secret key, "
+                         "not its age1... public key")
+    try:
+        key = pyrage.x25519.Recipient.from_str(recipient)
+    except pyrage.RecipientError as exc:                # the library's own class is no ValueError
+        raise ValueError(f"recipient {recipient}: not an age1... recipient ({exc})") from exc
+    if _small_order(recipient):
+        raise ValueError(f"recipient {recipient}: a key of small order, which no value can be encrypted to")
+    return key
 
 
 def encrypt_value(plaintext: str, recipients: Iterable[str]) -> str:
-    from age.file import Encryptor
-    from age.keys.agekey import AgePublicKey
-    keys = [AgePublicKey.from_public_string(r) for r in recipients]
+    keys = [_parse_recipient(r) for r in recipients]
     if not keys:
         raise ValueError("no recipients: declare encryption.recipients in cfg/_config.yml")
-    buf = io.BytesIO()
-    with Encryptor(keys, buf) as e:
-        e.write(plaintext.encode("utf-8"))
-    return MARKER_PREFIX + base64.b64encode(buf.getvalue()).decode("ascii") + "]"
+    return MARKER_PREFIX + base64.b64encode(pyrage.encrypt(plaintext.encode("utf-8"), keys)).decode("ascii") + "]"
 
 
 # The decoder an ``EncryptedStr`` field opens a marker with.

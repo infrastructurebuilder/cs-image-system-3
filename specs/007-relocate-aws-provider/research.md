@@ -46,7 +46,9 @@ the plan's "Decisions in this plan".
    once phase 1's release is on TestPyPI; it may run at any point after.
    The Google Cloud family releases 0.2.4, its READMEs linking the AWS
    family's repository, so each of the three repositories releases once
-   without touching the others (SC-004).
+   without touching the others (SC-004). Since 2026-12-06 that release
+   is the family's first under its `gcp` names, cut by its own
+   specification 002 (T085's record).
 5. **Done**: convergence, the quickstart walk, the merges, the status
    lines (the plan's "Definition of done").
 

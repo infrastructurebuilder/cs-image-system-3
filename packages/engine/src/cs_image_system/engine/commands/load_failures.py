@@ -6,9 +6,11 @@
 
 Every command loads the configuration first, and a known failure there is
 one line and an exit code, not a traceback under a good message. Two
-failures are the core's own: a shell with no age identity
-(``MissingIdentityError``, the ENVIRONMENT's, exit 2 like the preflight's
-absent session), a reserved word used as a name (``ReservedNameError``,
+failures are the core's own: an age identity the shell does not have, or
+has in a form the kit cannot use (``MissingIdentityError``, the
+ENVIRONMENT's, exit 2 like the preflight's absent session; its remedy is to
+load ``.envrc`` when the variable is unset or blank, and to correct the
+value as the refusal says when it is set), a reserved word used as a name (``ReservedNameError``,
 the CONFIGURATION's, exit 1 under ``Validation failed with 1 error(s).``),
 a bare ``type:`` word that different plugins' classes answer to
 (``AmbiguousTypeError``, the same line, naming every qualified form) and
@@ -32,10 +34,11 @@ that failed before its builder lists were read asks every installed class.
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, Iterator, cast
+from typing import Callable, Iterable, Iterator, Mapping, cast
 
-from cs_image_system.base.encryption import MissingIdentityError
+from cs_image_system.base.encryption import IDENTITY_ENV, MissingIdentityError
 from cs_image_system.base.registry import AmbiguousTypeError, Registry, UnknownTypeError, bare_name
 from cs_image_system.contract.session import LoadFailureReport
 
@@ -45,6 +48,17 @@ from ..reserved_names import ReservedNameError
 
 IDENTITY_REMEDY = ("the shell never loaded `.envrc` (a new terminal, a directory direnv has not entered or "
                    "allowed): `source .envrc`, or `direnv allow`")
+#: The remedy when the variable IS set: the shell loaded it, and the refusal above says what to correct.
+IDENTITY_VALUE_REMEDY = (f"{IDENTITY_ENV} is set, but not to an identity the kit can use: correct it as the line "
+                         "above says, where it is set (`.envrc`, a CI secret)")
+
+
+def identity_remedy(env: Mapping[str, str] | None = None) -> str:
+    """The remedy for a load the identity stopped: loading ``.envrc`` helps
+    only when the variable is unset or blank; a value that is set was refused
+    for what it holds."""
+    value = (os.environ if env is None else env).get(IDENTITY_ENV, "")
+    return IDENTITY_VALUE_REMEDY if value.strip() else IDENTITY_REMEDY
 
 
 @dataclass
@@ -138,7 +152,7 @@ def classify_load_failure(exc: BaseException, reg: Registry | None = None, *,
             # plugins' classes answer to: the tree's fault, one line
             return LoadFailure("configuration", [f" - {e}", "Validation failed with 1 error(s)."], code=1)
         if isinstance(e, MissingIdentityError):
-            return LoadFailure("environment", [f"the configuration cannot load: {e}", f"({IDENTITY_REMEDY})"])
+            return LoadFailure("environment", [f"the configuration cannot load: {e}", f"({identity_remedy()})"])
         report = _ask_plugins(classes, e)
         if report is not None:
             return LoadFailure(report.kind, list(report.lines), code=report.code)

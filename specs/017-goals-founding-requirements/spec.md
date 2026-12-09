@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Drafted, 2026-12-04; its one question answered the same day (C with B2: the constitution, as a rule, and `specs/README.md`); planned the same day ([plan.md](plan.md)); clarified after the plan (one question: the rule applies from the amendment on); tasks ready the same day ([tasks.md](tasks.md), 19 tasks, after the analysis's edits); implemented the same day, the constitution at 1.4.0; its converge run appended two tasks (T020-T021), done ([tasks.md](tasks.md), 21 tasks); no release applies; squash-merged into `develop` (`d9d37dbe`). **Complete, 2026-12-04**, under the constitution's definition of done ([tasks.md](tasks.md), 21 of 21)
+**Status**: Drafted, 2026-12-04; its one question answered the same day (C with B2: the constitution, as a rule, and `specs/README.md`); planned the same day ([plan.md](plan.md)); clarified after the plan (one question: the rule applies from the amendment on); tasks ready the same day ([tasks.md](tasks.md), 19 tasks, after the analysis's edits); implemented the same day, the constitution at 1.4.0; its converge run appended two tasks (T020-T021), done ([tasks.md](tasks.md), 21 tasks); no release applies; squash-merged into `develop` (`d9d37dbe`); complete 2026-12-04 under the constitution's definition of done ([tasks.md](tasks.md), 21 of 21). In progress again from 2026-12-07, when the second converge run appended T022 to T028; all seven done on `feature/017-second-converge`, the constitution at 1.4.1, and squash-merged into `develop` (`56a74f15`) 2026-12-09, the branch kept. **Complete, 2026-12-09**, under the constitution's definition of done, shown a second time after the second converge round (the record "Done, second round" in [tasks.md](tasks.md), 28 of 28)
 
 **Input**: User description: "specify GOALS.md as founding requirements only" (the operator, 2026-12-04), after asking whether `GOALS.md` is superseded by the specifications and `docs/DESIGN.md` or still relevant, and hearing: it is not superseded (no specification says what the system is for; `docs/DESIGN.md` is derived from it; its deferred requirements are where future specifications come from), but its table of what is implemented and what is deferred repeats what `docs/DESIGN.md` §1 and `docs/DESCRIPTION.md`'s "Known limits" also keep, three copies by hand of one set of facts.
 
@@ -32,12 +32,14 @@ requirements for the specifications after it.
 ## Why
 
 `GOALS.md` has two parts. Its body, from "Purpose" down, is the founding
-statement of what the system is for, kept verbatim: the purpose (an
-image correct for a given HPC model, formally released), the properties
-the system keeps, and the rule that a discrepancy between a goal and the
-code is settled by asking the stakeholder. Nothing else says these
-things: a specification describes changes only (the constitution), and
-`docs/DESIGN.md` opens by saying it is derived from `GOALS.md`.
+statement of what the system is for, the operator's own text: the
+purpose (an image correct for a given HPC model, formally released),
+the properties the system keeps, and the rule that a discrepancy
+between a goal and the code is settled by asking the stakeholder.
+Nothing else says these things: a specification describes changes only
+(the constitution), and `docs/DESIGN.md` opens by saying it is derived
+from `GOALS.md`. *(2026-12-09: "kept verbatim" until the operator
+amended the body after the merge (T022).)*
 
 Its opening part, "How the goals stand", is a table of each requirement
 against the system as built: implemented, deferred, or not done, with
@@ -70,16 +72,20 @@ progress stated in exactly one of `docs/DESIGN.md` §1 or
 **Acceptance Scenarios**:
 
 1. **Given** `GOALS.md` after this feature, **When** it is read, **Then**
-   it opens with what it is (the founding statement, kept verbatim) and
-   links to where each requirement's progress is kept, and holds no
-   table or line saying what is implemented, deferred or not done.
+   it opens with what it is (the founding statement, the operator's own
+   text) and links to where each requirement's progress is kept, and
+   holds no table or line saying what is implemented, deferred or not
+   done. *(2026-12-09: "kept verbatim" until the operator amended the
+   body after the merge (T022).)*
 2. **Given** every requirement the former table listed, **When** its
    progress is looked for, **Then** `docs/DESIGN.md` §1 or
    `docs/DESCRIPTION.md`'s "Known limits" states it, and nothing that
    the former table said and those two did not is lost.
 3. **Given** the body of `GOALS.md` from "Purpose" down, **When** it is
-   compared with the body before this feature, **Then** it is unchanged,
-   word for word.
+   compared at this feature's merge with the body before this feature,
+   **Then** it is unchanged, word for word: this feature does not change
+   the body. *(2026-12-09: limited to this feature's own change; the
+   operator's later amendments to the body (T022) are the operator's.)*
 
 ---
 
@@ -94,10 +100,12 @@ implicit today (the constitution's Principle I restates its purpose
 without naming it); naming it costs a sentence and keeps the deferred
 requirements visible.
 
-**Independent Test**: the constitution, at 1.4.0, names `GOALS.md` as
-the founding requirements and requires every specification to name the
-requirement it advances or say it advances none and why;
-`specs/README.md`'s opening names `GOALS.md` and points to that rule.
+**Independent Test**: the constitution, at 1.4.0 or later, names
+`GOALS.md` as the founding requirements and requires every
+specification to name the requirement it advances or say it advances
+none and why; `specs/README.md`'s opening names `GOALS.md` and points
+to that rule. *(2026-12-09: "or later" added; 1.4.1 since T022's
+PATCH.)*
 
 **Acceptance Scenarios**:
 
@@ -128,22 +136,33 @@ requirement it advances or say it advances none and why;
   one statement of progress per requirement, the other linking to it
   where they meet.
 - **The founding body's own wording** (typos such as "admininstrative"
-  and "configuraiton"): kept verbatim, as the document says of itself.
+  and "configuraiton"): kept verbatim by this feature, as the document
+  then said of itself. *(2026-12-09: the body is the operator's own
+  text, changed only by the operator, who has since numbered its list
+  and corrected "obviouslyB" and a double space (`6c308016`); these two
+  stand as the operator left them (T022).)*
 - **Code and test comments citing `GOALS.md` by section** ("GOALS.md
-  5.5", "Meta-workflow"): unaffected, since the body they cite does not
-  change.
+  5.5", "Meta-workflow"): unaffected by this feature, since it does not
+  change the body they cite. *(2026-12-09: the operator's numbering of
+  the list made 5.5 read 6.5; the four citations follow it (T024).)*
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: `GOALS.md` MUST keep its body, from "Purpose" down,
-  unchanged word for word.
+- **FR-001**: This feature MUST NOT change `GOALS.md`'s body, from
+  "Purpose" down: at its merge the body is unchanged, word for word.
+  *(2026-12-09: limited to this feature's own change; it held at the
+  merge (`d9d37dbe` against `00a4e71e`). The body is the operator's
+  own text, changed only by the operator, who has since amended it
+  (T022).)*
 - **FR-002**: `GOALS.md` MUST NOT state what is implemented, deferred or
   not done; its opening MUST say what the document is (the founding
-  statement of what the system is for, kept verbatim) and link to
+  statement of what the system is for; from "Purpose" down the
+  operator's own text, changed only by the operator) and link to
   `docs/DESIGN.md` §1 and `docs/DESCRIPTION.md`'s "Known limits" for how
-  far the system has got.
+  far the system has got. *(2026-12-09: "kept verbatim" until the
+  operator amended the body after the merge (T022).)*
 - **FR-003**: Every requirement the former table listed MUST have its
   progress stated in `docs/DESIGN.md` §1 or in "Known limits", once;
   what the former table said and neither stated MUST be added there
@@ -171,10 +190,15 @@ requirement it advances or say it advances none and why;
   `docs/OPERATIONS.md`'s descriptions of `GOALS.md` MUST match what it
   now holds.
 - **FR-006**: No code, test, configuration or emission changes.
+  *(2026-12-09: held in the first round (T014); the second round,
+  following T022 (a), changed three docstrings that cite `GOALS.md` by
+  number (T024), with no change in behaviour.)*
 
 ### Key Entities
 
-- **The founding statement**: `GOALS.md` from "Purpose" down; verbatim.
+- **The founding statement**: `GOALS.md` from "Purpose" down; the
+  operator's own text, changed only by the operator. *(2026-12-09:
+  "verbatim" until the operator amended it after the merge (T022).)*
 - **A requirement's progress**: implemented, deferred or not done, with
   where it is said; owned by `docs/DESIGN.md` §1 (where each stands) and
   "Known limits" (what the system does not do).
@@ -188,12 +212,17 @@ requirement it advances or say it advances none and why;
 - **SC-002**: 100% of the requirements the former table listed have
   their progress stated in one of the two owners; none is stated in
   `GOALS.md`.
-- **SC-003**: The founding body is identical, word for word, to the
-  body before this feature.
+- **SC-003**: At this feature's merge, the founding body is identical,
+  word for word, to the body before this feature. *(2026-12-09: limited
+  to this feature's own change, as FR-001 is; it held (`d9d37dbe`
+  against `00a4e71e`).)*
 - **SC-004**: The documentation tests and the lint pass, and no file
-  but documents changes.
-- **SC-005**: The constitution reads 1.4.0, its Principle I carries the
-  rule, and its Sync Impact Report records the amendment.
+  but documents changes. *(2026-12-09: held in the first round (T014);
+  the second round, following T022 (a), changed three docstrings that
+  cite `GOALS.md` by number (T024), with no change in behaviour.)*
+- **SC-005**: The constitution reads 1.4.0 or later, its Principle I
+  carries the rule, and its Sync Impact Report records the amendment.
+  *(2026-12-09: "or later" added; 1.4.1 since T022's PATCH.)*
 
 ## Assumptions
 
@@ -201,7 +230,9 @@ requirement it advances or say it advances none and why;
   carried by `docs/DESIGN.md` §1 itself, which already names its
   sections per requirement.
 - No test reads `GOALS.md` (a search finds none but a docstring citing a
-  section), so no test changes.
+  section), so no test changes. *(2026-12-09: the second round changed
+  that docstring to follow the operator's numbering (T024); no test's
+  behaviour changed.)*
 - The constitution amendment is the operator's, under its Governance:
   drafted within this feature's work and made on the operator's word.
 - The rule applies to specifications written after the amendment

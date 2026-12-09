@@ -150,7 +150,7 @@ class Finalizer:
         return script
 
     def write_gating_script(self) -> Path:
-        """The root ``final_execution.sh``: GOALS.md 5.5's gating mechanism in
+        """The root ``final_execution.sh``: GOALS.md 6.5's gating mechanism in
         shell form -- each lifecycle's runner runs iff its script exists."""
         lines = [
             "#!/usr/bin/env bash",

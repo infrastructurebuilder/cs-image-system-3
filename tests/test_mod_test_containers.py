@@ -36,16 +36,16 @@ def cli_root(tmp_path, monkeypatch):
 
 
 def test_a_container_that_cannot_start_is_unstarted_not_a_failed_modification(tmp_path, monkeypatch, caplog):
-    from test_mod_tests import FakeTarget, _only_bash
+    from test_mod_tests import IMAGE, FakeTarget, _only_bash, derivative_tree
 
     from cs_image_system.engine.mod_tests import MOD_TESTS_FILE, ContainerStartError, run_mod_tests
-    run = FixtureRun(tmp_path, monkeypatch)
+    run = FixtureRun(tmp_path, monkeypatch, config_root=derivative_tree(tmp_path))
     try:
         _only_bash(run.ctx)
 
         def cannot(image):
             raise ContainerStartError(image, "docker pull (after 3 attempts)", 1, "context deadline exceeded")
-        results = run_mod_tests(run.ctx, images=["imgfile-basic-dask"], make_target=cannot)
+        results = run_mod_tests(run.ctx, images=[IMAGE], make_target=cannot)
         assert [r.status for r in results] == ["unstarted"]
         assert results[0].target == "almalinux:10" and "context deadline exceeded" in results[0].detail
         assert results[0].first_run_rc is None and results[0].idempotent is None   # nothing about the mod was tested
@@ -54,7 +54,7 @@ def test_a_container_that_cannot_start_is_unstarted_not_a_failed_modification(tm
         assert any("almalinux:10" in r.message for r in caplog.records)
         # the next run, with a registry that answers, tests it: unstarted is never cached as a pass
         FakeTarget.instances.clear()
-        again = run_mod_tests(run.ctx, images=["imgfile-basic-dask"], make_target=lambda img: FakeTarget(img))
+        again = run_mod_tests(run.ctx, images=[IMAGE], make_target=lambda img: FakeTarget(img))
         assert [r.status for r in again] == ["pass"] and "cached" not in again[0].detail
         # ... and it was really run: once to apply, once more for idempotence (what the
         # target saw, not a line the run logged, so the test holds at any logging level)

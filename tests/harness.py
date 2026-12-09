@@ -3,15 +3,16 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """Shared harness for the tests that run the meta-workflow with every
-provider installed.
+provider this repository holds installed (the families released from
+their own repositories are not; their own suites prove them).
 
 Every such test runs the real pipeline over a private COPY of the frozen
 fixture (``tests/fixtures/config``: owned by the tests, never a
 live configuration) with all external touchpoints stubbed:
 
-* no cloud: AWS networking discovery, vendor-AMI queries and EC2 itself
-  are answered in-process, and every docker daemon call is answered;
-  nothing in these tests can read or write AWS or reach a daemon;
+* no daemon and no cloud: every docker daemon call is answered
+  in-process, and the test kit's cloud double reaches nothing; nothing in
+  these tests can reach a daemon or a cloud;
 * no tools: ``ExecutableModel.execute`` is journaled, never run;
 * deterministic: the run timestamp and ``USER`` are pinned, so command
   lists never depend on the developer's shell.
@@ -21,17 +22,17 @@ fixture's own, and those are the docker family's (spec 007). The default
 runtime is ``docker-fixture`` (``DOCKER``), the default image, instance
 and storage builders ``pckr-docker``, ``tofu-docker`` and
 ``docker-volume``, the default state backend ``local-dev``; so a test
-that names no runtime or builder runs on docker. Every AWS entry of the
-fixture names its own runtime and builders, so a test of the AWS family
-names them too. A test that needs a second runtime of one type uses
+that names no runtime or builder runs on docker. The fixture declares
+nothing of the AWS family, which is released from its own repository
+with its own fixture and tests. A test that needs a second runtime of one type uses
 ``docker-fixture-2`` (``DOCKER_2``); one that needs a second state
 backend, ``local-2`` (``LOCAL_2``).
 
 The harness is a composition. What names no provider is the published test
 kit (``cs_image_system.system.testing``), which a provider's own suite uses
 directly. What stands in for a provider is that provider's own stub
-function, which its package ships (``cs_image_system.aws_runtime.testing``,
-``cs_image_system.docker_runtime.testing``, the terraform roots library's
+function, which its package ships (``cs_image_system.docker_runtime.testing``,
+the terraform roots library's
 ``cs_image_system.tofu_roots.testing``). The fixture's identity is the
 POSIX identity plugin's, which reaches no service and needs no stub.
 """
@@ -43,7 +44,6 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from cs_image_system.aws_runtime import testing as aws_testing
 from cs_image_system.docker_runtime import testing as docker_testing
 from cs_image_system.hashicorp_utils.testing import BareRun, bare_run
 from cs_image_system.system import testing as kit
@@ -73,6 +73,7 @@ __all__ = [
     "DOCKER_2",
     "DOCKER_BASE",
     "DOCKER_CAPABILITIES",
+    "DOCKER_CHAINED",
     "DOCKER_CONTEXTS",
     "DOCKER_DIGEST",
     "DOCKER_IMAGE",
@@ -94,7 +95,6 @@ __all__ = [
     "FIXTURE_CONFIG",
     "LOCAL_2",
     "REPO",
-    "VPCS",
     "BareRun",
     "FixtureRun",
     "bare_run",
@@ -133,38 +133,43 @@ DOCKER = "docker-fixture"
 DOCKER_2 = "docker-fixture-2"
 LOCAL_2 = "local-2"
 
-# what the AWS family's stubs answer: the account's networks and the vendor AMI
-VPCS = list(aws_testing.VPCS)
 # what the fixture's docker runtime (docker-fixture) "pulls" -- a digest reference no registry holds
 DOCKER_DIGEST = docker_testing.DIGEST
 
 
 def copy_config(tmp_path: Path, name: str = "config") -> Path:
-    """A private copy of the frozen fixture (without any generated output).
+    """A private copy of the frozen fixture, holding none of a run's output
+    (the test kit's ``copy_fixture`` leaves it behind, specification 021).
     The transient apply_* flags are normalized to false -- a live run's
     TEMP flag flip must never leak into tests (found live, when the fixture
     was still the live tree); tests that want a flag on set ``ctx.config``
     (and the file, for apply-check) themselves. Copies start non-ephemeral
     (rule 58) and tests that want it declare it."""
     dst = kit.copy_fixture(FIXTURE_CONFIG, tmp_path, name)
-    # The suite's instance subjects (test, test2, container-test) are declared in
+    # The suite's instance subject (container-test) is declared in
     # the fixture itself; nothing is injected here.
     # The one meta-state file a copy starts with: the network
-    # facts record a real run would have written, saying exactly what the
-    # harness's cloud stubs answer, so an offline load adopts the same
-    # networks the stubs used to resolve at load and the emission stays put.
+    # facts record a real run would have written, so an offline load adopts
+    # what a run's discovery would have recorded and the emission stays put.
     record_network_facts(dst)
     return dst
 
 
 def record_network_facts(root: Path, checked_at: str = FIXED_CHECKED_AT) -> Path:
     """Write ``<root>/meta-state/runtime-facts.yaml`` for the tree under
-    ``root``, derived from its own ``cfg/*.yml`` (the ids are the tree's
-    data, not literals restated here), as the AWS family's own
-    ``record_runtime_facts`` writes it: every aws runtime's declared network,
-    subnets and security groups, as if a real run had checked them at
-    ``checked_at``. The path is returned."""
-    return aws_testing.record_runtime_facts(root, checked_at)
+    ``root``, as a real run's discovery would have at ``checked_at``. No
+    runtime of a family this workspace installs discovers its networking
+    (a docker daemon's network is the daemon's), so the record names no
+    runtime. A family released from its own repository records its own
+    runtimes with its package's testing module (``record_runtime_facts``
+    in the AWS family's runtime package, the Google Cloud family's
+    alike). The path is returned."""
+    import yaml
+    del checked_at                     # no runtime here is checked; kept so callers keep one signature
+    path = root / "meta-state" / "runtime-facts.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump({"runtimes": {}}, sort_keys=True, default_flow_style=False))
+    return path
 
 
 def docker_binary() -> str:
@@ -219,11 +224,10 @@ def stub_environment(monkeypatch) -> list[str]:
     provider's stubs follow: the fixture's docker runtime names a daemon
     that exists nowhere (context csis-fixture-daemon), and its pull, its
     image listing, its retagging and its session are answered by the docker
-    package's own stub as AWS's are by the AWS family's, so no test reaches
-    a daemon or a cloud and the golden pins the emission."""
+    package's own stub, so no test reaches a daemon or a cloud and the
+    golden pins the emission."""
     retags: list[tuple[str, dict[str, str]]] = []
     journal = kit.stub_core(monkeypatch, FIXTURE_CONFIG / kit.IDENTITY_FILE, stubs=(
-        lambda mp: aws_testing.stub(mp, retags),
         lambda mp: docker_testing.stub(mp, retags),
         roots_testing.stub,
     ))
@@ -268,6 +272,8 @@ class FixtureRun:
 DOCKER_IMAGE_BUILDER, DOCKER_INSTANCE_BUILDER, DOCKER_STORAGE_BUILDER = "pckr-docker", "tofu-docker", "docker-volume"
 DOCKER_BASE, DOCKER_IMAGE, DOCKER_INSTANCE, DOCKER_STORAGE = (
     "rh10-container", "imgfile-container", "container-test", "container_data")
+#: the fixture's image built from ``DOCKER_IMAGE``: the builder's second block bakes it
+DOCKER_CHAINED = "imgfile-container-chained"
 #: what ``equip_docker_2`` declares on ``DOCKER_2``
 PCKR_DOCKER_2, TOFU_DOCKER_2, DOCKER_VOLUME_2 = "pckr-docker-2", "tofu-docker-2", "docker-volume-2"
 IMAGE_2, INSTANCE_2, STORAGE_2 = "imgfile-container-2", "container-test-2", "container_data_2"

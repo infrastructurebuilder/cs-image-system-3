@@ -91,7 +91,7 @@ def test_only_requested_lifecycles_are_generated(tmp_path, monkeypatch):
 
 
 def test_existing_script_from_a_previous_run_is_skipped(fixture_run, tmp_path):
-    """GOALS.md 5.5: a leftover script for an
+    """GOALS.md 6.5: a leftover script for an
     UNREQUESTED lifecycle never executes -- bare-bash execution bypasses the
     lifecycle hooks, so its effects would change reality unrecorded (found
     live: `run storage --no-dry-run` executed the previous day's base-image

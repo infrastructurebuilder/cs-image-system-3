@@ -11,7 +11,8 @@ without ever printing an address (a ``host`` may be an encrypted value).
 The section reads one thing of a checkout, its docker runtime, so the
 facts here are a stand-in that answers just that.
 
-How the section sits among every provider's sections, and what the
+How the section sits among the sections of the providers this repository
+holds, and what the
 interview and the generated root do with it, is the system's
 ``tests/test_bootstrap_docker.py``.
 """

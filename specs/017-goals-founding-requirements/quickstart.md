@@ -12,15 +12,20 @@ sed -n '1,/^## Purpose/p' GOALS.md | grep -c -i -E 'implemented|deferred|not don
 Expected: `0`; the opening links to `docs/DESIGN.md` §1 and "Known
 limits".
 
-## 2. The founding body is unchanged, word for word (SC-003)
+## 2. This feature left the founding body unchanged, word for word (SC-003)
 
 ```sh
-# 2 -- box 2 of 4 -- v1
-git show develop:GOALS.md | sed -n '/^## Purpose/,$p' > /tmp/goals-before.md
-sed -n '/^## Purpose/,$p' GOALS.md | diff /tmp/goals-before.md - && echo identical
+# 2 -- box 2 of 4 -- v2
+git show 00a4e71e:GOALS.md | sed -n '/^## Purpose/,$p' > /tmp/goals-before.md
+git show d9d37dbe:GOALS.md | sed -n '/^## Purpose/,$p' | diff /tmp/goals-before.md - && echo identical
 ```
 
-Expected: `identical`.
+Expected: `identical`: the merge (`d9d37dbe`) holds the body as the
+commit before this feature (`00a4e71e`) held it. (v2, 2026-12-09: v1
+compared the file with `develop`, which after the merge is the file
+itself, so it could not fail. The body was since amended by the
+operator, whose own text it is (`62ab31ba`, `6c308016`; T022), so the
+check names the two commits it compares, not today's file.)
 
 ## 3. Every requirement has its progress in DESIGN.md §1 (SC-002)
 
@@ -38,12 +43,17 @@ and separator lines too.)
 ## 4. The rule, and the checks (SC-004, SC-005)
 
 ```sh
-# 4 -- box 4 of 4 -- v1
-grep -n 'Version\*\*: 1.4.0' .specify/memory/constitution.md
-grep -n 'GOALS.md' specs/README.md specs/017-goals-founding-requirements/spec.md | head -3
+# 4 -- box 4 of 4 -- v2
+grep -n 'Version\*\*:' .specify/memory/constitution.md
+grep -n 'MUST name the `GOALS.md` requirement' .specify/memory/constitution.md
+grep -n 'GOALS.md' specs/README.md | head -1
+grep -n 'Advances (GOALS.md)' specs/017-goals-founding-requirements/spec.md
 just test-one tests/test_docs_contract.py tests/test_docs_parity.py -q && just lint
 ```
 
-Expected: the constitution at 1.4.0; `specs/README.md`'s opening and
-017's **Advances** line name `GOALS.md`; the documentation tests and
-the lint pass.
+Expected: the constitution at 1.4.1 (1.4.0 brought the rule; 1.4.1 is
+the PATCH of T022); Principle I's line requiring the **Advances** line;
+`specs/README.md`'s opening naming `GOALS.md`; 017's **Advances** line;
+the documentation tests and the lint pass. (v2, 2026-12-09: v1's `head
+-3` cut off 017's **Advances** line, and v1 looked for the version
+1.4.0, which T022's PATCH moved on.)

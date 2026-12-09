@@ -22,39 +22,3 @@ instances:
     run: 2026_08_26t12_00_00
     session: exec
     user_data_sha256: 7eefae592e455f666c060dd6bbdc92243e3d51c24c511021de31b13bdbee4d8e
-  test:
-    build: unbound
-    enrollment: {}
-    ephemeral: false
-    group: coops
-    hostname: test-001
-    identity_type: posix
-    image: imgfile-basic-cloudflow
-    launched: false
-    machine_type: t3.medium
-    mounts: []
-    run: 2026_08_26t12_00_00
-    session: ssm
-    user_data_sha256: fce6c76b51fc50248e3af8c5d82f98e9e11006dd9088d0abbd57f98687d02a4f
-  test2:
-    build: unbound
-    enrollment: {}
-    ephemeral: false
-    group: coops
-    hostname: test2-001
-    identity_type: posix
-    image: imgfile-basic-dask
-    launched: false
-    machine_type: t3.medium
-    mounts:
-    - builder: aws-ebs
-      device: /dev/xvdf
-      group: coops
-      mount_point: /mnt/data
-      public_read: false
-      share_mode: '2770'
-      storage: mnt_data
-      type: ebs
-    run: 2026_08_26t12_00_00
-    session: ssm
-    user_data_sha256: 4864728a2a764c7800f8b591649e621374d1b4371b09e54b648c0c51454bbd31

@@ -94,7 +94,7 @@ def test_base_image_verification_checks_the_prerequisites_of_its_storage_types(r
     assert "command -v groupadd >/dev/null" in sect                  # the declared posix type's tools
     # the declared storage types' prerequisites: the share's mount helper, the bucket's command line
     assert f"mount.{roots_testing.SHARE}" in sect and f"command -v {roots_testing.CLI}" in sect
-    for name in (SHARE_BUILDER, "aloft-bucket"):
+    for name in (SHARE_BUILDER, "aloft-bucket", "aloft-disk"):
         for line in run.ctx.storage_builders[name].verify_commands("alma-linux"):
             assert line in sect, line
     # verification is the LAST provisioner for that source

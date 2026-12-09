@@ -221,8 +221,11 @@ expected output.
 **What stays outside.** A provider's suite tests the provider. What the
 core or another plugin does with it beside other providers (an identity
 plugin's objection to a container runtime, the preflight's line for each
-session) needs more than the provider installed, and is tested in the
-repository's own `tests/`, where every provider is.
+session) needs more than the provider installed, and is tested where
+those providers are installed together: in this repository's `tests/`
+for the providers it holds (the docker family and the always-installed
+plugins), and in a family's own repository for what that family does
+beside them.
 
 ## What the test kit gives it
 
@@ -232,7 +235,7 @@ imports none.
 
 | It offers | For |
 | --- | --- |
-| `Run(tmp_path, monkeypatch, fixture=..., stubs=(...))` | A private copy of the fixture, loaded, with every external command recorded instead of executed, a fixed clock and the fixture's own test identity. `run("all")` drives the lifecycles. |
+| `Run(tmp_path, monkeypatch, fixture=..., stubs=(...))` | A private copy of the fixture, with none of a run's output, loaded, with every external command recorded instead of executed, a fixed clock and the fixture's own test identity. `run("all")` drives the lifecycles. |
 | `copy_fixture`, `stub_core`, `load_context`, `drive_lifecycles` | The same in separate steps, for a test that needs to stand between them. |
 | `emitted(generated, meta_state)`, `assert_matches(golden, emitted, ...)` | Comparing what a run emitted with a golden, with a unified diff per file on a difference. |
 | `validation_errors(ctx)` | What `validate` would print for a loaded configuration; empty when it is valid. |
@@ -301,8 +304,9 @@ The second form is a development install, and is never to be read as
 proof against a release. No container daemon is needed: the suite's
 runs are stubbed.
 
-The same suite also runs in the workspace's environment, beside every
-other provider, as part of `just pytest`, against the same golden.
+The same suite also runs in the workspace's environment, beside the
+other providers this repository holds, as part of `just pytest`, against
+the same golden.
 Passing in both places is what shows that installing other providers
 beside this one does not change what it emits.
 

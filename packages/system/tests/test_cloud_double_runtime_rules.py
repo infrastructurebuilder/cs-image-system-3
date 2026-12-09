@@ -310,6 +310,7 @@ def test_a_real_run_discovers_and_refreshes_checked_at(cloud):
     assert summary.ok, summary.validation_errors or summary.error
     after = yaml.safe_load((run.config_root / FACTS).read_text())
     assert after["runtimes"][WEST]["checked_at"] != kit.FIXED_CHECKED_AT
+    assert after["runtimes"][RUNTIME]["checked_at"] != kit.FIXED_CHECKED_AT       # every cloud runtime's
     assert after["runtimes"][WEST]["network"] == DEFAULT_NETWORK
     assert after["runtimes"][RUNTIME]["subnets"] == before["runtimes"][RUNTIME]["subnets"]
     assert run.ctx.network_facts_problems == []
@@ -486,8 +487,23 @@ def test_a_standing_posix_instance_is_logged_into_and_the_verdict_recorded(cloud
     assert [c["name"] for c in rec["checks"]] == ["proof key", "tunnel", "login", "in its group"]
     assert f"logged in as {PROOF_USER}" in rec["checks"][2]["detail"]
     assert len(w["calls"]) == 1 and w["calls"][0][-2:] == [f"{PROOF_USER}@{MACHINE}", "id"]
+    proxy = next(a for a in w["calls"][0] if a.startswith("ProxyCommand="))
+    assert f"{cloud_double.CLI} session tunnel" in proxy and "m-1" in proxy, "through the runtime's session"
     assert rec["evidence"], "the client's answer is kept as evidence"
     assert run.ctx.meta_state.login_proofs()[-1]["instance"] == MACHINE
+
+
+def test_a_stopped_machine_is_skipped_never_started_and_offers_no_tunnel(posix_world):
+    run, w = posix_world
+    account = cloud_double.account()
+    account.machines[MACHINE][0].state = "stopped"
+    records = lp.login_proof(run.ctx, [MACHINE])
+    assert records[0]["skipped"] and not records[0]["ok"] and w["calls"] == []
+    assert account.machines[MACHINE][0].state == "stopped"                     # never started
+    rtb = run.ctx.runtime_builders[RUNTIME]
+    assert rtb.ssh_proxy_command(MACHINE) is None
+    with pytest.raises(RuntimeError):
+        rtb.run_session_command(MACHINE, "true")
 
 
 def test_a_refused_posix_login_names_the_client_output(posix_world):

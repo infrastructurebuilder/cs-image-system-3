@@ -269,6 +269,15 @@ YAML, the `Justfile`, the workflow, the public-safe hook, `.gitignore`,
 `tfmodules/` (`module_source_base: tfmodules`) and
 `.csis-version` pinned to the running release.
 
+Four of the starters declare a family released from its own repository:
+`standard-aws`, `standard-aws-posix` and `complete` the AWS family
+(the `aws` extra), `standard-gce` and `complete` the Google Cloud family
+(the `gcloud` extra). `init-config` writes any of them whatever is
+installed, but `tfmodules/` holds the modules of the plugins installed
+where it runs, so a starter that declares a family is written from an
+install that carries its extra; where the extra is missing, the tree's
+`validate` fails with one line naming the extra to install.
+
 A starter is assembled from two parts (`starters.render`): the
 **skeleton**, `docs/examples/_skeleton/`, which holds the files every
 starter shares byte for byte (the `Justfile`, `CI_SETUP.md`, the hook,
@@ -863,8 +872,11 @@ load writes under `<root>/generated/` (or the tree's
 prints the names of what it needs and never a value.
 
 - `CSIS_CONFIG_IDENTITY`: the age identity (an `AGE-SECRET-KEY-1...`
-  string, an identity file, or a directory of `*.age-identity` files) that
-  opens every `ENC[age:...]` value. Read by every configuration load and by
+  string, an identity file, an identity file's content, or a directory of
+  `*.age-identity` files) that opens every `ENC[age:...]` value. A refusal
+  never repeats a value that could hold a key: it names a file or a
+  directory, and any other value only when it reads as a path. Read by
+  every configuration load and by
   `decrypt`, `reencrypt`, `mask` and `materialize`. Operators keep theirs
   under `~/.config/cs-image-system/age/`; CI's is a repository secret; the
   workspace's `.envrc` exports it (the tool shell has no direnv: `source
@@ -952,7 +964,7 @@ base and the plugins ([docs/CONFIGURATION.md](../../docs/CONFIGURATION.md)).
 
 | Variable | Read by | Meaning |
 | --- | --- | --- |
-| `CSIS_CONFIG_IDENTITY` | every configuration load; `decrypt`, `reencrypt`, `mask`, `materialize` | the age identity (a key string, an identity file, or a directory of `*.age-identity` files); required only when a marker is present |
+| `CSIS_CONFIG_IDENTITY` | every configuration load; `decrypt`, `reencrypt`, `mask`, `materialize` | the age identity (a key string, an identity file, an identity file's content, or a directory of `*.age-identity` files); required only when a marker is present |
 | `AWS_PROFILE` | `preflight`; the `run`/`state` session check; every load through the AWS plugin | the profile when a runtime names none |
 | `AWS_ACCESS_KEY_ID` | `preflight`; the `run`/`state` session check | static keys are reported as present with no readable expiry, when no profile is named |
 | `CSIS_AWS_DIR` | `preflight`; the `run`/`state` session check; `state query --strict` | the `~/.aws` directory to read `config` and `sso/cache` from |
@@ -1014,10 +1026,12 @@ global `--force` (see [Global options](#global-options)).
   existing report stands and the validator reads that.
 - **`--commit` versus `--no-commit`.** `--commit` records the run and
   makes one commit of `meta-state/` and the generated tree in the
-  configuration repository (the run-local files are never staged); a root
-  outside a git repository or a gitignored path is skipped with a warning
-  and `meta_state_commit` stays `null`. Without it the summary and journal
-  are still written.
+  configuration repository (the run-local files are never staged); a
+  root outside a git repository is skipped with a warning and
+  `meta_state_commit` stays `null`; a gitignored tree is left out with a
+  warning and the other committed, and `meta_state_commit` is `null`
+  only when both are ignored or nothing changed. Without it the summary
+  and journal are still written.
 - **Scope: `--only`, `--only-runtime`, `--apply-runtime`,
   `--allow-unscoped-bakes`.** `--only` names images (unknown names fail
   the run); `--only none` bakes nothing. `--only-runtime` expands to
@@ -1222,15 +1236,32 @@ The load (exit 1, `Error reading config file : <e>` then a traceback):
 `Failed to read configuration from <root>/cfg` (no tree there);
 `--undeclare '<spec>': expected <kind>:<name>` or `unknown kind`;
 `Overlay <path> does not exist` / `must be a mapping` / `unknown top-level
-key(s)` / `'<key>' must be a list of named entries`; `an encrypted value
-is present but CSIS_CONFIG_IDENTITY is not set -- export the age identity
-(...)`; `CSIS_CONFIG_IDENTITY=<value>: not an AGE-SECRET-KEY-1 string, an
-identity file or a directory`; `no identity in CSIS_CONFIG_IDENTITY can
-decrypt this value (N tried; it was encrypted to other recipients)`; `No
-runtime providers configured.`; `Working directory <path> does not exist.`;
-and every plugin's own load-time refusal (the AWS and GCE networking
-checks, the Okta workspace's credential assertions). Look at the line
-before the traceback; the message names the file or value.
+key(s)` / `'<key>' must be a list of named entries`; `no identity in
+CSIS_CONFIG_IDENTITY can decrypt this value (N tried; it was encrypted to
+other recipients)`; `<source>: its AGE-SECRET-KEY-1 line is not a usable
+identity (<the library's reason>)`, for a key line the library cannot
+read, in `CSIS_CONFIG_IDENTITY`, in an identity file's content given
+there, or in a file; `No runtime providers configured.`; `Working
+directory <path> does not exist.`; and every plugin's own load-time
+refusal (the AWS and GCE networking checks, the Okta workspace's
+credential assertions). Look at the line before the traceback; the
+message names the file or value.
+
+An identity the load cannot have is the environment's (exit 2, `the
+configuration cannot load: <e>` and a remedy in parentheses, no
+traceback; `--verbose` adds the traceback and exits 1). The remedy is to
+load `.envrc` when the variable is unset or blank, and to correct the
+value as the line above it says when it is set. The refusals: `an
+encrypted value is present but CSIS_CONFIG_IDENTITY is not set -- export
+the age identity (...)` (also for a blank value); `CSIS_CONFIG_IDENTITY
+holds an age key the kit cannot read as given, so its value is not shown
+-- <each mistake, with what to give instead>. ...`; `CSIS_CONFIG_IDENTITY='<path>' is not an
+identity and names no readable file or directory -- ...`, which names the
+value only when it reads as a path (a `/`, or a leading `~` or `.`) and
+otherwise says `CSIS_CONFIG_IDENTITY (a value of <n> characters, not
+shown)`; and `<file>: no AGE-SECRET-KEY-1 line` for a file (or an
+identity file's content) with no key line. None repeats a value that
+could hold a key.
 
 The run (exit 1, `Run <id> FAILED: <error>` and the summary's `error`):
 `--only names unknown image(s): <names>; known: <names>`; `Validation
@@ -1253,9 +1284,9 @@ written -- <reason>` when the recipients (or, for `reencrypt`, the
 identity) cannot be read: for example `encrypt: <root>/cfg/_config.yml:
 no encryption.recipients declared`, or `reencrypt: NOTHING written -- an
 encrypted value is present but CSIS_CONFIG_IDENTITY is not set -- export
-the age identity (the AGE-SECRET-KEY-1 string, an identity file, or a
-directory of *.age-identity files)`; both are messages, never a
-traceback.
+the age identity (the AGE-SECRET-KEY-1 string, an identity file, an
+identity file's content, or a directory of *.age-identity files)`; both
+are messages, never a traceback.
 
 The gates (exit 3): `DETACH NOT UNMOUNTED: <instance>:<storage> has no
 successful unmount receipt (unmount storage ..., or unmount storage
@@ -1315,8 +1346,9 @@ environment credential is set but empty (see above)`; (exit 1 with
 Silent behaviour to know about (`mask` is not among it: a file it
 cannot read for masking ends it with `mask: FAILED` naming each file and
 exit 1, so a CI step that cannot mask fails instead of printing nothing):
-`run --commit` outside a git repository or over a gitignored `generated/`
-logs a warning and reports `meta_state_commit: null`; a plain `run` logs
+`run --commit` outside a git repository logs a warning and reports
+`meta_state_commit: null`, and over a gitignored `generated/` it logs a
+warning and commits `meta-state/` alone; a plain `run` logs
 `preflight session: ...` warnings and `state query: <unavailable>`
 warnings and goes on.
 
@@ -1334,9 +1366,9 @@ warnings and goes on.
 - The plugins whose steps the runner scripts call through this CLI:
   [okta-opa-plugin](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md) (`export-gids`,
   `prune-attachments`, `identity-attributes`),
-  [aws-tofu-ebs-instance-plugin](../aws-tofu-ebs-instance-plugin/README.md) and
+  [aws-tofu-ebs-instance-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/README.md) and
   [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md) (`verify instance`,
-  `unmount storage`), [hashicorp-utils](../hashicorp-utils/README.md)
+  `unmount storage`; each in its family's own repository), [hashicorp-utils](../hashicorp-utils/README.md)
   (the gated sequence, `state-migration`).
 - [The Justfile](../../Justfile): `just cli`, `preflight`, `test-mods`,
   `fixture-live`; the starter Justfile the release ships

@@ -88,7 +88,7 @@ Two trees matter everywhere below:
   - [A configuration repository: the `live` job](#a-configuration-repository-the-live-job)
   - [A configuration repository: the `perform` job](#a-configuration-repository-the-perform-job)
   - [A configuration repository: the workload probe](#a-configuration-repository-the-workload-probe)
-  - [The `[noaa]` profile shim](#the-noaa-profile-shim)
+  - [The AWS profile shim](#the-aws-profile-shim)
   - [Repository secrets](#repository-secrets)
 - [4. The operator's cycles](#4-the-operators-cycles)
   - [Credentials contract](#credentials-contract)
@@ -1478,8 +1478,15 @@ whatever an operator had staged by hand is never swept into a
 - every file about to be staged passes the public-safe scanner with the
   configuration's allow list; one finding refuses the whole commit.
 
-A gitignored tree (this repository ignores the fixture's `generated/`) is
-skipped with a warning; a root outside a git repository skips the commit.
+A configuration repository whose ignore rules cover `meta-state/` or the
+run's `generated/` tree (a `.gitignore` line `generated/`, say) has that
+tree left out of the commit, with a warning that names it; when both are
+covered, nothing is committed, and that is not an error. The starters
+commit both trees, so this arises only where a repository chose to
+ignore one. Files the repository ignores inside a tree it does not
+ignore (a line `generated/*`, say) are never staged unless git already
+tracks them, and no warning names them. A root outside a git repository
+skips the commit.
 The message is templated (`cs-image-system run <id>: <lifecycles>`, or
 `dry-run generation` for a dry run). Every run stamps its id into the
 emission, so a bare `git status` after a run says only that a run
@@ -1993,7 +2000,7 @@ The check keeps no list of old names: it holds for any two plugins.
 
 ### Setting up
 
-`just init` runs `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all` and installs the pre-commit hook
+`just init` runs `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all` and installs the pre-commit hook
 (`git config core.hooksPath .githooks`). It is idempotent. Python is run
 as `uv run python`; the CLI as `uv run cs-image-system` (what every recipe
 does). The Justfile here is the DEVELOPER's:
@@ -2200,12 +2207,12 @@ A diff too long to show whole is never read as a vendor move, by either
 command.
 
 `just fixture-live` is the system's own live proof and what
-this repository's CI `live` job runs: with real sessions (the frozen
-fixture names the real AWS account's networks; it declares no OPA team
-since its groups became POSIX ones, when the Okta plugin moved to its
-own repository, and no Google Cloud project since the Google Cloud family moved to
-its own repository, so `validate --online` asks AWS alone) and the
-fixture's committed TEST identity, `validate` over the fixture, a headless
+this repository's CI `live` job runs: with no cloud session (the frozen
+fixture declares no cloud runtime since the AWS family moved to its own
+repository, as the Google Cloud family had before it, so `validate
+--online` asks no cloud; it declares no OPA team either, since its groups
+became POSIX ones when the Okta plugin moved to its own repository) and the
+fixture's committed TEST identity, `validate --online` over the fixture, a headless
 dry `run --all --no-state-query` over a private copy with the installed
 modules written beside it (`cs-image-system modules --write`; the state
 query is off because the fixture's declarations are
@@ -2289,9 +2296,10 @@ The fixture's groups and users are POSIX ones (the `posix-local` and
 has no identity root and loads without the Okta plugin; the Okta
 plugin's instance suite has its own fixture and golden in its own
 repository. The fixture carries no `meta-state/` and no generated output; its instance
-subjects (`test`, `test2` on AWS and `container-test` on docker; the GCE
-subject `gce-test` is the Google Cloud family's fixture's, in its own
-repository) are declared in its own
+subjects (`container-test` on docker; the AWS subjects `test` and
+`test2` are the AWS family's fixture's, and the GCE subject `gce-test`
+the Google Cloud family's, each in its family's own repository) are
+declared in its own
 `instances/instances.yaml`; its rosters are encrypted entry by entry to
 the fixture's own committed TEST identity (`.age-identity`, public key
 `.age-recipient`), which the harness exports as `CSIS_CONFIG_IDENTITY`.
@@ -2433,7 +2441,7 @@ order:
 2. from `develop`, the move: `git checkout main` and `git merge
    --ff-only develop`. A `main` that cannot fast-forward (it holds
    commits `develop` does not) is refused before the checkout, on
-   `develop`; then `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all`, from every starting branch,
+   `develop`; then `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all`, from every starting branch,
    because a branch switch rewrites the files the two branches differ in
    and the venv falls behind the checkout (the venv probe refused a
    release once, right after a switch to `main` by hand). From here to
@@ -2444,7 +2452,7 @@ order:
 3. the probes (`release.py probes`, behind the private recipe
    `_release-probes`, one line each, before
    anything changes; the dry form prints the same verdicts): the venv is
-   in step with the lock (`uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all --check`, because every
+   in step with the lock (`uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all --check`, because every
    recipe runs `uv run --no-sync` and a venv behind the checkout answers
    with stale metadata; after the resync it passes, and a refusal names
    the checkout whose venv is behind, for a run whose venv is another
@@ -2468,7 +2476,7 @@ order:
    the probe can see a file deleted from the index, whose name the
    index refuses forever, so a version whose files were deleted needs
    its own bump all the same. Then every family released from its own
-   repository (the Google Cloud family, the Okta identity plugin) is
+   repository (the AWS family, the Google Cloud family, the Okta identity plugin) is
    named by a range in the tree, never by an exact pin a release left
    behind (`scripts/with-released-families --pinned` names any: step 4
    leaves an exact pin as it finds it, so such a tree would ship the old
@@ -2555,7 +2563,7 @@ order:
    then `git
    checkout develop`, `git merge --ff-only main` and `git push origin
    develop`, so `develop` takes `main` back; and last `uv sync
-   --all-extras --no-extra gcloud --no-extra okta --no-extra all` again, since the switch and the moved lock left the venv
+   --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all` again, since the switch and the moved lock left the venv
    behind once more. From a maintenance branch the ending is `git push
    origin release/<major.minor> v<version>` and the resync; `develop`
    is not touched. The push of the tag is what publishes: a release
@@ -2989,15 +2997,18 @@ installed; the others link here.
 every release of this repository (the system, the contract, the kit
 and the terraform libraries, and every plugin it publishes), of the Okta
 identity plugin
-([cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta))
-and of the Google Cloud family
+([cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta)),
+of the Google Cloud family
 ([cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud))
+and of the AWS family
+([cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws))
 goes to TestPyPI, PyPI's practice twin, and only there. That is the
 operator's standing decision (specification 013): there will be many
 interim releases, and they are not to flood PyPI. PyPI keeps the
 versions it had: the system and its plugins 0.1.12, the kit and the
 terraform libraries 0.2.1, the contract 0.5.0, the Okta plugin and the
-Google Cloud family 0.2.1. Each repository's release refuses `pypi`,
+Google Cloud family 0.2.1 (the AWS family's runtime plugin, released
+from here then, 0.1.12, and its two renamed packages nothing). Each repository's release refuses `pypi`,
 naming the decision: this repository's before it asks or changes
 anything, a family's right after its recipe's `init` (the venv synced
 to the lock) and before it asks an index or changes a file:
@@ -3112,18 +3123,24 @@ The trust, set up 2026-11-24:
 
 | Where | What is set up |
 | --- | --- |
-| TestPyPI, on each of the 17 projects | a GitHub trusted publisher: owner `infrastructurebuilder`, repository `cs-image-system-3`, workflow `publish.yml`, environment `testpypi` |
+| TestPyPI, on each of the public projects | a GitHub trusted publisher: owner `infrastructurebuilder`, repository `cs-image-system-3`, workflow `publish.yml`, environment `testpypi` |
 | GitHub, this repository | the environment `testpypi`, its deployment rule restricted to tags matching `v*`, so only a release tag can use it; it holds no secret |
 
-The 17 projects are the public ones: `cs-image-system`, the umbrella,
-and the sixteen `packages/*` members whose `pyproject.toml` does not
+The public projects are `cs-image-system`, the umbrella,
+and the `packages/*` members whose `pyproject.toml` does not
 carry the classifier `Private :: Do Not Upload` --
-`cs-image-system-ansible-plugin`, `-aws-runtime-plugin`,
-`-aws-state-plugin`, `-aws-tofu-ebs-instance-plugin`, `-base`,
+`cs-image-system-ansible-plugin`, `-base`,
 `-bash-mod-plugin`, `-contract`, `-default-os-plugin`,
 `-docker-plugin`, `-engine`, `-hashicorp-utils`,
 `-local-state-plugin`, `-packer-plugin`, `-posix-identity-plugin`,
-`-system` and `-tofu-roots`. A publisher is added by an Owner of the project on
+`-system` and `-tofu-roots`. The AWS family's three projects
+(`-aws-runtime-plugin`, `-aws-state-plugin`,
+`-aws-tofu-ebs-instance-plugin`) were published from here until the
+family moved to its own repository (spec 007); they keep this
+repository's publisher beside the AWS family's own unless an Owner
+removes it, and are published from
+[cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws)
+alone now. A publisher is added by an Owner of the project on
 TestPyPI: the project's **Manage**, **Publishing**, **Add a new
 publisher**, the **GitHub** tab, the four values above. A publish run
 that fails with `invalid-publisher` names the claim TestPyPI did not
@@ -3147,15 +3164,16 @@ that upload creates the project. The Owner then adds its publisher
 publish run stopped on the project, its failed job is rerun (`GH_PAGER=cat
 gh run rerun <run> --failed`), which skips every file the index
 already holds. `cs-image-system-aws-tofu-ebs-instance-plugin` and
-`cs-image-system-aws-state-plugin` are created this way at their first
+`cs-image-system-aws-state-plugin` were created this way at their first
 release ([specification 016](../specs/016-rename-package-consistently/tasks.md),
-T035), and get their publisher then. The repository secrets `TEST_PYPI_TOKEN` and
+T035), and got their publisher then. The repository secrets `TEST_PYPI_TOKEN` and
 `PYPI_TOKEN` are read by no workflow any longer; they may be deleted
 once the first release has published through `publish.yml`. The Okta
-identity plugin and the Google Cloud family publish their own projects
+identity plugin, the Google Cloud family and the AWS family publish their own projects
 the same way, each from its own repository, and each documents its
 setup in its own `docs/RELEASING.md`
-([the Okta plugin's](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/docs/RELEASING.md)).
+([the Okta plugin's](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/docs/RELEASING.md),
+[the AWS family's](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/docs/RELEASING.md)).
 
 **A fork publishes under names of its own.** A fork builds and tests
 everything as it is; CI needs no index secret. It cannot publish under
@@ -3258,8 +3276,8 @@ job, with a `pypi` environment and a trusted publisher on each PyPI
 project; and the install form goes back to the plain one, `uv tool
 install 'cs-image-system[<extras>]==<version>'`, here and wherever a
 document, the take recipe or a starter's workflow installs a release.
-In the Okta identity plugin's and the Google Cloud family's
-repositories the change is three things too, each named in its own
+In the Okta identity plugin's, the Google Cloud family's and the AWS
+family's repositories the change is three things too, each named in its own
 `docs/RELEASING.md`: the release script's refusal, the publish
 workflow's PyPI job, and the system's names taken from PyPI again in
 its lock (the `testpypi` sources and the `index-pins` group removed
@@ -3316,13 +3334,18 @@ says why it is safe. The bare install carries no runtime:
 ```sh
 uv tool install cs-image-system               # the CLI, the engine, the OS families, packer,
                                               # ansible, bash, posix identity, the local state
-uv tool install 'cs-image-system[aws]'        # + the aws runtime, its roots (tofu, tf-aws-*), s3 state
+uv tool install 'cs-image-system[aws]'        # + the AWS family: the aws runtime, its roots (tofu, tf-aws-*), s3 state
 uv tool install 'cs-image-system[gcloud]'     # + the Google Cloud family: the gcloud runtime, its roots (tofu-gce, tf-gcp-*), gcs
 uv tool install 'cs-image-system[docker]'     # + the docker runtime, its roots (tofu-docker, tf-docker-volume)
 uv tool install 'cs-image-system[okta]'       # + Okta users and OPA groups (okta-tf, okta-tf-ro)
 uv tool install 'cs-image-system[aws,okta]'   # any combination, in one line
 uv tool install 'cs-image-system[all]'        # every provider: what the reference configuration installs
 ```
+
+The kit's encryption library is a compiled package; what an install
+needs where no prebuilt package of it is published is in
+[the kit's README](../packages/base/README.md), beside its declared
+dependencies.
 
 **A release that renames a package.** A package a release renamed
 (specification 016 renamed some of the providers' packages;
@@ -3343,26 +3366,31 @@ name>`). Nothing removes a package by itself. A tree's own
 `just take <version>` and its CI install the release the same way; when
 `just preflight` warns after a take, reinstall the tool as above.
 
-**The Google Cloud family comes from its own repository.** Its three
+**The Google Cloud family and the AWS family come from their own
+repositories.** The Google Cloud family's three
 packages, `cs-image-system-gcloud-runtime-plugin`,
 `cs-image-system-gcloud-tofu-plugin` and `cs-image-system-gcloud-state-plugin`,
 are built, tested and released from
-[cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud),
-on a version line of their own (0.2.0 was the first) that is not this
-repository's. An operator installs them exactly as any other provider,
-with the `[gcloud]` extra (or `[all]`) above. In this repository's tree
-the umbrella's two extras name the three by the range of that line
-(`>=0.2,<0.3`); a release pins them, in its commit and its tag, at the
-Google Cloud family's newest TestPyPI release inside the range, so a
-released umbrella installs exactly the Google Cloud family it was cut
-with, and a newer release of the Google Cloud family reaches an
-operator with the next release here. The Google Cloud family, too, is
-released to TestPyPI alone until 1.0; a release here refuses unless
-TestPyPI holds a release of it inside the range
+[cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud)
+(spec 005), and the AWS family's three, `cs-image-system-aws-runtime-plugin`,
+`cs-image-system-aws-tofu-ebs-instance-plugin` and
+`cs-image-system-aws-state-plugin`, from
+[cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws)
+(spec 007). Each family has a version line of its own (0.2.0 was the
+first of each) that is not this repository's. An operator installs a
+family exactly as any other provider, with its extra, `[gcloud]` or
+`[aws]` (or `[all]`), above. In this repository's tree the umbrella's
+extras name each family's three packages by the range of that family's
+line (`>=0.2,<0.3`); a release pins them, in its commit and its tag, at
+the family's newest TestPyPI release inside the range, so a released
+umbrella installs exactly the families it was cut with, and a newer
+release of a family reaches an operator with the next release here.
+Each family, too, is released to TestPyPI alone until 1.0; a release
+here refuses unless TestPyPI holds a release of each inside its range
 (`scripts/with-released-families --check test`). This repository's own
-workspace does not hold the Google Cloud family: `just init` syncs every
-extra but `gcloud` and `all`, and the recipes that load a tree declaring
-it (`just cli`, `full-test`'s legs over the reference configuration, the
+workspace holds neither family: `just init` syncs every extra but
+`gcloud`, `aws` and `all` (and `okta`, below), and the recipes that load a tree declaring
+either (`just cli`, `full-test`'s legs over the reference configuration, the
 release's session probe, `just test-cloud-starters`, and the writing of
 the templates in `just publish-starters`) layer it in from the index for
 that one command (`scripts/with-released-families`), with this checkout's
@@ -3377,10 +3405,16 @@ release's tag the family is pinned exactly at its newest TestPyPI
 release, which PyPI may not hold. Between releases the range is asked of
 PyPI first, as before, so the overlay takes the newest release PyPI
 holds inside it; TestPyPI answers only for a pin PyPI cannot satisfy.
-The Google Cloud
-family's own READMEs, documents and tests are in its repository; its
-configuration fields are in
-[its `docs/CONFIGURATION.md`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/docs/CONFIGURATION.md).
+Each family's own READMEs, documents and tests are in its repository,
+and so are its configuration fields: the Google Cloud family's in
+[its `docs/CONFIGURATION.md`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/docs/CONFIGURATION.md),
+the AWS family's in
+[its `docs/CONFIGURATION.md`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/docs/CONFIGURATION.md).
+A tree that declares the AWS family still needs an AWS session wherever
+a real run, `validate --online` or the state query reaches its account
+([Credentials contract](#credentials-contract)); only this repository's own
+CI stopped asking for one, since its frozen fixture declares no cloud
+runtime.
 
 **The Okta identity plugin comes from its own repository too.** This
 paragraph is the one place this repository's documents say how the
@@ -3605,7 +3639,7 @@ repository's, which the release ships.
 
 | Recipe | What it does | Needs |
 | --- | --- | --- |
-| `init` | `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra all`, then `hooks` | nothing |
+| `init` | `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all`, then `hooks` | nothing |
 | `build` | sdist + wheel of every workspace member under `dist/` (the system package carries the five starter trees) | nothing |
 | `test` | lint → typecheck → pytest → `test-core` → `test-kit-alone` → `test-terraform-alone` → `test-docker-alone`, all blocking (the acceptance tests) | nothing |
 | `full-test [without=<name>]...` | `test`, then the legs, in one run of the leg runner (`scripts/release.py legs --bar`): `just full-test-legs list` names them; the words are checked before `test` runs; a missing prerequisite fails every leg that needs it unless excluded by name; the last line is the verdict, `passed (N legs ran)`, `passed WITH EXCLUSIONS (...)` (exit 0) or `FAILED (...)` (exit 1) ([`just full-test`](#just-full-test)) | docker, the network, the reference configuration and its runtime sessions; no leg skips |
@@ -3627,7 +3661,7 @@ repository's, which the release ships.
 | `test-kit-alone` | the kit as a plugin author installs it: an empty environment that holds only `cs-image-system-base` and what it declares, installed from built wheels, where every entry point the kit declares is loaded and held to the kit's own code (specification 011); fails when no test was collected or any was skipped | nothing; the package index, for third-party packages |
 | `test-terraform-alone` | the two shared terraform libraries' own tests (`packages/hashicorp-utils/tests`, `packages/tofu-roots/tests`) in an empty environment that holds only the two libraries and what they declare (the kit and the contract), at both ends of the kit range the roots library declares. Says for each SDK library whether it came from the index or from this repository's build; a version the index lists counts as published only when it also installs (`scripts/index-knows --installable --no-deps`), and this repository's own version, listed but not yet installable in the minutes after a release's upload, is taken from the build, its line saying so. Fails when no test was collected or any was skipped | nothing; the package index, for third-party packages and to ask which kit versions it holds |
 | `test-docker-alone` | the docker family's own tests ([packages/docker-plugin/tests](../packages/docker-plugin/tests)) in an empty environment that holds only the docker package and what it declares, installed from built wheels, at both ends of the SDK range it declares: at the high end the whole suite, in place and from a copy of the package's directory outside the workspace; at the low end the unit tests and the surface check with the package and the SDK alone. Says for each SDK library whether it came from the index or from this repository's build; a version the index lists counts as published only when it also installs (`scripts/index-knows --installable --no-deps`), and this repository's own version, listed but not yet installable in the minutes after a release's upload, is taken from the build, its line saying so. Fails when no test was collected or any was skipped | nothing (no daemon: its runs are stubbed); the package index, for third-party packages and to ask which SDK versions it holds |
-| `test-cloud-starters` | the tests of the starters that need every provider, the Google Cloud family's among them ([tests/cloud_starters](../tests/cloud_starters)): the Google Cloud family is released from its own repository and this workspace's venv does not hold it, so it is layered in from the index for this run alone, by the `gcloud` extra's ranges; the starters' clouds stubbed, under the strict session, so a missing Google Cloud family fails instead of skipping. A `full-test` leg and a step of CI's `live` job, never part of `test`, whose runs hold no Google Cloud package | the package index (or uv's cache), for the Google Cloud family |
+| `test-cloud-starters` | the tests of the starters that need every provider, the AWS and Google Cloud families' among them, and the umbrella's table of `type:` words held equal to what every family registers ([tests/cloud_starters](../tests/cloud_starters)): each family released from its own repository (the AWS family, the Google Cloud family, the Okta plugin) is not in this workspace's venv, so it is layered in from the index for this run alone, by its extra's ranges; the starters' clouds stubbed, under the strict session, so a missing family fails instead of skipping. A `full-test` leg and a step of CI's `live` job, never part of `test`, whose runs hold no package of a family released elsewhere | the package index (or uv's cache), for the families released elsewhere |
 | `test-quickstart [--passes N] [--page PATH] [--wheels DIR] [--keep DIR]` | the [quickstart page](QUICKSTART.md)'s own commands, as a newcomer runs them: every `sh` box in order in one bash session, against this checkout's wheels (or the files in `--wheels`), in a temporary uv tool directory (your own installed command is never touched); names a failing command, fails a page with no box or more than ten commands, an install of any of the system's packages from an index, or a first pass over 900 seconds; `--passes 2` runs it twice in one directory (`scripts/quickstart run`) | what the page's prerequisites name, a daemon that answers, the network |
 | `quickstart-prepare <dir>` | the quickstart's prerequisites at exactly the floors the page states, into `<dir>/bin`, each download checked against its vendor's checksum (`scripts/quickstart prepare`); CI's clean machine | Linux x86_64; the network |
 | `quickstart-table [check]` | the quickstart page's prerequisites table, written from the docker starter's `cfg/executables.yml` and uv's floor; `check` compares instead (`scripts/quickstart prerequisites`) | nothing |
@@ -3703,8 +3737,9 @@ and `docker-alone` each run one part's own tests in an environment that
 holds only that part (the core with no provider, and then the kit alone;
 the two terraform libraries; the docker provider), and `quickstart` runs the
 [quickstart page](QUICKSTART.md)'s own commands on a clean machine; `live` proves
-the frozen fixture against the real accounts read-only; nothing in it
-uploads. Every job of it but `quickstart` (a stock image holding the
+the frozen fixture online (a validation, a dry run of every lifecycle and
+its modification tests under docker; the fixture declares docker alone,
+so the job reaches no cloud account); nothing in it uploads. Every job of it but `quickstart` (a stock image holding the
 page's prerequisites alone, by design) runs inside the **runner
 image** (`container:` -- `ghcr.io/infrastructurebuilder/csis-ci:<tag>`,
 AlmaLinux 10 with every tool a job calls at a pinned version, built from
@@ -3832,8 +3867,9 @@ what the tree says: the AWS section is wanted where the tree declares an
 AWS runtime or keeps its state in S3, so a GCE-only tree's quiet
 interview is not refused on AWS questions.
 
-The AWS section (the AWS runtime plugin, module
-`tfmodules/bootstrap_aws`) writes CI_SETUP.md 3.3 as terraform: the
+The AWS section (the AWS family's aws runtime plugin, module
+`tfmodules/bootstrap_aws`; present when the AWS family is installed)
+writes CI_SETUP.md 3.3 as terraform: the
 GitHub OIDC identity provider, the READ-ONLY role (any ref of the
 repository) and the WRITE role (the production branch alone) with the
 guide's trust and permission documents -- the module's statements are the
@@ -4006,16 +4042,21 @@ its own repository:
 fresh project and a shared provider, the by-hand note, the additive-only
 module held to the guide's mapping, a real `tofu validate`) and
 [`tests/pipeline/test_bootstrap_coverage_gce.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/tests/pipeline/test_bootstrap_coverage_gce.py)
-(the GCS state bucket). Here,
-`tests/test_bootstrap_aws.py` holds the AWS section (the
-probes, the refusals, the forks, the imports, the backend, the guide's
-statements, a real `tofu validate` of both sections together) and
+(the GCS state bucket). The AWS section's tests are the AWS family's,
+in its own repository:
+[`tests/pipeline/test_bootstrap_aws.py`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/pipeline/test_bootstrap_aws.py)
+(the probes, the refusals, the forks, the imports, the backend, the
+guide's statements, a real `tofu validate` of both sections together),
+[`tests/pipeline/test_bootstrap_sections_aws.py`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/pipeline/test_bootstrap_sections_aws.py)
+(the section's secrets and variables) and
+[`tests/pipeline/test_bootstrap_coverage_aws.py`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/tests/pipeline/test_bootstrap_coverage_aws.py)
+(the S3 backends' buckets). Here,
 `tests/test_bootstrap.py` holds the question model, the quiet
 interview, the root (a real `tofu validate`), the regeneration inside a
 run, the commit, `config-drift`, the secrets script, the starters' parts
-and the command; `tests/test_bootstrap_coverage.py` holds the other S3
-backends' buckets, the audit table and the two validate
-lines.
+and the command; `tests/test_bootstrap_coverage.py` holds which backends
+a root is bound to, the audit table and a section's audit of what it
+never makes, over the docker and GitHub sections.
 
 ### This repository: the `verify` job
 
@@ -4035,19 +4076,20 @@ Runs after `verify` on pushes and the nightly schedule, in this
 repository alone, never on pull requests and never in a fork (forks
 carry no secrets): there the job does not run, and shows skipped, not
 green. Inside the runner image. It reads only
-and never plans against remote state. The frozen fixture names the real
-AWS account's networks, so with the read-only AWS identity the system is
-proved against reality without touching the reference configuration. It
-names no OPA team (its groups are POSIX ones), so the job needs and asks
-for no Okta credential.
+and never plans against remote state. Since the AWS family left for its
+own repository (spec 007), the frozen fixture declares no cloud runtime:
+its one provider is docker, so the job needs no cloud identity and asks
+for no cloud session, and it has no gate on secrets; a green `live` job
+means its steps ran. The tests that need an AWS session are the AWS
+family's, in its own repository (`just test-live` there). The fixture names no OPA team
+either (its groups are POSIX ones), so the job needs and asks for no
+Okta credential.
 
 | Step | What it does |
 | --- | --- |
 | Check out the system | one checkout; no second repository |
 | `just init` | |
-| The starters that need every provider | `just test-cloud-starters`, which needs no secret, so it runs before the gate |
-| Gate on the live secrets | `AWS_ROLE_ARN` missing or EMPTY (they read the same): `live: FAILED -- AWS_ROLE_ARN is missing or empty (...)`, exit 1, and no step after it runs; a green `live` job means its steps ran |
-| Federated AWS credentials; the `[noaa]` shim | `AWS_ROLE_ARN`, the read-only role, via OIDC; the profile the fixture's runtimes name |
+| The starters that need every provider | `just test-cloud-starters`, which needs no secret: the AWS family, the Google Cloud family and the Okta plugin are layered in from the index, and the starters' clouds are stubbed |
 | No install step: the runner image carries just, uv, OpenTofu, Packer, gcloud, ansible and the docker client under `/usr/local/bin`, the paths the fixture's `executables.yml` pins for every tool it declares (it no longer declares `gcloud`, which the image keeps for the configurations that run the Google Cloud family) | `validate` checks every declared tool at its path and version; the from-scratch workflow installs the same tools by steps and places them there |
 | `just fixture-live` | `validate` over the fixture with its committed TEST identity, a dry `run --all --no-state-query` over a private copy with the installed modules written beside it (`modules --write`), `test-mods --strict` over the copy under docker |
 
@@ -4182,14 +4224,19 @@ two branches. It is how a connection is proved before it is activated
 workload is the configuration repository, so the probe lives there and
 the connection's claims name it.
 
-### The `[noaa]` profile shim
+### The AWS profile shim
 
-The runtimes declare `credentials.profile_name: noaa`. botocore drops the
+A configuration repository's AWS runtimes name a profile
+(`credentials.profile_name`; the reference configuration's is `noaa`).
+botocore drops the
 environment credential provider whenever a profile is named explicitly,
 so the profile itself must carry the federated keys the AWS action
 exported (temporary, one hour); the preflight reads a static-key profile
-as present. Both workflows write it; the starter's reads the profile name
-from `cfg/runtime-builders.yml`.
+as present. The starter's workflow writes it, in its `live` and
+`perform` jobs, reading the profile name from
+`cfg/runtime-builders.yml`. This repository's own workflow writes none:
+its frozen fixture declares no AWS runtime since the AWS family left for
+its own repository (spec 007).
 
 ### Repository secrets
 
@@ -4202,7 +4249,6 @@ This repository:
 
 | Secret | What reads it | Job |
 | --- | --- | --- |
-| `AWS_ROLE_ARN` | the federated-credentials action, then the `[noaa]` shim; a READ-ONLY role (EC2 describes for the fixture's load) | live |
 | `STARTER_PUSH_TOKEN` | `just publish-starters`: a fine-grained token with Contents and Workflows read/write on the five template repositories alone (pushing `.github/workflows/` needs Workflows) | Publish (`starters`) |
 | `CSIS_RUNNER_IMAGE_PASSWORD` (optional) | the `credentials:` of the runner image a job runs in, for a team's own image in another registry; unset, it falls back to the job's own token ([CI_RUNNER.md](CI_RUNNER.md), "A team's own image"). The `quickstart` jobs (a stock `ubuntu:24.04`, no credentials) and Publish's `testpypi` (no container) do not read it | `ci.yml`: verify, core-alone, terraform-alone, docker-alone, live; Publish (`build`, `starters`) |
 
@@ -4229,6 +4275,16 @@ named the real OPA team: its groups are POSIX ones now, so no workflow
 here names an Okta or OPA secret. The Okta identity plugin's own
 repository reads the team's key pair in its dispatched lookup job
 alone.
+
+`AWS_ROLE_ARN` is not held here. The `live` job federated that read-only
+role while the frozen fixture declared AWS runtimes; since the AWS family
+left for its own repository (spec 007) the fixture declares no cloud
+runtime and no workflow here names an AWS secret, so the secret was
+removed and the role no longer trusts this repository. The family's
+repository holds the secret, for its own `live` job, and the role trusts
+that repository instead
+([its README](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/README.md#the-live-job-and-its-aws-identity),
+"The `live` job and its AWS identity").
 
 A configuration repository (the starter's names; the reference
 configuration uses them):
@@ -4275,7 +4331,7 @@ in that environment can open.
 | storage and instance roots (terraform), bakes (packer) on AWS; every terraform root's S3 state backend, GCE roots included | AWS | the profile the runtime names: `aws sso login --profile noaa`; or `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN` |
 | bakes and roots on GCE, the GCP state query | GCP Application Default Credentials, impersonated | one-time `gcloud auth application-default login --impersonate-service-account=csis-runner@<project>.iam.gserviceaccount.com` (needs Token Creator on the runner); no key files |
 | bakes, roots and the state query on a docker runtime | the daemon, reached by the `docker` CLI; nothing else (state is `local`) | whatever the runtime's `host:` or `context:` names, else the caller's `DOCKER_HOST`; the system exports `DOCKER_HOST`/`DOCKER_CONTEXT` (and the TLS pair) into every tofu and packer process it runs, an `ENC[age:…]` host opened where the line runs. Reaching a daemon IS root on its host (section 5, Container hosts) |
-| every configuration load | the age identity that opens `ENC[age:…]` values | `CSIS_CONFIG_IDENTITY`: the `AGE-SECRET-KEY-1…` string, an identity file, or a directory of `*.age-identity` files |
+| every configuration load | the age identity that opens `ENC[age:…]` values | `CSIS_CONFIG_IDENTITY`: the `AGE-SECRET-KEY-1…` string, an identity file, an identity file's content, or a directory of `*.age-identity` files |
 | instance launch: identity enrollment | none by default: the identity root mints one enrollment token per project and the instance root reads it by sensitive remote-state reference | `TF_VAR_enrollment_token` is an explicit override and the fallback for identity plugins that mint no token; with neither, instances launch un-enrolled |
 
 `OKTA_API_SCOPES` stays at the read scopes; DPoP stays off; the `*.manage`
@@ -4330,7 +4386,7 @@ hides it.
 
 The rules -- where a marker may not stand (a mapping key, part of a
 longer string, the keys read before the configuration loads), what
-`EncryptedStr` fields exist, and the three forms `CSIS_CONFIG_IDENTITY`
+`EncryptedStr` fields exist, and the forms `CSIS_CONFIG_IDENTITY`
 takes -- are [CONFIGURATION.md, section 13](CONFIGURATION.md#13-encrypted-values).
 Each is a named refusal, and the check itself needs no identity. This
 section is the operating side: how to encrypt, rotate, mask and
@@ -4355,9 +4411,10 @@ and to materialize):
 - `just cli materialize <dir>` writes the private mirror of a generated root
   and prints where — what every deferred command runs through, and what to
   read when debugging emitted code that carries ciphertext;
-- [bin/gen_age.sh](../bin/gen_age.sh), [bin/crypt_age.sh](../bin/crypt_age.sh),
-  [bin/rotate_age.sh](../bin/rotate_age.sh) do the same in the `age` CLI's
-  format.
+- [bin/gen_age.sh](../bin/gen_age.sh) makes a key pair, an identity and
+  its recipient, in the format the `age` and `age-keygen` tools use;
+- where the system is not installed, the `age` tool opens a value:
+  `age -d -i <identity file>` on the marker's decoded base64.
 
 Identities are never committed. Operators keep theirs under
 `~/.config/cs-image-system/age/`; the CI identity is the
@@ -5108,7 +5165,7 @@ real host should not rely on that.
 | --- | --- |
 | [README.md](../README.md) | the entry point: the Justfile contract and the layout |
 | [DESCRIPTION.md](DESCRIPTION.md) | what the system does: the estate, the pipeline, the posture |
-| [GOALS.md](../GOALS.md) | what the system is for: its founding requirements, kept verbatim; how far each stands is [DESIGN.md](DESIGN.md) §1 |
+| [GOALS.md](../GOALS.md) | what the system is for: its founding requirements, the operator's own text, changed only by the operator; how far each stands is [DESIGN.md](DESIGN.md) §1 |
 | [GOLDEN.md](../GOLDEN.md) | the golden fixture: what it is, how it is produced and enforced |
 | [CONFIGURATION.md](CONFIGURATION.md) | the configuration reference: every key of the YAML tree |
 | [PLUGINS.md](PLUGINS.md) | the index of the package READMEs under `packages/` |

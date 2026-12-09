@@ -21,8 +21,8 @@ The words are the docker family's instance root and the core's ``local``
 backend (specification 007). The AWS family's own words, the old
 prefixes spec 016 renamed (``tf-ebs-instance/tofu``, ``tf-s3-state/s3``)
 refused naming its installed forms (``aws-tofu-ebs-instance/tofu``,
-``aws-state/s3``) and those forms resolving, are the AWS-only cases below,
-which T040 carries to the AWS family's repository.
+``aws-state/s3``) and those forms resolving, are proven in the AWS
+family's own repository.
 """
 from __future__ import annotations
 
@@ -44,21 +44,12 @@ runner = CliRunner()
 #: (the fixture file, the line rewritten, its bare word): the docker instance root and the core's backend
 INSTANCE = ("instance-builders.yml", "    type: tofu-docker\n", "tofu-docker")
 STATE = ("state-backends-3.yml", "    type: local\n", "local")
-#: the AWS family's instance root and backend (the AWS-only cases)
-AWS_INSTANCE = ("instance-builders.yml", "    type: tofu\n", "tofu")
-AWS_STATE = ("state-backends.yml", "    type: s3\n", "s3")
 
 #: (where, the word written, the installed qualified form the refusal names)
 REFUSED = [
     pytest.param(INSTANCE, "tf-docker-instance/tofu-docker", "tf-docker/tofu-docker", id="unheld-instance-prefix"),
     pytest.param(STATE, "core-state/local", "local-state/local", id="unheld-state-prefix"),
     pytest.param(STATE, "local-stat/local", "local-state/local", id="mistyped-prefix"),
-]
-#: the AWS family's renamed prefixes (spec 016) and a mistyped one (AWS-only, T040)
-REFUSED_AWS = [
-    pytest.param(AWS_INSTANCE, "tf-ebs-instance/tofu", "aws-tofu-ebs-instance/tofu", id="old-instance-prefix"),
-    pytest.param(AWS_STATE, "tf-s3-state/s3", "aws-state/s3", id="old-state-prefix"),
-    pytest.param(AWS_STATE, "aws-stat/s3", "aws-state/s3", id="mistyped-prefix"),
 ]
 
 
@@ -127,34 +118,6 @@ def test_a_prefix_no_installed_plugin_has_is_refused_naming_the_installed_form(
 def test_validate_refuses_the_word_in_one_line_and_exits_1(where: tuple[str, str, str], written: str,
                                                            qualified: str, tmp_path, monkeypatch):
     _assert_validate_refuses_in_one_line(where, written, qualified, tmp_path, monkeypatch)
-
-
-# ------------------------------------------------ AWS-only (specification 007, T040)
-# The AWS family's own words: its renamed prefixes refused naming its
-# installed forms, and those forms resolving.
-
-@pytest.mark.parametrize("where, written, qualified", REFUSED_AWS)
-def test_the_aws_familys_old_prefixes_are_refused_naming_its_installed_form(
-        where: tuple[str, str, str], written: str, qualified: str, tmp_path, monkeypatch):
-    """AWS-only (T040)."""
-    _assert_refused_naming_the_installed_form(where, written, qualified, tmp_path, monkeypatch)
-
-
-@pytest.mark.parametrize("where, written, qualified", REFUSED_AWS)
-def test_validate_refuses_the_aws_familys_old_prefixes_in_one_line_and_exits_1(
-        where: tuple[str, str, str], written: str, qualified: str, tmp_path, monkeypatch):
-    """AWS-only (T040)."""
-    _assert_validate_refuses_in_one_line(where, written, qualified, tmp_path, monkeypatch)
-
-
-@pytest.mark.parametrize("where, written", [(AWS_INSTANCE, "aws-tofu-ebs-instance/tofu"),
-                                            (AWS_STATE, "aws-state/s3")])
-def test_the_new_prefixes_resolve(where: tuple[str, str, str], written: str, tmp_path, monkeypatch):
-    """AWS-only (T040): spec 016's renamed AWS prefixes resolve."""
-    stub_environment(monkeypatch)
-    root = copy_config(tmp_path)
-    _write(root, where, written)
-    assert load_context(root) is not None
 
 
 # ------------------------------------------------ the core's rule, on the docker family and the core's backend

@@ -348,7 +348,7 @@ def test_the_nested_run_executes_what_a_child_process_executes_and_leaves_the_sa
         there.restore_cwd()
 
     # --- the nested run executed the child's commands, in the child's order
-    assert len(child) > 20, len(child)
+    assert len(child) >= 9, len(child)                # more than 20 until the AWS family left (spec 007)
     assert nested == child
     assert any(line.startswith(f"{ROOT_DIRECTORY}: ") and line.endswith("apply -input=false tfplan") for line in child)
     assert any(" ".join(["gate-plan", "--planfile", "tfplan"]) in line and " ".join(WHITELISTED) in line

@@ -7,7 +7,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#   "age",
+#   "pyrage>=1.4,<2",
 # ]
 # ///
 # ^^^^ MAGIC!
@@ -25,8 +25,8 @@ The <holder> is the file stem (an email address, or ``ci``). Writes, under
 
 and prints the public key (the recipient) on stdout -- the only thing that
 ever leaves this script. An existing identity is never overwritten unless
-``--force`` is given. Uses the pure-Python ``age`` library (standard
-age-encryption.org/v1 format), so ``age`` / ``age-keygen`` interoperate.
+``--force`` is given. Uses the ``pyrage`` library, and the keys are in the
+standard age-encryption.org/v1 format, so ``age`` / ``age-keygen`` interoperate.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ import stat
 import sys
 from pathlib import Path
 
-from age.keys.agekey import AgePrivateKey
+import pyrage
 
 
 def main() -> int:
@@ -64,8 +64,8 @@ def main() -> int:
               f"(every value encrypted to the old recipient would then need re-encrypting)", file=sys.stderr)
         return 1
 
-    key = AgePrivateKey.generate()
-    pub = key.public_key().public_string()
+    key = pyrage.x25519.Identity.generate()
+    pub = str(key.to_public())
     created = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
 
     # the private half: create exclusively with 0600 so no other mode ever exists on disk
@@ -73,7 +73,7 @@ def main() -> int:
         identity.unlink()
     fd = os.open(identity, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IRUSR | stat.S_IWUSR)
     with os.fdopen(fd, "w") as f:
-        f.write(f"# created: {created}\n# holder: {label}\n# public key: {pub}\n{key.private_string()}\n")
+        f.write(f"# created: {created}\n# holder: {label}\n# public key: {pub}\n{key}\n")
 
     recipient.write_text(pub + "\n")
     os.chmod(recipient, stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH)

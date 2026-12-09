@@ -19,19 +19,19 @@ design as built.
 | Purpose: an image correct for a given HPC model, formally released | The mechanisms that serve it (bake, test, release, pin an instance to a released build, log in through OPA) are built; how far the purpose itself stands is in [DESCRIPTION.md](DESCRIPTION.md), "Known limits". |
 | Debugging an image: stand it up as an instance and let someone log in; local administrative access on a base image, OS-independent | Every base image bakes a mandatory local admin user with operator-supplied public keys; `ssm` on AWS and `iap` on GCE are the session mechanisms, and a base image with neither fails validation (§2c, §2d N9, §3F1). |
 | Identity lifecycle; create-vs-read as separate plugins | The identity lifecycle packages the user and group builders. The okta plugin, released from its own repository ([cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta)) and installed with the `okta` extra, ships a managed (`okta-tf`) and a read-only (`okta-tf-ro`) variant of each; users are read-only and OPA groups are managed (§3D). The `posix` plugin, here, declares its groups and users with their ids (N20). Other providers are future plugins against the same seam. |
-| Storage lifecycle (S3, Azure Blob, GCS, local FS) | Storage builders exist for `ebs`, `efs` and `s3` (AWS), `pd`, `filestore` and `gcs` (GCP) and `volume` (a docker volume on a container runtime), each realized by a terraform module; access is group-based (§3E). Azure Blob and a bind-mounted local directory are future plugins. |
+| Storage lifecycle (S3, Azure Blob, GCS, local FS) | Storage builders exist for `ebs`, `efs` and `s3` (AWS), `pd`, `filestore` and `gcs` (GCP) and `volume` (a docker volume on a container runtime), each realized by a terraform module; access is group-based (§3E). The AWS builders are the AWS family's, released from its own repository ([cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws)) and installed with the `aws` extra; the GCP builders are the Google Cloud family's, released the same way ([cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud)) and installed with the `gcloud` extra; the docker volume is here. Azure Blob and a bind-mounted local directory are future plugins. |
 | Base vs instance images, OS-independent | Base images and instance images are distinct models: a base image is an OS builder, declared under `os_builders:` in `cfg/`; an instance image is an entry of the `images/` collection chained off one through `source_image` (a `base_images/` directory is read by nobody; [CONFIGURATION.md](CONFIGURATION.md) §1). Packer bakes both on the AWS, GCP and docker runtimes (a container image is committed into the daemon's store, §3F). An Azure image builder is a future plugin. |
 | The instance-image lifecycle includes *launching instances*; an instance image belongs to a group whose users have access | Instances belong to the instance-image lifecycle (§3A). An image has one owning group, its OPA label and policies baked in; the image's `sftd.tx.group` label follows every instance (§3F2), and `require_released_builds` holds an instance to released builds (§3F4). Read, write and execute access to the image artifact itself (sharing, launch permissions) is deferred (§3H). |
 | CLI-only, headless, CI/CD end-to-end | A typer CLI, dry-run by default, no interactive step anywhere; a failed run exits nonzero and writes a machine-readable summary (§3G). |
-| Entirely plugin-based | An entry-point plugin registry supplies the builders; a plugin is written against the contract package and the declared surface of the SDK ([WRITING_A_PROVIDER.md](WRITING_A_PROVIDER.md); §3P). Lifecycles themselves may be plugin-registered (`release`, `retention`). |
+| Entirely plugin-based | An entry-point plugin registry supplies the builders; a plugin is written against the contract package and the declared surface of the SDK ([WRITING_A_PROVIDER.md](WRITING_A_PROVIDER.md); §3P). Lifecycles themselves may be plugin-registered (`release`, `retention`). Proved by a plugin that imports nothing but the contract ([the contract example plugin](../packages/contract-example-plugin/README.md), whose test fails the moment it names the core) and by the docker provider, whose tests pass with nothing else of this repository installed (`just test-docker-alone`; [WRITING_A_PROVIDER.md](WRITING_A_PROVIDER.md), "Running its tests alone"). |
 | All-YAML config, human-editable | The configuration is YAML (`cfg/` plus the collections); see [CONFIGURATION.md](CONFIGURATION.md). |
 | Config in an independent git repo, pulled by the system; generated IaC committed back | The configuration is its own repository; `--root-dir` runs the system against any checkout; `run --commit` makes the meta-state commit (§3B). Git or the CI checkout does the pulling; configuration sources other than a git checkout are deferred (§3B, §3H). |
-| IaC output: terraform, ansible, CloudFormation, shell | OpenTofu and packer HCL plus shell runner scripts; ansible as provisioners. CloudFormation is a future format plugin. |
-| Full + lifecycle idempotency; a clean slate each run | Terraform roots converge. Images are non-idempotent by design: unique names, series lineage and convergent bake decisions give idempotency at the *reference* level (§3F). Each requested lifecycle wipes and regenerates its own `generated/<lifecycle>/` from nothing, byte-identically for the frozen fixture; a full run is GOALS.md's step 0, the clean slate (§2 Q5, §3B; [GOLDEN.md](../GOLDEN.md)). |
+| IaC output: terraform, ansible, CloudFormation, shell or UV-runnable Python scripts | OpenTofu and packer HCL plus shell runner scripts (§3C); ansible as provisioners (§3M2). CloudFormation is a future format plugin (§3H). A UV-runnable Python script is not an output: nothing emits one, and neither a ruling nor the deferred list (§3H) names it yet. |
+| Full + lifecycle idempotency; a clean slate each run | Terraform roots converge. Images are non-idempotent by design: unique names, series lineage and convergent bake decisions give idempotency at the *reference* level (§3F). Each requested lifecycle wipes and regenerates its own `generated/<lifecycle>/` from nothing, byte-identically for the frozen fixture; a full run is GOALS.md's step 1, the clean slate (§2 Q5, §3B; [GOLDEN.md](../GOLDEN.md)). |
 | Meta-workflow: identity → storage → base image → instance image, each optional, independently state-managed, script-existence apply gating | Four lifecycle units with per-lifecycle generated directories, state and runner scripts (§3A, §3C). |
-| Upgrades are intentional | The pin file: `pinned` by default, `follow` as the explicit act, `ignore_changes` on the image reference, so an instance keeps the image it was built from (§3F5). |
+| Upgrades are intentional | The pin file holds each instance to the build it was created from, `pinned` by default; the `upgrade` operation is the explicit act that moves a pin, a declared `follow` policy its one sanctioned alternative, and `ignore_changes` on the image reference keeps even an erroneous regeneration from replacing a running instance (§3F5). |
 | Base images define the types of identity; instance images use them | `identity_types` and `storage_types` are declared on the base image and validated down the chain; an instance image using a type its base does not define is refused, and the whole cycle stops (§3F1, §3F2). |
-| Modifications: shell scripts and ansible playbooks | Both work, each emitted as its packer provisioner, recorded per build in lineage with its content hash, and covered by the golden (§3M2). |
+| Modifications: shell scripts and ansible playbooks, a generated Python script or another modifier; each idempotent | Shell and ansible both work, each emitted as its packer provisioner, recorded per build in lineage with its content hash, and covered by the golden (§3M2, N23). A generated Python script or any other modifier is not built: a new kind would be a modification plugin against the contract (§3P), and neither a ruling nor the deferred list (§3H) names one yet. Idempotency is tested, not assumed: a shell item's `ensure` form renders as guarded, idempotent shell (§3M2), an item with inline lines or script files is recorded as `idempotent: unknown` ([CONFIGURATION.md](CONFIGURATION.md) 7.3), and `just test-mods` runs each modification twice in a throwaway local container, the second run its idempotence test, and records the result ([OPERATIONS.md](OPERATIONS.md), "The modification tests"). |
 
 Preserved by design: the plugin/registry architecture, the YAML → pydantic →
 builder pipeline, the HCL collectors, one state location per terraform
@@ -76,7 +76,7 @@ The stakeholder rulings in §2–§2n are binding on §3. Their labels
   revision (§H). There is no `ALL` magic value.
 - **Q5 (firm; revision expected later) — Per-lifecycle deletion.** A
   run wipes and regenerates only the lifecycles it was asked to
-  generate; a full run is equivalent to GOALS.md's "delete all" step 0.
+  generate; a full run is equivalent to GOALS.md's "delete all" step 1.
   This is the rule, recorded with the expectation that a later version
   revises it (N18).
 - **Q6 — Nothing is completely deprecated.** EBS/EFS remain; packer is
@@ -624,7 +624,7 @@ sources are deferred (§H). The tests own a frozen fixture of their own
 
 ### C. Per-lifecycle runner scripts and apply gating
 
-GOALS.md 5.5 realized: each generated lifecycle directory contains at
+GOALS.md 6.5 realized: each generated lifecycle directory contains at
 most one executable entry script (`run-identity.sh`, `run-storage.sh`,
 …); the root `final_execution.sh` runs each lifecycle's runner script in
 order. The apply step and its gate are described operationally in
@@ -1087,9 +1087,10 @@ calls on a plugin's builder or model (the wiring hooks, the OS model's
 readers, the runtime's retention knobs), even where the kit's base
 class supplies the default body; a member only the core's base classes
 call on each other, or that nothing outside its defining class reads,
-is a kit base-class method, not a protocol member (the runtime
-builder's protocol holds 53 members of its own, the group builder's 40,
-the OS builder model's 22). The loader holds every class a plugin registers to
+is a kit base-class method, not a protocol member (where each
+protocol's own members are declared, and why each is kept, is in
+[the contract's README](../packages/contract/README.md)). The loader
+holds every class a plugin registers to
 the protocol of its classification (`assert_conforms` when the installed
 plugins are discovered, once per process), so a shortfall is refused at
 load with the member named; the loader, the
@@ -1203,7 +1204,13 @@ The GCE roots are the Google Cloud family's `gcloud-tofu-plugin`, which since
 released from the Google Cloud family's own repository,
 [cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud);
 it subclasses the same bases through the released `tofu-roots`, named by a
-range.
+range. The AWS roots are the AWS family's `aws-tofu-ebs-instance-plugin`,
+which since [specification 007](../specs/007-relocate-aws-provider/spec.md)
+is released the same way from the AWS family's own repository,
+[cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws),
+and subclasses the same bases through the released `tofu-roots`; the
+container roots (`docker-plugin`) are the only ones left in this
+repository.
 
 **Reversibility (the operator's condition), and the commitment.** The
 split may have had to be undone if it interfered with later work; what

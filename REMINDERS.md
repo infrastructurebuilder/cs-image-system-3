@@ -11,10 +11,15 @@ and docs/INCIDENTS.md that carries dates by design.
 
 ### F44: a verification starts a machine its operator switched off
 
-**Reviewed monthly: next on or after 2026-12-09.** Each review is the
-operator's decision: keep the behaviour, or make it a stage (a
-verification SKIPS a machine that is off unless it is asked to start it).
-Write each review below with its date and its outcome.
+**Next review: once the entire reference set has been rebuilt from
+scratch, not on a date.** The operator, 2026-12-06: "we will verify the
+F44 reminder once we've rebuilt the entire reference set from scratch."
+The rebuild is the reference configuration's specification 001 (the
+reset, in cs-image-system-testconfig); until it is done the item is not
+raised by date. Each review is the operator's decision: keep the
+behaviour, or make it a stage (a verification SKIPS a machine that is
+off unless it is asked to start it). Write each review below with its
+date and its outcome.
 
 **The finding.** The walk's F44 (2026-10-09, stage 14f; seen in the
 machine's own boot log and in CloudTrail). `verify instance` on a stopped
@@ -30,9 +35,10 @@ corrected.
 
 - 2026-11-09: reviewed 2026-11-11 (the first session after the date).
   Kept: a verification still starts a machine that is off.
-- 2026-12-09: (open)
-- 2027-01-09: (open)
-- 2027-02-09: (open)
+- 2026-12-09: put off by the operator on 2026-12-06 until the reference
+  set has been rebuilt from scratch; held then, on the rebuilt set.
+- 2027-01-09: (open; whether it stands is settled at the review above)
+- 2027-02-09: (open; whether it stands is settled at the review above)
 
 ### STARTER_PUSH_TOKEN renewal
 
@@ -54,28 +60,32 @@ secret again (`gh secret set STARTER_PUSH_TOKEN --repo <owner>/<repository>`).
 
 ### Podman on the Intel Mac: end of service, June 2027
 
-**Reviewed monthly; the end of service is the second week of June 2027.**
+**Next raised on Monday 2027-04-26, the last Monday of April, to prepare
+for the change; the end of service is the second week of June 2027.**
+It is not reviewed monthly (the operator, 2026-12-06: "I don't need to
+review it monthly. I just need to prepare for the change.").
 Podman 6 dropped Intel Macs, so this Mac runs the Podman 5.8 that Podman
 Desktop bundles (5.8.9 when stage 109 proved it), supported until that date
 ([the Podman Desktop team's note](https://podman-desktop.io/blog/intel-mac-podman-6-transition)).
-Each month, check three things and write the outcome below:
+On 2027-04-26, check three things and write the outcome below:
 
 1. Whether the date has moved (the note above, and Podman Desktop's release
    notes).
 2. Whether a 5.8 patch release has come out since the last review, and
    whether Podman Desktop still installs it on this Mac.
 3. Whether `just test-podman-desktop-cycle` still passes (the operator
-   starts the machine; the leg never does), if anything about the container
-   runtime changed that month.
+   starts the machine; the leg never does).
 
 On or after the end date the leg is retired from the Intel Mac and the
 standing proof is the Linux host (the "Limits" paragraph in
-[docs/OPERATIONS.md](docs/OPERATIONS.md), under the Podman Desktop leg);
-that is a documentation and recipe change, so it becomes a stage then.
+[docs/OPERATIONS.md](docs/OPERATIONS.md), under the Podman Desktop leg).
+That is a documentation and recipe change; the reminder of 2027-04-26
+is the time to prepare it, about six weeks before the date.
 
 **The reviews.**
 
-- 2026-12-02: (open)
+- 2026-12-02: not held. On 2026-12-06 the operator ended the monthly
+  review and set the next reminder to Monday 2027-04-26.
 
 ## After the next release cycle
 
@@ -107,6 +117,10 @@ specify in cs-image-system-okta (its specification 003; renumbered 2026-12-04 fr
 Okta machine: the POSIX delegate's group beside the agent's `sft_` group;
 what persists) and the Okta plugin's id claims and pool (its attribute
 options, read-only), against contract 0.5.1.
+
+The look at the machine is this specification's first step, not
+specification 010's: on the operator's word of 2026-12-09, 010's T003
+moved here and is checked there as not done in it.
 
 - After the release carrying spec 010: (open)
 
@@ -143,6 +157,62 @@ family's own specification. Record the outcome below.
 ## Before 1.0
 
 Raised when the first 1.0 release is planned, not on a date.
+
+### Rename cs-image-system-3 back to cs-image-system
+
+**Raise when 1.0.0 is being prepared, before it is cut** (the operator,
+2026-12-06: "Remind me to rename cs-image-syste-3 back to
+cs-image-system once we're prepared to release 1.0.0"). The repository's
+`-3` is a working name; at 1.0 it takes the system's plain name back,
+as the family repositories take their `-plugin` names (the Okta
+plugin's specification 004, the AWS family's 001, the Google Cloud
+family's 002). The rename is the operator's to start, and likely wants a
+specification of its own like those three: the links and manifests that
+name the repository, the trusted publishers, the starters, the
+reference configuration, and whether the name `cs-image-system` is free
+on GitHub.
+
+- Before 1.0: (open)
+
+### Whether the contract, and other shared packages, get repositories of their own
+
+**Decide when 1.0.0 is being prepared, with the repository's rename
+above** (the operator, 2026-12-06: "should we consider moving the
+contract out of the cs-image-system-3 repo into its own repo so that it
+can move at a different pace", and the same question for
+`cs-image-system-hashicorp-utils` and
+`cs-image-system-default-os-plugin`). The answer that day was "not
+yet", for the reasons below; check each again when the question is
+raised.
+
+- **The contract.** It has its own version and every consumer names it
+  by range, so its version already moves apart from the system's. It
+  still changes with the core: of the 17 commits on `develop` that
+  changed its source between 2026-11-01 and 2026-12-06 (one squash per
+  specification), 16 also changed the engine or the kit, and
+  specification 018 adds a kind to it. In a repository of its own, each
+  such specification is two releases with the index's wait between
+  them. Reconsider when specifications stop changing it with the core,
+  or at the middle-number bump that removes the image work a runtime
+  holds (after 018). It cannot be released by itself today: only a
+  system `v*` tag publishes it. If a family is ever held up waiting for
+  a system release to get a contract addition, a contract-only release
+  from this repository is the smaller answer.
+- **`cs-image-system-hashicorp-utils`.** The likeliest to leave: it
+  imports only the contract, and the AWS, Google Cloud and Okta
+  repositories already name it by range. It shares the Terraform line's
+  version with `cs-image-system-tofu-roots`, which names it exactly, so
+  the two would leave together; the docker plugin, which stays, needs
+  both, and the core's test double keeps its roots in tofu-roots. Not
+  before the Packer plugin has moved and 018 is done, since both change
+  that line.
+- **`cs-image-system-default-os-plugin`.** The cheapest to move and the
+  least reason to: it has no outside vendor or account, and the core's
+  own fixture and every family's tests need it, so moving it would tie
+  the core's tests to an outside repository whose tests need the core
+  (what specification 007's phase 1 removed for AWS).
+
+- Before 1.0: (open)
 
 ### The four variable-override ignores left
 
@@ -311,3 +381,9 @@ Each with an alert time; the title is the reminder, the note its body.
 | Monthly, 1st | csis budget-alert recipients | The budget is still $10 a month with its thresholds and the admin-email box ticked; the Permissions panel still lists only the monitored mailbox. Run the monthly query for last month's net total and compare it to $10. |
 | After every bake day | csis orphan sweep | `cs-image-system state query` must show no foreign images or disks; `gcloud compute images list --no-standard-images` and `disks list` must match the recorded chain. |
 | Whenever a GCE instance is launched | csis instance running | Its boot disk bills about $8 a month at 200 GB, plus vCPU and RAM hours, until torn down; tear down when the evidence is captured. |
+
+**The weekly billing reviews.** Each with its date and what was found.
+
+- Due Monday 2026-12-07: done by the operator on 2026-12-06, the day
+  before it fell due; nothing was reported out of place. Next: Monday
+  2026-12-14.

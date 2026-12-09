@@ -190,11 +190,16 @@ def test_no_release_recipe_takes_an_exclusion_or_a_word_it_does_not_know(tmp_pat
 
 
 @pytest.mark.parametrize("state", FAMILY_STATES)
-def test_a_release_refuses_when_no_published_okta_plugin_meets_its_range(tmp_path: Path, state: str):
-    """Spec 008, T048: the released-elsewhere probe reads both released-
-    elsewhere extras, so an index that holds the Google Cloud family's
-    releases but none of the Okta plugin inside its range refuses the
-    release (exit 1), naming the plugin; with one inside it, it passes.
+@pytest.mark.parametrize("lacking", ["cs-image-system-okta-opa-plugin", "cs-image-system-aws-runtime-plugin",
+                                     "cs-image-system-aws-tofu-ebs-instance-plugin",
+                                     "cs-image-system-aws-state-plugin"])
+def test_a_release_refuses_when_no_published_release_of_a_family_meets_its_range(tmp_path: Path, state: str,
+                                                                                 lacking: str):
+    """Spec 008, T048 (the Okta plugin); spec 007, T068 (the AWS family's
+    three): the released-elsewhere probe reads every released-elsewhere
+    extra and asks TestPyPI for each range, so an index that holds every
+    other family's releases but none of ``lacking`` inside its range
+    refuses the release (exit 1), naming it; with one inside it, it passes.
     In each state the tree takes (ranges between releases, exact pins at a
     release's commit, where CI runs this on the tag)."""
     import importlib.machinery
@@ -207,13 +212,18 @@ def test_a_release_refuses_when_no_published_okta_plugin_meets_its_range(tmp_pat
     script = importlib.util.module_from_spec(spec)
     loader.exec_module(script)
     manifest = family_manifest(tmp_path, script.requirements(), state)
-    okta_plugin = "cs-image-system-okta-opa-plugin"
     # what the index holds of each family comes from its own requirement, whatever version a release pinned
     held = {script.Requirement(r).name: {Version(v) for v in held_around(r)} for r in script.requirements(manifest)}
+    assert lacking in held, sorted(held)
+    asked: set[str] = set()
 
-    def index(okta: set[Version]):
-        return lambda _index, name: okta if name == okta_plugin else held[name]
+    def index(missing: set[Version]):
+        def answer(which: str, name: str) -> set[Version]:
+            asked.add(which)
+            return missing if name == lacking else held[name]
+        return answer
     said: list[str] = []
     assert script.check("test", asked=index({Version(NEVER_INSIDE)}), say=said.append, pyproject=manifest) == 1
-    assert any(okta_plugin in line and "NO release" in line for line in said)
-    assert script.check("test", asked=index(held[okta_plugin]), say=lambda _line: None, pyproject=manifest) == 0
+    assert any(lacking in line and "NO release" in line for line in said)
+    assert script.check("test", asked=index(held[lacking]), say=lambda _line: None, pyproject=manifest) == 0
+    assert asked == {"test"}                                     # TestPyPI alone, where the families release

@@ -26,6 +26,10 @@ AWS family, and keeps what that case asserted of the core:
 * ``tests/test_configuration_ownership.py``: ``lineage relabel`` giving
   the id to a standing storage and machine that lack it.
 
+Where ``test_cloud_double.py`` held a case on the same subject, the two
+are one case here, holding what either asserted (specification 007,
+T110); a refusal is asserted by the names its message carries.
+
 The core fixture declares the double (runtime ``aloft``, the zonal
 single-attach disk ``aloft_data`` that can be archived, attached by
 ``aloft-one``, and the non-POSIX bucket ``aloft_bucket`` with a data
@@ -139,6 +143,10 @@ def _the(run: kit.Run, name: str):
     return next(s for s in run.ctx.storages if s.get_name() == name)
 
 
+def _errors_naming(errors: list[str], *names: str) -> list[str]:
+    return [e for e in errors if all(n in e for n in names)]
+
+
 def _state(run: kit.Run) -> dict[str, Any]:
     return yaml.safe_load((run.meta_state / "storage-state.yaml").read_text())["storages"]
 
@@ -167,11 +175,15 @@ def cloud(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 # ---------------------------------------------- from tests/test_storage_semantics.py
 
-def test_single_attach_refusal_names_the_shared_alternatives(cloud):
+def test_single_attach_refusal_names_the_multi_host_builders(cloud):
+    """Single-attach cardinality (N16): one machine attaches the disk, a
+    second is refused, naming both machines and the multi-host builders
+    that would serve instead."""
+    assert cloud().run(["storage"], apply=False).ok           # one instance attaches the disk: fine
     summary = cloud(_second_machine).run(["storage"], apply=False)
     assert not summary.ok
-    err = next(e for e in summary.validation_errors if "single-attach" in e)
-    assert f"multi-host storage builders on {RUNTIME}: ['{BUCKET}']" in err
+    assert _errors_naming(summary.validation_errors, "N16", DATA, MACHINE, "aloft-two", BUCKET), \
+        summary.validation_errors
 
 
 def test_archiving_a_disk_snapshots_first_and_destroys_it(cloud):
@@ -242,30 +254,28 @@ def test_lifecycle_declarations_are_validated_per_builder(cloud):
         _storage(root, OBJECTS, lifecycle={"transition_days": 30, "tier": "tape", "nope": 1})
     summary = cloud(wrong).run(["storage"], apply=False)
     assert not summary.ok
-    errs = "\n".join(summary.validation_errors)
-    assert f"'{DATA}'" in errs and "data lifecycle" in errs and "does not realize" in errs
-    assert "unknown lifecycle keys ['nope']" in errs and "tier must be one of" in errs
+    assert _errors_naming(summary.validation_errors, DATA, "lifecycle"), summary.validation_errors
+    assert _errors_naming(summary.validation_errors, OBJECTS, "nope"), summary.validation_errors
+    assert _errors_naming(summary.validation_errors, OBJECTS, "tape"), summary.validation_errors
     summary = cloud(lambda root: _storage(root, OBJECTS, lifecycle={"expire_days": 0})).run(["storage"], apply=False)
-    assert not summary.ok and any("expire_days must be a positive int" in e for e in summary.validation_errors)
+    assert not summary.ok and _errors_naming(summary.validation_errors, OBJECTS, "expire_days")
 
 
-def test_state_query_reports_a_declared_lifecycle_the_resource_lacks(cloud):
+def test_the_state_query_reports_a_declared_lifecycle_the_bucket_lacks(cloud):
+    """Through the bucket builder's own lookup: a declared lifecycle the
+    bucket does not carry is stale; carried, nothing; a provider that
+    reports nothing makes no claim."""
     from cs_image_system.engine.state_query import DRIFT_STALE, storage_drift
-
-    def mutate(root):
-        _more_bucket(root, lifecycle={"transition_days": 30, "tier": "cold"})
-        _record(root, OBJECTS, "active", BUCKET_FACTS)
-        _record(root, MORE, "active", BUCKET_FACTS)
-    run = cloud(mutate)
-    real = {OBJECTS: {"present": True, "type": "bucket", "state": "active", "lifecycle": {}},
-            MORE: {"present": True, "type": "bucket", "state": "active", "lifecycle": {"rules": ["csis"]}}}
-    drift = storage_drift(run.ctx, real)
+    run = cloud(lambda root: _record(root, OBJECTS, "active", BUCKET_FACTS))
+    builder = run.ctx.storage_builders[BUCKET]
+    account = roots_testing.roots_account()
+    account.buckets[OBJECTS] = {"tags": {"csis_config": OURS}, "rules": []}
+    drift = storage_drift(run.ctx, {OBJECTS: builder.query_state()[OBJECTS]})
     assert [(d.name, d.drift) for d in drift] == [(OBJECTS, DRIFT_STALE)]
-    assert "data lifecycle" in drift[0].detail and "does not carry" in drift[0].detail
-    real[OBJECTS]["lifecycle"] = {"rules": ["csis"]}
-    assert storage_drift(run.ctx, real) == []
-    del real[OBJECTS]["lifecycle"]                            # a provider that reported nothing makes no claim
-    assert storage_drift(run.ctx, real) == []
+    account.buckets[OBJECTS]["rules"] = ["csis"]
+    assert storage_drift(run.ctx, {OBJECTS: builder.query_state()[OBJECTS]}) == []
+    del account.buckets[OBJECTS]["rules"]                     # nothing reported: no claim
+    assert storage_drift(run.ctx, {OBJECTS: builder.query_state()[OBJECTS]}) == []
 
 
 # ---------------------------------------------- from tests/test_storage_state_machine.py
@@ -283,13 +293,16 @@ def test_storage_read_model_is_the_instance_inventory(cloud):
     assert st[OBJECTS]["public_read"] is True and st[OBJECTS]["posix"] is False
 
 
-def test_archiving_an_attached_storage_is_refused(cloud):
+def test_archived_is_refused_where_the_builder_cannot_archive_and_where_the_disk_is_attached(cloud):
     def mutate(root):
-        _record(root, DATA, "active")
+        _record(root, DATA, "active", DISK_FACTS)
+        _record(root, OBJECTS, "active", BUCKET_FACTS)
         _storage(root, DATA, state="archived")                # aloft-one attaches it
+        _storage(root, OBJECTS, state="archived")             # a bucket does not archive
     summary = cloud(mutate).run(["storage"], apply=False)
     assert not summary.ok
-    assert any("archived" in e and MACHINE in e for e in summary.validation_errors)
+    assert _errors_naming(summary.validation_errors, OBJECTS, "archived"), summary.validation_errors
+    assert _errors_naming(summary.validation_errors, DATA, MACHINE, "archived"), summary.validation_errors
 
 
 def test_archive_and_restore_are_legal_when_unattached(cloud):
@@ -346,17 +359,13 @@ def test_destroy_transition_fires_plugin_action_and_whitelists_only_that_destroy
     assert f'module "storage_{OBJECTS}"' not in call and "DESTROYED (tombstone" in call
     cmds = kit.command_lines((run.generated / "storage" / "run-storage.sh").read_text())
     assert any(f"{roots_testing.CLI} bucket wipe {OBJECTS}" in c for c in cmds)
+    lines = _commands(run, BUCKET)                            # the wipe runs before the bucket's gate
+    assert _index(lines, f"{roots_testing.CLI} bucket wipe {OBJECTS}") < _index(lines, "gate-plan")
     gates = [c for c in cmds if "gate-plan" in c]
     bucket_gate = next(c for c in gates if f'cd "{BUCKET}/storage-generation"' in c)
     assert f"--allow-destroy module.storage_{OBJECTS}" in bucket_gate
     for other in (c for c in gates if c is not bucket_gate):
         assert "--allow-destroy" not in other
-
-
-def test_single_attach_cardinality_is_enforced(cloud):
-    summary = cloud(_second_machine).run(["storage"], apply=False)
-    assert not summary.ok
-    assert any("(N16)" in e and DATA in e for e in summary.validation_errors)
 
 
 # ---------------------------------------------- from tests/test_availability_zones.py
@@ -491,6 +500,9 @@ def test_relabel_gives_the_id_to_standing_storages_and_machines_that_lack_it(clo
     assert [r.retagged for r in done] == [True, True]
     assert [(kind, rid) for kind, rid, _ in storages.retags + account.retags] == [
         ("storage", "vol-legacy"), ("instance", "m-1")]
+    assert account.machines[MACHINE][0].tags["csis_config"] == OURS
+    assert storages.volumes["vol-legacy"]["tags"]["csis_config"] == OURS
     assert storages.buckets[OBJECTS]["tags"]["csis_config"] == THEIRS                 # theirs, untouched
+    assert relabel_plan(run.ctx, RUNTIME) == []                                       # now ours: nothing to relabel
     # a build filter asks about images alone
     assert relabel_plan(run.ctx, RUNTIME, ["img-none"]) == []

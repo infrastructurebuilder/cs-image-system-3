@@ -34,6 +34,11 @@ first.
 **Performance Goals**: none
 **Constraints**: the founding body verbatim; no code, test, emission or
 version of a package changes; the amendment is the operator's
+*(2026-12-09: held in the first round (T014). The body is the
+operator's own text, changed only by the operator, who has since
+amended it (T022); the second round, following T022 (a), changed three
+docstrings that cite `GOALS.md` by number (T024), with no change in
+behaviour.)*
 **Scale/Scope**: `GOALS.md`, `docs/DESIGN.md` §1, `docs/OPERATIONS.md`
 (one line), the constitution (Principle I and its report),
 `specs/README.md` (its opening), 017's spec (its line)
@@ -118,7 +123,7 @@ specs/017-goals-founding-requirements/
 ### Files changed
 
 ```text
-GOALS.md                          # the opening rewritten, the table gone, the body verbatim
+GOALS.md                          # the opening rewritten, the table gone, the body left alone
 docs/DESIGN.md                    # §1: five rows gained, two widened
 docs/DESCRIPTION.md               # "Known limits": where it meets §1, one states and the other links
 docs/OPERATIONS.md                # the GOALS.md line
@@ -128,7 +133,9 @@ specs/017-goals-founding-requirements/spec.md   # its Advances line
 ```
 
 **Structure Decision**: documents only; no package, test or template
-changes.
+changes. *(2026-12-09: held in the first round (T014); the second
+round, following T022 (a), changed three docstrings that cite
+`GOALS.md` by number (T024), with no change in behaviour.)*
 
 ## Delivery order
 

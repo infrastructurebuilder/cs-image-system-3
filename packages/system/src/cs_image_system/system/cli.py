@@ -138,8 +138,11 @@ def setup_rich_logging(verbose: bool = False):
 
 log = logging.getLogger("rich")
 
+# A traceback never prints a local variable, an identity's value among them: said outright,
+# because the packages admit typer>=0.26, and the oldest admitted version's default was not checked.
 app = typer.Typer(help="CLI for managing cloud sandbox image actions.",
-                  context_settings={"help_option_names": ["-h", "--help"]})
+                  context_settings={"help_option_names": ["-h", "--help"]},
+                  pretty_exceptions_show_locals=False)
 
 #: The key in the root context's object that marks an invocation as a nested
 #: run (:func:`run_nested`): the callback then leaves alone what belongs to

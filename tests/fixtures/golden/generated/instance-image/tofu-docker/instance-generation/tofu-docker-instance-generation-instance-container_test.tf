@@ -12,8 +12,6 @@ module "instance_container_test" {
   network = "bridge"
   labels = { "csis_config" = "cs-image-action-test", "csis_generation" = "1", "csis_instance" = "container-test", "purpose" = "proof" }
   launch_script = templatefile("${path.module}/launch-container_test.sh.tftpl", {
-    "ebs" = {}
-    "efs" = {}
     "enrollment_token" = ""
     "group_gid" = 3101
   })

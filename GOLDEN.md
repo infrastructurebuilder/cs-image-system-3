@@ -50,10 +50,10 @@ just golden-regen        # -> uv run python tests/golden.py
 ## The other goldens
 
 This one is the **shared** golden: the emission of every provider this
-repository holds, AWS and docker beside the core's own builders, for one
-configuration that declares them all. It holds no Google Cloud emission:
-the Google Cloud family is released from its own repository, and its
-fixture and golden live there (below). Two smaller ones here pin a part
+repository holds, which is now docker alone beside the core's own
+builders, for one configuration that declares them all. It holds no AWS
+and no Google Cloud emission: each of those families is released from its
+own repository, and its fixture and golden live there (below). Two smaller ones here pin a part
 of the system by itself, each from a fixture of its own, and each is
 compared the same way:
 
@@ -64,8 +64,8 @@ compared the same way:
   [packages/docker-plugin/tests/golden/](packages/docker-plugin/tests/golden/):
   what the docker runtime and its roots emit for a tree that declares
   nothing else (`just golden-regen docker`). The same test compares it
-  with only the docker package installed and with every provider
-  installed beside it.
+  with only the docker package installed and with the providers this
+  repository holds installed beside it.
 
 The Google Cloud family's golden is in its own repository,
 [cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/tree/develop/tests/golden):
@@ -74,6 +74,25 @@ the Google Cloud family's own fixture. When the Google Cloud family moved there
 ([specification 005](specs/005-relocate-gcp-provider/spec.md)), that
 golden was compared file by file with the GCE part of this one, and this
 one lost exactly its GCE files and lines.
+
+The AWS family's golden is in its own repository too,
+[cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws/tree/develop/tests/golden):
+what the `aws` runtime, its OpenTofu instance and storage roots (EBS, EFS,
+S3), the AWS bakes and the `s3` backend emit for the AWS family's own
+fixture. When the AWS family moved there
+([specification 007](specs/007-relocate-aws-provider/spec.md)), that
+golden was compared file by file with the AWS part of this one, and this
+one lost its AWS files, the AWS lines of the shared run scripts and
+meta-state files, the release run script (`generated/release/run-release.sh`:
+the fixture's only image that declared a release was the AWS one), and
+what the docker instance root said of the AWS storages (their three
+remote-state blocks and the two launch-script entries for EBS and EFS).
+The release run script and a second bake block (`block-001`) are pinned
+here again: both are the core's and the Packer plugin's emission, not a
+provider's, so the fixture's docker image declares a release and a second
+image is built from it (the same specification's T097), and a change that
+moves either fails here, before a release, and not only in the AWS
+family's repository after one.
 
 ## How it is enforced
 
@@ -93,8 +112,8 @@ This is the project's strongest safety net. A change that touches a hundred
 files can be accepted on one fact: the golden came back byte-identical.
 That is a far stronger statement than "the tests pass": it says the
 system's output did not move by a single byte, on every runtime the
-fixture declares (AWS and docker; GCE is the Google Cloud family's own
-golden's to prove), so the change cannot have altered what would be applied
+fixture declares (docker; AWS and GCE are their families' own goldens'
+to prove), so the change cannot have altered what would be applied
 to a cloud account or a container host. Ports of the model layer, replacements of the mapping
 layer and repository-wide renames have all been accepted that way.
 

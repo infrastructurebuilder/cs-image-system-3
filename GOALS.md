@@ -1,8 +1,9 @@
 # System goals
 
 This document is the system's founding statement: what it is for and the
-properties it keeps, kept verbatim from "Purpose" down. Specifications
-draw from it, each naming the requirement it advances (the
+properties it keeps. From "Purpose" down it is the operator's own text,
+changed only by the operator. Specifications draw from it: each names
+the requirement it advances, or says that it advances none and why (the
 [constitution](.specify/memory/constitution.md)'s Principle I).
 
 How far each requirement stands is recorded in one place,
@@ -122,7 +123,7 @@ The end-goal of every lifecycle should be to produce infrastructure-as-code that
 
 
 #### Formats 
-The system should be able to produce IaC in a variety of formats, including but not limited to: Terraform, Ansible, and CloudFormation, as well as well-formed shell scripts.  
+The system should be able to produce IaC in a variety of formats, including but not limited to: Terraform, Ansible, and CloudFormation, as well as well-formed shell or UV-runnable Python scripts.
 
 
 #### Full Idempotency
@@ -150,14 +151,14 @@ So the meta workflow should be able to run multiple lifecycles in a specific ord
 
 A normal execution of the system is to: 
 
-0. Delete all existing IaC from the configuration repository, so that the system can start from a clean slate.
-1. Run the identity lifecycle to create IaC to users and groups.
-2. Optionally then run the storage lifecycle to create IaC to storage.
-3. Optionally after #2 then run the base image lifecycle to create IaC to base images.
-4. Optionally after #3 then run the instance image lifecycle to create IaC to instance images.
-5. Optionally apply the generated IaC to create users and groups, storage, base images, and instance images.
+1. Delete all existing IaC from the configuration repository, so that the system can start from a clean slate.
+2. Run the identity lifecycle to create IaC to users and groups.
+3. Optionally then run the storage lifecycle to create IaC to storage.
+4. Optionally after #3 then run the base image lifecycle to create IaC to base images.
+5. Optionally after #4 then run the instance image lifecycle to create IaC to instance images.
+6. Optionally apply the generated IaC to create users and groups, storage, base images, and instance images.
    1. Applied IaC should be idempotent.
-   2. As such, each phase (1-4) above must be state-managed independently.
+   2. As such, each phase (1-5) above must be state-managed independently.
    3. So if you only run the identity lifecycle, then apply the generated IaC, it doesn't automatically destroy any existing storage, base images, or instance images.  It only manages users and groups.
    4. Likewise, if you only run the storage lifecycle, then apply the generated IaC, it doesn't automatically destroy any existing users and groups, base images, or instance images.  It only manages storage.
    5. The way to track that is to have an executable script that gets generated for a given lifecycle run.  If that script exists, then it gets run.  If that script does not exist, then nothing happens.
@@ -167,7 +168,7 @@ Each phase of this is independent of the others, and the generated IaC should be
 
 ### Upgrades are intentional 
 
-Base images are not meant to create durable runing instances, but when an instance is created with some instance image, then it is stuck with its *original* image until it is destroyed and rebuilt.  So if we use (resolved) `ami-abcdefa` to build instance XYZ, then rebuild the base image (or instance image) that previously built `ami-abcdefa`, then XYZ will not change.  It will stick with its existing AMI.  That should be the case for every cloud provider.  I don't know if this means that we have to write some "Cross-run" state inforomation in order to validate that we don't update an existing image's generated IaC.
+Base images are not meant to create durable runing instances, but when an instance is created with some instance image, then it is stuck with its *original* image until it is destroyed and rebuilt.  So if we use (resolved) `ami-abcdefa` to build instance `XYZ`, then rebuild the base image (or instance image) that previously built `ami-abcdefa`, then `XYZ` will not change.  It will stick with its existing AMI.  That should be the case for every cloud provider.  I don't know if this means that we have to write some "Cross-run" state information in order to validate that we don't update an existing image's generated IaC.
 
 ### Base Images define TYPES of Identity and Instance Images define specific instances of those types
 
@@ -175,8 +176,6 @@ Instance images that USE a type not defined by their base are invalid and the wh
 
 ## Modifications: shell scripts AND ansible playbooks
 
-A modification is either an ansible playbook set or a shell script set
-(inline lines, script files and `ensure` items), each emitted as the
-matching packer provisioner, each recorded per build in lineage with its
-content hash, and each covered by the fixture so the golden emission
-proves it.
+A modification is something that alters an image.  It could be an ansible playbook set, a shell script set (inline lines, script files and `ensure` items), a generated Python script, or some other modifier.  Each must be emitted as the matching image provisioner, each recorded per build in lineage with its content hash, and each covered by the fixture so the golden emission proves it.  All modifications must remain idempotent, such that running the same bake produces the same result.
+
+This can obviously be constrained by things like linear time.  If a modification alters a package configuration, but on a second bake the package materially changes such that the config itself is also materially different, that has to be accepted.

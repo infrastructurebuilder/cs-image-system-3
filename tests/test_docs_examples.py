@@ -25,8 +25,8 @@ trees are pinned minimal, the complete tree is pinned to name every plugin
 type, and every ``ENC[age:...]`` marker in the trees must open with the
 test identity. The wheel test alone reads the SOURCE under
 ``docs/examples``. A starter whose providers are not installed here (the
-Google Cloud family and the Okta identity plugin are released from their
-own repositories) is left out (its markers are still read, from its
+AWS family, the Google Cloud family and the Okta identity plugin are
+released from their own repositories) is left out (its markers are still read, from its
 source), and
 ``complete``'s own tests are in ``tests/cloud_starters`` (``just
 test-cloud-starters``). Documentation only: nothing here changes what the
@@ -62,15 +62,12 @@ STANDARD = [name for name in TREES if name != "complete"]
 # test double, never a configured builder) are not part of the contract.
 PLUGIN_TYPES: dict[str, set[str]] = {
     "ansible-plugin": {"ansible"},
-    "aws-runtime-plugin": {"aws"},
     "bash-mod-plugin": {"bash-remote"},
     "default-os-plugin": {"rhel", "debian", "ubuntu"},      # fedora and alpine are the same plugin, unused here
     "docker-plugin": {"docker", "tofu-docker", "tf-docker-volume"},
     "local-state-plugin": {"local"},
     "posix-identity-plugin": {"posix"},
     "packer-plugin": {"packer"},
-    "aws-tofu-ebs-instance-plugin": {"tofu", "tf-aws-ebs", "tf-aws-efs", "tf-aws-s3"},
-    "aws-state-plugin": {"s3"},
 }
 NOT_PLUGINS = {"base", "engine", "contract", "contract-example-plugin", "system", "hashicorp-utils", "tofu-roots",
                "dummy-plugin"}
@@ -96,20 +93,13 @@ def _runtimes(root: Path) -> list[dict]:
 
 
 def stub_networks_from(monkeypatch, root: Path) -> None:
-    """The harness answers cloud discovery from the frozen fixture's ids; an
-    example tree names its own placeholders, so the answers come from the
-    tree under test instead (which VPCs and subnets exist is a live-account
-    fact these tests must not restate): the AWS family's own stub, asked
-    only of a tree that declares an AWS runtime (a docker tree discovers no
-    network, and the family need not be installed for it)."""
-    runtimes = _runtimes(root)
-    if any(r.get("type") == "aws" for r in runtimes):
-        from cs_image_system.aws_runtime import testing as aws_testing
-        aws_testing.stub_declared_networks(monkeypatch, runtimes)
-    # a load adopts the record a real run would have written
-    # instead of asking the clouds; the harness writes it, saying what the
-    # stubs above answer, so `validate` passes offline as it would after
-    # `validate --online`
+    """A load adopts the record a real run's discovery would have written
+    instead of asking the clouds; the harness writes it for ``root``, so
+    `validate` passes offline as it would after `validate --online`. A
+    docker tree discovers no network; a tree that declares a cloud family
+    released elsewhere has that family's own stubs answer for its
+    declared networks (tests/cloud_starters), never the fixture's ids."""
+    del monkeypatch                    # kept, so the callers keep one signature
     record_network_facts(root)
 
 
@@ -179,13 +169,12 @@ def test_the_standard_trees_are_minimal(standard_tree):
     assert len(ctx.instances) == 1, [i.get_name() for i in ctx.instances]
 
 
-# the cloud of each standard tree rendered here (standard-gce's, gcloud, is
-# checked where the Google Cloud family is installed: spec 005, research R11;
-# standard-aws's, aws, where the Okta identity plugin is: spec 008).
-# standard-docker's is this repository's own; standard-aws-posix's is the AWS
-# family's (AWS-only, specification 007), checked here only while that family
-# is installed and the starter renders (afterwards, by tests/cloud_starters)
-STANDARD_CLOUD = {"standard-aws-posix": "aws", "standard-docker": "docker"}
+# the cloud of each standard tree rendered here: standard-docker's is this
+# repository's own. standard-gce's (gcloud), standard-aws's and
+# standard-aws-posix's (aws) are checked where their families are installed
+# from their own releases (spec 005, research R11; spec 008; spec 007), by
+# tests/cloud_starters
+STANDARD_CLOUD = {"standard-docker": "docker"}
 #: the standard tree this repository always renders (its own docker family)
 OWN_STANDARD = "standard-docker"
 
@@ -294,7 +283,7 @@ def test_every_example_is_a_whole_repository_a_team_can_copy(rendered_starters):
     # the modules this repository's own plugins and engine install (the docker
     # family's two and the bootstrap's); a provider family installed beside
     # them adds its own (9 until the Okta identity plugin left, spec 008; 8
-    # while the AWS family is here, specification 007)
+    # until the AWS family left, specification 007)
     assert {"docker_container", "docker_volume", "bootstrap_github"} <= set(modules), sorted(modules)
     assert len(modules) >= 3, sorted(modules)
     assert OWN_STANDARD in TREES, TREES
@@ -362,78 +351,85 @@ def test_the_starter_perform_job_records_guards_performs_proves_and_records_agai
     checked against it, the write identity for the performing step and the
     login proof straight after it, a closing record that runs even
     after a failed performing step, and the strict state query as the
-    post-condition. The docker starter's branch always runs here; the
-    branches of a starter with a write identity and a login proof run while
-    such a starter renders here (the AWS family's, specification 007) and
-    in tests/cloud_starters."""
+    post-condition. The docker starter's branch runs here; the branches of
+    a starter with a write identity and a login proof (every other starter:
+    each declares a family released from its own repository) run in
+    tests/cloud_starters/test_starter_workflows.py, with the families
+    installed."""
     assert OWN_STANDARD in TREES, TREES
     for name in TREES:
-        doc = yaml.safe_load((rendered_starters / name / ".github/workflows/ci.yml").read_text())
-        perform = doc["jobs"]["perform"]
-        assert "refs/heads/main" in perform["if"] and perform["permissions"]["contents"] == "write"
-        assert perform["concurrency"] == {"group": "perform", "cancel-in-progress": False}
-        names = [s.get("name", "") for s in _steps(perform)]
-        # the posix starter logs in as its group's proof user, not through OPA's managed policy;
-        # the docker starter has no login proof at all (a container runs no sshd), and no
-        # write identity either: its way in is one key, held for the job
-        docker = name == "standard-docker"
-        login = "CI logs in as the group's proof user" if name == "standard-aws-posix" else "CI logs in through the managed policy"
-        order = ["Prove write access to this repository", "The full run, recorded", "Push the record",
-                 "The guarded runtime stays out of CI, so a change there fails loudly", "The runtime performs",
-                 "Push what the performing run committed", *([] if docker else [login]),
-                 "The full run, recorded again", "Push the closing record", "Reality matches the records (state query --strict)"]
-        if docker:
-            order.insert(0, "Reach the docker host")
-        positions = [names.index(n) for n in order]
-        assert positions == sorted(positions), f"{name}: {names}"
-        # the proof is made while the write identity is held. A posix
-        # proof's ssh opens a session through the runtime, which the read-only identity may not
-        # do; made after the read-only identity was taken back, the proof could never pass
-        taken_back = [n for n in names if n.endswith("the read-only role again") or n.endswith("the read-only identity again")]
-        if docker:
-            assert not taken_back and login not in names, f"{name}: no identity is swapped and no login is proved"
-        else:
-            assert taken_back, f"{name}: no read-only identity is taken back after the performing step"
-            assert names.index(login) < min(names.index(n) for n in taken_back), (
-                f"{name}: the login proof must run before the read-only identity is taken back")
-        runs = {s.get("name", ""): s["run"].strip() for s in _steps(perform) if "run" in s}
-        assert runs["The full run, recorded"] == "just record" and runs["The full run, recorded again"] == "just record"
-        assert runs["The runtime performs"] == 'just cloud-perform "$PERFORM_RUNTIME"'
-        if not docker:
-            assert runs[login] == 'just ci-login-proof --runtime "$PERFORM_RUNTIME"'
-        assert "just runtime-unchanged" in runs["The guarded runtime stays out of CI, so a change there fails loudly"]
-        closing = next(s for s in _steps(perform) if s.get("name") == "The full run, recorded again")
-        assert closing["if"].startswith("always()") and "steps.record.outcome == 'success'" in closing["if"]
-        for s in _steps(perform):
-            if s.get("name", "").startswith("Push"):
-                assert "--force" not in s["run"] and "HEAD:main" in s["run"], f"{name}: {s['name']}"
-        text = yaml.safe_dump(doc)
-        assert "--no-dry-run" not in text and "--only" not in text, f"{name}: a real run is named only inside the Justfile"
-        # the write identity is taken only when recording, and only just before the performing step
-        write_creds = [s for s in _steps(perform) if "APPLY" in yaml.safe_dump(s.get("with") or {})]
-        if docker:
-            assert not write_creds, f"{name}: a docker host has no write identity apart from the key"
-            # the key the performing run holds is the gate's: recording requires it (below), and the
-            # step that writes it down is the same one `live` runs
-            assert "DOCKER_HOST_SSH_KEY" in yaml.safe_dump(doc["jobs"]["live"]["steps"]), name
-        else:
-            assert write_creds, f"{name}: no write identity"
-            for w in write_creds:
-                assert "steps.gate.outputs.record == 'true'" in w["if"], f"{name}: the write identity is taken only when recording"
-            assert names.index(write_creds[-1]["name"]) < names.index("The runtime performs")
-            # the live job never holds one
-            assert "APPLY" not in yaml.safe_dump(doc["jobs"]["live"]), name
-        # the probe workflow travels with the tree -- with every tree that has OPA (the
-        # posix starter has no OPA workload connection to probe, and carries no probe)
-        probe_path = rendered_starters / name / ".github/workflows/opa-workload-probe.yml"
-        if name in ("standard-aws-posix", "standard-docker"):
-            assert not probe_path.exists(), name
-            continue
-        probe = yaml.safe_load(probe_path.read_text())
-        assert list(probe[True].keys()) == ["workflow_dispatch"]
-        (job,), = [list(probe["jobs"].values())]
-        assert job["permissions"] == {"id-token": "write", "contents": "read", "packages": "read"}   # packages: the runner image's pull
-        assert any(s.get("run", "").strip() == "just opa-workload-probe" for s in job["steps"])
+        check_the_perform_job(rendered_starters, name)
+
+
+def check_the_perform_job(rendered_starters: Path, name: str) -> None:
+    """The performing job of the starter NAME, rendered under
+    ``rendered_starters``, has the proven shape (the case above)."""
+    doc = yaml.safe_load((rendered_starters / name / ".github/workflows/ci.yml").read_text())
+    perform = doc["jobs"]["perform"]
+    assert "refs/heads/main" in perform["if"] and perform["permissions"]["contents"] == "write"
+    assert perform["concurrency"] == {"group": "perform", "cancel-in-progress": False}
+    names = [s.get("name", "") for s in _steps(perform)]
+    # the posix starter logs in as its group's proof user, not through OPA's managed policy;
+    # the docker starter has no login proof at all (a container runs no sshd), and no
+    # write identity either: its way in is one key, held for the job
+    docker = name == "standard-docker"
+    login = "CI logs in as the group's proof user" if name == "standard-aws-posix" else "CI logs in through the managed policy"
+    order = ["Prove write access to this repository", "The full run, recorded", "Push the record",
+             "The guarded runtime stays out of CI, so a change there fails loudly", "The runtime performs",
+             "Push what the performing run committed", *([] if docker else [login]),
+             "The full run, recorded again", "Push the closing record", "Reality matches the records (state query --strict)"]
+    if docker:
+        order.insert(0, "Reach the docker host")
+    positions = [names.index(n) for n in order]
+    assert positions == sorted(positions), f"{name}: {names}"
+    # the proof is made while the write identity is held. A posix
+    # proof's ssh opens a session through the runtime, which the read-only identity may not
+    # do; made after the read-only identity was taken back, the proof could never pass
+    taken_back = [n for n in names if n.endswith("the read-only role again") or n.endswith("the read-only identity again")]
+    if docker:
+        assert not taken_back and login not in names, f"{name}: no identity is swapped and no login is proved"
+    else:
+        assert taken_back, f"{name}: no read-only identity is taken back after the performing step"
+        assert names.index(login) < min(names.index(n) for n in taken_back), (
+            f"{name}: the login proof must run before the read-only identity is taken back")
+    runs = {s.get("name", ""): s["run"].strip() for s in _steps(perform) if "run" in s}
+    assert runs["The full run, recorded"] == "just record" and runs["The full run, recorded again"] == "just record"
+    assert runs["The runtime performs"] == 'just cloud-perform "$PERFORM_RUNTIME"'
+    if not docker:
+        assert runs[login] == 'just ci-login-proof --runtime "$PERFORM_RUNTIME"'
+    assert "just runtime-unchanged" in runs["The guarded runtime stays out of CI, so a change there fails loudly"]
+    closing = next(s for s in _steps(perform) if s.get("name") == "The full run, recorded again")
+    assert closing["if"].startswith("always()") and "steps.record.outcome == 'success'" in closing["if"]
+    for s in _steps(perform):
+        if s.get("name", "").startswith("Push"):
+            assert "--force" not in s["run"] and "HEAD:main" in s["run"], f"{name}: {s['name']}"
+    text = yaml.safe_dump(doc)
+    assert "--no-dry-run" not in text and "--only" not in text, f"{name}: a real run is named only inside the Justfile"
+    # the write identity is taken only when recording, and only just before the performing step
+    write_creds = [s for s in _steps(perform) if "APPLY" in yaml.safe_dump(s.get("with") or {})]
+    if docker:
+        assert not write_creds, f"{name}: a docker host has no write identity apart from the key"
+        # the key the performing run holds is the gate's: recording requires it (below), and the
+        # step that writes it down is the same one `live` runs
+        assert "DOCKER_HOST_SSH_KEY" in yaml.safe_dump(doc["jobs"]["live"]["steps"]), name
+    else:
+        assert write_creds, f"{name}: no write identity"
+        for w in write_creds:
+            assert "steps.gate.outputs.record == 'true'" in w["if"], f"{name}: the write identity is taken only when recording"
+        assert names.index(write_creds[-1]["name"]) < names.index("The runtime performs")
+        # the live job never holds one
+        assert "APPLY" not in yaml.safe_dump(doc["jobs"]["live"]), name
+    # the probe workflow travels with the tree -- with every tree that has OPA (the
+    # posix starter has no OPA workload connection to probe, and carries no probe)
+    probe_path = rendered_starters / name / ".github/workflows/opa-workload-probe.yml"
+    if name in ("standard-aws-posix", "standard-docker"):
+        assert not probe_path.exists(), name
+        return
+    probe = yaml.safe_load(probe_path.read_text())
+    assert list(probe[True].keys()) == ["workflow_dispatch"]
+    (job,), = [list(probe["jobs"].values())]
+    assert job["permissions"] == {"id-token": "write", "contents": "read", "packages": "read"}   # packages: the runner image's pull
+    assert any(s.get("run", "").strip() == "just opa-workload-probe" for s in job["steps"])
 
 
 def _run_gate(tmp_path: Path, root: Path, job: str, configured: set[str], is_record: bool) -> tuple[int, str, dict[str, str]]:
@@ -461,42 +457,50 @@ def test_an_unconfigured_copy_of_a_starter_skips_even_on_its_first_push_to_main(
     first, and that run failed naming every secret (the template proof of
     0.1.2); none configured is SKIPPED on `main` as anywhere else. Some
     configured and some missing still FAILS, and a record request names the
-    write identity it lacks. The docker starter always runs here; a
-    starter whose read side can be half configured runs while one renders
-    here (the AWS family's, specification 007) and in tests/cloud_starters."""
+    write identity it lacks. The docker starter runs here; the starters
+    whose read side can be half configured (every other starter: each
+    declares a family released from its own repository) run in
+    tests/cloud_starters/test_starter_workflows.py, with the families
+    installed."""
     assert OWN_STANDARD in TREES, TREES
     for name in TREES:
-        root = rendered_starters / name
-        doc = yaml.safe_load((root / ".github/workflows/ci.yml").read_text())
-        gate = next(s for s in doc["jobs"]["perform"]["steps"] if s.get("id") == "gate")
-        secrets = {k[len("HAVE_"):] for k in gate["env"] if k.startswith("HAVE_")}
-        write = {s for s in secrets if "APPLY" in s or s.startswith("DOCKER_HOST_")}   # the docker starter's is its way into the host
-        read = secrets - write
-        assert write and read, name
-        for is_record in (True, False):
-            code, out, said = _run_gate(tmp_path, root, "perform", set(), is_record)
-            assert code == 0 and "perform: SKIPPED -- no secret is configured" in out, (name, is_record, out)
-            assert said == {"ready": "false", "record": "false"}, (name, is_record, said)
-        code, out, said = _run_gate(tmp_path, root, "perform", read, True)
-        assert code == 1 and "recording was requested on main" in out, (name, out)
-        assert all(s in out for s in write) and not any(f" {s}" in out.split("EMPTY:")[1] for s in read), (name, out)
-        code, out, said = _run_gate(tmp_path, root, "perform", read, False)
-        assert code == 0 and "mode DRY" in out and said == {"ready": "true", "record": "false"}, (name, out)
-        code, out, said = _run_gate(tmp_path, root, "perform", secrets, True)
-        assert code == 0 and "mode RECORD" in out and said == {"ready": "true", "record": "true"}, (name, out)
-        some = set(sorted(read)[:1])
-        if len(read) > 1:       # the docker starter's read side is the age identity alone: it cannot be half configured
-            code, out, _ = _run_gate(tmp_path, root, "perform", some, False)
-            assert code == 1 and "secrets are configured but these are missing" in out, (name, out)
-        # the live job's gate, which never records, reads the same way
-        code, out, said = _run_gate(tmp_path, root, "live", set(), False)
-        assert code == 0 and "live: SKIPPED" in out and said == {"ready": "false"}, (name, out)
-        if len(read) > 1:
-            code, out, _ = _run_gate(tmp_path, root, "live", some, False)
-            assert code == 1 and "live: FAILED" in out, (name, out)
-        else:
-            code, out, said = _run_gate(tmp_path, root, "live", read, False)
-            assert code == 0 and said == {"ready": "true"}, (name, out)
+        check_the_gates(tmp_path, rendered_starters, name)
+
+
+def check_the_gates(tmp_path: Path, rendered_starters: Path, name: str) -> None:
+    """The gates of the starter NAME, rendered under ``rendered_starters``,
+    skip, fail and pass as the case above says."""
+    root = rendered_starters / name
+    doc = yaml.safe_load((root / ".github/workflows/ci.yml").read_text())
+    gate = next(s for s in doc["jobs"]["perform"]["steps"] if s.get("id") == "gate")
+    secrets = {k[len("HAVE_"):] for k in gate["env"] if k.startswith("HAVE_")}
+    write = {s for s in secrets if "APPLY" in s or s.startswith("DOCKER_HOST_")}   # the docker starter's is its way into the host
+    read = secrets - write
+    assert write and read, name
+    for is_record in (True, False):
+        code, out, said = _run_gate(tmp_path, root, "perform", set(), is_record)
+        assert code == 0 and "perform: SKIPPED -- no secret is configured" in out, (name, is_record, out)
+        assert said == {"ready": "false", "record": "false"}, (name, is_record, said)
+    code, out, said = _run_gate(tmp_path, root, "perform", read, True)
+    assert code == 1 and "recording was requested on main" in out, (name, out)
+    assert all(s in out for s in write) and not any(f" {s}" in out.split("EMPTY:")[1] for s in read), (name, out)
+    code, out, said = _run_gate(tmp_path, root, "perform", read, False)
+    assert code == 0 and "mode DRY" in out and said == {"ready": "true", "record": "false"}, (name, out)
+    code, out, said = _run_gate(tmp_path, root, "perform", secrets, True)
+    assert code == 0 and "mode RECORD" in out and said == {"ready": "true", "record": "true"}, (name, out)
+    some = set(sorted(read)[:1])
+    if len(read) > 1:       # the docker starter's read side is the age identity alone: it cannot be half configured
+        code, out, _ = _run_gate(tmp_path, root, "perform", some, False)
+        assert code == 1 and "secrets are configured but these are missing" in out, (name, out)
+    # the live job's gate, which never records, reads the same way
+    code, out, said = _run_gate(tmp_path, root, "live", set(), False)
+    assert code == 0 and "live: SKIPPED" in out and said == {"ready": "false"}, (name, out)
+    if len(read) > 1:
+        code, out, _ = _run_gate(tmp_path, root, "live", some, False)
+        assert code == 1 and "live: FAILED" in out, (name, out)
+    else:
+        code, out, said = _run_gate(tmp_path, root, "live", read, False)
+        assert code == 0 and said == {"ready": "true"}, (name, out)
 
 
 def test_the_built_release_carries_the_starters_byte_for_byte(tmp_path):

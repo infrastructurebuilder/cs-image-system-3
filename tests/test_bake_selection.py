@@ -29,6 +29,7 @@ from tests.harness import (
     DOCKER,
     DOCKER_2,
     DOCKER_BASE,
+    DOCKER_CHAINED,
     DOCKER_IMAGE,
     IMAGE_2,
     TOFU_DOCKER_2,
@@ -39,7 +40,7 @@ from tests.harness import (
 )
 
 # every series the fixture bakes on its docker runtime, in declaration order
-DOCKER_BAKED = [DOCKER_BASE, DOCKER_IMAGE]
+DOCKER_BAKED = [DOCKER_BASE, DOCKER_IMAGE, DOCKER_CHAINED]
 
 
 @pytest.fixture

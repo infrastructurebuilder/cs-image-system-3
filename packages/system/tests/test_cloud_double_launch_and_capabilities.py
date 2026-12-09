@@ -199,6 +199,11 @@ def test_session_mechanism_is_a_debug_path_and_bakes_the_agent(cloud):
     agent = f"{cloud_double.SESSION}-agent"
     assert agent in build
     assert f"systemctl enable {agent}" in build
+    rtb = run.ctx.runtime_builders[RUNTIME]
+    for line in [*rtb.session_agent_commands("alma-linux"), *rtb.session_verify_commands("alma-linux")]:
+        assert line in build, line                                      # baked, then verified
+    container = _text(run.generated / "base-image" / "pckr", "*.pkr.hcl")      # the container double's base
+    assert not any(line in container for line in rtb.session_agent_commands("alma-linux") if not line.startswith("#"))
     inst = _instance_root(run)
     assert 'session_profile = "csis-session"' in inst["aloft-roots-instance-generation-instance-aloft_one.tf"]
     lp = yaml.safe_load((run.meta_state / "launch-params.yaml").read_text())
@@ -223,6 +228,11 @@ def test_base_image_bakes_the_prerequisites_of_its_declared_storage_types_only(c
     rhel_section = "".join(s.split("provisioner")[0] for s in rhel[1:])
     assert "command -v double-cloud" in rhel_section and "install -y double-cloud" in rhel_section
     assert disk and all(line in rhel_section for line in disk)
+    bucket = run.ctx.storage_builders["aloft-bucket"].base_image_prerequisites("alma-linux")
+    assert bucket and all(line in rhel_section for line in bucket)
+    # ... none on the container double's base, a runtime that declares no cloud storage type
+    container = _text(run.generated / "base-image" / "pckr", "*.pkr.hcl")
+    assert not any(line in container for line in bucket)
     # ... and nothing for the type deb-aloft-12 does not declare
     deb = build.split('only   = ["null.deb-aloft-12"]')
     assert len(deb) > 1, "the second base is baked"

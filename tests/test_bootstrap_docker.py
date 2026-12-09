@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""The container-host section of the bootstrap among every provider's:
+"""The container-host section of the bootstrap among the sections of the
+providers this repository holds:
 contributed by the docker runtime plugin through the entry-point group and
 found beside the others; read from the raw ``cfg/`` of the starters; what
 the core's facts say CI can reach; the GitHub section no longer assuming a
@@ -14,7 +15,8 @@ The section by itself (when it is wanted, what it proposes, that its
 render never prints an address) is tested in the docker package:
 packages/docker-plugin/tests/unit/test_bootstrap_section.py. What is here
 drives the engine's interview and generator over the starters and reads
-every provider's section, which a provider's own suite may not.
+the section of every provider this repository holds, which a provider's
+own suite may not.
 """
 from __future__ import annotations
 
@@ -56,7 +58,7 @@ def _tree(tmp_path: Path, **runtime) -> Path:
 
 
 def test_the_docker_plugin_contributes_the_section_and_a_docker_tree_wants_it(tmp_path: Path):
-    assert [s.name for s in bs.discover()] == ["github", "aws", "docker"]
+    assert [s.name for s in bs.discover()] == ["github", "docker"]
     assert _section().title == "Container host"
     docker = bs.gather(_tree(tmp_path), git=False, gh=False)
     assert _section().wanted_default(docker) is True

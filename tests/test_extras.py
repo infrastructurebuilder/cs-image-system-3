@@ -9,14 +9,17 @@ an extra. ``cs_image_system.extras`` (the umbrella's one module) is the static t
 ``type:`` word to the extra that installs the plugin registering it,
 written out so it answers when the plugin is absent. Three things hold it
 honest: the table regenerated from the installed workspace's registry is
-the same table (every registration carries its namespace);
+the same table for the extras whose plugins this workspace holds (every
+registration carries its namespace), and for every extra where every
+family is installed (``tests/cloud_starters/test_extras_table.py``);
 the starters' ``Justfile`` maps the same words to the same extras in its
 ``extras`` recipe (the two tables are one); and ``validate`` on a tree
 declaring a word whose plugin is not installed prints one configuration
-line naming the extra -- proved by validating a copy of the frozen
-fixture that declares a runtime with ``type: gcloud``: the Google Cloud
-family is released from its own repository and is not installed here (nor
-is the Okta identity plugin, spec 008).
+line naming the extra -- proved by validating copies of the frozen
+fixture that declare a runtime with ``type: gcloud`` and a state backend
+with ``type: s3``: the Google Cloud family (spec 005) and the AWS family
+(spec 007) are each released from its own repository and not installed
+here (nor is the Okta identity plugin, spec 008).
 """
 from __future__ import annotations
 
@@ -25,6 +28,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
 from harness import REPO, copy_config, stub_environment, tool
 from typer.testing import CliRunner
 
@@ -36,8 +40,10 @@ from cs_image_system.engine.loader import installed_registry
 SKELETON_JUSTFILE = REPO / "docs/examples/_skeleton/Justfile"
 #: the extras whose plugins are released from a repository of their own and are not installed in this
 #: workspace: their words stay in the table (so a tree that declares them is told which extra to install),
-#: and the family's own repository holds them equal to its registrations
-ELSEWHERE = {"gcloud": "infrastructurebuilder/cs-image-system-google-cloud",
+#: kept as each family registers them; nothing installed here can regenerate them, and
+#: tests/cloud_starters/test_extras_table.py, which runs with every family layered in, holds them equal
+ELSEWHERE = {"aws": "infrastructurebuilder/cs-image-system-aws",
+             "gcloud": "infrastructurebuilder/cs-image-system-google-cloud",
              "okta": "infrastructurebuilder/cs-image-system-okta"}
 runner = CliRunner()
 
@@ -180,19 +186,60 @@ GCLOUD_RUNTIME = """    - name: gcloud-east1
       zone: us-east1-b
       region: us-east1
 """
+#: the AWS family's state backend, as a tree that keeps another family's state in S3 declares it (spec 007,
+#: research R8: the reference's Google Cloud roots keep theirs so)
+S3_BACKEND = """  - name: s3-east1
+    type: s3
+    bucket: my-east1-tfstate-bucket
+    key: statefiles/csia/
+    region: us-east-1
+"""
 
 
-def test_validate_names_the_missing_extra_in_one_line(tmp_path, monkeypatch):
+def _names_only_the_extra(output: str, extra: str) -> bool:
+    """The validation's error list (its ` - ` lines) holds one error, and it names the extra installing
+    the family (the log above it may quote the same words)."""
+    errors = [line for line in output.splitlines() if line.startswith(" - ")]
+    return len(errors) == 1 and f"cs-image-system[{extra}]" in errors[0]
+
+
+@pytest.mark.parametrize(("file", "key", "declared", "extra", "namespace"), [
+    ("runtime-builders.yml", "runtime_builders", GCLOUD_RUNTIME, "gcloud", "gcloud-runtime"),
+    ("state-backends-3.yml", "state_backends", S3_BACKEND, "aws", "aws-state"),
+])
+def test_validate_names_the_missing_extra_in_one_line(tmp_path, monkeypatch, file, key, declared, extra, namespace):
+    """A copy of the fixture given a declaration of a family released elsewhere and not installed here (the
+    Google Cloud family's runtime; the AWS family's `s3` backend, spec 007's edge case 1) fails validation
+    with one error, which names the extra that installs it, and no traceback."""
     stub_environment(monkeypatch)
-    assert "gcloud-runtime" not in {k.namespace for k in installed_registry().registration_keys()}
+    assert namespace not in {k.namespace for k in installed_registry().registration_keys()}
+    assert extra in extras.EXTRAS and namespace in extras.EXTRAS[extra]
     root = copy_config(tmp_path)
-    rb = root / "cfg" / "runtime-builders.yml"
-    rb.write_text(rb.read_text().replace("runtime_builders:\n", "runtime_builders:\n" + GCLOUD_RUNTIME, 1))
+    path = root / "cfg" / file
+    path.write_text(path.read_text().replace(f"{key}:\n", f"{key}:\n" + declared, 1))
     from cs_image_system.system.cli import app
     result = runner.invoke(app, ["--root-dir", str(root), "validate"], catch_exceptions=False, input="")
     assert result.exit_code == 1, result.output
-    assert "runtime type 'gcloud'" in result.output and "cs-image-system[gcloud]" in result.output
-    assert "Validation failed with 1 error(s)." in result.output
+    assert _names_only_the_extra(result.output, extra), result.output
+    assert "Traceback" not in result.output and "UnknownTypeError" not in result.output
+
+
+def test_the_aws_starter_says_which_extra_it_needs_while_the_family_is_absent(tmp_path, monkeypatch):
+    """Spec 007, edge case 2: the default starter, `standard-aws`, is still offered with the AWS family
+    absent; `init-config` writes its whole tree, and `validate` over it fails with one error, which names
+    the extra it needs."""
+    from cs_image_system.system.starters import render_sources
+    stub_environment(monkeypatch)
+    assert "aws-runtime" not in {k.namespace for k in installed_registry().registration_keys()}
+    from cs_image_system.system.cli import app
+    dest = tmp_path / "tree"
+    written = runner.invoke(app, ["init-config", str(dest), "--from", "standard-aws"], catch_exceptions=False)
+    assert written.exit_code == 0, written.output
+    missing = [rel for rel in render_sources("standard-aws") if not (dest / rel).is_file()]
+    assert not missing, missing
+    result = runner.invoke(app, ["--root-dir", str(dest), "validate"], catch_exceptions=False, input="")
+    assert result.exit_code == 1, result.output
+    assert _names_only_the_extra(result.output, "aws"), result.output
     assert "Traceback" not in result.output and "UnknownTypeError" not in result.output
 
 
@@ -204,27 +251,34 @@ def test_a_word_no_extra_carries_is_unknown_with_the_registered_words_listed(tmp
     from cs_image_system.system.cli import app
     result = runner.invoke(app, ["--root-dir", str(root), "validate"], catch_exceptions=False, input="")
     assert result.exit_code == 1, result.output
-    assert "runtime type 'nonsense'" in result.output and "register aws, docker" in result.output
+    assert "runtime type 'nonsense'" in result.output and "register docker" in result.output
     assert "Validation failed with 1 error(s)." in result.output
 
 
-def test_the_okta_and_all_extras_take_the_okta_plugin_by_its_series_range():
-    """Spec 008, FR-007: the Okta plugin is released from its own repository,
-    so the `okta` extra and `all` name it by a range, never an exact pin a
-    release here would move (`tests/test_package_metadata.py` holds that a
-    bump leaves the range alone). A release's own commit and tag pin it
-    exactly inside the range, at its newest TestPyPI release (specification
-    013, D1), and the commit after the tag puts the range back."""
+@pytest.mark.parametrize(("extra", "names"), [
+    ("okta", ("cs-image-system-okta-opa-plugin",)),
+    ("aws", ("cs-image-system-aws-runtime-plugin", "cs-image-system-aws-tofu-ebs-instance-plugin",
+             "cs-image-system-aws-state-plugin")),
+])
+def test_a_family_released_elsewhere_is_taken_by_its_series_range(extra: str, names: tuple[str, ...]):
+    """Spec 008, FR-007 (the Okta plugin); spec 007, FR-010 (the AWS family's
+    three): a family released from its own repository is named by its extra
+    and by `all` by the range of its line, never an exact pin a release here
+    would move (`tests/test_package_metadata.py` holds that a bump leaves the
+    range alone). A release's own commit and tag pin it exactly inside the
+    range, at its newest TestPyPI release (specification 013, D1), and the
+    commit after the tag puts the range back."""
     import tomllib
 
     from packaging.requirements import Requirement
     from packaging.specifiers import SpecifierSet
     from packaging.version import Version
     optional = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]["optional-dependencies"]
-    for extra in ("okta", "all"):
-        found = [Requirement(r) for r in optional[extra] if Requirement(r).name == "cs-image-system-okta-opa-plugin"]
-        assert len(found) == 1, (extra, optional[extra])
-        specs = list(found[0].specifier)
-        released_pin = (len(specs) == 1 and specs[0].operator == "=="
-                        and Version(specs[0].version) in SpecifierSet(">=0.2,<0.3"))
-        assert str(found[0].specifier) == "<0.3,>=0.2" or released_pin, (extra, optional[extra])
+    for name in names:
+        for where in (extra, "all"):
+            found = [Requirement(r) for r in optional[where] if Requirement(r).name == name]
+            assert len(found) == 1, (where, name, optional[where])
+            specs = list(found[0].specifier)
+            released_pin = (len(specs) == 1 and specs[0].operator == "=="
+                            and Version(specs[0].version) in SpecifierSet(">=0.2,<0.3"))
+            assert str(found[0].specifier) == "<0.3,>=0.2" or released_pin, (where, name, optional[where])

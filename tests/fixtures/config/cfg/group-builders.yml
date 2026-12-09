@@ -6,7 +6,7 @@ group_builders:
   # posix: groups as POSIX accounts on the machines, each with its gid
   # declared on the group; no terraform root, no credentials. The default
   # group builder: every group of the tree sits on it, pxgroup
-  # (groups/group-pxgroup.yaml) owning one image (images/image4.yaml).
+  # (groups/group-pxgroup.yaml) owning one image (images/image5.yaml).
   - name: posix-local
     is_default: true
     type: posix

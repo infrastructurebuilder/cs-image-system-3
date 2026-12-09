@@ -20,10 +20,9 @@ behaviours always were: ``test_provider_aliases.py``,
 Over a fixture copy on the docker family (specification 007): its
 subject is the fixture's container ``container-test`` (on
 ``docker-fixture``, by ``tofu-docker``), whose image ``imgfile-container``
-is POSIX-owned (``pxgroup`` on ``posix-local``); the copy leaves out the
-AWS family's instances and declares a second container of the same image,
-``container-peer``. The runtime's report of the machine is stubbed:
-nothing here reaches a network or a daemon. The world is defined here and
+is POSIX-owned (``pxgroup`` on ``posix-local``); the copy declares a second
+container of the same image, ``container-peer``. The runtime's report of
+the machine is stubbed: nothing here reaches a network or a daemon. The world is defined here and
 used by the other files that prove the registry's rules on docker
 (``test_alias_pool``, ``test_canonical_names``, ``test_hostname_claims``,
 ``test_provider_aliases``).
@@ -45,21 +44,17 @@ from tests.posix_world import GROUP, IDENTITY, MACHINE, answer_identity, seed_se
 
 #: the subject, its first canonical name, and a second container of the same POSIX-owned image
 SUBJECT, HOSTNAME, PEER = DOCKER_INSTANCE, f"{DOCKER_INSTANCE}-001", "container-peer"
-#: the AWS family's instances, which the docker world's copy leaves out
-AWS_INSTANCES = {"test", "test2"}
 
 
 def docker_copy(tmp_path: Path, ephemeral: bool = False) -> Path:
-    """A fixture copy on docker alone: the AWS family's instances left out,
-    ``PEER`` declared beside ``SUBJECT``, and ``SUBJECT`` ephemeral when
-    asked."""
+    """A fixture copy with ``PEER`` declared beside ``SUBJECT``, and
+    ``SUBJECT`` ephemeral when asked."""
     root = copy_config(tmp_path)
-    path = root / "instances" / "instances.yaml"
-    data = yaml.safe_load(path.read_text())
-    data["instances"] = [i for i in data["instances"] if i["name"] not in AWS_INSTANCES]
     if ephemeral:
+        path = root / "instances" / "instances.yaml"
+        data = yaml.safe_load(path.read_text())
         next(i for i in data["instances"] if i["name"] == SUBJECT)["ephemeral"] = True
-    path.write_text(yaml.safe_dump(data, sort_keys=False))
+        path.write_text(yaml.safe_dump(data, sort_keys=False))
     declare_container(root, PEER)
     return root
 

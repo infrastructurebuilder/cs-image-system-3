@@ -492,6 +492,16 @@ so the core names no cloud and a new runtime brings its own shapes:
 | `aws-access-key` | `AKIA` or `ASIA` plus 16 upper-case alphanumerics | the aws-runtime plugin |
 | `gcp-service-account` | a `private_key_id` with a long hex value (the key body itself is a PEM block the scan's own rule refuses) | the gcloud-runtime plugin |
 
+The last two rows hold only where their plugin is installed. Both
+plugins are released from their families' own repositories (the AWS
+family's
+[cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws)
+and the Google Cloud family's
+[cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud))
+and installed with the `aws` and `gcloud` extras, so this repository's
+own workspace, and with it its pre-commit hook and its CI, holds the
+scan's own shapes alone.
+
 **Soft rules** (skipped for `*.md`, `docs/*`, `tests/*.py`, `*/tests/*.py`,
 `test_*.py`, `conftest.py`):
 
@@ -743,8 +753,8 @@ short, and each item says how the core finds it.
   (`docker info` decides; absent, every mod test is recorded `skipped`).
 - **Credentials: none read by the core, several looked at by name.** The
   age identity comes from `CSIS_CONFIG_IDENTITY` (the `AGE-SECRET-KEY-1`
-  string, an identity file, or a directory of `*.age-identity` files),
-  resolved lazily on the first marker seen, so a tree without markers
+  string, an identity file, an identity file's content, or a directory of
+  `*.age-identity` files), resolved lazily on the first marker seen, so a tree without markers
   needs no identity; see [Encryption](../base/README.md#encryption). `preflight` and the
   session lines of every run read credential CACHES, never values, and
   the core reads none of them itself: each runtime's and state backend's
@@ -1119,13 +1129,20 @@ code writes it (values in angle brackets).
   marker the ENTIRE value` -- a marker where one may not stand. Move the
   secret into a whole value the loader reads.
 - `an encrypted value is present but CSIS_CONFIG_IDENTITY is not set` /
-  `CSIS_CONFIG_IDENTITY=<v>: not an AGE-SECRET-KEY-1 string, an identity
-  file or a directory` / `no *.age-identity files in that directory` /
-  `no identity in CSIS_CONFIG_IDENTITY can decrypt this value (<n> tried;
-  it was encrypted to other recipients)` -- export the identity (this
-  repository's `.envrc` does; a subshell of the tool needs it sourced), or
-  `reencrypt` the tree to the current recipients from a holder that can
-  open it.
+  `CSIS_CONFIG_IDENTITY holds an age key the kit cannot read as given, so
+  its value is not shown` / `CSIS_CONFIG_IDENTITY='<path>' is not an
+  identity and names no readable file or directory` (a value that is not
+  a path is not named: `(a value of <n> characters, not shown)`) / `no
+  *.age-identity files in that directory` / `<file>: no AGE-SECRET-KEY-1
+  line` -- these exit 2, not 1: the environment's, printed as `the
+  configuration cannot load: <e>` with a remedy, no traceback. Export the
+  identity (this repository's `.envrc` does; a subshell of the tool needs
+  it sourced), or give it in a form the refusal lists and as it says.
+- `no identity in CSIS_CONFIG_IDENTITY can decrypt this value (<n> tried;
+  it was encrypted to other recipients)` / `<source>: its AGE-SECRET-KEY-1
+  line is not a usable identity (<the library's reason>)` -- exit 1, each
+  with a traceback. `reencrypt` the tree to the current recipients from a
+  holder that can open it, or give a key line `age-keygen` wrote.
 - `No runtime providers configured.` -- no `runtime_builders:` entry, or
   no runtime plugin installed.
 - `No default builder found in <classification> list.` / `Multiple default

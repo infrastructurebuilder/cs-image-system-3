@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-22
 
-**Status**: Merged, 2026-11-23: phases 1 to 11 merged into `develop` (`6bd23ee7`, squash), the feature branch kept; T003 (a read-only look at an enrolled machine), T046 (the release) and T047 (the reference configuration's applying run and record) are the operator's. Records are in [tasks.md](tasks.md). *(2026-12-02: T046 recorded: released in 0.1.13.dev1 and taken by the reference; open: T003 and T047, the operator's.)*
+**Status**: Merged, 2026-11-23: phases 1 to 11 merged into `develop` (`6bd23ee7`, squash), the feature branch kept; T003 (a read-only look at an enrolled machine), T046 (the release) and T047 (the reference configuration's applying run and record) are the operator's. Records are in [tasks.md](tasks.md). *(2026-12-02: T046 recorded: released in 0.1.13.dev1 and taken by the reference; open: T003 and T047, the operator's.)* *(2026-12-09, the operator's word: T003 moved to the Okta repository's specification 003, not done here; T047 waits on the reference's reset and takes the release the reference holds then.)*
 
 **Input**: User description: "The POSIX identity plugin keeps a registry of the servers launched for its groups. A group builder's server registry (the contract's can_query_servers, registered_servers, retire_servers_named, and alias_registration_script) is what the core uses to refuse a launch whose canonical hostname is already claimed (validate_claimed_hostnames, which refuses on silence), to retire a decommissioned instance's registration (_retire_registration), to give a launched machine its provider alias (the alias pass in provider_aliases), and to report which generation a registered machine is (registered_as, booted_as). Today only the Okta group builder keeps one (its registry is OPA's enrolled servers, read through the network), and the POSIX identity plugin, the identity a group gets without an external provider, answers can_query_servers False, so a POSIX-owned instance gets none of these guarantees: two launches can take one canonical name, and a decommission leaves nothing retired because nothing was recorded. Spec 008 moves the Okta plugin out of this repository, and about 30 core tests (hostname claims, provider aliases, the alias pool, canonical names, generations, one capability test) prove those core behaviours only through the Okta builder's registry; by the operator's decision of 2026-11-22 (\"Give POSIX a registry\") the POSIX plugin gains a real server registry that carries them, rather than a test-only double. The registry must keep the contract's meaning (None when it cannot be asked, never an empty list; a retirement that did not happen raises), must record each launched machine's id, hostname and address per group, must be readable and retirable by the core exactly as Okta's is, and must make no network call in a dry run. Spec 008's task T035 (re-hosting the core-through-Okta tests) waits for it. Serves operators (whose POSIX-owned instances gain the one-name-one-machine guarantee and clean decommissions), an adopting team (whose first tree uses the POSIX identity and should get the same guarantees as an Okta tree), and a plugin author (who sees in a shipped plugin how a server registry is written against the published kit)."
 
@@ -175,6 +175,10 @@ and a recorded id never drifts.
 - Q (D4): the POSIX pool's default? → A: 3000 to 59999
 - Q (D5): which release? → A: the batched release for specifications 002,
   003 and 006 if this merges before it is cut, else the next
+
+### Session 2026-12-09
+
+- Q (the analysis of 2026-12-09): SC-004 and quickstart step 4 expect every id of the reference configuration recorded, but most are Okta's and the Okta plugin claims nothing until the Okta repository's specification 003 (D3); does T047 wait for that specification, or do they cover what this specification records? → A: b, they cover what this specification records: the POSIX identity's ids and what an external identity claims; Okta's ids are recorded when the Okta repository's specification 003 gives the plugin its claims (SC-004; quickstart step 4; T047)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -643,6 +647,10 @@ repository with the Okta plugin not installed, none of them skipped.
   reorderings, zero recorded ids change.
 - **SC-004**: The reference configuration's ids are recorded by one
   record step with zero ids changed and zero machines rebuilt.
+  *(2026-12-09: the ids this specification records, the POSIX
+  identity's and what an external identity claims; Okta's ids are
+  recorded when the Okta repository's specification 003 gives the plugin
+  its claims.)*
 - **SC-005**: A second launch under a name a POSIX group's registry
   already holds is refused in every case, with zero machines created.
 - **SC-006**: After a decommission, zero registry entries remain under the

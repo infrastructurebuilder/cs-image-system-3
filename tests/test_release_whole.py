@@ -641,11 +641,12 @@ def _script(name: str):
     return module
 
 
-def test_a_release_here_builds_and_publishes_none_of_the_google_cloud_family():
+def test_a_release_here_builds_and_publishes_none_of_the_families_released_elsewhere():
     """spec 005: the Google Cloud family is released from its own repository (spec 008: the Okta identity
-    plugin too); this repository's release uploads none of it (the members `scripts/release.py` counts as published and the projects
-    `scripts/publish-target-ready` probes), and `just build` (`uv build --all-packages`, every workspace
-    member) has none of it to build."""
+    plugin too; spec 007, T067: the AWS family's three); this repository's release uploads none of them (the
+    members `scripts/release.py` counts as published and the projects `scripts/publish-target-ready`
+    probes), and `just build` (`uv build --all-packages`, every workspace member) has none of them to
+    build, so writes no wheel for them."""
     import tomllib
 
     from packaging.utils import canonicalize_name
@@ -653,7 +654,9 @@ def test_a_release_here_builds_and_publishes_none_of_the_google_cloud_family():
     elsewhere = {canonicalize_name(r.split(">")[0].split("<")[0].split("=")[0])
                  for r in _script("with-released-families").requirements()}
     assert elsewhere == {"cs-image-system-gcloud-runtime-plugin", "cs-image-system-gcloud-tofu-plugin",
-                         "cs-image-system-gcloud-state-plugin", "cs-image-system-okta-opa-plugin"}
+                         "cs-image-system-gcloud-state-plugin", "cs-image-system-okta-opa-plugin",
+                         "cs-image-system-aws-runtime-plugin", "cs-image-system-aws-tofu-ebs-instance-plugin",
+                         "cs-image-system-aws-state-plugin"}                     # spec 007: the AWS family too
     published = {canonicalize_name(tomllib.loads(p.read_text())["project"]["name"])
                  for p in _script("release.py").published_members(repo)}
     probed = {canonicalize_name(n) for n in _script("publish-target-ready").projects(repo)}
@@ -661,3 +664,7 @@ def test_a_release_here_builds_and_publishes_none_of_the_google_cloud_family():
                for p in repo.glob("packages/*/pyproject.toml")}
     assert published and probed and members
     assert not (published | probed | members) & elsewhere
+    # `just build` builds the workspace's members and nothing else, so it has no wheel to write for them
+    import subprocess
+    shown = subprocess.run(["just", "--show", "build"], cwd=repo, capture_output=True, text=True, check=True).stdout
+    assert "uv build --all-packages" in shown, shown

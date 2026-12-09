@@ -15,7 +15,7 @@ A failure here means the core's emission changed. If the change is
 intended, run ``just golden-regen core`` and read the rewritten files one by
 one. The test needs nothing beyond a plain install: it runs in
 ``just test-core``, where no provider is installed, and in ``just pytest``,
-where every provider is.
+where the providers this repository holds are.
 """
 from __future__ import annotations
 

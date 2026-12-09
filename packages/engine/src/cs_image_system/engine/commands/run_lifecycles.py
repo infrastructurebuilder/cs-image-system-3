@@ -415,7 +415,7 @@ def _execute_in_process(ctx: RunContext, lifecycle: LifecycleLike) -> bool:
 
 
 def apply_lifecycles(ctx: RunContext, summary: RunSummary) -> None:
-    """GOALS.md 5.5 as amended: within a REQUESTED
+    """GOALS.md 6.5 as amended: within a REQUESTED
     lifecycle, a runner script exists -> it runs; absent -> no-op. A script
     left behind by an earlier run of an UNREQUESTED lifecycle is skipped
     loudly, never executed: bare-bash execution bypasses the lifecycle's

@@ -55,22 +55,6 @@ def test_a_shell_with_no_age_identity_is_told_so_in_one_line(cli_root, monkeypat
     assert "Traceback" not in result.output
 
 
-# aws-only (T040 carries it): AWS's own classifier and its words. The core's
-# "a plugin's known failure is one line, exit 2" is proven on docker below.
-def test_lapsed_aws_keys_are_the_environments_failure_with_the_remedy_for_keys(cli_root, monkeypatch):
-    from botocore.exceptions import ClientError
-
-    from cs_image_system.system import cli as gc  # patched where it is read
-    err = ClientError({"Error": {"Code": "RequestExpired", "Message": "Request has expired."}}, "DescribeVpcs")
-
-    def boom(*a, **kw):
-        raise RuntimeError("Failed to create EC2 client") from err         # wrapped, as the runtime wraps it
-    monkeypatch.setattr(gc, "read_config_and_transform", boom)
-    result = _invoke(cli_root, "validate")
-    assert result.exit_code == 2, result.output
-    assert "RequestExpired" in result.output and "Traceback" not in result.output
-
-
 def test_an_unknown_failure_keeps_its_traceback_and_so_does_verbose(cli_root, monkeypatch):
     from cs_image_system.system import cli as gc  # patched where it is read
 
@@ -107,10 +91,11 @@ def test_an_unreachable_daemon_is_the_environments_failure_in_one_line(cli_root,
     assert "the daemon cannot be reached" in result.output and "Traceback" not in result.output
 
 
-def test_the_classifier_walks_the_cause_chain_to_a_plugins_known_failure_and_names_nothing_else():
+def test_the_classifier_walks_the_cause_chain_to_a_plugins_known_failure_and_names_nothing_else(monkeypatch):
     """The core's walk over the cause chain, through the docker runtime's
     classifier: its known failure (an unreachable daemon) wrapped in another
     error is the environment's, exit 2; its other errors are not known."""
+    monkeypatch.delenv("CSIS_CONFIG_IDENTITY", raising=False)          # the not-set refusal's remedy, below
     from cs_image_system.base.encryption import MissingIdentityError
     from cs_image_system.docker_runtime.docker_runtime_builders import DockerUnreachable
     from cs_image_system.engine.commands.load_failures import classify_load_failure
@@ -126,20 +111,18 @@ def test_the_classifier_walks_the_cause_chain_to_a_plugins_known_failure_and_nam
     assert f is not None and f.kind == "environment" and "direnv" in f.lines[1]
 
 
-# aws-only (T040 carries it): AWS's lapsed-token and refusal codes. The core's walk
-# is proven on docker just above.
-def test_the_classifier_walks_the_cause_chain_and_names_nothing_it_does_not_know():
-    from botocore.exceptions import ClientError
-
+@pytest.mark.parametrize("value, remedy", [(None, "IDENTITY_REMEDY"), (" ", "IDENTITY_REMEDY"),
+                                           ('"set but quoted"', "IDENTITY_VALUE_REMEDY")],
+                         ids=["unset", "blank", "set"])
+def test_an_identity_refusals_remedy_is_loading_envrc_only_when_the_variable_is_unset_or_blank(value, remedy, monkeypatch):
+    """Specification 020: a value that is set was refused for what it holds, so
+    "the shell never loaded .envrc" would be false advice for it."""
     from cs_image_system.base.encryption import MissingIdentityError
-    from cs_image_system.engine.commands.load_failures import classify_load_failure
-    inner = ClientError({"Error": {"Code": "ExpiredToken", "Message": "The security token included in the request is expired"}}, "ListBuckets")
-    outer = RuntimeError("wrapped")
-    outer.__cause__ = inner
-    f = classify_load_failure(outer)
-    assert f is not None and f.kind == "environment" and f.code == 2 and "ExpiredToken" in f.lines[0]
-    other = ClientError({"Error": {"Code": "AccessDenied", "Message": "no"}}, "ListBuckets")
-    assert classify_load_failure(other) is None                       # a refusal is not a lapse
-    assert classify_load_failure(ValueError("TF_VAR_x is odd")) is None   # not the credential message
-    f = classify_load_failure(MissingIdentityError("cfg: x: an encrypted value is present but CSIS_CONFIG_IDENTITY is not set"))
-    assert f is not None and f.kind == "environment" and "direnv" in f.lines[1]
+    from cs_image_system.engine.commands import load_failures
+    if value is None:
+        monkeypatch.delenv("CSIS_CONFIG_IDENTITY", raising=False)
+    else:
+        monkeypatch.setenv("CSIS_CONFIG_IDENTITY", value)
+    f = load_failures.classify_load_failure(MissingIdentityError("cfg: x: CSIS_CONFIG_IDENTITY refused"))
+    assert f is not None and f.kind == "environment" and f.code == 2
+    assert f.lines[1] == f"({getattr(load_failures, remedy)})"

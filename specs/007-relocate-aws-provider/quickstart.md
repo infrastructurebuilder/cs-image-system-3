@@ -69,7 +69,9 @@ with them layered in from the index (step 4).
 uv pip list 2>/dev/null | grep -c "aws-runtime-plugin\|aws-tofu-ebs-instance-plugin\|aws-state-plugin"
 ```
 
-Expect `0`: the venv `just init` made holds none of the three.
+Expect `0`: the venv `just init` made holds none of the three. Read the
+number, not the exit status: `grep -c` exits 1 when it counts none, so
+the box's status is 1 on the expected `0`.
 
 About 8 to 12 minutes.
 
@@ -104,7 +106,14 @@ Under a minute. Nothing is published.
 just build && ls dist | grep -c "aws_runtime\|aws_tofu_ebs\|aws_state"
 ```
 
-Expect `0`.
+Expect `0`. As in step 3's second box, read the number: the box's exit
+status is 1 on that `0`.
+
+The count is of the whole `dist` folder, not of this build alone. A
+`dist` that a build filled before the removal still holds the family's
+files, and they are counted. `just build` names each file it builds
+(`Successfully built dist/...`): if the count is not `0`, read those
+lines for the family's names before taking the count for a failure.
 
 ## Step 6: the reference
 

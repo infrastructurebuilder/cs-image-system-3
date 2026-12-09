@@ -19,8 +19,8 @@ and declares beside them a docker image owned by ``coops`` with that
 group's declared tests, and, where two bases are compared, a docker base
 that declares no identity type. The prerequisites a base image's storage
 types declare (docker volumes declare none) are shown on the cloud double
-in ``packages/system/tests/test_cloud_double_in_bake_prerequisites.py``. The case that
-checks AWS's own prerequisite lines is AWS-only (for T040).
+in ``packages/system/tests/test_cloud_double_in_bake_prerequisites.py``. AWS's own
+prerequisite lines are proven in the AWS family's repository.
 
 History: EXPLORE "Automated Testing for Image Builds".
 """
@@ -44,8 +44,6 @@ from harness import (
 
 BASE_BUILD = Path("base-image/pckr-docker/image-generation/block-000/pckr-docker-image-generation-block-000-build.pkr.hcl")
 INST_BUILD = Path("instance-image/pckr-docker/image-generation/block-000/pckr-docker-image-generation-block-000-build.pkr.hcl")
-#: the AWS family's bake (the AWS-only case)
-AWS_BASE_BUILD = Path("base-image/pckr-ebs-ans/image-generation/block-000/pckr-ebs-ans-image-generation-block-000-build.pkr.hcl")
 #: a docker image the copy declares, owned by coops (gid 3102), with that image's declared tests
 COOPS_IMAGE = "imgfile-container-coops"
 #: a docker base the copy declares with no identity type
@@ -96,32 +94,6 @@ def test_base_image_bake_ends_with_verification_of_its_admin_tools_and_declared_
     # verification is the LAST provisioner for that source
     only = f'only   = ["docker.{DOCKER_BASE}"]'
     assert build.rindex(only) == sect.index(only) + build.index(f"in-bake verification for base image {DOCKER_BASE}")
-
-
-def test_base_image_bake_ends_with_capability_verification(tmp_path, monkeypatch):
-    """AWS-only (specification 007, for T040): the prerequisite checks of
-    AWS's storage types (the EFS mount helper, the AWS command line) in the
-    AWS base image's verification. The core's shape is shown on docker
-    above; a storage type's prerequisites in the verification, on the cloud
-    double (``packages/system/tests/test_cloud_double_in_bake_prerequisites.py``)."""
-    fixture_run = FixtureRun(tmp_path, monkeypatch)
-    try:
-        assert fixture_run.run(["base-image"], apply=False).ok
-        build = (fixture_run.generated / AWS_BASE_BUILD).read_text()
-    finally:
-        fixture_run.restore_cwd()
-    sect = _section(build, "base image basic-rh-10")
-    assert '"set -e",' in sect
-    assert "id -u csisadmin" in sect and "authorized_keys" in sect
-    # the fixture's admin key is encrypted, so the emission carries
-    # the ciphertext and the key body is taken in the shell, after materialize
-    assert "ENC[age:" in sect and "awk '{print $2}'" in sect          # key body verified
-    assert "AAAAC3NzaC1lZDI1NTE5AAAAIPlaceholderKey" not in sect
-    assert "command -v groupadd >/dev/null" in sect                  # the declared posix type's tools
-    assert "mount.efs" in sect and "command -v aws" in sect
-    assert "rpm -q nfs-utils" in sect                                 # the fixture's declared tests
-    # verification is the LAST provisioner for that source
-    assert build.rindex('only   = ["amazon-ebs.basic-rh-10"]') == sect.index('only   = ["amazon-ebs.basic-rh-10"]') + build.index("in-bake verification for base image basic-rh-10")
 
 
 def test_instance_image_bake_verifies_activation_and_declared_tests(fixture_run):
