@@ -64,8 +64,8 @@ compared the same way:
   [packages/docker-plugin/tests/golden/](packages/docker-plugin/tests/golden/):
   what the docker runtime and its roots emit for a tree that declares
   nothing else (`just golden-regen docker`). The same test compares it
-  with only the docker package installed and with every provider
-  installed beside it.
+  with only the docker package installed and with the providers this
+  repository holds installed beside it.
 
 The Google Cloud family's golden is in its own repository,
 [cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/tree/develop/tests/golden):
