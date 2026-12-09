@@ -146,6 +146,7 @@ evidence, oldest first. The State column links to its entry here.
   - open: T003 (a look at an enrolled machine) and T047 (the reference's applying run), the operator's ([tasks](010-posix-server-registry/tasks.md))
   - the converge run of 2026-12-03 appended T065-T067, done
   - a second run of 2026-12-03 appended nothing
+  - 2026-12-09, the operator's word: T003 moved to the Okta repository's specification 003 (not done here, checked with that record); T047 waits on the reference's reset and takes the release the reference holds then ([tasks](010-posix-server-registry/tasks.md))
 
 ### [008 The Okta identity plugin in a repository of its own](008-relocate-okta-plugin/spec.md)
 
