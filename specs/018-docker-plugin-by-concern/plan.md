@@ -112,7 +112,7 @@ engine, a provider plugin, the documents
 | III. Nothing irreversible by default | No run, plan or apply changes. A refused word stops the load before anything is generated (FR-005). Nothing is destroyed | Pass |
 | IV. The emission is the contract with the past | The goldens do not move (FR-006, SC-003); `tests/test_golden.py` and the docker plugin's golden test hold them, read file by file if one did | Pass |
 | V. Public by construction | Nothing read or written changes; no secret is touched | Pass |
-| VI. Layers and no interference | The kit finds a provider through the run's registry, as its bases already register images, never through the engine (research R5). The docker plugin imports no other provider. A provider serves only its runtime type, and installing one changes no other runtime (the families, SC-005). The contract and the kit grow additively and move by their last number | Pass |
+| VI. Layers and no interference | The kit finds a provider through the run's registry, as its bases already register images, never through the engine (research R5). The docker plugin imports no other provider. A provider is usable only from the distribution that registers its runtime type; one from another distribution is refused at discovery (D7), so installing a plugin changes no other plugin's runtime (the families, SC-005). The contract and the kit grow additively and move by their last number | Pass |
 | VII. Budget, subtraction | Below. The kit's default image answers move, not copied | Pass, with growth reasoned |
 | VIII. One source per fact | The image members are listed once, in the contract's protocol; the namespaces once, in the docker plugin's registration records and its README; the documents link to them and state no count | Pass |
 | IX. Tests guard behaviour | Tests assert answers, refusals at their point and registrations by key. No repository-property test is added: the parts' import rule is checked once at the merge (Q2, D1); the existing import-closure test loses its docker pair, a ceiling that only falls | Pass |
@@ -153,8 +153,11 @@ In this repository, corrected in the change:
   661); the namespaces `docker-runtime` and `tf-docker` (14-22); the
   runtime's image work (211-251). Rewritten for four parts, with where
   each concern lives and the image provider.
-- `packages/docker-plugin/pyproject.toml`: the description (line 8) and
-  the comments on the entry points (52-63, 73-76).
+- `packages/docker-plugin/pyproject.toml`: the description (line 8),
+  the comment on the SDK range (16-22), whose floors move, and the
+  comments on the entry points (52-63, 73-76).
+- `Justfile` (~355-358): the comment above `test-docker-alone` names the
+  kit range `>=0.2.4,<0.3`; it becomes `>=0.2.11,<0.3`.
 - `docs/PLUGINS.md` (~92, 140-145): the docker plugin's row ("runtime;
   instance and storage builders") and "names its two namespaces itself
   (`docker-runtime` ..., `tf-docker` ...)", and the list of registered
@@ -228,8 +231,9 @@ default: each part lists its own, and the runtime joins them.
 - **D1. The layout** (research R1, R8). **Default: one package,
   `cs_image_system.docker`, with a subpackage per part**: `runtime`,
   `images`, `instances` and `storage`; the shared `names` module (the
-  naming rules, `bake_container_name`, and the daemon's call as a
-  protocol the parts type against); and the wiring, `plugin.py` (the four
+  naming rules, the runtime type word `DOCKER_RUNTIME` by which the
+  images part names its provider, `bake_container_name`, and the
+  daemon's call as a protocol the parts type against); and the wiring, `plugin.py` (the four
   registration records and the registered runtime class
   `DockerContainerBuilder`, composed of the runtime part's daemon and the
   instances part's container answers) and `testing.py`. A part imports
@@ -280,7 +284,12 @@ default: each part lists its own, and the runtime joins them.
   carries `image_source_package`.** The core's three readers (discovery's
   image-source blocks, the image-source catalog, the vendor keys of
   `config-drift` and `runtime-unchanged`) ask the kit's
-  `image_class_for(runtime_cls, provider_cls)`, by the same order as D4.
+  `image_class_for(runtime_cls, provider_cls, member)`, by the same order
+  as D4, for each answer separately (added 2026-12-09, from the
+  analysis, U1, the operator's choice (a)): for the catalog the runtime
+  class answers when it defines `image_source_entries` or sets
+  `image_source_package`, for the vendor keys when it defines
+  `vendor_image_keys`; else the provider class; else the runtime class.
   A candidate may ship blocks for the runtime types it registers and
   those its providers serve. Alternative: these three stay on the docker
   runtime class, and SC-001 notes them as exceptions.
@@ -308,6 +317,15 @@ default: each part lists its own, and the runtime joins them.
   asked. Alternative: skip the two providers alone; the configuration
   would then load and its runtime fall back to the kit's defaults
   without a word.
+  **Added 2026-12-09, from the analysis (C1, the operator's choice
+  (a))**: a provider is usable only from the distribution that registers
+  its runtime type (Constitution VI). A provider whose runtime type a
+  candidate of another distribution registers is refused at discovery,
+  alone, in one line naming the runtime type and that distribution; the
+  runtime is untouched. The two-provider rule above therefore holds for
+  providers from the runtime's own distribution, or for a runtime type
+  nothing registers. Not taken: skipping both the foreign provider and
+  the runtime's plugin, as the image-source block rule does.
 - **D8. The test doubles** (research R13, FR-009). **Default: the
   container double (`test-double`) gets `DoubleImageProvider`**, holding
   its image answers; `default_bake_user` stays the runtime's. The cloud
@@ -369,7 +387,7 @@ packages/engine/src/cs_image_system/engine/commands/emission.py # vendor keys th
 packages/engine/pyproject.toml                                  # contract >=0.5.8
 packages/system/src/cs_image_system/system/testing/double.py    # DoubleImageProvider
 packages/docker-plugin/src/cs_image_system/docker/
-├── names.py             # from docker_runtime/docker_names.py, + bake_container_name, the daemon protocol
+├── names.py             # from docker_runtime/docker_names.py, + DOCKER_RUNTIME, bake_container_name, the daemon protocol
 ├── runtime/             # the daemon: model, local_target, bootstrap, version checker, label rule
 ├── images/              # the provider, packer_source, provider_specific_image, data/image-sources.yml, the images' list
 ├── instances/           # the instance root, its model, the container answers, the containers' list, tfmodules/docker_container
@@ -422,6 +440,7 @@ moves each file before it is edited, so its history follows it.
 | A contract module and a kit base for a new kind | FR-007 and FR-010 ask for the kind and its base | Keeping image work on the runtime is what the spec removes |
 | The docker runtime class composed in a wiring module | The container answers are the instances part's (Q1), yet they answer for the runtime | The runtime part importing the instances part, or the reverse, breaks SC-002's import rule |
 | A discovery rule for two providers of one runtime type | FR-008 and US3 scenario 3; the existing key collision needs one namespace (research R2) | Resolving the provider by its bare word at run time would raise the "write one of ..." advice, which names a word no configuration writes |
+| A discovery rule for a provider from another distribution than its runtime's (D7, added 2026-12-09) | Constitution VI: without it, installing a provider for another plugin's runtime type would change that runtime's image answers | Skipping both sides, as the image-source block rule does, would make another plugin's runtime unusable because a foreign provider is installed |
 
 ## Definition of done (constitution 1.4.1)
 

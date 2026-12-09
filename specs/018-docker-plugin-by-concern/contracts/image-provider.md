@@ -104,14 +104,22 @@ In `base/basic/builder_base_image_provider.py`.
 
 ### The class-level answers
 
-`image_class_for(runtime_cls, provider_cls)`, a function on the kit's
-surface (its module: `base/basic/builder_base_image_provider.py`): the
-class that answers `image_source_entries()` and `vendor_image_keys()` for
-a runtime type. It is the runtime class when it answers them itself (it
-defines the member, or sets `image_source_package`, below the kit's
-bases); else `provider_cls` when given; else the runtime class. The core
-calls it where it reads those answers (research R7); it takes the classes
-as arguments because a class has no run to look a provider up in.
+`image_class_for(runtime_cls, provider_cls, member)`, a function on the
+kit's surface (its module: `base/basic/builder_base_image_provider.py`):
+the class that answers one class-level question for a runtime type,
+`member` naming it (`"image_source_entries"` or `"vendor_image_keys"`).
+Each question is settled by itself (added 2026-12-09, from the analysis,
+U1):
+
+- for `image_source_entries`, the runtime class when it defines the
+  member or sets `image_source_package`, below the kit's bases;
+- for `vendor_image_keys`, the runtime class when it defines the member
+  below the kit's bases;
+- else `provider_cls` when given; else the runtime class.
+
+The core calls it where it reads those answers (research R7). It takes
+the classes as arguments because a class has no run to look a provider
+up in.
 
 ## The core
 
@@ -122,10 +130,18 @@ as arguments because a class has no run to look a provider up in.
 - The image-source blocks a candidate ships are read from its runtime
   classes and its providers' classes, through `image_class_for`.
 - A candidate may ship blocks for the runtime types it registers **and
-  the types its providers serve**; a block for another candidate's
-  runtime type stays a collision.
+  the types its providers serve**, when the same distribution registers
+  that type or nothing does; a block for another distribution's runtime
+  type stays a collision.
+- **A provider from another distribution** (added 2026-12-09, from the
+  analysis, C1; Constitution VI): a provider whose runtime type a
+  candidate of another distribution registers is refused at discovery,
+  alone. Its plugin is skipped, in one ERROR line naming the runtime type
+  and that distribution; the runtime's plugin stays usable, its answers
+  unchanged.
 - **Two providers for one runtime type**, of different classes, from any
-  namespaces: both candidates skipped, one ERROR line naming both
+  namespaces of the distribution that registers that type (or for a type
+  nothing registers): both candidates skipped, one ERROR line naming both
   (`Plugins A and B are both skipped: both register the image provider
   for runtime 'docker'`); each candidate that registers that runtime
   type skipped too, its cause naming both providers. A configuration that
@@ -139,8 +155,8 @@ as arguments because a class has no run to look a provider up in.
 
 The image-source catalog (`base/image_sources.py`) and `config-drift` and
 `runtime-unchanged` (`engine/commands/emission.py`) read each runtime
-type's answers from `image_class_for(runtime_cls, provider_cls)`, the
-provider class taken from the registry they already read.
+type's answers from `image_class_for(runtime_cls, provider_cls, member)`,
+the provider class taken from the registry they already read.
 
 ## What does not change
 

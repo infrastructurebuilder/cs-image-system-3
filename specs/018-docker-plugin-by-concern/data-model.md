@@ -31,7 +31,8 @@ and [the docker plugin's registrations](contracts/docker-registrations.md).
   | Case | When | What is said |
   | --- | --- | --- |
   | a class that falls short of `ImageProviderProtocol` | discovery | the plugin skipped, one line naming the class, the protocol and each missing or mis-signed member (the existing conformance check) |
-  | two providers for one runtime type, of different classes | discovery | both skipped, one line naming both and the runtime type; the plugin registering that runtime skipped too, its cause naming both (plan D7) |
+  | a provider for a runtime type that another distribution registers | discovery | the provider's plugin skipped alone, one line naming the runtime type and that distribution; the runtime's plugin stays usable, its answers unchanged (plan D7, added 2026-12-09; Constitution VI) |
+  | two providers for one runtime type, of different classes, from the distribution that registers it (or for a type nothing registers) | discovery | both skipped, one line naming both and the runtime type; the plugin registering that runtime skipped too, its cause naming both (plan D7) |
   | a configuration that uses that runtime | load | one line: the runtime type is registered by a plugin that is installed but could not be used, and why (the existing line) |
   | a provider for a runtime type nothing registers | never | it loads and is never asked |
 
@@ -83,7 +84,7 @@ and [the docker plugin's registrations](contracts/docker-registrations.md).
 | images | `cs_image_system.docker.images` | `docker-images` | the image provider, the Packer source, the provider-specific image, `data/image-sources.yml`, the images' list for the inventory | `names` |
 | instances | `cs_image_system.docker.instances` | `docker-instances` | the instance root and its model, the container answers, the containers' list for the inventory, `tfmodules/docker_container` | `names` |
 | storage | `cs_image_system.docker.storage` | `docker-storage` | the volume root and its model, the volumes' list for the inventory, `tfmodules/docker_volume` | `names` |
-| names | `cs_image_system.docker.names` | none | tag, repository and label rules; `bake_container_name`; the daemon's call, as a protocol the parts type against | nothing |
+| names | `cs_image_system.docker.names` | none | tag, repository and label rules; the runtime type word (`DOCKER_RUNTIME`), by which the images part names its provider; `bake_container_name`; the daemon's call, as a protocol the parts type against | nothing |
 | the wiring | `cs_image_system.docker.plugin`, `cs_image_system.docker.testing` | none of its own | the four registration records; the registered runtime class `DockerContainerBuilder`, composed of the runtime part's daemon and the instances part's container answers, whose `inventory()` joins the three lists; the test kit | everything |
 
 The rule in the last column is checked once, at the merge (quickstart

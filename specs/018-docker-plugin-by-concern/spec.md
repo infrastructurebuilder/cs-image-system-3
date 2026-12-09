@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-06
 
-**Status**: Planned, 2026-12-09 ([plan](plan.md)); clarified the same day, three more questions answered (Clarifications); drafted 2026-12-06, with its first four questions answered the same day
+**Status**: Tasks ready, 2026-12-09 ([tasks](tasks.md), 51); planned the same day ([plan](plan.md)); clarified the same day, three more questions answered (Clarifications); drafted 2026-12-06, with its first four questions answered the same day
 
 **Input**: User description: "Refactor docker plugin for storage, images, and instances." (the operator, 2026-12-06)
 
@@ -116,6 +116,9 @@ daemon.
 **Independent Test**: the installed plugin's registrations list the four
 namespaces, each holding only its own concern; the runtime answers no
 image question; every existing configuration's emission is unchanged.
+*Note, 2026-12-09, clarification Q3:* the runtime still answers image
+questions, by passing them to its provider; SC-001 says what is
+measured, no image-work hook of the docker runtime's own.
 
 **Acceptance Scenarios**:
 
@@ -242,6 +245,9 @@ tests.
   (the bake user, the settle commands, Ansible's connection, the session
   mechanism), which stay runtime questions in the contract; the volume
   root MUST be in the storage part.
+  *Note, 2026-12-09, the plan's decision D6:* the runtime part also keeps
+  the label rule, which images, containers and volumes share, and the
+  runtime answers the inventory by joining the three parts' lists.
 - **FR-004**: The Packer source and post-processor blocks for a docker
   bake, its source type and the build id taken from Packer's result MUST
   come from the images part, the blocks byte-identical to today's.
@@ -276,6 +282,9 @@ tests.
   an image provider is written against, and the runtime base's
   forwarding (FR-008), as additions to its declared surface (third
   number).
+  *Note, 2026-12-09, the plan's decision D9:* the parenthesis names the
+  SDK. Nothing of image work is in the Terraform line, so only the kit
+  moves (0.2.10 -> 0.2.11).
 
 **Proof and statements**
 
@@ -294,6 +303,9 @@ tests.
 
 - **The runtime**: the daemon as a place; its address, environment,
   session status, version check and local stand-in.
+  *Note, 2026-12-09, the plan's decision D6:* it also keeps the label
+  rule, which images, containers and volumes share, and answers the
+  inventory by joining the three parts' lists.
 - **The image provider**: the plugin that answers image work for one
   runtime: source images, listing, inventory, retagging, disposal,
   release, the bake's source and post-processor blocks, its source type
