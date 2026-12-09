@@ -119,243 +119,243 @@ evidence, oldest first. The State column links to its entry here.
 ### [001 A provider that stands alone (docker first)](001-standalone-docker-provider/spec.md)
 
 - complete 2026-11-21
-    - merged 2026-11-18, released in 0.1.11
-    - its last converge appended T144 to T150, all done ([tasks](001-standalone-docker-provider/tasks.md))
-    - the converge run of 2026-12-03 appended T151, done
-    - a second run of 2026-12-03 appended nothing
+  - merged 2026-11-18, released in 0.1.11
+  - its last converge appended T144 to T150, all done ([tasks](001-standalone-docker-provider/tasks.md))
+  - the converge run of 2026-12-03 appended T151, done
+  - a second run of 2026-12-03 appended nothing
 
 ### [004 Kinds a plugin declares, not kinds it registers on import](004-kinds-in-metadata/spec.md)
 
 - complete 2026-11-21
-    - merged 2026-11-18, released in 0.1.11
-    - its last converge appended T038 to T043, all done ([tasks](004-kinds-in-metadata/tasks.md))
-    - the converge run of 2026-12-03 appended T044-T045, done
-    - a second run of 2026-12-03 appended T046-T047, done
-    - a third run of 2026-12-03 appended nothing: converged
+  - merged 2026-11-18, released in 0.1.11
+  - its last converge appended T038 to T043, all done ([tasks](004-kinds-in-metadata/tasks.md))
+  - the converge run of 2026-12-03 appended T044-T045, done
+  - a second run of 2026-12-03 appended T046-T047, done
+  - a third run of 2026-12-03 appended nothing: converged
 
 ### [005 The Google Cloud provider in a repository of its own](005-relocate-gcp-provider/spec.md)
 
 - complete 2026-11-21
-    - merged, released in 0.1.12, the family at 0.2.0 from its own repository
-    - converged on the second run ([tasks](005-relocate-gcp-provider/tasks.md))
+  - merged, released in 0.1.12, the family at 0.2.0 from its own repository
+  - converged on the second run ([tasks](005-relocate-gcp-provider/tasks.md))
 
 ### [010 Every machine and every id recorded once, by an identity the system ships](010-posix-server-registry/spec.md)
 
 - merged 2026-11-23
-    - merged 2026-11-23 (`6bd23ee7`), released in 0.1.13.dev1 and taken by the reference (T046 recorded 2026-12-02)
-    - open: T003 (a look at an enrolled machine) and T047 (the reference's applying run), the operator's ([tasks](010-posix-server-registry/tasks.md))
-    - the converge run of 2026-12-03 appended T065-T067, done
-    - a second run of 2026-12-03 appended nothing
+  - merged 2026-11-23 (`6bd23ee7`), released in 0.1.13.dev1 and taken by the reference (T046 recorded 2026-12-02)
+  - open: T003 (a look at an enrolled machine) and T047 (the reference's applying run), the operator's ([tasks](010-posix-server-registry/tasks.md))
+  - the converge run of 2026-12-03 appended T065-T067, done
+  - a second run of 2026-12-03 appended nothing
 
 ### [008 The Okta identity plugin in a repository of its own](008-relocate-okta-plugin/spec.md)
 
 - complete 2026-12-04
-    - merged 2026-11-23 (phases 1 to 3 inside 010's squash, 4 to 6 `770ef2d8`), carried by 0.1.13.dev1, the first release without the plugin (T057), which the reference took, and 0.1.14.dev1 after it, `config-drift` green each time (T058)
-    - two converge runs (2026-11-30, 2026-12-01) appended T061 to T071, all done
-    - **converged 2026-12-03** (a run with an independent review appended nothing)
-    - the plugin repository refreshed to today's releases on its `develop` (`3ff1f29`), no plugin release owed
-    - T059, the quickstart walked whole, done 2026-12-04 ([tasks](008-relocate-okta-plugin/tasks.md))
+  - merged 2026-11-23 (phases 1 to 3 inside 010's squash, 4 to 6 `770ef2d8`), carried by 0.1.13.dev1, the first release without the plugin (T057), which the reference took, and 0.1.14.dev1 after it, `config-drift` green each time (T058)
+  - two converge runs (2026-11-30, 2026-12-01) appended T061 to T071, all done
+  - **converged 2026-12-03** (a run with an independent review appended nothing)
+  - the plugin repository refreshed to today's releases on its `develop` (`3ff1f29`), no plugin release owed
+  - T059, the quickstart walked whole, done 2026-12-04 ([tasks](008-relocate-okta-plugin/tasks.md))
 
 ### [013 Releases go to TestPyPI until 1.0](013-testpypi-until-1-0/spec.md)
 
 - complete 2026-11-29
-    - merged 2026-11-24 (`509b8571`; the families' halves in their own repositories), released in 0.1.13.dev1 and taken by the reference
-    - the runs between are in the records ([tasks](013-testpypi-until-1-0/tasks.md))
-    - Its eleventh converge (2026-11-27) appended T093, done and merged 2026-11-28 (`a6da9a2d`)
-    - **closed by the operator 2026-11-28** ("close spec 013"): what it was for is in force (a release asked for PyPI is refused in all three repositories, and each tag's push publishes to TestPyPI alone), and the converge runs stop
-    - 93 of 93 tasks closed
-    - **Complete 2026-11-29**: 0.1.14.dev1 passed every run it started and the reference took it with its drift check green, which was all that remained
-    - A twelfth converge, at the operator's word after the release (2026-11-29), appended nothing
+  - merged 2026-11-24 (`509b8571`; the families' halves in their own repositories), released in 0.1.13.dev1 and taken by the reference
+  - the runs between are in the records ([tasks](013-testpypi-until-1-0/tasks.md))
+  - Its eleventh converge (2026-11-27) appended T093, done and merged 2026-11-28 (`a6da9a2d`)
+  - **closed by the operator 2026-11-28** ("close spec 013"): what it was for is in force (a release asked for PyPI is refused in all three repositories, and each tag's push publishes to TestPyPI alone), and the converge runs stop
+  - 93 of 93 tasks closed
+  - **Complete 2026-11-29**: 0.1.14.dev1 passed every run it started and the reference took it with its drift check green, which was all that remained
+  - A twelfth converge, at the operator's word after the release (2026-11-29), appended nothing
 
 ### [002 Fifteen minutes to a first dry run](002-first-dry-run/spec.md)
 
 - merged 2026-11-28
-    - merged 2026-11-26 (`e6226c44`), the full proof passed
-    - converged 2026-11-25, before the merge
-    - its converge of 2026-11-28 (with one independent review) found the page, its runner and both workflows' jobs in place and seven smaller gaps, appended as T036 to T042 and done the same day (branch `feature/converge-002-phase-8`), T042 dropped by the operator
-    - merged 2026-11-28 (`657178dd`)
-    - released in 0.1.14.dev1 2026-11-29, every run it started green, and taken by the reference the same day, its drift check green
-    - 41 of 42 tasks closed, open: SC-002's walk ([tasks](002-first-dry-run/tasks.md))
-    - the converge run of 2026-12-03 appended T043, done
-    - a second run of 2026-12-03 appended nothing
+  - merged 2026-11-26 (`e6226c44`), the full proof passed
+  - converged 2026-11-25, before the merge
+  - its converge of 2026-11-28 (with one independent review) found the page, its runner and both workflows' jobs in place and seven smaller gaps, appended as T036 to T042 and done the same day (branch `feature/converge-002-phase-8`), T042 dropped by the operator
+  - merged 2026-11-28 (`657178dd`)
+  - released in 0.1.14.dev1 2026-11-29, every run it started green, and taken by the reference the same day, its drift check green
+  - 41 of 42 tasks closed, open: SC-002's walk ([tasks](002-first-dry-run/tasks.md))
+  - the converge run of 2026-12-03 appended T043, done
+  - a second run of 2026-12-03 appended nothing
 
 ### [003 Release gates that cannot report a pass they did not earn](003-currently-accurate-release-gates/spec.md)
 
 - complete 2026-12-02
-    - merged (`0022f0d6`), released in 0.1.15.dev1 with `--full`, every run passed, the reference took it
-    - the converge run's ten tasks done
-    - SC-007 amended
-    - SC-008 not met at 0.1.15.dev1 (TestPyPI's page lag), **met at 0.1.16.dev1** after spec 015
-    - the converge run of 2026-12-03 appended T057, done
-    - a second run of 2026-12-03 appended T058-T059, done
-    - a third run of 2026-12-03 appended nothing: converged
-    - [tasks](003-currently-accurate-release-gates/tasks.md)
+  - merged (`0022f0d6`), released in 0.1.15.dev1 with `--full`, every run passed, the reference took it
+  - the converge run's ten tasks done
+  - SC-007 amended
+  - SC-008 not met at 0.1.15.dev1 (TestPyPI's page lag), **met at 0.1.16.dev1** after spec 015
+  - the converge run of 2026-12-03 appended T057, done
+  - a second run of 2026-12-03 appended T058-T059, done
+  - a third run of 2026-12-03 appended nothing: converged
+  - [tasks](003-currently-accurate-release-gates/tasks.md)
 
 ### [006 A runtime written by its qualified word works as its bare word does](006-qualified-runtime-type/spec.md)
 
 - complete 2026-12-03
-    - merged (`0d26aee8`), released in 0.1.15.dev1 and taken by the reference, `config-drift` current
-    - the Google Cloud family's whole run with the qualified words carried by its 0.2.2
-    - the converge run of 2026-12-03 appended T059, done
-    - a second run of 2026-12-03 appended T060, done
-    - a third run of 2026-12-03 appended nothing: converged
-    - [tasks](006-qualified-runtime-type/tasks.md), 60 of 60
+  - merged (`0d26aee8`), released in 0.1.15.dev1 and taken by the reference, `config-drift` current
+  - the Google Cloud family's whole run with the qualified words carried by its 0.2.2
+  - the converge run of 2026-12-03 appended T059, done
+  - a second run of 2026-12-03 appended T060, done
+  - a third run of 2026-12-03 appended nothing: converged
+  - [tasks](006-qualified-runtime-type/tasks.md), 60 of 60
 
 ### [007 The AWS provider family in a repository of its own](007-relocate-aws-provider/spec.md)
 
 - complete 2026-12-09
-    - first planned 2026-11-21 ([plan](007-relocate-aws-provider/plan.md))
-    - re-planned 2026-12-05
-    - Tasks ready 2026-12-05
-    - phase 1 merged `4d51f5dc` and released in 0.1.18.dev1 with `--full`
-    - phase 3 merged 2026-12-06 (`2e147543`, T083), released in 0.1.19.dev1 with `--full`, every run green (T084), taken by the reference with `config-drift` exit 0 (T086)
-    - the AWS identity moved to the family's repository (T087)
-    - the Okta plugin's instance suite on the family's published stubs (T088)
-    - the first converge run, 2026-12-06, by an independent reader, appended T093 to T100, all done
-    - the quickstart walked to its end (T082, T086)
-    - SC-004's third release, the Google Cloud family's 0.2.4, carries the last links (T085)
-    - complete 2026-12-07 (100 of 100 tasks): the AWS family built, tested and released from its own repository (0.2.0), and this one passing without it
-    - the second converge run, 2026-12-07, by an independent reader, found the core ask holding and appended T101 to T110 (the fixture's `aws-cli` entry and AWS image-source blocks, two proofs in the AWS family's repository, statements made false in four repositories, cases defined twice; none needs a release), done as below
-    - T101 to T110 done in four repositories and merged, CI green on each: here `fdc996e3`, the AWS family's `88e9881`, the Google Cloud family's `fcc1772`, the reference's `develop` `7f3b14b`
-    - complete, 2026-12-07: the definition of done shown again after the second converge round (the record "Done, second round")
-    - the third converge run, 2026-12-08, by an independent reader, found the core ask holding and appended T111 to T115, so the definition of done waits on them: a test of the edge cases asserting prose (Constitution IX), the AWS family's own gate no longer reaching the high end of its ranges (FR-002), and three statements and leftover test data
-    - none needs a release
-    - [tasks](007-relocate-aws-provider/tasks.md)
-    - T111 to T115 done on branches in three repositories (here `feature/007-third-converge`, the AWS family's `feature/007-t112`, the Google Cloud family's `feature/007-t113`), each `just test` passing, committed and pushed on those branches on the operator's word ("commit and push 007's branches")
-    - the AWS family's release now upgrades its lock before its `full-test` (the operator's decision)
-    - in progress (115 of 115 tasks) 2026-12-08: the merges and the definition of done wait for the operator's word
-    - merged 2026-12-08: T111 to T115 merged in three repositories, CI green on each: here `5c773f0d`, the AWS family's `421c419`, the Google Cloud family's `236d963` (the record "T111-T115 merged"); `feature/007-third-converge` kept
-    - complete 2026-12-09: the definition of done shown a third time (the record "Done, third round"), 115 of 115 tasks
+  - first planned 2026-11-21 ([plan](007-relocate-aws-provider/plan.md))
+  - re-planned 2026-12-05
+  - Tasks ready 2026-12-05
+  - phase 1 merged `4d51f5dc` and released in 0.1.18.dev1 with `--full`
+  - phase 3 merged 2026-12-06 (`2e147543`, T083), released in 0.1.19.dev1 with `--full`, every run green (T084), taken by the reference with `config-drift` exit 0 (T086)
+  - the AWS identity moved to the family's repository (T087)
+  - the Okta plugin's instance suite on the family's published stubs (T088)
+  - the first converge run, 2026-12-06, by an independent reader, appended T093 to T100, all done
+  - the quickstart walked to its end (T082, T086)
+  - SC-004's third release, the Google Cloud family's 0.2.4, carries the last links (T085)
+  - complete 2026-12-07 (100 of 100 tasks): the AWS family built, tested and released from its own repository (0.2.0), and this one passing without it
+  - the second converge run, 2026-12-07, by an independent reader, found the core ask holding and appended T101 to T110 (the fixture's `aws-cli` entry and AWS image-source blocks, two proofs in the AWS family's repository, statements made false in four repositories, cases defined twice; none needs a release), done as below
+  - T101 to T110 done in four repositories and merged, CI green on each: here `fdc996e3`, the AWS family's `88e9881`, the Google Cloud family's `fcc1772`, the reference's `develop` `7f3b14b`
+  - complete, 2026-12-07: the definition of done shown again after the second converge round (the record "Done, second round")
+  - the third converge run, 2026-12-08, by an independent reader, found the core ask holding and appended T111 to T115, so the definition of done waits on them: a test of the edge cases asserting prose (Constitution IX), the AWS family's own gate no longer reaching the high end of its ranges (FR-002), and three statements and leftover test data
+  - none needs a release
+  - [tasks](007-relocate-aws-provider/tasks.md)
+  - T111 to T115 done on branches in three repositories (here `feature/007-third-converge`, the AWS family's `feature/007-t112`, the Google Cloud family's `feature/007-t113`), each `just test` passing, committed and pushed on those branches on the operator's word ("commit and push 007's branches")
+  - the AWS family's release now upgrades its lock before its `full-test` (the operator's decision)
+  - in progress (115 of 115 tasks) 2026-12-08: the merges and the definition of done wait for the operator's word
+  - merged 2026-12-08: T111 to T115 merged in three repositories, CI green on each: here `5c773f0d`, the AWS family's `421c419`, the Google Cloud family's `236d963` (the record "T111-T115 merged"); `feature/007-third-converge` kept
+  - complete 2026-12-09: the definition of done shown a third time (the record "Done, third round"), 115 of 115 tasks
 
 ### [009 Every builder written by its qualified word works as its bare word does](009-qualified-builder-words/spec.md)
 
 - complete 2026-12-03
-    - merged (`d6d99765`), released in 0.1.15.dev1 and taken by the reference, `config-drift` current
-    - the Google Cloud family's run with all four words qualified carried by its 0.2.2
-    - **converged 2026-12-03** (a run with an independent review appended nothing)
-    - [tasks](009-qualified-builder-words/tasks.md), 43 of 43
+  - merged (`d6d99765`), released in 0.1.15.dev1 and taken by the reference, `config-drift` current
+  - the Google Cloud family's run with all four words qualified carried by its 0.2.2
+  - **converged 2026-12-03** (a run with an independent review appended nothing)
+  - [tasks](009-qualified-builder-words/tasks.md), 43 of 43
 
 ### [011 The engine declares its own plugin and modules, not the kit](011-engine-owns-its-entry-points/spec.md)
 
 - complete 2026-11-29
-    - merged 2026-11-29 (`be8720a8`), converged the same day after its run's four tasks (T037 to T040) were done, and again on its second run, which appended nothing, released in 0.1.14.dev1 proven in full with every run green, and taken by the reference, three module stamps refreshed and its drift check green
-    - 40 of 40 tasks closed ([tasks](011-engine-owns-its-entry-points/tasks.md))
+  - merged 2026-11-29 (`be8720a8`), converged the same day after its run's four tasks (T037 to T040) were done, and again on its second run, which appended nothing, released in 0.1.14.dev1 proven in full with every run green, and taken by the reference, three module stamps refreshed and its drift check green
+  - 40 of 40 tasks closed ([tasks](011-engine-owns-its-entry-points/tasks.md))
 
 ### [012 A provider narrows its own fields with no type-check exception](012-narrowed-fields-without-ignores/spec.md)
 
 - complete 2026-12-02
-    - merged 2026-11-29 (`70796cd8`), converged the same day after its run's five tasks were done, released in 0.1.15.dev1 and taken by the reference, `config-drift` current
-    - the converge run of 2026-12-03 appended T043, done
-    - a second run of 2026-12-03 appended T044, done
-    - a third run of 2026-12-03 appended nothing: converged
-    - [tasks](012-narrowed-fields-without-ignores/tasks.md), 44 of 44
+  - merged 2026-11-29 (`70796cd8`), converged the same day after its run's five tasks were done, released in 0.1.15.dev1 and taken by the reference, `config-drift` current
+  - the converge run of 2026-12-03 appended T043, done
+  - a second run of 2026-12-03 appended T044, done
+  - a third run of 2026-12-03 appended nothing: converged
+  - [tasks](012-narrowed-fields-without-ignores/tasks.md), 44 of 44
 
 ### [014 A retired Debian version installs from Debian's archive](014-debian-archive/spec.md)
 
 - complete 2026-12-02
-    - merged (`8e0c9f6a`), released in 0.1.15.dev1, its full proof passing every modification test, Debian 11's among them
-    - the converge run's four tasks done
-    - Debian 8 left out
-    - the converge run of 2026-12-03 appended T032, done
-    - a second run of 2026-12-03 appended T033, done
-    - a third run of 2026-12-03 appended nothing: converged
-    - [tasks](014-debian-archive/tasks.md)
+  - merged (`8e0c9f6a`), released in 0.1.15.dev1, its full proof passing every modification test, Debian 11's among them
+  - the converge run's four tasks done
+  - Debian 8 left out
+  - the converge run of 2026-12-03 appended T032, done
+  - a second run of 2026-12-03 appended T033, done
+  - a third run of 2026-12-03 appended nothing: converged
+  - [tasks](014-debian-archive/tasks.md)
 
 ### [015 A release's walk waits until what it published can be installed](015-testpypi-race/spec.md)
 
 - complete 2026-12-02
-    - merged (`24e7dc14`), released in 0.1.16.dev1, whose walk needed no step by hand (003's SC-008 met)
-    - the second converge run appended T032-T033 (two document corrections), done
-    - **converged 2026-12-03** (a run with an independent review appended nothing)
-    - [tasks](015-testpypi-race/tasks.md), 33 of 33
+  - merged (`24e7dc14`), released in 0.1.16.dev1, whose walk needed no step by hand (003's SC-008 met)
+  - the second converge run appended T032-T033 (two document corrections), done
+  - **converged 2026-12-03** (a run with an independent review appended nothing)
+  - [tasks](015-testpypi-race/tasks.md), 33 of 33
 
 ### [016 Each provider's OpenTofu and state packages carry its provider's name](016-rename-package-consistently/spec.md)
 
 - complete 2026-12-04
-    - tasks ready 2026-12-03 ([tasks](016-rename-package-consistently/tasks.md), 40), planned the same day, clarified the same day (four questions), widened the same day to the AWS family's two packages and the contract's two stale statements ([spec](016-rename-package-consistently/spec.md))
-    - merged (`ed7a1e2e`), released in 0.1.17.dev1 (the Google Cloud half in its 0.2.3) and taken by the reference, `config-drift` current, converged
-    - the Okta, reference and Google Cloud follow-ups done
-    - [tasks](016-rename-package-consistently/tasks.md), 40 of 40
+  - tasks ready 2026-12-03 ([tasks](016-rename-package-consistently/tasks.md), 40), planned the same day, clarified the same day (four questions), widened the same day to the AWS family's two packages and the contract's two stale statements ([spec](016-rename-package-consistently/spec.md))
+  - merged (`ed7a1e2e`), released in 0.1.17.dev1 (the Google Cloud half in its 0.2.3) and taken by the reference, `config-drift` current, converged
+  - the Okta, reference and Google Cloud follow-ups done
+  - [tasks](016-rename-package-consistently/tasks.md), 40 of 40
 
 ### [017 GOALS.md states what the system is for, and nothing of how far it has got](017-goals-founding-requirements/spec.md)
 
 - in progress (21 of 28 tasks) 2026-12-07
-    - tasks ready 2026-12-04 (19), planned, clarified and drafted the same day
-    - the first converge run appended T020-T021, done
-    - complete 2026-12-04, merged (`d9d37dbe`), `GOALS.md` the founding body only, `docs/DESIGN.md` §1 sixteen rows, the constitution at 1.4.0
-    - no release applies
-    - the second converge run, 2026-12-07, by an independent reader, appended T022 to T028, so the definition of done waits on them
-    - T022 is the operator's decision on the amendment of `GOALS.md`'s body after the merge (`62ab31ba`), T023 and T024 follow from it, T025 to T028 are the quickstart's boxes and wording
-    - [tasks](017-goals-founding-requirements/tasks.md)
+  - tasks ready 2026-12-04 (19), planned, clarified and drafted the same day
+  - the first converge run appended T020-T021, done
+  - complete 2026-12-04, merged (`d9d37dbe`), `GOALS.md` the founding body only, `docs/DESIGN.md` §1 sixteen rows, the constitution at 1.4.0
+  - no release applies
+  - the second converge run, 2026-12-07, by an independent reader, appended T022 to T028, so the definition of done waits on them
+  - T022 is the operator's decision on the amendment of `GOALS.md`'s body after the merge (`62ab31ba`), T023 and T024 follow from it, T025 to T028 are the quickstart's boxes and wording
+  - [tasks](017-goals-founding-requirements/tasks.md)
 
 ### [018 The docker plugin registers storage, images and instances apart, and image work has a kind of its own](018-docker-plugin-by-concern/spec.md)
 
 - drafted 2026-12-06
-    - its four questions answered the same day ([spec](018-docker-plugin-by-concern/spec.md))
+  - its four questions answered the same day ([spec](018-docker-plugin-by-concern/spec.md))
 
 ### [019 Encrypted values are opened and written by a maintained library, and print no warning](019-replace-age-with-pyrage/spec.md)
 
 - complete 2026-12-07
-    - Drafted the same day, its one question answered: two of the three `bin/` scripts retired, `gen_age.sh` carried ([spec](019-replace-age-with-pyrage/spec.md))
-    - Planned the same day ([plan](019-replace-age-with-pyrage/plan.md)): the kit's four encryption functions on `pyrage`, its errors turned into today's `ValueError`s, armored values refused as today
-    - `no-build-package` proves the prebuilt package in every `just init`
-    - `pyrage-stubs` for the type check
-    - the kit 0.2.8 to 0.2.9
-    - seven decisions with defaults
-    - Tasks ready the same day: 29 tasks
-    - the operator took every decision's default and had SC-005 reworded
-    - quickstart steps 1 to 6 walked
-    - `just test` 2,776 passed with no warning, `just full-test` passed
-    - merged to `develop` (`4fdbd1e9`), its CI and CI from scratch passed
-    - the first converge run appended six tasks (T030-T035), four done, T030 after the release, T031 (the operator chose a one-line change to the AWS family's and the Okta plugin's dev group, an exception in FR-010) merged to their `develop`, its lint on the kit 0.2.9 passed at T028
-    - released in 0.1.20.dev1 (the kit 0.2.9), taken by the reference with `config-drift` exit 0
-    - the three families pass `just test` on the kit 0.2.9 (T028)
-    - the published release encrypts and decrypts with no warning (T030)
-    - [tasks](019-replace-age-with-pyrage/tasks.md), 35 of 35 tasks, the definition of done met at T029
+  - Drafted the same day, its one question answered: two of the three `bin/` scripts retired, `gen_age.sh` carried ([spec](019-replace-age-with-pyrage/spec.md))
+  - Planned the same day ([plan](019-replace-age-with-pyrage/plan.md)): the kit's four encryption functions on `pyrage`, its errors turned into today's `ValueError`s, armored values refused as today
+  - `no-build-package` proves the prebuilt package in every `just init`
+  - `pyrage-stubs` for the type check
+  - the kit 0.2.8 to 0.2.9
+  - seven decisions with defaults
+  - Tasks ready the same day: 29 tasks
+  - the operator took every decision's default and had SC-005 reworded
+  - quickstart steps 1 to 6 walked
+  - `just test` 2,776 passed with no warning, `just full-test` passed
+  - merged to `develop` (`4fdbd1e9`), its CI and CI from scratch passed
+  - the first converge run appended six tasks (T030-T035), four done, T030 after the release, T031 (the operator chose a one-line change to the AWS family's and the Okta plugin's dev group, an exception in FR-010) merged to their `develop`, its lint on the kit 0.2.9 passed at T028
+  - released in 0.1.20.dev1 (the kit 0.2.9), taken by the reference with `config-drift` exit 0
+  - the three families pass `just test` on the kit 0.2.9 (T028)
+  - the published release encrypts and decrypts with no warning (T030)
+  - [tasks](019-replace-age-with-pyrage/tasks.md), 35 of 35 tasks, the definition of done met at T029
 
 ### [020 A refused identity never repeats the key it was given](020-identity-refusal-without-secret/spec.md)
 
 - complete 2026-12-09
-    - Drafted 2026-12-07 from 019's open review, item (d), its one question answered: an identity file's content given as the value is accepted as a fourth form (FR-004) ([spec](020-identity-refusal-without-secret/spec.md))
-    - Planned the same day ([plan](020-identity-refusal-without-secret/plan.md)): the kit's identity reader reads the value in a fixed order, names a refused value only when it reads as a path, and reads a value of more than one line as an identity file's content
-    - the app shows no local variables in a traceback
-    - the kit 0.2.9 to 0.2.10
-    - the operator took the defaults of its five decisions
-    - tasks ready, 2026-12-07 ([tasks](020-identity-refusal-without-secret/tasks.md), 27 tasks: the reader's and the command line's tests written first and seen to fail, the reader, the app's traceback setting, the fourth form, the documents, the kit 0.2.10, the proof, then the operator's steps)
-    - committed on its branch (`a49e3461`) and pushed, its CI passed on all six jobs
-    - `just test` 2,823 passed and `just full-test` passed, 12 legs, on the final code
-    - one converge run with an independent reader appended T028 to T035, all done (the converge condition met)
-    - squash-merged into `develop` as `b73fbc68` (2026-12-07), `develop`'s CI and CI from scratch passed on it
-    - released in 0.1.21.dev1 (2026-12-08, `--full`, the kit 0.2.10) and taken by the reference the same day (`49eae3d`, record `135c13d`), `config-drift` exit 0, `release-watch` exit 0 with every verdict good
-    - The families' walk (T026) accepted as CI runs it, on the operator's word: each family passes its `just test` on the kit 0.2.10 with no change of its own
-    - [tasks](020-identity-refusal-without-secret/tasks.md), 35 of 35 tasks, the definition of done met at T027
+  - Drafted 2026-12-07 from 019's open review, item (d), its one question answered: an identity file's content given as the value is accepted as a fourth form (FR-004) ([spec](020-identity-refusal-without-secret/spec.md))
+  - Planned the same day ([plan](020-identity-refusal-without-secret/plan.md)): the kit's identity reader reads the value in a fixed order, names a refused value only when it reads as a path, and reads a value of more than one line as an identity file's content
+  - the app shows no local variables in a traceback
+  - the kit 0.2.9 to 0.2.10
+  - the operator took the defaults of its five decisions
+  - tasks ready, 2026-12-07 ([tasks](020-identity-refusal-without-secret/tasks.md), 27 tasks: the reader's and the command line's tests written first and seen to fail, the reader, the app's traceback setting, the fourth form, the documents, the kit 0.2.10, the proof, then the operator's steps)
+  - committed on its branch (`a49e3461`) and pushed, its CI passed on all six jobs
+  - `just test` 2,823 passed and `just full-test` passed, 12 legs, on the final code
+  - one converge run with an independent reader appended T028 to T035, all done (the converge condition met)
+  - squash-merged into `develop` as `b73fbc68` (2026-12-07), `develop`'s CI and CI from scratch passed on it
+  - released in 0.1.21.dev1 (2026-12-08, `--full`, the kit 0.2.10) and taken by the reference the same day (`49eae3d`, record `135c13d`), `config-drift` exit 0, `release-watch` exit 0 with every verdict good
+  - The families' walk (T026) accepted as CI runs it, on the operator's word: each family passes its `just test` on the kit 0.2.10 with no change of its own
+  - [tasks](020-identity-refusal-without-secret/tasks.md), 35 of 35 tasks, the definition of done met at T027
 
 ### [021 A test's copy of a fixture leaves a run's private output behind](021-fixture-copy-leaves-private-out/spec.md)
 
 - complete 2026-12-08
-    - Specified, clarified, planned and given its tasks the same day ([plan](021-fixture-copy-leaves-private-out/plan.md), [spec](021-fixture-copy-leaves-private-out/spec.md))
-    - The test kit's copy leaves out the engine's dry-run list (`_private`, the provider cache among them) plus `meta-state` and the state files, at any depth
-    - `just test` passes with a verbose load's dump left in the frozen fixture's `_private/`
-    - Converge's one run appended six tasks about comments and records, all done
-    - `just test` and `just full-test` (12 legs) passed on the final code
-    - the goldens unchanged
-    - the branch's CI passed on every job
-    - squash-merged into `develop` as `0083b77d`, `develop`'s CI and CI from scratch passed on it
-    - no release of its own (Clarification "A"): the next system release carries it to the families, whose committed fixtures hold none of the newly left-out names
-    - [tasks](021-fixture-copy-leaves-private-out/tasks.md), 25 of 25 tasks, the definition of done met at T019
+  - Specified, clarified, planned and given its tasks the same day ([plan](021-fixture-copy-leaves-private-out/plan.md), [spec](021-fixture-copy-leaves-private-out/spec.md))
+  - The test kit's copy leaves out the engine's dry-run list (`_private`, the provider cache among them) plus `meta-state` and the state files, at any depth
+  - `just test` passes with a verbose load's dump left in the frozen fixture's `_private/`
+  - Converge's one run appended six tasks about comments and records, all done
+  - `just test` and `just full-test` (12 legs) passed on the final code
+  - the goldens unchanged
+  - the branch's CI passed on every job
+  - squash-merged into `develop` as `0083b77d`, `develop`'s CI and CI from scratch passed on it
+  - no release of its own (Clarification "A"): the next system release carries it to the families, whose committed fixtures hold none of the newly left-out names
+  - [tasks](021-fixture-copy-leaves-private-out/tasks.md), 25 of 25 tasks, the definition of done met at T019
 
 ### [022 The guide's sentence on a gitignored tree is true, and the skip it describes is tested](022-ignored-tree-statement/spec.md)
 
 - complete 2026-12-08
-    - Specified, clarified, planned and given its tasks the same day ([plan](022-ignored-tree-statement/plan.md), [spec](022-ignored-tree-statement/spec.md))
-    - D1 to D3 at their defaults
-    - The guide's `--commit` paragraph and the engine's comment are true and the search finds 0 false claims (2 before)
-    - four cases prove the skip and fail without it
-    - case 4 found that a `--commit` run failed on a tree holding nothing git knows, and on the operator's answer (Q4) the commit now names only the trees git knows
-    - the system package's README corrected where it said a gitignored tree leaves `meta_state_commit` null
-    - Converge's one run appended eight tasks, all done
-    - `just test` and `just full-test` (12 legs) passed on the final code, the goldens unchanged
-    - the branch's CI passed on every job
-    - squash-merged into `develop` as `be2325ae`, `develop`'s CI and CI from scratch passed on it
-    - no release of its own (Clarification "A"): the next system release carries it, the fix of Q4 with it, to the families
-    - [tasks](022-ignored-tree-statement/tasks.md), 28 of 28 tasks, the definition of done met at T019
+  - Specified, clarified, planned and given its tasks the same day ([plan](022-ignored-tree-statement/plan.md), [spec](022-ignored-tree-statement/spec.md))
+  - D1 to D3 at their defaults
+  - The guide's `--commit` paragraph and the engine's comment are true and the search finds 0 false claims (2 before)
+  - four cases prove the skip and fail without it
+  - case 4 found that a `--commit` run failed on a tree holding nothing git knows, and on the operator's answer (Q4) the commit now names only the trees git knows
+  - the system package's README corrected where it said a gitignored tree leaves `meta_state_commit` null
+  - Converge's one run appended eight tasks, all done
+  - `just test` and `just full-test` (12 legs) passed on the final code, the goldens unchanged
+  - the branch's CI passed on every job
+  - squash-merged into `develop` as `be2325ae`, `develop`'s CI and CI from scratch passed on it
+  - no release of its own (Clarification "A"): the next system release carries it, the fix of Q4 with it, to the families
+  - [tasks](022-ignored-tree-statement/tasks.md), 28 of 28 tasks, the definition of done met at T019
