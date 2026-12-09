@@ -37,7 +37,7 @@ definition of done; the mark says only what the last run found.
 | 7 | [002 Fifteen minutes to a first dry run](002-first-dry-run/spec.md) | ✅ | an adopting team; operators new to the system | CI running the quickstart page's own commands on a clean machine, and a newcomer reaching a dry run in fifteen minutes | [merged 2026-11-28](#002-fifteen-minutes-to-a-first-dry-run) | 013 | `feature/002-first-dry-run` | 43 | 0.1.14.dev1 | 2026-12-03 |
 | 8 | [003 Release gates that cannot report a pass they did not earn](003-currently-accurate-release-gates/spec.md) | ✅ | operators; those who install a release | a rehearsed release stopping when a required check did not run | [complete 2026-12-02](#003-release-gates-that-cannot-report-a-pass-they-did-not-earn) | nothing | `feature/003-currently-accurate-release-gates` | 59 | 0.1.15.dev1 | 2026-12-03 |
 | 9 | [006 A runtime written by its qualified word works as its bare word does](006-qualified-runtime-type/spec.md) | ✅ | operators; an adopting team | a configuration written with qualified runtime words validating with no image-source refusal the bare words do not also give | [complete 2026-12-03](#006-a-runtime-written-by-its-qualified-word-works-as-its-bare-word-does) | nothing | `feature/006-qualified-runtime-type` (kept) | 60 | 0.1.15.dev1; Google Cloud 0.2.2 | 2026-12-03 |
-| 10 | [007 The AWS provider family in a repository of its own](007-relocate-aws-provider/spec.md) | ❌ | a plugin author; operators; an adopting team | the AWS family's own repository passing its acceptance tests from a fresh clone, and this one passing without it | [in progress (115 of 115 tasks) 2026-12-08](#007-the-aws-provider-family-in-a-repository-of-its-own) | 005; 008 (both complete) | `feature/007-relocate-aws-provider` (phase 1), then `feature/007-remove-aws-provider` (phase 3) | 115 | 0.1.18.dev1 (phase 1); 0.1.19.dev1 (phase 3) | 2026-12-08 |
+| 10 | [007 The AWS provider family in a repository of its own](007-relocate-aws-provider/spec.md) | ❌ | a plugin author; operators; an adopting team | the AWS family's own repository passing its acceptance tests from a fresh clone, and this one passing without it | [complete 2026-12-09](#007-the-aws-provider-family-in-a-repository-of-its-own) | 005; 008 (both complete) | `feature/007-relocate-aws-provider` (phase 1), then `feature/007-remove-aws-provider` (phase 3), then `feature/007-third-converge` (the third converge's tasks) | 115 | 0.1.18.dev1 (phase 1); 0.1.19.dev1 (phase 3) | 2026-12-08 |
 | 11 | [009 Every builder written by its qualified word works as its bare word does](009-qualified-builder-words/spec.md) | ✅ | operators; an adopting team; a plugin author | the shared fixture with every builder word qualified emitting all of its files identical to the bare form's, and every root initialising | [complete 2026-12-03](#009-every-builder-written-by-its-qualified-word-works-as-its-bare-word-does) | 006 (merged 2026-11-30) | `feature/009-qualified-builder-words` (kept) | 43 | 0.1.15.dev1; Google Cloud 0.2.2 | 2026-12-03 |
 | 12 | [011 The engine declares its own plugin and modules, not the kit](011-engine-owns-its-entry-points/spec.md) | ✅ | a plugin author; operators; an adopting team | the kit installed alone declaring nothing outside itself, and every tree's take refreshing its bootstrap module with no hand edit | [complete 2026-11-29](#011-the-engine-declares-its-own-plugin-and-modules-not-the-kit) | nothing | `feature/011-engine-owns-its-entry-points` | 40 | 0.1.14.dev1 | 2026-11-29 |
 | 13 | [012 A provider narrows its own fields with no type-check exception](012-narrowed-fields-without-ignores/spec.md) | ✅ | a plugin author; maintainers | one variable-override exception left, the description's, deferred (SC-001 as deferred), with the type check at zero errors and a plugin built against the published kit passing unchanged | [complete 2026-12-02](#012-a-provider-narrows-its-own-fields-with-no-type-check-exception) | nothing | `feature/012-narrowed-fields-without-ignores` (kept) | 44 | 0.1.15.dev1 | 2026-12-03 |
@@ -203,7 +203,7 @@ evidence, oldest first. The State column links to its entry here.
 
 ### [007 The AWS provider family in a repository of its own](007-relocate-aws-provider/spec.md)
 
-- in progress (115 of 115 tasks) 2026-12-08
+- complete 2026-12-09
     - first planned 2026-11-21 ([plan](007-relocate-aws-provider/plan.md))
     - re-planned 2026-12-05
     - Tasks ready 2026-12-05
@@ -223,7 +223,9 @@ evidence, oldest first. The State column links to its entry here.
     - [tasks](007-relocate-aws-provider/tasks.md)
     - T111 to T115 done on branches in three repositories (here `feature/007-third-converge`, the AWS family's `feature/007-t112`, the Google Cloud family's `feature/007-t113`), each `just test` passing, committed and pushed on those branches on the operator's word ("commit and push 007's branches")
     - the AWS family's release now upgrades its lock before its `full-test` (the operator's decision)
-    - the merges and the definition of done wait for the operator's word
+    - in progress (115 of 115 tasks) 2026-12-08: the merges and the definition of done wait for the operator's word
+    - merged 2026-12-08: T111 to T115 merged in three repositories, CI green on each: here `5c773f0d`, the AWS family's `421c419`, the Google Cloud family's `236d963` (the record "T111-T115 merged"); `feature/007-third-converge` kept
+    - complete 2026-12-09: the definition of done shown a third time (the record "Done, third round"), 115 of 115 tasks
 
 ### [009 Every builder written by its qualified word works as its bare word does](009-qualified-builder-words/spec.md)
 
