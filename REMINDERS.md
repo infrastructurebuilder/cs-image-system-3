@@ -118,6 +118,10 @@ Okta machine: the POSIX delegate's group beside the agent's `sft_` group;
 what persists) and the Okta plugin's id claims and pool (its attribute
 options, read-only), against contract 0.5.1.
 
+The look at the machine is this specification's first step, not
+specification 010's: on the operator's word of 2026-12-09, 010's T003
+moved here and is checked there as not done in it.
+
 - After the release carrying spec 010: (open)
 
 ## After specification 015
