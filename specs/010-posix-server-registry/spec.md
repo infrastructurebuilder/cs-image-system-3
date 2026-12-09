@@ -176,6 +176,10 @@ and a recorded id never drifts.
 - Q (D5): which release? → A: the batched release for specifications 002,
   003 and 006 if this merges before it is cut, else the next
 
+### Session 2026-12-09
+
+- Q (the analysis of 2026-12-09): SC-004 and quickstart step 4 expect every id of the reference configuration recorded, but most are Okta's and the Okta plugin claims nothing until the Okta repository's specification 003 (D3); does T047 wait for that specification, or do they cover what this specification records? → A: b, they cover what this specification records: the POSIX identity's ids and what an external identity claims; Okta's ids are recorded when the Okta repository's specification 003 gives the plugin its claims (SC-004; quickstart step 4; T047)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - A declared id that collides is refused at validation (Priority: P1)
@@ -643,6 +647,10 @@ repository with the Okta plugin not installed, none of them skipped.
   reorderings, zero recorded ids change.
 - **SC-004**: The reference configuration's ids are recorded by one
   record step with zero ids changed and zero machines rebuilt.
+  *(2026-12-09: the ids this specification records, the POSIX
+  identity's and what an external identity claims; Okta's ids are
+  recorded when the Okta repository's specification 003 gives the plugin
+  its claims.)*
 - **SC-005**: A second launch under a name a POSIX group's registry
   already holds is refused in every case, with zero machines created.
 - **SC-006**: After a decommission, zero registry entries remain under the

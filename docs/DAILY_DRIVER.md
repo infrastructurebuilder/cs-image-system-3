@@ -23,9 +23,8 @@ behaviour after reading it. Where it could say a little less, it says a
 little more; skip what you already know.*
 
 *New to the system? [The quickstart](QUICKSTART.md) takes you from
-nothing to a dry run on your own machine in seven commands and about
-fifteen minutes, with no cloud account; come back here for everything
-after.*
+nothing to a dry run on your own machine in about fifteen minutes,
+with no cloud account; come back here for everything after.*
 
 ## 0. What you are driving
 

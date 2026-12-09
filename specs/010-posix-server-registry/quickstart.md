@@ -56,14 +56,21 @@ the isolated runs each `0 skipped`.
 
 ## Step 4: the reference records its ids and registers its machines
 
-The operator's, after the release that carries this specification.
+The operator's, after the reference configuration's reset, with the
+release it holds then (T047).
 
 ```sh
-# step 4 -- box 1 of 1 -- v1   (about 3 minutes)
+# step 4 -- box 1 of 1 -- v2   (about 3 minutes)
 cd ../cs-image-system-testconfig && just record && git diff --stat meta-state/ids.yaml meta-state/servers.yaml
 ```
 
-Expect `meta-state/ids.yaml` to hold every group's and user's id with
-none changed from what the machines hold, and, after the next applying
-run, `meta-state/servers.yaml` to hold every launched POSIX-owned
-machine, with no relaunch.
+Expect `meta-state/ids.yaml` to hold the ids this specification
+records, the POSIX identity's groups and users and what an external
+identity claims, with none changed from what the machines hold; Okta's
+ids are not among them until the Okta repository's specification 003
+gives the plugin its claims. After the next applying run, expect
+`meta-state/servers.yaml` to hold every launched POSIX-owned machine,
+with no relaunch. (v2, 2026-12-09: v1 expected every group's and
+user's id, Okta's among them, which the Okta plugin does not claim
+(D3); and v1 ran after the release that carried this specification,
+which the operator's word of 2026-12-09 moved to after the reset.)
