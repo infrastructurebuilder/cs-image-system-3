@@ -2,8 +2,10 @@
 
 ## The founding statement
 
-`GOALS.md` from "## Purpose" to the end. Kept word for word, typos
-included (FR-001). Its opening, before "## Purpose", says what the
+`GOALS.md` from "## Purpose" to the end: the operator's own text,
+changed only by the operator. This feature kept it word for word,
+typos included (FR-001). *(2026-12-09: the operator has since amended
+it (T022).)* Its opening, before "## Purpose", says what the
 document is and links to the two owners of progress; it holds no table
 or line of implemented, deferred or not done (FR-002).
 

@@ -19,7 +19,7 @@ Privileged Access.
 ## Where to start
 
 - [docs/DESCRIPTION.md](docs/DESCRIPTION.md) — what the system is and how it works, in one read.
-- [docs/QUICKSTART.md](docs/QUICKSTART.md) — a first dry run on your own machine, in seven commands and about fifteen minutes: no cloud account, no login, nothing to fill in.
+- [docs/QUICKSTART.md](docs/QUICKSTART.md) — a first dry run on your own machine, in about fifteen minutes: no cloud account, no login, nothing to fill in.
 - [docs/DAILY_DRIVER.md](docs/DAILY_DRIVER.md) — how a person actually uses the system: what must exist first, the first run, making and changing things, what proves what, and what a failure means.
 - [GOALS.md](GOALS.md) — what it is for and the properties it keeps.
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — the operating manual: runs, the developer workflow, CI, the operator's cycles, the rules.

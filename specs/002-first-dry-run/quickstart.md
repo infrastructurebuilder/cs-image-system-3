@@ -251,4 +251,7 @@ end perhaps the operator on a clean account, follows
 `docs/QUICKSTART.md` as published, unaided. The record, under the spec's
 tasks, gives the date, the machine, the minutes taken (15 or fewer
 passes SC-002) and every place they hesitated. Until it exists the
-specification stays merged, not complete.
+specification stays merged, not complete. *(2026-12-09: SC-002 now
+says who may walk and what counts: the operator's walk on a clean
+account counts, and "unaided", "first attempt" and "clean account"
+are defined there.)*

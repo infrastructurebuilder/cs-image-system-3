@@ -26,6 +26,11 @@
 - Q: The install needs both test.pypi.org and pypi.org; what does the page promise a reader whose machine reaches packages only through a company proxy or mirror? → A: Out of scope: the page assumes direct internet access and says nothing about proxies or mirrors. The operator: TestPyPI is forced only for the current development cycles, no one but the operator uses the project yet, and the TestPyPI-only rule will not stay once the project is stable (Edge Cases)
 - Q: SC-002 needs someone who has never used the system, and nobody but the operator uses the project yet; who walks the page, and when? → A: Keep SC-002 as written; the specification stays incomplete until it is walked. The walker may in the end be the operator on a clean account, but not now. This replaces the 2026-11-21 answer's timing ("after the next final release") (SC-002)
 
+### Session 2026-12-09
+
+- Q (the analysis of 2026-12-09): SC-002 asks for someone outside the project yet allows the operator; who may walk the page, and what counts? → A: the operator's walk counts, on a clean account; "unaided", "first attempt" and "clean account" are defined in SC-002. This replaces the 2026-11-21 answer's walker and machine (SC-002)
+- Q (the analysis of 2026-12-09): SC-006 promised a cause-and-remedy line for an older release installed, which the page's pinned install answers by not failing, and for uv absent, whose line is the shell's own; how do FR-013 and SC-006 read? → A: as US3 scenario 4 and the contract of first-run messages say: an older release installed makes no command fail, and uv's absence is the shell's line, the page's table naming the remedy (FR-013, SC-006)
+
 **Users served**: an adopting team (primary); operators who are new to the system.
 
 ## Why
@@ -235,10 +240,15 @@ works.
 **First-run failures**
 
 - **FR-013**: For each of these conditions the failing command MUST say,
-  in one line, the cause and the remedy: a prerequisite absent; a
+  in one line, the cause and the remedy: a prerequisite absent (for uv,
+  the shell's own line, the page's table saying where uv comes from); a
   prerequisite older than required; the system installed without the
-  provider the example uses; an older release of the system already
-  installed; the command run where a configuration already exists.
+  provider the example uses; the command run where a configuration
+  already exists. An older release of the system already installed MUST
+  NOT make a command fail: the page's pinned install replaces it and
+  prints the release it ends on (US3 scenario 4). *(2026-12-09: matched
+  to the contract of first-run messages; until then an older release
+  was listed among the failures.)*
 
 **The way in**
 
@@ -269,20 +279,26 @@ works.
 
 - **SC-001**: On a clean machine with only the stated prerequisites, the
   page's commands reach a successful dry run in 15 minutes or less.
-- **SC-002**: A person who has never used the system completes the page
-  unaided in 15 minutes or less, on the first attempt (done once, by
-  someone outside the project, and recorded). Until it is, the
-  specification is not complete; the walker may in the end be the
-  operator on a clean account, but no date is set. *(Clarified
-  2026-11-25.)*
+- **SC-002**: A person new to the page completes it unaided in 15
+  minutes or less, on the first attempt, and the walk is recorded. The
+  walker may be the operator on a clean account: a new user account
+  holding only the page's prerequisites and none of the system's tools,
+  caches or configuration. "Unaided" means following the published page
+  alone, with no other document open and no question asked; "first
+  attempt" means no command re-run after a failure. Until it is done the
+  specification is not complete; no date is set. *(Clarified 2026-11-25;
+  who may walk and what counts, 2026-12-09.)*
 - **SC-003**: The path needs zero cloud accounts, zero logins and zero
   values typed in by the reader.
 - **SC-004**: The page has at most ten commands and at most five
   prerequisites. *(Amended 2026-11-21.)*
 - **SC-005**: A deliberately broken command on the page makes CI fail;
   restoring it makes CI pass.
-- **SC-006**: Each of the five listed first-run failures produces a
-  one-line message naming cause and remedy.
+- **SC-006**: Each first-run failure FR-013 lists produces one line
+  naming cause and remedy, uv's absence the shell's own line with the
+  page's table naming the remedy; an older release installed produces no
+  failure. *(2026-12-09: "each of the five listed first-run failures"
+  until then; see FR-013.)*
 - **SC-007**: From the repository's front page a new reader reaches the
   quickstart in two steps, and no other document repeats its commands.
 - **SC-008**: Every release published after this feature has had the

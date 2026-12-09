@@ -288,13 +288,14 @@ recorded.
 | A generated table between marker comments on a reader's page | Principle VIII: version numbers in a document come from the code | Floors written by hand drift; floors left off break FR-002 |
 | The job runs in a container with the host's docker socket | The dry run needs a daemon that answers (R1), and a stock image has none | A runner with no container is not clean (R7) |
 | A second run of the page in the Publish workflow, about 3 to 5 minutes before every upload | The operator's answer of 2026-11-25: the upload waits on the page proven on a clean machine, beside the release's own gate on your local machine, which has every tool | The gate alone proves the page on a machine that is not clean; CI's job on the tag runs beside the upload, so nothing waits on it |
+| `tests/test_ci_workflow.py`'s quickstart test asserts the job's shape: every push and pull request with no filter, no condition and no tolerated failure, `--passes 2`, the clean PATH *(2026-12-09, Principle IX)* | Principle II: the acceptance must be unable to pass without running; a job edited to skip its page, or to tolerate its failure, stays green, and a green job is no proof its steps ran | A behaviour check would need the job itself: the job proves that it ran when it runs, not that it cannot be skipped. IX allows a test of the repository only for Principles III to VI; this is the justification Governance asks for |
 
 ## Operator decisions of 2026-11-21
 
 Asked one at a time after planning; each supersedes the default above where they differ.
 
 - D1: the limit is five prerequisites (FR-002 and SC-004 amended).
-- D2: a member of an adopting team walks the page on their own macOS machine, after the next final release.
+- D2: a member of an adopting team walks the page on their own macOS machine, after the next final release. *(2026-12-09: replaced: the operator's walk on a clean account counts, as SC-002 now defines it.)*
 - D3: `cs-image-system-starter-tree`'s README points onward in three lines, then the repository is archived.
 - Releases: one final release carries specs 002, 003 and 006 together.
 - Order: 008, then 003, then 007; 002 fits between.

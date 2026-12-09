@@ -1087,9 +1087,10 @@ calls on a plugin's builder or model (the wiring hooks, the OS model's
 readers, the runtime's retention knobs), even where the kit's base
 class supplies the default body; a member only the core's base classes
 call on each other, or that nothing outside its defining class reads,
-is a kit base-class method, not a protocol member (the runtime
-builder's protocol holds 53 members of its own, the group builder's 40,
-the OS builder model's 22). The loader holds every class a plugin registers to
+is a kit base-class method, not a protocol member (where each
+protocol's own members are declared, and why each is kept, is in
+[the contract's README](../packages/contract/README.md)). The loader
+holds every class a plugin registers to
 the protocol of its classification (`assert_conforms` when the installed
 plugins are discovered, once per process), so a shortfall is refused at
 load with the member named; the loader, the
