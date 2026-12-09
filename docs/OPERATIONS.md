@@ -5165,7 +5165,7 @@ real host should not rely on that.
 | --- | --- |
 | [README.md](../README.md) | the entry point: the Justfile contract and the layout |
 | [DESCRIPTION.md](DESCRIPTION.md) | what the system does: the estate, the pipeline, the posture |
-| [GOALS.md](../GOALS.md) | what the system is for: its founding requirements, kept verbatim; how far each stands is [DESIGN.md](DESIGN.md) §1 |
+| [GOALS.md](../GOALS.md) | what the system is for: its founding requirements, the operator's own text, changed only by the operator; how far each stands is [DESIGN.md](DESIGN.md) §1 |
 | [GOLDEN.md](../GOLDEN.md) | the golden fixture: what it is, how it is produced and enforced |
 | [CONFIGURATION.md](CONFIGURATION.md) | the configuration reference: every key of the YAML tree |
 | [PLUGINS.md](PLUGINS.md) | the index of the package READMEs under `packages/` |
