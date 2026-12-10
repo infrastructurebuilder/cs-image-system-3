@@ -181,7 +181,7 @@ def test_a_pinned_parent_is_its_image_id_and_a_deferred_one_its_floating_tag(mon
     assert psi.get_query_assets() == {"image": ID_A}
 
 
-def test_the_runtime_declares_the_key_its_base_source_names_the_vendors_image_by():
+def test_the_image_provider_declares_the_key_its_base_source_names_the_vendors_image_by():
     """``vendor_image_keys()``: the core reads a changed line on these keys,
     and nothing else, under a base not yet baked as the vendor publishing
     again (``config-drift``, ``runtime-unchanged``). A base's source sets

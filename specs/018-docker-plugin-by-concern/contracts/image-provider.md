@@ -82,6 +82,11 @@ In `base/basic/builder_base_image_provider.py`.
   `image_source_entries` (from the class attribute
   `image_source_package`); a refusal (`NotImplementedError`) for the
   rest, as today.
+  *Note (2026-12-10, T062): "the rest" is too wide. `image_name_problem`
+  ("any name is fine") and `vendor_image_keys` ("not declared") answer
+  `None`, as they did on `RuntimeBuilderBase` before this
+  specification; neither refuses
+  (`packages/base/src/cs_image_system/base/basic/builder_base_image_provider.py`).*
 - Inside the base, a default that needs another image answer asks the
   runtime for it (`self.runtime.provider_specific_image_class()` in
   `create_*`), so a runtime's own answer is still heard; and every
