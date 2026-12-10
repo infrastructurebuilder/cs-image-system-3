@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-06
 
-**Status**: In progress (43 of 52 tasks), 2026-12-09: implemented to T040, converged once (T052 appended and done); not yet committed. Tasks ready the same day ([tasks](tasks.md), 51); planned the same day ([plan](plan.md)); clarified the same day, three more questions answered (Clarifications); drafted 2026-12-06, with its first four questions answered the same day
+**Status**: Merged, 2026-12-09 (`38ef1755` on `develop`; 46 of 52 tasks; the release, its take and the families to come). In progress the same day: implemented to T040, converged once (T052 appended and done). Tasks ready the same day ([tasks](tasks.md), 51); planned the same day ([plan](plan.md)); clarified the same day, three more questions answered (Clarifications); drafted 2026-12-06, with its first four questions answered the same day
 
 **Input**: User description: "Refactor docker plugin for storage, images, and instances." (the operator, 2026-12-06)
 

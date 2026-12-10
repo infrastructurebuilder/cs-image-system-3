@@ -104,6 +104,8 @@ Filled in as tasks complete.
 | T042 | 2026-12-09. `spec.md`'s status line and row 018 of `specs/README.md` (State `in progress (43 of 52 tasks)`, Tasks 52, Converged ❌ since the run appended T052, Last converge check 2026-12-09) with its history entry |
 | T043 | 2026-12-09, the operator: "commit and push 018". `b56cb72f` "Split the docker plugin by concern; give image work a kind", 136 files, pushed to `origin/feature/018-docker-plugin-by-concern`; the commit's hooks clean (public-safe: 133 files) |
 | T044 | 2026-12-10 (UTC), CI run 48460512223 on `b56cb72f`: success; verify, core-alone, terraform-alone, docker-alone, quickstart and live each success. verify's log: 2895 passed, and every isolated run passed with 0 skipped (core 572, the kit alone 2, the terraform roots 8 and 8, the collectors 42, docker high end 87 and 87, docker low end 54) |
+| T045 | 2026-12-09, the operator: "merge 018". The workspace file backed up; `develop` brought into the branch (`68972725`, no conflict; row 018 kept the branch's state); T043 and T044 recorded (`bad33148`) and pushed. Squash-merged by hand in the main checkout (`git merge --squash`, `just init` for the changed lock, then the commit): `38ef1755` "Spec 018: docker by concern, image work a kind of its own", the outcome, `---`, the plan verbatim and the trailer; its hooks clean. `git diff develop feature/018-docker-plugin-by-concern` empty; the workspace file unchanged (`cmp`). `develop` pushed; the feature branch kept and pushed |
+| T046 | 2026-12-10 (UTC), on `38ef1755`. CI run 48461457409: success (verify 2895 passed, every isolated run passed; core-alone, terraform-alone, docker-alone, quickstart, live each success). CI from scratch run 48461457386: success (verify 2895 passed in 24:39, docker low end 54 passed; live success) |
 
 ---
 
@@ -443,12 +445,12 @@ runtime are refused (FR-008, FR-009, SC-004).
 - [X] T042 Bring the specification's files up to date with the date: the status line of `specs/018-docker-plugin-by-concern/spec.md`, and row 018 of `specs/README.md` (its State, Tasks, Converged and Last converge check) with its history entry
 - [X] T043 **The operator's word**: commit and push the branch
 - [X] T044 The branch's CI passes every job (verify, core-alone, terraform-alone, docker-alone, quickstart, live). Record the run
-- [ ] T045 **The operator's word**: squash-merge `feature/018-docker-plugin-by-concern` into `develop`, keeping the branch. Steps:
+- [X] T045 **The operator's word**: squash-merge `feature/018-docker-plugin-by-concern` into `develop`, keeping the branch. Steps:
   1. Back up the workspace file to the scratchpad's `ws/`.
   2. Bring `develop` into the branch first. In `specs/README.md`, keep `develop`'s lines for the other specifications and the branch's row 018 with its history entry.
   3. Squash-merge, by git-flow's finish (`--squash --keep --push`) or by hand. The message is the outcome, `---`, the plan verbatim, then the trailer.
   4. Check `git diff develop feature/018-docker-plugin-by-concern` is empty, and `cmp` the workspace file against its backup.
-- [ ] T046 After the merge, `develop`'s CI and CI from scratch pass on the merge commit. Record both runs
+- [X] T046 After the merge, `develop`'s CI and CI from scratch pass on the merge commit. Record both runs
 - [ ] T047 **RELEASE**, the operator's word (D9). The next development release after the newest one published: `just release patch --full`, unless the operator says "the lighter gate". Then run `GH_PAGER=cat just release-watch <version>`: every run it started passes. Record that TestPyPI holds the contract 0.5.8 and the kit 0.2.11. The contract 0.5.7 was never published, and this release carries 0.5.8 in its place
 - [ ] T048 **The operator's word**: the reference configuration takes the release (`just take <version>` there), and `config-drift` exits 0 (FR-012). Record the take, what it refreshed (the docker modules' stamps at most, research R9), and the drift check
 - [ ] T049 Walk quickstart step 7 for the AWS and Google Cloud families, each in a throwaway clone with every `cs-image-system-*` package its lock holds upgraded (FR-012, SC-005). Each `just test` passes, with the kit 0.2.11, the contract 0.5.8 and the release listed. Nothing of theirs changes. Record each line
