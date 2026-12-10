@@ -16,7 +16,12 @@ the runtime classes here are the kit's base and two of the test's own.
 """
 from __future__ import annotations
 
+from typing import Any, cast
+
+from cs_image_system.base.basic.builder_base_image_provider import ImageProviderBase
 from cs_image_system.base.basic.builder_base_runtime import RuntimeBuilderBase
+from cs_image_system.base.registry import Registry
+from cs_image_system.contract.metadata import PluginMetadata
 from cs_image_system.engine.commands.emission import (
     UNDECLARED_VENDOR_IMAGE_KEYS,
     vendor_image_keys,
@@ -77,3 +82,45 @@ def test_a_docker_line_is_a_move_on_the_declared_key_and_not_on_the_undeclared_o
     assert len(vendor_image_moves(AWS_MOVE, vendor_image_keys([RuntimeBuilderBase]))) == 1
     # no keys at all: nothing is a move
     assert vendor_image_moves(DOCKER_MOVE, vendor_image_keys([_DeclaresNone])) == []
+
+
+# ------------------------------------------------------------ a runtime whose provider declares the keys (specification 018)
+
+class _Undeclared(RuntimeBuilderBase):
+    """A runtime that declares no keys of its own; its provider does."""
+
+    @classmethod
+    def csis_name(cls) -> str:
+        return "provided"
+
+
+class _DeclaresItsOwn(_Undeclared):
+    @classmethod
+    def vendor_image_keys(cls) -> tuple[str, ...] | None:
+        return ("its-own",)
+
+
+class _ProviderKeys(ImageProviderBase):
+    @classmethod
+    def csis_name(cls) -> str:
+        return "provided"
+
+    @classmethod
+    def vendor_image_keys(cls) -> tuple[str, ...] | None:
+        return ("image",)
+
+
+def _holding(*services: type) -> Registry:
+    reg = Registry()
+    reg.register_plugin_metadata(PluginMetadata(services={"provided": [cast(Any, s) for s in services]}, namespace="provided"))
+    return reg
+
+
+def test_a_runtime_that_declares_no_keys_reads_its_providers():
+    assert vendor_image_keys([_Undeclared], _holding(_Undeclared, _ProviderKeys)) == ("image",)
+    # without a provider, the undeclared runtime reads the keys the core always read
+    assert vendor_image_keys([_Undeclared], _holding(_Undeclared)) == tuple(sorted(UNDECLARED_VENDOR_IMAGE_KEYS))
+
+
+def test_a_runtime_that_declares_its_own_keys_keeps_them_beside_a_provider():
+    assert vendor_image_keys([_DeclaresItsOwn], _holding(_DeclaresItsOwn, _ProviderKeys)) == ("its-own",)

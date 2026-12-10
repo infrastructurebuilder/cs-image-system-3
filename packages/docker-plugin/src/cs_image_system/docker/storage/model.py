@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""The container instance and volume builder models.
+"""The volume storage builder model.
 
 The shape of every tofu root: one terraform root per builder,
 a state manager by reference (the runtime's, else the default), and the
@@ -17,21 +17,9 @@ from pydantic.dataclasses import dataclass  # validation at construction
 
 from cs_image_system.base.models.module_variables import ModuleVariables
 from cs_image_system.contract.model_config import CSIS_MODEL_CONFIG
-from cs_image_system.tofu_roots.tofu_models import TofuInstanceBuilderModelBase, TofuStorageBuilderModelBase
+from cs_image_system.tofu_roots.tofu_models import TofuStorageBuilderModelBase
 
-TOFU_DOCKER: str = "tofu-docker"
 TF_DOCKER_VOLUME: str = "tf-docker-volume"
-
-
-@dataclass(kw_only=True, config=CSIS_MODEL_CONFIG)
-class TofuDockerInstanceBuilderModel(TofuInstanceBuilderModelBase):
-    """An instance root on a docker runtime: one ``docker_container`` per
-    instance through tfmodules/docker_container."""
-    type = TOFU_DOCKER
-
-    @classmethod
-    def csis_name(cls) -> str:
-        return TOFU_DOCKER
 
 
 @dataclass(kw_only=True, config=CSIS_MODEL_CONFIG)

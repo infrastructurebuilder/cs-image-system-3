@@ -45,7 +45,7 @@ def no_cloud(monkeypatch):
     monkeypatch.setenv("CSIS_CONFIG_IDENTITY", str(FIXTURE_CONFIG / ".age-identity"))   # the fixture's TEST identity
     # the fixture's docker runtime names a daemon that exists nowhere: its
     # pull is answered here as the clouds' queries are
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     monkeypatch.setattr(DockerContainerBuilder, "query_provider_image",
                         lambda self, osb: (VENDOR_DIGEST, "library", {}))
 
@@ -166,7 +166,7 @@ def test_image_to_source_bakes_the_base_from_the_psi_resolution_registered(monke
     asserts its source block bakes from the PSI's resolved image.
     """
     monkeypatch.setenv("USER", "testuser")
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     from cs_image_system.engine.config_loader import read_config_and_transform
 
     # the premise is a base image that still NEEDS a bake (an os-resolved base
@@ -212,7 +212,7 @@ def test_execution_run_defers_base_images_and_a_chained_image_bakes_from_the_ser
     series' floating tag, the daemon's own "newest of the series".
     """
     monkeypatch.setenv("USER", "testuser")
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
 
     def _no_query(self, osb):
         raise AssertionError(

@@ -53,13 +53,14 @@ ALLOWED = {
     "core": set(),
     "metadata": {"core"},
     "testing": {"core", "runtime", "operating_system", "storage", "image", "instance", "modification", "group",
-                "user", "state"},          # protocol_for: the protocol each classification is held to
+                "user", "state", "image_provider"},  # protocol_for: the protocol each classification is held to
     "state": {"core"},
     "context": {"core", "runtime", "operating_system", "storage", "image", "instance", "modification", "group",
                 "user", "state"},          # the run context's protocol types the builder collections
     "hooks": {"context"},                  # a hook is handed the run context
     "image_sources": {"image"},            # the container reference is a rule over an ImageQuery
     "runtime": {"core", "image"},          # the provider-specific image's enums
+    "image_provider": {"core", "image", "runtime"},  # bound to a runtime; its members are the runtime's image ones
     "operating_system": {"core"},
     "storage": {"core"},
     "image": {"core"},

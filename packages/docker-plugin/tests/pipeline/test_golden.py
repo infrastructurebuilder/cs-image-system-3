@@ -29,4 +29,4 @@ def test_the_fixture_declares_docker_and_nothing_of_another_provider(family_run)
     """The family's fixture is a docker tree: one runtime, of type docker,
     and no builder of a type another provider registers."""
     ctx = family_run().ctx
-    assert [type(rb).__module__.split(".")[1] for rb in ctx.runtime_builders.values()] == ["docker_runtime"]
+    assert [type(rb).__module__.split(".")[1] for rb in ctx.runtime_builders.values()] == ["docker"]

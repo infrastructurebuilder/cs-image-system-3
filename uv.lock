@@ -688,7 +688,7 @@ wheels = [
 
 [[package]]
 name = "cs-image-system-base"
-version = "0.2.10"
+version = "0.2.11"
 source = { editable = "packages/base" }
 dependencies = [
     { name = "cs-image-system-contract" },
@@ -728,7 +728,7 @@ requires-dist = [
 
 [[package]]
 name = "cs-image-system-contract"
-version = "0.5.7"
+version = "0.5.8"
 source = { editable = "packages/contract" }
 dependencies = [
     { name = "packaging" },
@@ -913,7 +913,7 @@ wheels = [
 
 [[package]]
 name = "cs-image-system-hashicorp-utils"
-version = "0.2.7"
+version = "0.2.8"
 source = { editable = "packages/hashicorp-utils" }
 dependencies = [
     { name = "cs-image-system-contract" },
@@ -1041,7 +1041,7 @@ provides-extras = ["testing"]
 
 [[package]]
 name = "cs-image-system-tofu-roots"
-version = "0.2.7"
+version = "0.2.8"
 source = { editable = "packages/tofu-roots" }
 dependencies = [
     { name = "cs-image-system-base" },

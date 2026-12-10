@@ -162,7 +162,7 @@ INSTANCE = DOCKER_INSTANCE
 def _probes(monkeypatch, *, boot: str | None, power: str | None) -> None:
     """The docker runtime's boot-image and power-state probes answer ``boot``
     and ``power`` (None: the probe could not answer)."""
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     monkeypatch.setattr(DockerContainerBuilder, "query_instance_boot_image", lambda self, n: boot)
     monkeypatch.setattr(DockerContainerBuilder, "can_query_instance_power_state", lambda self: True)
     monkeypatch.setattr(DockerContainerBuilder, "query_instance_power_state", lambda self, n: power)

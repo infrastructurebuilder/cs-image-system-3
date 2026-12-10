@@ -160,7 +160,7 @@ def test_no_retention_declared_means_no_closing_script(prepared):
 
 
 def test_retention_disposal_deletes_only_the_disposable_builds(prepared, monkeypatch):
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     from cs_image_system.engine.commands.dispose import dispose_images
     deleted: list[str] = []
     monkeypatch.setattr(DockerContainerBuilder, "dispose_image", lambda self, b: deleted.append(b) or True)

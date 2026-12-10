@@ -4,29 +4,28 @@
 
 """The docker runtime without a daemon: the spellings a daemon
 accepts, the query translation, the model's environment, and the shapes of
-the packer source and its post-processor."""
+the packer source and its post-processor. The image work is its image
+provider's: a runtime made outside a run answers with the kit's defaults,
+so the image questions here are asked of the provider bound to it."""
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
 
 from cs_image_system.base.models.container_builder import ContainerMachineType, ContainerNetworkingModel
+from cs_image_system.contract.constants import VCT
 from cs_image_system.contract.image import ImageQuery, PSISourceKind
-from cs_image_system.docker_runtime import docker_names as names
-from cs_image_system.docker_runtime.docker_packer_source import (
-    bake_container_name,
-    docker_source,
-    docker_tag_post_processor,
-)
-from cs_image_system.docker_runtime.docker_provider_specific_image import DockerProviderSpecificImage
-from cs_image_system.docker_runtime.docker_runtime_builders import (
-    DOCKER_QUERY_KEYS,
-    DockerCLIVersionChecker,
-    DockerContainerBuilder,
-    translate_image_query,
-)
-from cs_image_system.docker_runtime.docker_runtime_models import DockerContainerBuilderModel
+from cs_image_system.docker import names
+from cs_image_system.docker.images.packer_source import docker_source, docker_tag_post_processor
+from cs_image_system.docker.images.provider import DOCKER_QUERY_KEYS, DockerImageProvider, translate_image_query
+from cs_image_system.docker.images.provider_specific_image import DockerProviderSpecificImage
+from cs_image_system.docker.names import bake_container_name
+from cs_image_system.docker.plugin import DockerContainerBuilder
+from cs_image_system.docker.runtime.daemon import DockerCLIVersionChecker
+from cs_image_system.docker.runtime.model import DockerContainerBuilderModel
+from cs_image_system.docker.testing import Daemon, stub_daemon
 
 ID_A = "sha256:" + "a" * 64
 ID_B = "sha256:" + "b" * 64
@@ -188,7 +187,7 @@ def test_the_runtime_declares_the_key_its_base_source_names_the_vendors_image_by
     again (``config-drift``, ``runtime-unchanged``). A base's source sets
     exactly one line on them: the vendor image the query resolved."""
     import re
-    keys = DockerContainerBuilder.vendor_image_keys()
+    keys = DockerImageProvider.vendor_image_keys()
     assert keys == ("image",)
     assert keys is not None
     vendor = "almalinux@" + ID_A
@@ -214,26 +213,95 @@ def test_the_post_processor_tags_the_final_name_and_the_floating_tag():
 def test_the_builder_answers_the_hooks_that_need_no_daemon():
     b = cast(Any, DockerContainerBuilder)
     assert b.csis_name() == "docker"
-    assert b.packer_source_type(cast(Any, object())) == "docker"
     assert b.session_mechanism(cast(Any, object())) == "exec"
     assert b.default_bake_user(cast(Any, object()), "debian") == "root"
-    assert b.build_id_from_artifact(cast(Any, object()), "a" * 64) == ID_A
-    assert b.build_id_from_artifact(cast(Any, object()), ID_A) == ID_A
-    assert b.build_id_from_artifact(cast(Any, object()), "csis/x:tag") == "csis/x:tag"
-    assert b.image_name_as_made(cast(Any, object()), "A:b") == "A-b"
     assert b.label_key_problem(cast(Any, object()), "a b")
     settle = "\n".join(b.bake_settle_commands(cast(Any, object()), "debian"))
     assert "sudo" in settle and "python3" in settle and "apt-get" in settle and "dnf" in settle
-    assert DockerContainerBuilder.provider_specific_image_class(cast(Any, object())) is DockerProviderSpecificImage
+
+
+def test_the_image_provider_answers_the_image_hooks_that_need_no_daemon():
+    p = DockerImageProvider(cast(Any, object()))
+    assert DockerImageProvider.csis_name() == "docker"
+    assert p.packer_source_type() == "docker"
+    assert p.build_id_from_artifact("a" * 64) == ID_A
+    assert p.build_id_from_artifact(ID_A) == ID_A
+    assert p.build_id_from_artifact("csis/x:tag") == "csis/x:tag"
+    assert p.image_name_as_made("A:b") == "A-b"
+    assert p.provider_specific_image_class() is DockerProviderSpecificImage
+    assert p.supported_query_keys() == DOCKER_QUERY_KEYS
 
 
 def test_a_registry_a_daemon_implied_is_still_our_repository():
     """Podman's API reports the unqualified ``csis/x:t`` as ``docker.io/csis/x:t``
     (the Podman leg); the movable tags on such an image were
     ignored, so a parent bound after a bake read as the series name."""
-    from cs_image_system.docker_runtime.docker_names import same_repository
+    from cs_image_system.docker.names import same_repository
     assert same_repository("csis/x", "csis/x")
     assert same_repository("docker.io/csis/x", "csis/x") and same_repository("localhost/csis/x", "csis/x")
     assert same_repository("index.docker.io/csis/x", "csis/x")
     assert not same_repository("docker.io/csis/y", "csis/x") and not same_repository("quay.io/csis/x", "csis/x")
     assert same_repository("registry.example/team/x", "registry.example/team/x")
+
+
+# ------------------------------------------------------- a runtime on a daemon
+class _Run:
+    """What a run's registry answers a runtime asking for its type's image
+    provider (the kit's lookup): the provider when the run holds one. The
+    registry itself is the kit's own, off the surface this half imports."""
+
+    def __init__(self, provider: type | None) -> None:
+        self.provider = provider
+
+    def get_model(self, classification: VCT, name: str) -> type | None:
+        return self.provider if (classification, name) == (VCT.IMAGE_PROVIDER, "docker") else None
+
+
+def _on_a_daemon(monkeypatch, provider: type | None = DockerImageProvider) -> tuple[DockerContainerBuilder, Daemon]:
+    """A runtime bound to a run that holds ``provider`` (as a load binds
+    one) and to a context that declares its docker CLI, every docker
+    command line it starts answered by an in-process daemon."""
+    reg = _Run(provider)
+    model = _model()
+    model.bind_run(cast(Any, reg))
+    runtime = DockerContainerBuilder(model)
+    exe = SimpleNamespace(name="docker", binary="docker")
+    runtime.bind(cast(Any, SimpleNamespace(reg=reg, executables={"docker": exe})))
+    return runtime, stub_daemon(monkeypatch)
+
+
+def test_the_inventory_joins_what_each_part_lists(monkeypatch):
+    """The images, the containers and the volumes, each with the
+    configuration that owns it, as the runtime answered when it listed all
+    three itself (specification 018, D6). Compared as sets: no order."""
+    runtime, daemon = _on_a_daemon(monkeypatch)
+    ours = daemon.add_image(series="s", labels={"csis_config": "cfg-1"})
+    unowned = daemon.add_image(series="t")
+    daemon.add_image(labels={"csis_config": "cfg-1"})                # no series: not one of ours
+    daemon.launch("web-1", ours.id, labels={"csis_config": "cfg-1", "csis_role": "web"})
+    daemon.launch("other", unowned.id)
+    daemon.add_volume("data-1", {"csis_config": "cfg-2"})
+    daemon.add_volume("scratch")
+    inv = runtime.inventory()
+    assert set(inv) == {"instances", "images", "disks", "buckets", "owners"}
+    assert set(inv["instances"]) == {"web-1", "other"} and len(inv["instances"]) == 2
+    assert set(inv["images"]) == {ours.id, unowned.id} and len(inv["images"]) == 2
+    assert set(inv["disks"]) == {"data-1", "scratch"} and len(inv["disks"]) == 2
+    assert inv["buckets"] == []
+    assert inv["owners"] == {"instances": {"web-1": "cfg-1"}, "images": {ours.id: "cfg-1"},
+                             "disks": {"data-1": "cfg-2"}, "buckets": {}}
+
+
+def test_a_runtime_whose_run_holds_its_provider_answers_with_the_providers_answer(monkeypatch):
+    """Asked of the runtime, the image listing is the provider's (SC-001, by
+    its answers); with no provider in its run, the kit's default, which
+    refuses naming the runtime's class."""
+    runtime, daemon = _on_a_daemon(monkeypatch)
+    made = daemon.add_image(series="s")
+    listed = runtime.query_images(["s"])
+    assert [i["image_id"] for i in listed] == [made.id]
+    assert listed == DockerImageProvider(runtime).query_images(["s"])
+    alone, daemon = _on_a_daemon(monkeypatch, None)
+    daemon.add_image(series="s")
+    with pytest.raises(NotImplementedError, match="DockerContainerBuilder"):
+        alone.query_images(["s"])

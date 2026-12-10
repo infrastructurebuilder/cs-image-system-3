@@ -80,16 +80,20 @@ Discovered through Python entry points (`cs_image_system.plugins.*`); each
 registers model and builder classes under the classifications it claims,
 and the group it declares names the kind it is: the loader refuses a
 plugin that registers no class of its group's kind (a plugin may register
-more than that kind -- the terraform root plugins declare `instance` and
-carry their storage roots; the identity plugins declare `group` and carry
-their user builders -- and one that registers none of the named kinds
-declares `other`).
+more than that kind -- the AWS and Google Cloud families' terraform root
+plugins declare `instance` and carry their storage roots; the identity
+plugins declare `group` and carry their user builders -- and one that
+registers none of the named kinds declares `other`). An image provider is
+declared in the `runtime` group, beside the runtimes. The docker plugin
+declares each of its parts in the group of its kind: its runtime and
+its image provider in `runtime`, its instance root in `instance` and its
+storage root in `storage`.
 
 | Package | Kind | `type:` keys it answers to |
 | --- | --- | --- |
 | [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md), in the AWS family's repository | runtime | `aws` |
 | [gcloud-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/README.md), in the Google Cloud family's repository | runtime | `gcloud` |
-| [docker-plugin](../packages/docker-plugin/README.md) | runtime; instance and storage builders | `docker` (a durable host's container daemon, reached through the Docker Engine API); `tofu-docker` (containers through OpenTofu's `kreuzwerker/docker` provider) and `tf-docker-volume` (named volumes); a subclass of tofu-roots' neutral roots, with no dependency on the AWS root |
+| [docker-plugin](../packages/docker-plugin/README.md) | runtime and its image provider; instance and storage builders, each part registered apart | `docker` (a durable host's container daemon, reached through the Docker Engine API), whose image work (the images in the daemon's store, their tags and release, and the Packer source a bake uses) its image provider answers under no `type:` word of its own; `tofu-docker` (containers through OpenTofu's `kreuzwerker/docker` provider) and `tf-docker-volume` (named volumes); a subclass of tofu-roots' neutral roots, with no dependency on the AWS root |
 | [default-os-plugin](../packages/default-os-plugin/README.md) | OS families | the family names an OS builder declares |
 | [packer-plugin](../packages/packer-plugin/README.md) | image builders | the one `packer` image builder, for every runtime (the older keys `packer-ebs`, `packer-gce` and `packer-docker` still load for one release) |
 | [ansible-plugin](../packages/ansible-plugin/README.md) | modifications | `ansible` (playbooks) |
@@ -129,7 +133,8 @@ upgraded in place is reinstalled, or has the old names uninstalled.
 
 The exact keys, aliases and classifications are in each README's "What it
 registers" section, which is written from the package's `pyproject.toml`
-and its `main.py`. The field-by-field reference for the YAML each plugin
+and its `main.py` (the docker plugin's `plugin.py`, which holds the
+records of its parts). The field-by-field reference for the YAML each plugin
 reads is [CONFIGURATION.md](CONFIGURATION.md).
 
 Every plugin registers under a **namespace**, and every class it registers
@@ -137,12 +142,19 @@ is keyed by its classification, that namespace and its canonical name. A
 plugin names its namespace with `PluginMetadata(namespace="...")`, or
 inherits it from its distribution: the distribution name with the
 `cs-image-system-` prefix and the `-plugin` suffix dropped. The docker
-package names its two namespaces itself (`docker-runtime` for the
-runtime, `tf-docker` for the roots), as they were when it was two
-packages, so a tree that wrote a qualified word still loads. The
+package names its namespaces itself, one for each of its parts, which
+register apart ([its README](../packages/docker-plugin/README.md) says
+what each part holds). The runtime keeps the `docker-runtime` it had
+when the plugin was two packages, so a tree that wrote
+`docker-runtime/docker` still loads. The roots, once both under
+`tf-docker`, each have a namespace of their own now, so a word qualified
+by `tf-docker` is refused, naming the qualified form that is installed.
+The image provider has a namespace too, though no tree writes a word
+for it. The
 packages above (the AWS family's three, the Google Cloud family's three
 and the Okta plugin among them, each from its own repository) therefore register as `aws-runtime`, `gcloud-runtime`,
-`docker-runtime`, `tf-docker`, `default-os`, `packer`, `ansible`,
+`docker-runtime`, `docker-images`, `docker-instances`, `docker-storage`,
+`default-os`, `packer`, `ansible`,
 `bash-mod`, `okta-opa`, `posix-identity`, `aws-tofu-ebs-instance`, `gcloud-tofu`,
 `aws-state`, `contract-example`, `local-state`, `gcloud-state` and
 `dummy`, and the plugin the engine loads first as `engine`. Two plugins may
@@ -201,7 +213,14 @@ A runtime plugin registers a runtime builder class under its `type:` key
 exercise, seven things are asked of the CLASS itself, before or without a
 tree, so that the core can name no runtime and still carry the release's
 knowledge of each. Every one has a default that answers nothing, so a
-runtime declares only what it has.
+runtime declares only what it has. Of these, `image_source_entries()`
+and `vendor_image_keys()` are image work: a runtime that gives its image
+work to an image provider of its own (the docker runtime does; the
+contract's [`image_provider`](../packages/contract/README.md) module is
+the kind) may leave both to the provider's class, and the core asks the
+class the kit's `image_class_for` names for each, the runtime class when
+it answers for itself, else its provider's
+([the kit's README](../packages/base/README.md#builder-base-classes-and-hooks)).
 
 - `image_source_entries()`: the runtime's part of the release-owned
   image-source catalog (CONFIGURATION 5a), the blocks keyed by its own
@@ -275,7 +294,7 @@ runtime declares only what it has.
   PEM bodies, an age identity, a literal `TF_VAR_*=` value).
 - `vendor_image_keys()`: the keys of the runtime's packer source for a
   base that name the vendor's image as the generation resolved it (the
-  docker runtime's `image`, AWS's `image-id` filter). When the vendor
+  docker image provider's `image`, AWS's `image-id` filter). When the vendor
   publishes again, a base not yet baked names the new image, and the
   committed emission differs by that line alone: `config-drift` (over
   every installed runtime's keys) and `runtime-unchanged` (over the named
@@ -308,7 +327,8 @@ are the contract's too. What a plugin may use of the kit is what the kit's
 holds every plugin to it; no plugin fetches the process's current context
 or registry, and the process keeps neither. A model method that needs
 something of its run is handed it (the caller passes `ctx.config`, or the
-runtime builder gives the image what it needs in
+runtime builder, or the image provider that answers its image work, gives
+the image what it needs in
 `prepare_provider_specific_image`), and a state backend's `session_status`
 is handed the run's runtime classes by the preflight
 (`runtime_classes`, the third parameter the kit's `StateBuilderBase`

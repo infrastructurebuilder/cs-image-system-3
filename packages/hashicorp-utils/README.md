@@ -25,11 +25,12 @@ satisfy too.
 
 In the workspace, the packages that depend on it directly are
 `tofu-roots`, whose root mixin and neutral roots drive the terraform
-collector; the provider
-root plugin `docker-plugin`, which reaches the collector and the block model beside
-the roots it subclasses from tofu-roots; `packer-plugin`, which uses the
-packer collector; and the runtime plugin in `docker-plugin`, which
-imports the formatter options for its packer sources. Outside the
+collector; `docker-plugin`, whose instances and storage parts, the
+provider roots for containers and volumes, reach the collector and the
+block model beside the roots they subclass from tofu-roots, and whose
+images part, the docker runtime's image provider, imports the formatter
+options for its packer sources; and `packer-plugin`, which uses the
+packer collector. Outside the
 workspace, the AWS family, released from its own repository
 ([cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws)),
 depends on this package by a range in the same two ways:

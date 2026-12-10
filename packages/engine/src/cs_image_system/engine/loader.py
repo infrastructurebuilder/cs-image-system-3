@@ -9,6 +9,7 @@ from importlib.metadata import entry_points
 from typing import Any, NamedTuple, cast
 
 from cs_image_system.base import registry
+from cs_image_system.base.image_sources import image_class_for
 from cs_image_system.contract import enrollment, field_kinds
 from cs_image_system.contract.constants import PLUGIN_TYPES, VCT
 from cs_image_system.contract.core import PluginArtifactProtocol, PluginMetadataProtocol
@@ -118,7 +119,7 @@ def check_conformance(pname: str, md: PluginMetadataProtocol) -> None:
 #: and are not held to one.
 GROUP_CLASSIFICATIONS: dict[str, frozenset[VCT]] = {
     "runtime": frozenset({VCT.RUNTIME_BUILDER_MODEL, VCT.RUNTIME_BUILDER, VCT.CLOUD_BUILDER_MODEL, VCT.CLOUD_BUILDER,
-                          VCT.CONTAINER_BUILDER_MODEL, VCT.CONTAINER_BUILDER}),
+                          VCT.CONTAINER_BUILDER_MODEL, VCT.CONTAINER_BUILDER, VCT.IMAGE_PROVIDER}),
     "state": frozenset({VCT.STATE_BACKEND_MODEL, VCT.STATE_BACKEND}),
     "modification": frozenset({VCT.MOD_BUILDER_MODEL, VCT.MOD_BUILDER}),
     "storage": frozenset({VCT.STORAGE_BUILDER_MODEL, VCT.STORAGE_BUILDER}),
@@ -327,25 +328,37 @@ def _runtime_types(metadata: list[Any]) -> set[str]:
             if isinstance(s, PluginArtifactProtocol) and s.csis_classifier() in RUNTIME_CLASSIFICATIONS}
 
 
+def _services_of(metadata: list[Any], *classifiers: VCT) -> list[Any]:
+    """The classes one plugin registers under any of ``classifiers``."""
+    return [s for md in metadata if isinstance(md, PluginMetadataProtocol) for services in md.services.values()
+            for s in services if isinstance(s, PluginArtifactProtocol) and s.csis_classifier() in classifiers]
+
+
+def _served_types(metadata: list[Any]) -> set[str]:
+    """The runtime types one plugin's image providers serve."""
+    return {s.csis_name() for s in _services_of(metadata, VCT.IMAGE_PROVIDER)}
+
+
 def _image_source_blocks(metadata: list[Any]) -> set[str]:
     """The runtime types the image-source catalog one plugin ships carries
-    a block for (each runtime class's ``image_source_entries()``)."""
+    a block for: the entries of the class that answers for each runtime it
+    registers (its own, or its image provider's in the same plugin,
+    ``image_class_for``), and of each image provider it registers for a
+    runtime registered elsewhere."""
+    runtimes = [s for s in _services_of(metadata, *RUNTIME_CLASSIFICATIONS)
+                if callable(getattr(s, "image_source_entries", None))]
+    providers = {s.csis_name(): s for s in _services_of(metadata, VCT.IMAGE_PROVIDER)}
+    answering = [image_class_for(r, providers.get(r.csis_name()), "image_source_entries") for r in runtimes]
+    answering += [p for name, p in sorted(providers.items()) if name not in {r.csis_name() for r in runtimes}]
     out: set[str] = set()
-    for md in metadata:
-        if not isinstance(md, PluginMetadataProtocol):
-            continue
-        for services in md.services.values():
-            for service in services:
-                hook: Any = getattr(service, "image_source_entries", None)
-                if not callable(hook) or not isinstance(service, PluginArtifactProtocol) \
-                        or service.csis_classifier() not in RUNTIME_CLASSIFICATIONS:
-                    continue
-                answered: Any = cast(Any, hook)()
-                for entry in answered or []:
-                    if not isinstance(entry, Mapping):
-                        raise TypeError(f"{service.__qualname__}.image_source_entries() answered {entry!r}, "
-                                        "not a mapping")
-                    out.update(str(k) for k in (entry.get("sources") or {}))
+    for service in answering:
+        hook: Any = getattr(service, "image_source_entries", None)
+        answered: Any = cast(Any, hook)() if callable(hook) else None
+        for entry in answered or []:
+            if not isinstance(entry, Mapping):
+                raise TypeError(f"{service.__qualname__}.image_source_entries() answered {entry!r}, "
+                                "not a mapping")
+            out.update(str(k) for k in (entry.get("sources") or {}))
     return out
 
 
@@ -462,17 +475,112 @@ class _Discovering:
                     pairs.setdefault(frozenset((i, other)), claim)
         return pairs
 
+    def _disputed_providers(self) -> dict[str, list[tuple[int, type]]]:
+        """Each runtime type for which the candidates register DIFFERENT
+        image provider classes, from whichever namespaces (the same class
+        from several is one provider), with each candidate's index and
+        class. Providers for another distribution's runtime type are no
+        candidates by now (:meth:`refuse_providers_of_anothers_runtime`), so
+        these come from the distribution that registers the type, or serve
+        a type nothing registers."""
+        serving: dict[str, list[tuple[int, type]]] = {}
+        for index, (_found, metadata, _dist) in enumerate(self.candidates):
+            for provider in _services_of(metadata, VCT.IMAGE_PROVIDER):
+                serving.setdefault(provider.csis_name(), []).append((index, provider))
+        return {runtime_type: claims for runtime_type, claims in serving.items()
+                if len({id(provider) for _index, provider in claims}) > 1}
+
+    def _two_providers_for_one_runtime(self) -> dict[frozenset[int], str]:
+        """Two candidates that register DIFFERENT image providers for one
+        runtime type, by pair, each claimant beside one whose class differs,
+        with the runtime type. A run finds a runtime's provider by its type
+        alone, so two would leave it no answer to choose."""
+        pairs: dict[frozenset[int], str] = {}
+        for runtime_type, claims in sorted(self._disputed_providers().items()):
+            for i, mine in claims:
+                other = next((j for j, theirs in claims if j != i and theirs is not mine), None)
+                if other is not None:
+                    pairs.setdefault(frozenset((i, other)), f"the image provider for runtime {runtime_type!r}")
+        return pairs
+
+    def skip_the_runtimes_of_disputed_providers(self) -> set[int]:
+        """Skip each candidate that registers a runtime type whose image
+        providers collide, its cause naming them all, so a configuration
+        that uses that runtime is refused at load in the one line an
+        unusable plugin's word has (``commands/load_failures``), and is never
+        run on the kit's defaults without a word. A candidate already in a
+        collision is skipped for that; one that registers different
+        providers for one type by itself (from records of two namespaces)
+        has nobody to collide with and is skipped here. The indexes skipped."""
+        disputed = self._disputed_providers()
+        skipped: set[int] = set()
+        for index, (found, metadata, dist_name) in enumerate(self.candidates):
+            if index in self.colliding:
+                continue
+            causes: list[str] = []
+            for runtime_type, claims in sorted(disputed.items()):
+                claimants = sorted({i for i, _provider in claims})
+                if index in claimants:          # not colliding, so the only one: its own providers dispute the type
+                    causes.append(f"it registers more than one image provider for runtime {runtime_type!r}")
+                elif runtime_type in _runtime_types(metadata):
+                    causes.append(f"runtime {runtime_type!r} has more than one image provider, and they are "
+                                  f"skipped: {' and '.join(self.named(i) for i in claimants)}")
+            if causes:
+                self.skip(Unusable(found.name, dist_name, found.plugin_type, REFUSED, "; ".join(causes),
+                                   _words_of(metadata)))
+                skipped.add(index)
+        return skipped
+
+    def _registering(self) -> dict[str, set[str]]:
+        """Each runtime type a candidate registers, with the distributions
+        of the candidates that register it."""
+        out: dict[str, set[str]] = {}
+        for _found, metadata, dist_name in self.candidates:
+            for runtime_type in _runtime_types(metadata):
+                out.setdefault(runtime_type, set()).add(dist_name)
+        return out
+
+    def refuse_providers_of_anothers_runtime(self) -> None:
+        """Skip, alone, each candidate with an image provider for a runtime
+        type that a candidate of ANOTHER distribution registers: a
+        provider is used only from the distribution that registers its
+        runtime type, so no plugin changes the image answers of another's
+        runtime (Constitution VI). Run before the collisions are read, so
+        the runtime's own plugin is never skipped for it; the blocks the
+        provider's plugin ships are refused with it."""
+        registering = self._registering()
+        kept: list[tuple[DiscoveredPlugin, list[Any], str]] = []
+        blocks: dict[int, set[str]] = {}
+        for index, (found, metadata, dist_name) in enumerate(self.candidates):
+            foreign = [f"runtime type {runtime_type!r} is registered by {', '.join(sorted(others))}"
+                       for runtime_type in sorted(_served_types(metadata))
+                       if (others := registering.get(runtime_type, set()) - {dist_name})]
+            if foreign:
+                self.skip(Unusable(found.name, dist_name, found.plugin_type, REFUSED,
+                                   "an image provider is used only from the distribution that registers its "
+                                   f"runtime type: {'; '.join(foreign)}", _words_of(metadata)))
+                continue
+            blocks[len(kept)] = self.blocks.get(index, set())
+            kept.append((found, metadata, dist_name))
+        self.candidates, self.blocks = kept, blocks
+
     def _a_block_for_anothers_runtime(self) -> dict[frozenset[int], str]:
         """A candidate whose image-source catalog carries a block for a
         runtime type ANOTHER candidate registers (the block is the
-        registering plugin's to ship), by pair, with the block."""
+        registering plugin's to ship), by pair, with the block. A block for
+        the runtime type a candidate's image provider serves is its own
+        too, when that type's runtime comes from the same distribution or
+        from none."""
         runtime_owner: dict[str, int] = {}
         for index, (_found, metadata, _dist) in enumerate(self.candidates):
             for runtime_type in _runtime_types(metadata):
                 runtime_owner.setdefault(runtime_type, index)
+        registering = self._registering()
         pairs: dict[frozenset[int], str] = {}
-        for index, (_found, metadata, _dist) in enumerate(self.candidates):
-            for runtime_type in sorted(self.blocks.get(index, set()) - _runtime_types(metadata)):
+        for index, (_found, metadata, dist_name) in enumerate(self.candidates):
+            own = _runtime_types(metadata) | {t for t in _served_types(metadata)
+                                              if registering.get(t, set()) <= {dist_name}}
+            for runtime_type in sorted(self.blocks.get(index, set()) - own):
                 owner = runtime_owner.get(runtime_type)
                 if owner is not None and owner != index:
                     pairs.setdefault(frozenset((index, owner)), f"image-source block {runtime_type!r}")
@@ -564,10 +672,14 @@ class _Discovering:
 
     def settled(self) -> tuple[tuple[DiscoveredPlugin, ...], tuple[Unusable, ...]]:
         """The usable plugins and the unusable ones, once the collisions
-        among the candidates are found: both sides of each are skipped."""
+        among the candidates are found: both sides of each are skipped. A
+        provider for another distribution's runtime is skipped first, alone;
+        a runtime whose image providers collide is skipped after them."""
+        self.refuse_providers_of_anothers_runtime()
         pairs = self._one_key_two_classes()
-        for more in (self._one_model_two_builders(), self._one_classification_two_defaults(),
-                     self._one_kind_two_definitions(), self._a_block_for_anothers_runtime()):
+        for more in (self._two_providers_for_one_runtime(), self._one_model_two_builders(),
+                     self._one_classification_two_defaults(), self._one_kind_two_definitions(),
+                     self._a_block_for_anothers_runtime()):
             for pair, claim in more.items():
                 pairs.setdefault(pair, claim)
         for pair, claim in sorted(pairs.items(), key=lambda item: sorted(item[0])):
@@ -579,7 +691,9 @@ class _Discovering:
             found, metadata, dist_name = self.candidates[i]
             self.unusable.append(Unusable(found.name, dist_name, found.plugin_type, COLLIDES, claim,
                                           _words_of(metadata), other, claim))
-        together = self._loadable_together([i for i in range(len(self.candidates)) if i not in self.colliding])
+        unserved = self.skip_the_runtimes_of_disputed_providers()
+        together = self._loadable_together([i for i in range(len(self.candidates))
+                                            if i not in self.colliding and i not in unserved])
         return tuple(self.candidates[i][0] for i in together), tuple(self.unusable)
 
 
@@ -602,8 +716,11 @@ def discover() -> tuple[tuple[DiscoveredPlugin, ...], tuple[Unusable, ...]]:
     or it collides with another plugin: two entry points of one name in
     one group; two plugins registering different classes under one key;
     two plugins declaring one enrollment kind or field kind
-    differently; or one plugin shipping an image-source block for a runtime
-    type another registers. One ERROR line names the plugin and the cause
+    differently; two plugins registering different image providers for one
+    runtime type (the plugin that registers that runtime is skipped with
+    them, in a line of its own naming them); or one plugin shipping an
+    image-source block for a runtime type another registers. One ERROR line
+    names the plugin and the cause
     -- for a collision both plugins, and neither is used, so the outcome
     never depends on the order they were found in -- and the rest load. A
     configuration that needs such a plugin fails validation, which says so

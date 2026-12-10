@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import pytest
 
 from cs_image_system.contract.errors import ContainerStartError
-from cs_image_system.docker_runtime.local_target import DockerTarget, docker_binary
+from cs_image_system.docker.runtime.local_target import DockerTarget, docker_binary
 
 
 def test_the_cli_is_the_one_the_tree_declares_else_docker_from_the_path():

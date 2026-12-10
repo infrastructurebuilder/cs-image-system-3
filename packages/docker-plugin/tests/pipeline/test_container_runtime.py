@@ -37,8 +37,9 @@ import yaml
 
 from cs_image_system.contract import power_state
 from cs_image_system.contract.lifecycle import ExecutionLifecyclePhase
-from cs_image_system.docker_runtime import testing as docker_testing
-from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder, DockerUnreachable
+from cs_image_system.docker import testing as docker_testing
+from cs_image_system.docker.plugin import DockerContainerBuilder
+from cs_image_system.docker.runtime.daemon import DockerUnreachable
 from cs_image_system.system import testing as kit
 
 RUNTIME = "docker-fixture"
@@ -165,7 +166,7 @@ def test_the_session_hook_probes_the_declared_binary_at_the_declared_address(fam
     """What `preflight` prints for a docker runtime is this hook's answer:
     one `docker version` with the tree's binary against the runtime's
     address; a daemon that does not answer is absent, not an exception."""
-    from cs_image_system.docker_runtime import docker_runtime_builders as builders
+    from cs_image_system.docker.runtime import daemon as builders
     ctx = family_run().ctx
     settings = {"executable": "docker", "context": CONTEXT}
     asked: list[tuple[str, dict[str, str]]] = []
@@ -358,7 +359,7 @@ def test_the_current_clis_unreachable_wording_is_one_line_that_carries_its_remed
     failure says what to do as a load's does (specification 002, FR-013)."""
     import subprocess
 
-    from cs_image_system.docker_runtime import docker_runtime_builders as builders
+    from cs_image_system.docker.runtime import daemon as builders
     runtime = family_run().ctx.runtime_builders[RUNTIME]
     said = ("failed to connect to the docker API at unix:///nonexistent.sock; check if the path is correct and "
             "if the daemon is running: dial unix /nonexistent.sock: connect: no such file or directory")

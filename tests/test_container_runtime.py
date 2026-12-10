@@ -92,7 +92,7 @@ def docker_overlay(root: Path, *, group: str = "pxgroup", host: str | None = Non
 
 
 def _stub_daemon(monkeypatch) -> None:
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     monkeypatch.setattr(DockerContainerBuilder, "query_provider_image", lambda self, osb: (DIGEST, "library", {}))
     monkeypatch.setattr(DockerContainerBuilder, "query_images", lambda self, series: [])
 
@@ -179,7 +179,7 @@ def test_a_group_whose_builder_objects_is_refused_on_a_docker_runtime_in_that_bu
 # ------------------------------------------------------------------ outside the seam
 def test_preflight_reads_the_daemon_in_one_line(prepared, monkeypatch):
     """The probe is the docker plugin's (its `session_status` hook); the core prints what it answers."""
-    from cs_image_system.docker_runtime import docker_runtime_builders as drb
+    from cs_image_system.docker.runtime import daemon as drb
     from cs_image_system.engine.commands import preflight
     seen: list[tuple[str, dict[str, str]]] = []
 
@@ -217,7 +217,7 @@ def test_preflight_reads_the_daemon_in_one_line(prepared, monkeypatch):
 
 
 def test_the_loaded_configuration_preflights_the_daemon_too(prepared, monkeypatch):
-    from cs_image_system.docker_runtime import docker_runtime_builders as drb
+    from cs_image_system.docker.runtime import daemon as drb
     from cs_image_system.engine.commands import preflight
     monkeypatch.setattr(drb, "probe_daemon", lambda b, e, timeout=20: (True, "answers: engine 29.8.2 (api 1.56)"))
     ctx = load_context(prepared)
@@ -227,7 +227,7 @@ def test_the_loaded_configuration_preflights_the_daemon_too(prepared, monkeypatc
 
 
 def test_an_unreachable_daemon_is_a_one_line_environment_failure():
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerUnreachable
+    from cs_image_system.docker.runtime.daemon import DockerUnreachable
     from cs_image_system.engine.commands.load_failures import classify_load_failure
     wrapped = RuntimeError("resolution failed")
     wrapped.__cause__ = DockerUnreachable("docker runtime docker-local: the daemon at context orbstack cannot be reached (x)")
@@ -445,9 +445,8 @@ def test_the_plugin_is_a_member_of_the_workspace():
     assert family["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests/unit", "tests/pipeline"]
     for path in paths:
         assert Path(path).name != "live" and not any(d.is_dir() for d in (REPO / path).rglob("live")), path
-    from cs_image_system.tf_docker_plugin.main import initialize
-    meta = initialize()
-    assert meta is not None
+    from cs_image_system.docker.plugin import initialize_instances, initialize_storage
+    assert initialize_instances() is not None and initialize_storage() is not None
     for d in ("docker_container", "docker_volume"):
         assert (module_path(d) / "main.tf").is_file()
     module = (module_path("docker_container") / "main.tf").read_text()

@@ -16,8 +16,9 @@ from typing import Any
 import pytest
 
 from cs_image_system.contract import power_state
-from cs_image_system.docker_runtime import testing as docker_testing
-from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder, DockerUnreachable
+from cs_image_system.docker import testing as docker_testing
+from cs_image_system.docker.plugin import DockerContainerBuilder
+from cs_image_system.docker.runtime.daemon import DockerUnreachable
 
 RUNTIME, INSTANCE, STORAGE, VOLUME_BUILDER = "docker-fixture", "container-test", "container_data", "docker-volume"
 SERIES = "imgfile-container"

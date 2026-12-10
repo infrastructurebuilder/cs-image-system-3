@@ -92,8 +92,8 @@ def _real_query_state(self):
 
 
 def test_a_volume_of_our_name_that_is_theirs_is_absent_and_noted(run, monkeypatch):
+    from cs_image_system.docker.storage.root import TofuDockerVolumeStorageBuilder
     from cs_image_system.engine import state_query as sq
-    from cs_image_system.tf_docker_plugin.tf_docker_storage_builder import TofuDockerVolumeStorageBuilder
     daemon, _ = docker_daemons(monkeypatch)
     sb = run.ctx.storage_builders[DOCKER_STORAGE_BUILDER]
     storage = next(s for s in run.ctx.storages if s.get_name() == DOCKER_STORAGE)

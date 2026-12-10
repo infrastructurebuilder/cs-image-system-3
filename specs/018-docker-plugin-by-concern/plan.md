@@ -37,7 +37,8 @@ at discovery, and a configuration using that runtime at load (D7). The
 test double serves its images through a provider of its own (FR-009).
 
 The contract moves 0.5.7 -> 0.5.8 and the kit 0.2.10 -> 0.2.11; the
-Terraform line does not move (D9). The proof is in three places:
+Terraform line does not move (D9). (Note, 2026-12-09: it moved 0.2.7 ->
+0.2.8 on the operator's word, see D9.) The proof is in three places:
 
 - `just test` and `just test-docker-alone`;
 - the quickstart, walked once before the merge, which also holds the
@@ -136,13 +137,13 @@ written in the "Actual" cell, as Principle VII asks of all growth.
 
 | Measure | Today | Expected | Actual | Reason for any growth |
 | --- | --- | --- | --- | --- |
-| Source lines (`packages/*/src`, `src`) | 49,606 | +300 to +550 | at the end | the kind the spec asks for: the contract's protocol module (FR-007); the kit's provider base, the forwarding and the class-level function (FR-008, FR-010), the default answers moved rather than copied; the engine's group, block and two-provider rules (FR-008); the double's provider (FR-009); in the docker plugin, four registration records, the package files of four parts and the composed runtime class, its code otherwise moved |
-| of which the docker plugin | 2,349 | +40 to +150 | at the end | as above |
-| Test lines (`tests`, `packages/*/tests`) | 53,191 | +250 to +500 | at the end | the forwarding's two paths and its order, the two-provider refusal at discovery and at load, the provider's blocks, the four registrations; the import paths change in place |
-| Tests (`just test`'s count) | 2,830 | +15 to +30 | at the end | as above |
-| Workspace packages | 15 | 15 | at the end | none |
-| Contract protocol members | `RuntimeBuilderProtocol` and every other protocol: unchanged | `ImageProviderProtocol` +20; every other: 0 | at the end | the kind (FR-007); the runtime keeps its hooks, additively |
-| Dependencies | the docker plugin: kit `>=0.2.4`, contract `>=0.5`; the kit and the engine: contract `>=0.5` | the docker plugin: kit `>=0.2.11`, contract `>=0.5.8`; the kit and the engine: contract `>=0.5.8` | at the end | each uses the kind; upper bounds unchanged (D9) |
+| Source lines (`packages/*/src`, `src`) | 49,606 | +300 to +550 | 50,350 (+744), past the range, accepted by the operator (2026-12-09): the provider base and the forwarding came out larger than planned (the defaults moved with their docstrings, and `image_class_for` with its table of class-level questions); the engine also refuses a plugin that registers two providers by itself, and `load_failures` keeps a provider's words from owning a runtime's word; the docker plugin's growth, below | the kind the spec asks for: the contract's protocol module (FR-007); the kit's provider base, the forwarding and the class-level function (FR-008, FR-010), the default answers moved rather than copied; the engine's group, block and two-provider rules (FR-008); the double's provider (FR-009); in the docker plugin, four registration records, the package files of four parts and the composed runtime class, its code otherwise moved |
+| of which the docker plugin | 2,349 | +40 to +150 | 2,576 (+227), past the range: the parts type the daemon through a protocol in `names` (`DockerDaemonCall`, `DockerDaemonModel`), the daemon gained `docker_session` so that one module runs `subprocess`, and each part lists its own for the inventory (`images_of`, `containers_of`, `volumes_of`, `owners_listed`), with four package files and four records | as above |
+| Test lines (`tests`, `packages/*/tests`) | 53,191 | +250 to +500 | 53,968 (+777), past the range: the two-provider refusal over six discovery orders and its corner cases, the doubles' image work, the four registrations, the former words of both roots and the qualified words that load | the forwarding's two paths and its order, the two-provider refusal at discovery and at load, the provider's blocks, the four registrations; the import paths change in place |
+| Tests (`just test`'s count) | 2,830 | +15 to +30 | 2,895 (+65), past the range, for the same cases | as above |
+| Workspace packages | 15 | 15 | 15 | none |
+| Contract protocol members | `RuntimeBuilderProtocol` and every other protocol: unchanged | `ImageProviderProtocol` +20; every other: 0 | `ImageProviderProtocol` 20; every other unchanged (`just surface-record`'s diff for the kit only added lines) | the kind (FR-007); the runtime keeps its hooks, additively |
+| Dependencies | the docker plugin: kit `>=0.2.4`, contract `>=0.5`; the kit and the engine: contract `>=0.5` | the docker plugin: kit `>=0.2.11`, contract `>=0.5.8`; the kit and the engine: contract `>=0.5.8` | the docker plugin: kit `>=0.2.11,<0.3`, contract `>=0.5,<0.6`; the kit and the engine: contract `>=0.5,<0.6`; the root pins the contract `==0.5.8`, the kit `==0.2.11`. **Two deviations from D9:** the contract floors stay at the series, the repository's pin rule (tasks.md, T006); and the Terraform line moved 0.2.7 -> 0.2.8 (`just sdk-bump terraform last`), on the operator's word of 2026-12-09, because T036's correction of `packages/hashicorp-utils/README.md`, the package's long description, changed its wheel, which the isolated runs refuse under a published version | each uses the kind; upper bounds unchanged (D9) |
 
 ### Statements this change makes false (Principle X)
 
@@ -337,7 +338,14 @@ default: each part lists its own, and the runtime joins them.
   merge. The kit moves 0.2.10 -> 0.2.11 (`just sdk-bump kit last`, then
   `just surface-record`). The Terraform line does not move: nothing of
   image work is in it; FR-010's "(the kit and the Terraform line)" is
-  read as naming the SDK, not as both moving. The floors move to what
+  read as naming the SDK, not as both moving. *Note, 2026-12-09, the operator's
+  word ("move the terraform line"):* the Terraform line moved 0.2.7 ->
+  0.2.8 (`just sdk-bump terraform last`), its surface unchanged, because
+  T036's correction of `packages/hashicorp-utils/README.md`, the
+  package's long description, changed its wheel, which the isolated runs
+  refuse under a published version; the release carries
+  `cs-image-system-hashicorp-utils` and `cs-image-system-tofu-roots`
+  0.2.8. The floors move to what
   each uses: the docker plugin to kit `>=0.2.11` and contract
   `>=0.5.8`, and the kit and the engine to contract `>=0.5.8`. Their
   upper bounds stay. The release that carries it is the system's next

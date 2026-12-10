@@ -132,7 +132,7 @@ def test_validate_reports_the_ambiguous_word_as_one_configuration_error(two_plug
 
 # ----------------------------------------------------- the same class under two namespaces
 
-ROOTS = {"tf-docker": "cs_image_system.tf_docker_plugin.main"}
+ROOTS = {"docker-instances": ("cs_image_system.docker.plugin", "initialize_instances")}
 #: a second terraform-root plugin's namespace, a stand-in carrying the same checker beside the docker roots
 #: (spec 007: the AWS roots that were the second leave with the AWS family)
 STAND_IN_ROOTS = "stand-in-roots"
@@ -158,9 +158,10 @@ def test_the_same_class_under_two_namespaces_is_one_registration():
     roots and a stand-in second roots plugin carry it."""
     from cs_image_system.tofu_roots.tofu_instance_builder import TofuVersionChecker
     reg = Registry()
-    _load(reg, __import__(ROOTS["tf-docker"], fromlist=["initialize"]).initialize(), "tf-docker")
+    module, initializer = ROOTS["docker-instances"]
+    _load(reg, getattr(__import__(module, fromlist=[initializer]), initializer)(), "docker-instances")
     _load(reg, _plugin(None, TofuVersionChecker), STAND_IN_ROOTS)
-    _same_class_under_two_namespaces(reg, ["tf-docker", STAND_IN_ROOTS])
+    _same_class_under_two_namespaces(reg, ["docker-instances", STAND_IN_ROOTS])
 
 
 def test_the_installed_roots_resolve_the_checker_by_the_bare_word():
@@ -169,12 +170,12 @@ def test_the_installed_roots_resolve_the_checker_by_the_bare_word():
     from cs_image_system.tofu_roots.tofu_instance_builder import TofuVersionChecker
     reg = installed_registry()
     assert reg.get_model(VCT.VERSION_CHECKER, WORD) is TofuVersionChecker
-    assert reg.get_model(VCT.VERSION_CHECKER, f"tf-docker/{WORD}") is TofuVersionChecker
+    assert reg.get_model(VCT.VERSION_CHECKER, f"docker-instances/{WORD}") is TofuVersionChecker
     # the installed instance-builder word is one root's alone, so bare and qualified agree (spec 007: the docker
     # root's word)
     docker_root = reg.get_model(VCT.INSTANCE_BUILDER_MODEL, DOCKER_ROOT_WORD)
     assert docker_root is not None
-    assert reg.get_model(VCT.INSTANCE_BUILDER_MODEL, f"tf-docker/{DOCKER_ROOT_WORD}") is docker_root
+    assert reg.get_model(VCT.INSTANCE_BUILDER_MODEL, f"docker-instances/{DOCKER_ROOT_WORD}") is docker_root
     # the base plugin's registrations carry the namespace of the distribution that declares it, the
     # engine's (specification 011); the old qualified form names nothing
     assert reg.get_model(VCT.VERSION_CHECKER, "engine/executable") is reg.get_model(VCT.VERSION_CHECKER, "executable")
@@ -203,12 +204,12 @@ def test_every_installed_plugin_carries_the_namespace_of_its_distribution():
     loader.discover_plugins()
     derived = {d.name: d.derived_namespace for d in loader._discovered_plugins()}
     assert derived["base_plugin"] == "engine"            # declared by the engine, whose code it is (spec 011)
-    # the docker distribution's two plugins, its runtime and its roots, take its one namespace (spec 007: in
-    # place of the AWS runtime's and its root's)
+    # the docker distribution's plugins, its four parts, take its one derived namespace (spec 007: in place
+    # of the AWS runtime's and its root's; spec 018: each part's record names a namespace of its own)
     assert derived["docker"] == "docker"
     assert derived["contract_example_plugin"] == "contract-example"
     assert derived["posix_identity_plugin"] == "posix-identity"
-    assert derived["tf-docker-plugin"] == "docker"
+    assert derived["docker-instances"] == "docker"
     assert all(ns for ns in derived.values()), derived
 
 
@@ -288,9 +289,9 @@ def test_a_word_splits_into_its_namespace_and_its_name():
     tests/test_qualified_builder_words.py.)"""
     from cs_image_system.base.registry import bare_name, split_qualified
     assert split_qualified(WORD) == (None, WORD)
-    assert split_qualified(f"tf-docker/{WORD}") == ("tf-docker", WORD)
-    assert bare_name(f"tf-docker/{WORD}") == WORD == bare_name(WORD)
-    assert RegistrationKey(VCT.VERSION_CHECKER, "tf-docker", WORD).qualified == f"tf-docker/{WORD}"
+    assert split_qualified(f"docker-instances/{WORD}") == ("docker-instances", WORD)
+    assert bare_name(f"docker-instances/{WORD}") == WORD == bare_name(WORD)
+    assert RegistrationKey(VCT.VERSION_CHECKER, "docker-instances", WORD).qualified == f"docker-instances/{WORD}"
 
 
 def test_the_default_word_keeps_its_meaning(two_plugins: Registry):

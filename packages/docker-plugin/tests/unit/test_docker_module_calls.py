@@ -14,14 +14,14 @@ import pytest
 
 from cs_image_system.base.models.container_builder import ContainerMachineType
 from cs_image_system.contract.image import PSISourceKind
-from cs_image_system.docker_runtime.docker_provider_specific_image import DockerProviderSpecificImage
-from cs_image_system.tf_docker_plugin.tf_docker_instance_builder import (
+from cs_image_system.docker.images.provider_specific_image import DockerProviderSpecificImage
+from cs_image_system.docker.instances.root import (
     TofuDockerInstanceBuilder,
     cpus_as_read_back,
     generation_of,
     memory_mb,
 )
-from cs_image_system.tf_docker_plugin.tf_docker_storage_builder import TofuDockerVolumeStorageBuilder, volume_name
+from cs_image_system.docker.storage.root import TofuDockerVolumeStorageBuilder, volume_name
 
 ID = "sha256:" + "a" * 64
 
@@ -107,7 +107,7 @@ def test_the_spellings_the_provider_reads_back():
 
 def test_a_volume_is_named_and_labelled_from_the_storage():
     assert volume_name("docker_data") == "docker_data" and volume_name("my data/x") == "my-data-x"
-    from cs_image_system.tf_docker_plugin.tf_docker_models import DockerVolumeVariables
+    from cs_image_system.docker.storage.model import DockerVolumeVariables
     stub = SimpleNamespace(model=SimpleNamespace(variables=DockerVolumeVariables(tags={"Project": "p"}, driver="local")),
                            get_name=lambda: "docker-volumes")
     stub._labels = lambda storage: TofuDockerVolumeStorageBuilder._labels(cast(Any, stub), storage)

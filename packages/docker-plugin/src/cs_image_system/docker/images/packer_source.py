@@ -25,7 +25,7 @@ from hcl2 import Builder
 from cs_image_system.contract.constants import OOPS_DEFAULTS, SELF
 from cs_image_system.hashicorp_utils.hashicorp import FO
 
-from .docker_names import is_image_id, tag_name
+from ..names import bake_container_name, is_image_id, tag_name
 
 log = logging.getLogger(__name__)
 
@@ -41,12 +41,6 @@ KEEPALIVE_CMD = ["sleep", "infinity"]
 BAKE_TMPFS = ["/run"]
 
 _ARCH_PLATFORM = {"x86_64": "linux/amd64", "amd64": "linux/amd64", "arm64": "linux/arm64", "aarch64": "linux/arm64"}
-
-
-def bake_container_name(image_name: str, runtime: str) -> str:
-    """The build container's name: what ``ansible_host`` names for the
-    docker connection, so one per image and runtime."""
-    return tag_name(f"csis-bake-{runtime}-{image_name}").lower()
 
 
 def _label_change(key: str, value: str) -> str:
@@ -140,5 +134,4 @@ def quoted(parts: list[str]) -> str:
     return " ".join(shlex.quote(p) for p in parts)
 
 
-__all__ = ["DOCKER_SOURCE", "KEEPALIVE_CMD", "SELF", "bake_container_name", "docker_source",
-           "docker_tag_post_processor"]
+__all__ = ["DOCKER_SOURCE", "KEEPALIVE_CMD", "SELF", "docker_source", "docker_tag_post_processor"]

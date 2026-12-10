@@ -16,6 +16,13 @@ spec 007) is the runtime and tofu-roots' test support
 (``cs_image_system.tofu_roots.testing``) the instance and storages; this
 module leaves both alone.
 
+Its image work (the base image its query finds, its source type and its
+Packer source) is answered by an image provider of its own,
+:class:`DoubleImageProvider`, registered beside the runtime; the runtime
+keeps the questions that are not image work (its bake user). The cloud
+double answers its image work itself. The core's tests so hold both paths
+a runtime's image work can take (specification 018).
+
 The double is never an installed entry point, so it never appears among
 the ``type:`` words of a real installation. :func:`stub` is a stub function
 like a provider's: handed to the test kit's run, it adds the double to the
@@ -42,6 +49,7 @@ from pydantic.dataclasses import dataclass  # validation at construction
 
 from cs_image_system.base.basic.abstract_plugin_metadata import AbstractPluginMetadata
 from cs_image_system.base.basic.builder_base_container import ContainerBuilderBase
+from cs_image_system.base.basic.builder_base_image_provider import ImageProviderBase
 from cs_image_system.base.models.container_builder import ContainerBuilderModel
 from cs_image_system.base.models.provider_specific_image import ProviderSpecificImage
 from cs_image_system.contract.constants import DEFAULT, VCT
@@ -91,7 +99,8 @@ class DoubleImage(ProviderSpecificImage):
 
 class DoubleRuntimeBuilder(ContainerBuilderBase[DoubleRuntimeModel], PluginArtifactProtocol):
     """The double's builder. Every question a run asks of a runtime is
-    answered from inside the process."""
+    answered from inside the process; its image work by its image provider,
+    :class:`DoubleImageProvider`, which the kit's runtime base asks."""
 
     @classmethod
     def csis_name(cls) -> str:
@@ -100,6 +109,19 @@ class DoubleRuntimeBuilder(ContainerBuilderBase[DoubleRuntimeModel], PluginArtif
     @property
     def model(self) -> DoubleRuntimeModel:
         return self._model
+
+    def default_bake_user(self, family: str) -> str | None:
+        return "root"
+
+
+class DoubleImageProvider(ImageProviderBase):
+    """The double's image work, for the runtime it is bound to: one base
+    image whatever is asked, no images of the system's own, and bakes
+    through Packer's ``null`` source."""
+
+    @classmethod
+    def csis_name(cls) -> str:
+        return DOUBLE
 
     def provider_specific_image_class(self) -> type[ProviderSpecificImage]:
         return DoubleImage
@@ -116,9 +138,6 @@ class DoubleRuntimeBuilder(ContainerBuilderBase[DoubleRuntimeModel], PluginArtif
     def query_images(self, series: list[str]) -> list[dict[str, Any]]:
         return []
 
-    def default_bake_user(self, family: str) -> str | None:
-        return "root"
-
     def packer_source_type(self) -> str:
         return NULL_SOURCE
 
@@ -129,10 +148,11 @@ class DoubleRuntimeBuilder(ContainerBuilderBase[DoubleRuntimeModel], PluginArtif
 
 
 class DoubleMetadata(AbstractPluginMetadata):
-    """What the double registers: its model and its builder."""
+    """What the double registers: its model, its builder and, beside them,
+    its image provider."""
 
     def __init__(self) -> None:
-        super().__init__("1", "3.13", {DOUBLE: [DoubleRuntimeModel, DoubleRuntimeBuilder]},
+        super().__init__("1", "3.13", {DOUBLE: [DoubleRuntimeModel, DoubleRuntimeBuilder, DoubleImageProvider]},
                          {DoubleRuntimeModel: DoubleRuntimeBuilder}, _namespace=NAMESPACE)
 
 

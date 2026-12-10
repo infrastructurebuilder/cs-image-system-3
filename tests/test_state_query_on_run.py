@@ -23,7 +23,7 @@ from tests.harness import DOCKER, DOCKER_BASE, DOCKER_INSTANCE, FixtureRun, dock
 def stubbed(monkeypatch):
     """Image hook answering from canned reality, installed AFTER FixtureRun's own
     stubs (call ``stubbed(run)``)."""
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     reality: dict = {"images": {}, "fail_images": False}
 
     def install(run):

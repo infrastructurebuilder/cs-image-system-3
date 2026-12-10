@@ -413,7 +413,7 @@ def test_a_dry_restamp_over_a_pinned_tree_is_not_checked(recorded_tree, monkeypa
 
 def test_a_committing_disposal_is_not_held_to_the_pin(recorded_tree, monkeypatch):
     """A disposal records what was removed, whatever code removed it."""
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     root = _pin(recorded_tree)
     _recorded_head(root)
     head = _committed(root)

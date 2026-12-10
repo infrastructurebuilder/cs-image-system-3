@@ -88,9 +88,9 @@ def test_a_plugins_renew_command_reaches_the_line_of_its_absent_session(monkeypa
     """What a plugin puts in ``renew`` reaches the line, through the same
     ``_from_status`` the preflight builds every line with: the docker
     plugin's, whose session is its daemon answering (none answers: absent)."""
-    from cs_image_system.docker_runtime import docker_runtime_builders as drb
+    from cs_image_system.docker.runtime import daemon as drb
     monkeypatch.setattr(drb, "probe_daemon", lambda binary, env, timeout=20: (False, "no daemon answers"))
-    status = drb.DockerContainerBuilder.session_status({}, {})
+    status = drb.DockerDaemon.session_status({}, {})
     assert status is not None
     info = preflight._from_status("docker-fixture", "docker", status)
     assert not info.present and status.renew and status.renew in info.line(NOW, expected=30)

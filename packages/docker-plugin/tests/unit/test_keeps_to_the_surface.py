@@ -17,7 +17,7 @@ from pathlib import Path
 from cs_image_system.base.surface import check
 
 PACKAGE = Path(__file__).resolve().parents[2]
-OWN = ["cs_image_system.docker_runtime", "cs_image_system.tf_docker_plugin"]
+OWN = ["cs_image_system.docker"]
 
 
 def test_the_sources_import_only_the_contract_the_surface_and_themselves():

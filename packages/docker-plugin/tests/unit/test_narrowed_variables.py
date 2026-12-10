@@ -12,7 +12,7 @@ import pydantic
 import pytest
 
 from cs_image_system.base.models.credentials import CredentialsBase
-from cs_image_system.tf_docker_plugin.tf_docker_models import DockerVolumeVariables, TofuDockerVolumeStorageBuilderModel
+from cs_image_system.docker.storage.model import DockerVolumeVariables, TofuDockerVolumeStorageBuilderModel
 
 BASE = {"name": "vol", "type_": "tf-docker-volume"}
 
@@ -38,14 +38,14 @@ def test_the_docker_volume_defaults_to_its_own_variables_and_refuses_an_unknown_
 def test_the_docker_runtime_keeps_the_general_credentials_class():
     import dataclasses
 
-    from cs_image_system.docker_runtime.docker_runtime_models import DockerContainerBuilderModel
+    from cs_image_system.docker.runtime.model import DockerContainerBuilderModel
     (credentials,) = [f for f in dataclasses.fields(DockerContainerBuilderModel) if f.name == "credentials"]
     factory = credentials.default_factory
     assert callable(factory) and type(factory()) is CredentialsBase
 
 
 def test_the_docker_runtime_refuses_an_unknown_key_under_its_credentials():
-    from cs_image_system.docker_runtime.docker_runtime_models import DockerContainerBuilderModel
+    from cs_image_system.docker.runtime.model import DockerContainerBuilderModel
     assert _refused_at(DockerContainerBuilderModel, name="d", type_="docker", default_machine_type="m",
                        credentials={"bogus": 1}) == [(("credentials", "bogus"), "unexpected_keyword_argument")]
 

@@ -59,6 +59,7 @@ import yaml
 from pydantic import Field, TypeAdapter
 from pydantic.dataclasses import dataclass  # validation at construction
 
+from cs_image_system.contract.constants import VCT
 from cs_image_system.contract.image import ImageQuery
 from cs_image_system.contract.image_sources import (  # noqa: F401 - re-exported: the words are the contract's
     IMAGE_SOURCES_KEY,
@@ -153,8 +154,10 @@ def packaged_entries_of(package: str) -> list[Mapping[str, Any]]:
 
 
 def _runtime_entries(classes: Mapping[str, type]) -> list[tuple[str, list[ImageSource]]]:
-    """Each runtime's part, structured so that an error names the runtime
-    whose file carries it, in name order for a deterministic merge."""
+    """Each runtime's part, read from the class that answers for it (the
+    runtime's class or its image provider's, :func:`image_class_for`) and
+    structured so that an error names the runtime whose file carries it,
+    in name order for a deterministic merge."""
     out: list[tuple[str, list[ImageSource]]] = []
     for name, cls in sorted(classes.items()):
         hook: Any = getattr(cls, "image_source_entries", None)
@@ -232,12 +235,68 @@ def _each_owns(runtime_type: str, first: str, second: str) -> bool:
 
 
 def packaged_default_entries(classes: Mapping[str, type]) -> list[ImageSource]:
-    """The release-owned catalog: the parts the runtime builder classes in
-    ``classes`` ship, merged by family. The caller says which classes: the
+    """The release-owned catalog: the parts the classes in ``classes`` ship
+    (each runtime's word mapped to the class that answers for it, the
+    runtime's own or its provider's), merged by family. The caller says which classes: the
     run's catalog hands the runtimes a configuration declares, or every
     installed one's while no configuration is loaded
     (:meth:`ImageSourceCatalog.set_declared`)."""
     return merge_entries(_runtime_entries(classes))
+
+
+# ------------------------------------------------------------ who answers the class-level image questions
+
+#: The questions about a runtime type's images that are asked of a class, which has no run to find a
+#: provider in, and the names by which a runtime class answers each one itself.
+_ANSWERED_BY: dict[str, tuple[str, ...]] = {
+    "image_source_entries": ("image_source_entries", "image_source_package"),
+    "vendor_image_keys": ("vendor_image_keys",),
+}
+#: The modules whose classes are the kit's bases and the contract's protocols: a name defined there is a default.
+_KIT_MODULES = ("cs_image_system.base.", "cs_image_system.contract.")
+
+
+def _defined_below_the_kit(cls: type, name: str) -> bool:
+    """Whether the nearest class in ``cls``'s MRO that defines ``name`` is
+    one of a plugin's (or a test's), not the kit's or the contract's. An
+    ``image_source_package`` of None names no package and does not count."""
+    for klass in cls.__mro__:
+        if name in vars(klass):
+            if name == "image_source_package" and vars(klass)[name] is None:
+                return False
+            return not klass.__module__.startswith(_KIT_MODULES)
+    return False
+
+
+def image_class_for(runtime_cls: type, provider_cls: type | None, member: str) -> type:
+    """The class that answers one class-level image question for a runtime
+    type, ``member`` naming it (``"image_source_entries"`` or
+    ``"vendor_image_keys"``). Each question is settled by itself: the
+    runtime class when it answers it below the kit's bases (for the
+    catalog, by defining ``image_source_entries`` or naming an
+    ``image_source_package``; for the keys, by defining
+    ``vendor_image_keys``), else ``provider_cls``, its image provider's
+    class, when it has one, else the runtime class. Declared on the kit's
+    surface from ``basic.builder_base_image_provider``."""
+    names = _ANSWERED_BY.get(member)
+    if names is None:
+        raise ValueError(f"{member!r} is not a class-level image question: one of {sorted(_ANSWERED_BY)}")
+    if provider_cls is None or any(_defined_below_the_kit(runtime_cls, name) for name in names):
+        return runtime_cls
+    return provider_cls
+
+
+def image_provider_class_for(reg: Any, runtime_cls: type) -> type | None:
+    """The image provider class ``reg`` holds for ``runtime_cls``'s runtime
+    type (its ``csis_name()``), from whichever namespace registered it;
+    None when it holds none, or ``reg`` is no registry (a test's stand-in).
+    Discovery lets at most one provider class through for a runtime type."""
+    lookup = getattr(reg, "get_model", None)
+    name = getattr(runtime_cls, "csis_name", None)
+    if not callable(lookup) or not callable(name):
+        return None
+    found: Any = lookup(VCT.IMAGE_PROVIDER, name())
+    return found
 
 
 #: What a registry knows of a runtime class's namespaces: every namespace
@@ -441,10 +500,16 @@ class ImageSourceCatalog:
         bare = bare_name(listed).strip().lower()
         return (bare, *(f"{namespace}{REGISTRY_SEPARATOR}{bare}".lower() for namespace in self._namespaces(listed, cls)))
 
+    def _answering(self, cls: type) -> type:
+        """The class that answers the runtime class ``cls``'s part of the
+        release's layer: its own, or its image provider's in this registry
+        (:func:`image_class_for`)."""
+        return image_class_for(cls, image_provider_class_for(self._reg, cls), "image_source_entries")
+
     def _part(self, listed: str, cls: type) -> list[ImageSource]:
         """One runtime's own part of the release's layer."""
         if listed not in self._parts:
-            self._parts[listed] = packaged_default_entries({listed: cls})
+            self._parts[listed] = packaged_default_entries({listed: self._answering(cls)})
         return self._parts[listed]
 
     def _release(self, also: str | None = None) -> list[ImageSource]:
@@ -457,7 +522,7 @@ class ImageSourceCatalog:
                        if name in self._declared or (also is not None and _names_the_same(also, name))}
         key = frozenset(classes)
         if key not in self._releases:
-            self._releases[key] = packaged_default_entries(classes)
+            self._releases[key] = packaged_default_entries({name: self._answering(cls) for name, cls in classes.items()})
         return self._releases[key]
 
     # ------------------------------------------------------------ the layers

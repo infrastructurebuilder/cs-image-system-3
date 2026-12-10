@@ -188,7 +188,7 @@ def test_a_runtime_without_verification_refuses(prepared, monkeypatch):
     implements it, so the base behaviour is stubbed back)."""
     from cs_image_system.base.basic.builder_base_runtime import RuntimeBuilderBase
     from cs_image_system.base.commands.verify_instance import verify_instance
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     root, make = prepared
     run = make()
     assert run.run(["instance-image"], apply=False, only=["none"]).ok

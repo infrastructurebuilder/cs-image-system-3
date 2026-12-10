@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-06
 
-**Status**: Tasks ready, 2026-12-09 ([tasks](tasks.md), 51); planned the same day ([plan](plan.md)); clarified the same day, three more questions answered (Clarifications); drafted 2026-12-06, with its first four questions answered the same day
+**Status**: In progress (43 of 52 tasks), 2026-12-09: implemented to T040, converged once (T052 appended and done); not yet committed. Tasks ready the same day ([tasks](tasks.md), 51); planned the same day ([plan](plan.md)); clarified the same day, three more questions answered (Clarifications); drafted 2026-12-06, with its first four questions answered the same day
 
 **Input**: User description: "Refactor docker plugin for storage, images, and instances." (the operator, 2026-12-06)
 
@@ -285,6 +285,10 @@ tests.
   *Note, 2026-12-09, the plan's decision D9:* the parenthesis names the
   SDK. Nothing of image work is in the Terraform line, so only the kit
   moves (0.2.10 -> 0.2.11).
+  *Note, 2026-12-09, the operator's word ("move the terraform line"):*
+  the Terraform line moved too, 0.2.7 -> 0.2.8, with no change of its
+  surface: correcting a statement in `packages/hashicorp-utils/README.md`
+  (FR-013) changed that package's published description, so its wheel.
 
 **Proof and statements**
 

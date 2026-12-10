@@ -129,7 +129,7 @@ def test_a_runtimes_default_owners_join_the_entrys_owners(tmp_path: Path, monkey
 
 
 def test_nothing_to_name_a_user_is_refused_at_validate(tmp_path: Path, monkeypatch):
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     from cs_image_system.engine.commands.validate import check_bake_users
     root = copy_config(tmp_path)
     _edit(root / "cfg" / "os-builders.yml", lambda d: _without_entry_user(d, DOCKER_BASE))

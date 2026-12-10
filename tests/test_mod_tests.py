@@ -174,7 +174,7 @@ def test_without_a_daemon_results_are_skipped_not_failed(fixture_run, monkeypatc
     result as a test that did not run and exits 1 (`test-mods`, and so the `test-mods --strict` leg of
     `full-test`), unless `--allow-not-run` excludes it: packages/system/tests/test_stand_in_command.py,
     `test_a_stand_in_whose_daemon_does_not_answer_did_not_run_either`."""
-    from cs_image_system.docker_runtime import local_target
+    from cs_image_system.docker.runtime import local_target
     from cs_image_system.engine import mod_tests
     monkeypatch.setattr(local_target, "docker_available", lambda docker="docker": False)
     _only_bash(fixture_run.ctx)
@@ -213,7 +213,7 @@ def test_a_stand_in_named_under_a_namespace_not_its_own_is_refused_by_the_run(fi
     tested. Every OS builder declares its own test image, so the catalog's
     stand-in block is never read and the refusal can only be the run's."""
     from cs_image_system.base.image_sources import StandInChoiceError
-    from cs_image_system.docker_runtime import local_target
+    from cs_image_system.docker.runtime import local_target
     from cs_image_system.engine import mod_tests
     monkeypatch.setattr(local_target, "docker_available", lambda docker="docker": False)
     _only_bash(fixture_run.ctx)

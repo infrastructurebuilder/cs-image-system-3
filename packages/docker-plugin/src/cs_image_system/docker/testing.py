@@ -8,16 +8,17 @@ test run.
 A test that drives a whole run over a fixture declaring a docker runtime
 hands :func:`stub` to the test kit (``cs_image_system.system.testing``).
 The fixture's runtime may then name a daemon that exists nowhere: its pull,
-its image listing, its retagging and its session are answered here, so no
-test reaches a daemon and a golden can pin the docker emission.
+its image listing, its retagging (its image provider's) and its session
+(the runtime's) are answered here, so no test reaches a daemon and a golden
+can pin the docker emission.
 
 A test that asks the runtime about what stands on its daemon (containers,
 their power state, identity and boot image, a session on one, the images
 of ours and their tags, the volumes, the inventory) seeds an in-process
 :class:`Daemon` and installs it with :func:`stub_daemon` once its run is
-made. The runtime's own code then runs whole, every docker command line it
-would start answered by that daemon: nothing of the builder is replaced
-but the process it would have started.
+made. The plugin's own code then runs whole, every docker command line
+the runtime would start answered by that daemon: nothing of the runtime or
+its image provider is replaced but the process it would have started.
 
 This module is test support shipped with the plugin, so that the plugin's
 own tests and any suite that runs it beside other providers use the same
@@ -36,9 +37,11 @@ from typing import Any
 from cs_image_system.contract.launch_vocabulary import LAUNCH_MARKER_PATH
 from cs_image_system.contract.lineage_vocabulary import TAG_PREFIX
 
-from . import docker_runtime_builders as builders
-from .docker_names import full_id, is_digest_reference, is_image_id, short_id
-from .docker_runtime_builders import DockerContainerBuilder
+from .images.provider import DockerImageProvider
+from .instances.containers import DockerContainerAnswers
+from .names import full_id, is_digest_reference, is_image_id, short_id
+from .plugin import DockerContainerBuilder
+from .runtime import daemon as builders
 
 #: what a stubbed runtime "pulls": a digest reference no registry holds
 DIGEST = "almalinux@sha256:" + "f" * 64
@@ -49,9 +52,10 @@ ENGINE = "29.0.0 (api 1.51)"
 #: what the docker CLI says when its daemon does not answer (a line the runtime reads as unreachable)
 UNREACHABLE = "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"
 
-#: the runtime's own hooks, as the plugin ships them (the stub below replaces three of them)
-_SHIPPED = {name: DockerContainerBuilder.__dict__[name]
-            for name in ("query_images", "retag_image", "run_session_command")}
+#: the image provider's hooks, as the plugin ships them (the stub below replaces two of them, and the
+#: base image's pull); the runtime's session, which the stub replaces too, is its container answers'
+_SHIPPED_IMAGES = {name: DockerImageProvider.__dict__[name] for name in ("query_images", "retag_image")}
+_SHIPPED_SESSION = DockerContainerAnswers.__dict__["run_session_command"]
 
 
 def image_id(word: str) -> str:
@@ -78,14 +82,16 @@ def stub(monkeypatch: Any, retags: list[tuple[str, dict[str, str]]] | None = Non
     :data:`DIGEST`, the image listing answers "nothing of ours exists", a
     post-bake test session answers PASS, and a retag is appended to
     ``retags`` (a journal the caller may share with other providers' stubs;
-    one is made when none is given) instead of reaching a daemon."""
+    one is made when none is given) instead of reaching a daemon. The pull,
+    the listing and the retag are the image provider's; the session is the
+    runtime's."""
     journal = retags if retags is not None else []
-    monkeypatch.setattr(DockerContainerBuilder, "query_provider_image",
+    monkeypatch.setattr(DockerImageProvider, "query_provider_image",
                         lambda self, osb: (DIGEST, "library", {}))
-    monkeypatch.setattr(DockerContainerBuilder, "query_images", lambda self, series: [])
+    monkeypatch.setattr(DockerImageProvider, "query_images", lambda self, series: [])
     monkeypatch.setattr(DockerContainerBuilder, "run_session_command",
                         _passing_session(DockerContainerBuilder.run_session_command))
-    monkeypatch.setattr(DockerContainerBuilder, "retag_image",
+    monkeypatch.setattr(DockerImageProvider, "retag_image",
                         lambda self, image_id, tags: journal.append((image_id, dict(tags))) or True)
 
 
@@ -380,7 +386,7 @@ _HANDLERS: dict[str, Callable[[Daemon, list[str], str | None], subprocess.Comple
 
 
 class _Processes:
-    """What the runtime's module calls ``subprocess`` while a daemon is
+    """What the daemon's module calls ``subprocess`` while a daemon is
     installed: a docker command line is answered by the daemon its
     environment addresses (``DOCKER_CONTEXT``, else ``DOCKER_HOST``); a
     command line of any other program is refused, so nothing is started."""
@@ -407,13 +413,15 @@ def stub_daemon(monkeypatch: Any, daemon: Daemon | None = None, *,
     or its ``host``) to a daemon of its own; every other runtime reaches
     ``daemon``.
 
-    The runtime's image listing, retagging and session are the plugin's
-    own again (the stub of a stubbed run replaces them), so a test sees
-    what the runtime itself makes of the daemon's answers. The base image's
-    pull stays :func:`stub`'s, so the emission is unchanged. Install it
-    after the run is made: making a stubbed run installs :func:`stub`."""
+    The image listing and retagging (the image provider's) and the session
+    (the runtime's) are the plugin's own again (the stub of a stubbed run
+    replaces them), so a test sees what the plugin itself makes of the
+    daemon's answers. The base image's pull stays :func:`stub`'s, so the
+    emission is unchanged. Install it after the run is made: making a
+    stubbed run installs :func:`stub`."""
     found = daemon if daemon is not None else Daemon()
-    for name, shipped in _SHIPPED.items():
-        monkeypatch.setattr(DockerContainerBuilder, name, shipped)
+    for name, shipped in _SHIPPED_IMAGES.items():
+        monkeypatch.setattr(DockerImageProvider, name, shipped)
+    monkeypatch.setattr(DockerContainerBuilder, "run_session_command", _SHIPPED_SESSION)
     monkeypatch.setattr(builders, "subprocess", _Processes(found, others or {}))
     return found

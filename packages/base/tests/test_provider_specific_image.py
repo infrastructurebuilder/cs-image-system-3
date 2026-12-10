@@ -148,9 +148,14 @@ class TestGenericQueryAssets:
 class TestRuntimeBuilderCreation:
     @pytest.fixture
     def stub_rtb(self, clean_registry):
+        from cs_image_system.base.basic.builder_base_image_provider import ImageProviderBase
         from cs_image_system.base.basic.builder_base_runtime import RuntimeBuilderBase
 
         class Stub:
+            def image_provider(self):
+                # the kit's default provider, which asks this runtime for its class and its run
+                return ImageProviderBase(self)  # type: ignore[arg-type]
+
             provider_specific_image_class = RuntimeBuilderBase.provider_specific_image_class
             create_provider_specific_image_resolved = (
                 RuntimeBuilderBase.create_provider_specific_image_resolved

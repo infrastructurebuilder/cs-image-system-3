@@ -23,10 +23,10 @@ from typing import Any, TypeVar, cast
 from cs_image_system.base.basic.builder_base_storage import CARDINALITY_MANY
 from cs_image_system.base.models.executable import ExecutableModel
 from cs_image_system.base.models.storage import Storage
-from cs_image_system.docker_runtime.docker_names import tag_name
 from cs_image_system.tofu_roots.tofu_storage_builder import TofuStorageBuilderBase, storage_groups
 
-from .tf_docker_models import TF_DOCKER_VOLUME, TofuDockerVolumeStorageBuilderModel
+from ..names import DockerDaemonCall, owners_listed, tag_name
+from .model import TF_DOCKER_VOLUME, TofuDockerVolumeStorageBuilderModel
 
 log = logging.getLogger(__name__)
 
@@ -155,3 +155,11 @@ class TofuDockerVolumeStorageBuilder(TofuStorageBuilderBase[Q]):
         """``destroyed``: terraform removes the volume, and its data goes with
         it (N19: wiped clean). Archive is a later item."""
         return []
+
+
+def volumes_of(daemon: DockerDaemonCall) -> dict[str, str]:
+    """The volumes' part of the runtime's inventory: every volume on the
+    daemon, by name, with the configuration whose ``csis_config`` label it
+    carries ("" for none)."""
+    res = daemon.docker_call("volume", "ls", "--format", "{{.Name}}\t{{.Labels}}")
+    return owners_listed(res.stdout or "")

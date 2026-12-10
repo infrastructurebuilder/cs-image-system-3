@@ -40,9 +40,7 @@ SCC_TOP_MAX = 1
 SCC_ALL_MAX = 25
 # one plugin importing another, by (importer -> imported) family; a pair
 # absent here may not appear, and a listed count may not grow
-CROSS_PLUGIN_MAX = {
-    "tf_docker_plugin->docker_runtime": 1,      # two halves of one distribution (packages/docker-plugin)
-}
+CROSS_PLUGIN_MAX: dict[str, int] = {}
 
 
 @pytest.fixture(scope="module")

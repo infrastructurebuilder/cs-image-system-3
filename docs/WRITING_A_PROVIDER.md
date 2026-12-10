@@ -23,18 +23,34 @@ everything the system needs to find it:
 | It declares | Where | For docker |
 | --- | --- | --- |
 | The runtime type | an entry point in `cs_image_system.plugins.runtime` | `docker` |
-| The roots (instances, storage) | an entry point in `cs_image_system.plugins.instance` | `tofu-docker` and `tf-docker-volume` |
-| The Terraform modules its roots call | an entry point in `cs_image_system.modules`, naming a directory of package data | [tfmodules/](../packages/docker-plugin/src/cs_image_system/docker_runtime/tfmodules) |
-| Its part of the image-source catalog | `data/image-sources.yml` in the runtime's package | the `docker` blocks |
+| An image provider, if the runtime gives its image work to one ([below](#giving-a-runtimes-image-work-to-an-image-provider)) | an entry point in `cs_image_system.plugins.runtime` | the provider for `docker`, under the entry point `docker-images` |
+| The instance roots | an entry point in `cs_image_system.plugins.instance` | `tofu-docker` |
+| The storage roots | an entry point in `cs_image_system.plugins.storage`, or beside the instance roots in theirs | `tf-docker-volume` |
+| The Terraform modules its roots call | an entry point in `cs_image_system.modules` for each directory of package data that holds them | [instances/tfmodules/](../packages/docker-plugin/src/cs_image_system/docker/instances/tfmodules) and [storage/tfmodules/](../packages/docker-plugin/src/cs_image_system/docker/storage/tfmodules), each with the root that calls it |
+| Its part of the image-source catalog | `data/image-sources.yml` in the package that its runtime class, or its image provider's class, names as `image_source_package` | the `docker` blocks, in [images/data/image-sources.yml](../packages/docker-plugin/src/cs_image_system/docker/images/data/image-sources.yml) |
 | A setup section, if it has one | an entry point in `cs_image_system.bootstrap` | the container-host section |
 | Commands, if it has any | an entry point in `cs_image_system.commands` | none |
 
 Each entry point in a `cs_image_system.plugins.*` group names an
 `initialize` function that returns the plugin's metadata: the model
 and builder classes it registers and the `type:` word each answers
-to. One distribution may hold several import packages. Docker's holds
-two, the runtime (`cs_image_system.docker_runtime`) and the roots
-(`cs_image_system.tf_docker_plugin`), and they release together.
+to. One distribution may hold several import packages, or one package
+in several parts that release together. Docker's is one package,
+`cs_image_system.docker`, with a subpackage for each concern: the
+runtime (`runtime/`: reaching the daemon and describing it), its
+images (`images/`, the image provider), the instances (`instances/`,
+the container root and the answers about a container) and the storage
+(`storage/`, the volume root). Each part is registered by an entry
+point of its own. The parts import nothing of each other but the
+module they share, `names.py`: the docker naming rules, the runtime
+type's word, and the daemon's call as a protocol the parts are typed
+against. The wiring,
+[plugin.py](../packages/docker-plugin/src/cs_image_system/docker/plugin.py),
+holds each part's registration record and composes the runtime class
+the run registers: the daemon, with the instances part's answers about
+a container mixed in, and an inventory joined from what the images,
+instances and storage parts each list of their own (the labelled
+images, the containers, the volumes).
 
 **Kinds.** A plugin that brings an enrollment kind (what a machine
 does at first boot to enroll with an identity agent) or a field kind
@@ -64,10 +80,19 @@ on a file that lives in another package.
 
 **The namespace.** What a plugin registers carries a namespace: the
 one its metadata names, or else the distribution's name with
-`cs-image-system-` and `-plugin` dropped. Docker's two halves each name
-their own (`docker-runtime` and `tf-docker`), as they were when they
-were two distributions, so a configuration that wrote a qualified word
-still loads. A configuration may write a `type:` word bare (`docker`)
+`cs-image-system-` and `-plugin` dropped. Docker's parts each name
+their own, one namespace per part, in their records in
+[plugin.py](../packages/docker-plugin/src/cs_image_system/docker/plugin.py).
+The runtime's is `docker-runtime`, the namespace it had when it was a
+distribution of its own, so a configuration that wrote
+`docker-runtime/docker` still loads. The namespace the roots shared
+before they became parts of their own (specification 018) is no longer
+registered: a word qualified by it is refused at load, in one line
+that names the words to write instead (for the container root,
+`docker-instances/tofu-docker` or `tofu-docker`). Renaming a namespace
+has that cost for every configuration that wrote a word qualified by
+the old one, so keep the namespaces you have published. A
+configuration may write a `type:` word bare (`docker`)
 while only one installed plugin registers it, and qualified
 (`docker-runtime/docker`) always. Your model's `type_` holds its
 class's registered word, whichever form the tree wrote (the rule is in
@@ -83,6 +108,132 @@ qualified. A word an external tool reads never comes from `type_`
 either: take it from your plugin's own constant, or from your backend
 kind. A state backend's root label, and a consumer's remote-state
 `backend`, are your backend kind's `type`, the word OpenTofu reads.
+
+## Giving a runtime's image work to an image provider
+
+A runtime's image work is what it does with images rather than with
+machines: finding the vendor's image an OS builder entry asks for,
+listing, retagging, disposing of and releasing the system's own
+images, the rules an image name keeps on it, and what a bake on it
+needs from Packer (the source type, the source and post-processor
+blocks, and the build id read from Packer's result). A runtime may
+answer all of that itself, as the AWS and Google Cloud families'
+runtimes do. Or it may give it to an **image provider**: a class of
+its own that answers the image work of one runtime type, as the docker
+runtime does. Nothing else about the runtime changes; its machines,
+sessions and bake user stay its own questions.
+
+The members an image provider answers are those of the contract's
+`ImageProviderProtocol`, declared in
+[`contract/image_provider.py`](../packages/contract/src/cs_image_system/contract/image_provider.py).
+This guide lists none of them: the
+[contract's README](../packages/contract/README.md#the-surface) says
+where each protocol's members are declared and why they are kept, and
+the [kit's README](../packages/base/README.md#builder-base-classes-and-hooks)
+describes the base classes a plugin builds on.
+
+### Writing one
+
+- **Its base.** Subclass the kit's `ImageProviderBase`, from
+  [`base/basic/builder_base_image_provider.py`](../packages/base/src/cs_image_system/base/basic/builder_base_image_provider.py),
+  which is on the kit's declared surface. The base sets the
+  classification, the contract's `VCT.IMAGE_PROVIDER`
+  (`image_provider`), and holds the kit's default answers: what a
+  runtime with no provider says, most of it "cannot" or nothing.
+  Override what your platform can do.
+- **Its name.** `csis_name()` returns the runtime type the provider
+  serves, the same word its runtime registers: docker's provider,
+  `DockerImageProvider` in
+  [images/provider.py](../packages/docker-plugin/src/cs_image_system/docker/images/provider.py),
+  answers `docker`.
+- **Its runtime.** A provider is built with the runtime it answers
+  for, and keeps it as `runtime`. A default that needs another image
+  answer asks that runtime for it, and a refusal names the runtime's
+  class, so a caller sees what it saw before the work moved. Docker's
+  provider reaches the daemon only through its runtime.
+- **Its registration.** Register it in a record of its own, returned
+  by an entry point in the runtime group
+  (`cs_image_system.plugins.runtime`) of the distribution that
+  registers the runtime. Docker's is the entry point `docker-images`,
+  whose record in
+  [plugin.py](../packages/docker-plugin/src/cs_image_system/docker/plugin.py)
+  registers the provider alone. A run finds a runtime's provider by the
+  runtime's type, whichever record holds it (the test kit's container
+  double registers its provider in its runtime's own record), and no
+  configuration writes a word for it.
+
+### Who answers an image question
+
+The kit's runtime base finds the provider registered for its type in
+its run (`image_provider()`), builds it once for that runtime and
+keeps it. Every image question asked of a runtime is still asked of
+it, by the core and by the Packer plugin, so a caller that asks a
+runtime has no need to know a provider exists, and a Packer plugin
+released before image providers existed bakes as it did. (The answers
+asked of a class, below, are read another way.) The runtime answers each question in this
+order:
+
+1. the runtime class's own answer, when the runtime class defines that
+   member itself;
+2. else its image provider's;
+3. else the kit's default, `ImageProviderBase`'s.
+
+So a runtime that keeps one of its own image answers is still heard
+for that one, with a provider registered. A runtime made in code,
+outside a run, has no run to find its provider in, and gets the kit's
+defaults: a unit test of image work builds the provider on a runtime
+and asks it (`DockerImageProvider(runtime)`).
+
+### The answers asked of a class
+
+Some image answers are asked of a class, not of a runtime:
+`image_source_entries()` (the runtime type's part of the image-source
+catalog, by default the `data/image-sources.yml` of the package named
+by `image_source_package`) and
+`vendor_image_keys()` (which keys of the bake's source name the
+vendor's image, read by `config-drift` and `runtime-unchanged`). A
+class has no run to find a provider in, so the core asks the kit's
+`image_class_for(runtime_cls, provider_cls, member)` which class
+answers each, one question at a time: the runtime class when it
+answers that question itself (for the catalog, by defining
+`image_source_entries` or naming an `image_source_package`; for the
+keys, by defining `vendor_image_keys`), else the provider's class,
+else the runtime class. Discovery, the catalog, `config-drift` and
+`runtime-unchanged` all read the answers this way. A runtime that gives its image work to
+a provider names the catalog's package on the provider: docker's names
+`cs_image_system.docker.images`, whose `data/image-sources.yml` holds
+the `docker` blocks. A plugin may ship the blocks of the runtime types
+its providers serve, when the same distribution registers that type,
+or nothing does.
+
+### What discovery refuses
+
+- A provider class that falls short of `ImageProviderProtocol` is
+  refused, naming the class, the protocol and each member it lacks or
+  answers with other parameters, as a runtime or a root is held to
+  its own protocol.
+- A provider for a runtime type that a plugin of **another
+  distribution** registers is refused, alone, in one line naming the
+  runtime type and that distribution. A provider is used only from the
+  distribution that registers its runtime, so installing one never
+  changes the answers of another plugin's runtime; that runtime loads
+  and answers as it did without it.
+- **Two providers of different classes for one runtime type**, from
+  two namespaces of the runtime's distribution or for a type nothing
+  registers, are both skipped, in one line naming both and the runtime
+  type; the same class registered by two plugins is one provider, and
+  both load. A plugin that registers two different providers for one
+  type by itself, in records of two namespaces, is refused. Either way
+  the plugin that registers that runtime is skipped with them, its
+  cause naming them, so a configuration that uses the runtime is
+  refused at load, in one line saying the runtime's plugin is installed
+  but could not be used, and why. It is never run on the kit's defaults
+  without a word.
+- A provider for a runtime type that nothing registers loads, and no
+  runtime ever asks it.
+
+The lines these are written in are those of
+[How a plugin that cannot be used shows itself](#how-a-plugin-that-cannot-be-used-shows-itself).
 
 ## What it may import
 
@@ -187,7 +338,7 @@ directory. Docker's:
 | [tests/fixture/](../packages/docker-plugin/tests/fixture) | A configuration that declares this provider and no other. |
 | [tests/golden/](../packages/docker-plugin/tests/golden) | What a run over the fixture emits, pinned byte for byte. |
 | [tests/regen_golden.py](../packages/docker-plugin/tests/regen_golden.py) | Rewrites the golden, on purpose (`just golden-regen docker`). |
-| [docker_runtime/testing.py](../packages/docker-plugin/src/cs_image_system/docker_runtime/testing.py) | The provider's stub: what answers in place of its calls to the outside world. |
+| [docker/testing.py](../packages/docker-plugin/src/cs_image_system/docker/testing.py) | The provider's stub: what answers in place of its calls to the outside world. |
 
 **The stub ships in the package**, not in its tests. It is a function
 that takes a test's `monkeypatch` and replaces the provider's own
@@ -244,7 +395,7 @@ imports none.
 | `broken_neighbour(monkeypatch)` | A plugin that fails to import, installed beside the one under test for the length of one test. |
 | `isolation.process_unchanged()` | A context manager that fails, naming what changed, if a block leaves the environment, the working directory, `sys.path` or the root logger other than it found them. |
 | `isolation.root_logger_restored` | A fixture's body that puts the root logger back after each test; a suite applies it in its `conftest.py`. |
-| `double` (a module of the kit) | A runtime type that exists only inside a test run, for a fixture that should declare no provider at all. |
+| `double` (a module of the kit) | A runtime type that exists only inside a test run, for a fixture that should declare no provider at all. Its image work is answered by an image provider of its own, registered beside it. |
 
 A pipeline test is short. This is the whole of docker's golden test:
 
@@ -349,15 +500,20 @@ A plugin is skipped when:
   field kind of the system's own, it declares one kind twice, it
   declares a kind with an empty name, or what it registers cannot be
   loaded, on its own or beside the plugins found before it (the
-  registry's own words follow);
+  registry's own words follow). A plugin is also refused when it
+  registers an image provider for a runtime type that a plugin of
+  another distribution registers, registers different image providers
+  for one runtime type by itself, or registers a runtime type that has
+  more than one image provider ([above](#what-discovery-refuses));
 - it **collides** with another plugin. Two plugins that claim one
   thing are both skipped, so the outcome never depends on which was
   found first. The things that can collide are a registered class
   under one namespace and name, an entry-point name within a group, a
   command, a setup section, an enrollment kind or a field kind that
   two plugins declare differently (one declared alike by both is one
-  registration, and both load), and an image-source block for a
-  runtime type another plugin registers.
+  registration, and both load), an image-source block for a runtime
+  type another plugin registers, and the image provider of one runtime
+  type, when two plugins register different classes for it.
 
 A configuration that needs a skipped plugin fails validation, and the
 message says the plugin is installed and why it could not be used. It

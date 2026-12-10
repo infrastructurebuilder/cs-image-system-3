@@ -346,7 +346,7 @@ class _Session:
     """The docker runtime's power state and session command (``exec``), faked."""
 
     def __init__(self, monkeypatch, *, state="running", rc=0, out="posix accounts: in place\n"):
-        from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+        from cs_image_system.docker.plugin import DockerContainerBuilder
         self.sent: list[tuple[str, str]] = []
         monkeypatch.setattr(DockerContainerBuilder, "can_query_instance_power_state", lambda s: True)
         monkeypatch.setattr(DockerContainerBuilder, "query_instance_power_state", lambda s, n: state)

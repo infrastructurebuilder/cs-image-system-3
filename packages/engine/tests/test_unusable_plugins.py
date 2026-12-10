@@ -414,3 +414,193 @@ def test_a_cause_that_runs_over_several_lines_is_written_on_one(monkeypatch, cap
                                        _raising("broken", ValueError("2 validation errors\n  field a\n    missing")))
     assert found == [] and "\n" not in broken.detail
     assert len(lines) == 1 and "\n" not in lines[0] and "field a missing" in lines[0]
+
+
+# ------------------------------------------------------------ an image provider (specification 018)
+
+def _provider_class(runtime_type: str, blocks: tuple[str, ...] = ()) -> type:
+    """An image provider for ``runtime_type`` on the kit's base, shipping an
+    image-source block for each of ``blocks``."""
+    from cs_image_system.base.basic.builder_base_image_provider import ImageProviderBase
+    return type(f"Provider_{runtime_type}", (ImageProviderBase,), {
+        "csis_name": classmethod(lambda cls: runtime_type),
+        "image_source_entries": classmethod(
+            lambda cls: [{"family": "x", "sources": {b: {"name": runtime_type} for b in blocks}}] if blocks else []),
+    })
+
+
+def _providing(name: str, provider: type, *, dist: str) -> Any:
+    """A plugin of the distribution ``dist`` that registers ``provider`` alone."""
+    md = PluginMetadata(services={name: [cast(Any, provider)]}, namespace=name)
+    return types.SimpleNamespace(name=name, dist=types.SimpleNamespace(name=dist), load=lambda: (lambda: md))
+
+
+def _discover_runtimes(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, *points: Any):
+    """Discovery of ``points``, each declared in the runtime entry-point group."""
+    monkeypatch.setattr(loader, "entry_points", lambda group: list(points) if group.endswith(".runtime") else [])
+    with caplog.at_level(logging.ERROR, logger=loader.__name__):
+        found, unusable = loader.discover()
+    return found, unusable, [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+
+
+def test_a_plugin_in_the_runtime_group_that_registers_only_an_image_provider_is_usable(monkeypatch, caplog):
+    found, unusable, lines = _discover_runtimes(
+        monkeypatch, caplog, _providing("alpha-images", _provider_class("alpha"), dist="cs-image-system-alpha-plugin"))
+    assert [f.name for f in found] == ["alpha-images"] and unusable == () and lines == []
+
+
+def test_a_provider_may_ship_the_block_of_the_runtime_it_serves_from_that_runtimes_distribution(monkeypatch, caplog):
+    monkeypatch.setattr(loader, "check_conformance", lambda pname, md: None)     # the runtimes here are stand-ins
+    alpha = "cs-image-system-alpha-plugin"
+    found, unusable, lines = _discover_runtimes(monkeypatch, caplog, _runtime("alpha", ()),
+                                                _providing("alpha-images", _provider_class("alpha", ("alpha",)), dist=alpha))
+    assert sorted(f.name for f in found) == ["alpha", "alpha-images"] and unusable == () and lines == []
+    # a block for a runtime type it neither registers nor serves, which another plugin registers, skips both
+    caplog.clear()
+    found, unusable, lines = _discover_runtimes(monkeypatch, caplog, _runtime("alpha", ()), _runtime("beta", ()),
+                                                _providing("alpha-images", _provider_class("alpha", ("alpha", "beta")),
+                                                           dist=alpha))
+    assert [f.name for f in found] == ["alpha"]
+    assert sorted(u.plugin for u in unusable) == ["alpha-images", "beta"]
+    assert all(u.cause == loader.COLLIDES and u.claim == "image-source block 'beta'" for u in unusable)
+    assert len(lines) == 1
+
+
+def test_a_provider_short_of_its_protocol_is_refused_naming_the_member(monkeypatch, caplog):
+    from cs_image_system.base.basic.builder_base_image_provider import ImageProviderBase
+    short = type("ShortProvider", (), {**{k: v for k, v in vars(ImageProviderBase).items()
+                                         if not k.startswith("__") and k != "retag_image"},
+                                      "csis_name": classmethod(lambda cls: "alpha")})
+    found, [refused], lines = _discover_runtimes(monkeypatch, caplog,
+                                                 _providing("short", short, dist="cs-image-system-short-plugin"))
+    assert found == () and refused.cause == loader.REFUSED
+    assert len(lines) == 1 and all(word in lines[0] for word in ("ShortProvider", "ImageProviderProtocol", "retag_image"))
+
+
+def test_a_provider_for_another_distributions_runtime_is_refused_alone(monkeypatch, caplog):
+    """A provider is usable only from the distribution that registers its
+    runtime type: one from another changes nothing of that runtime."""
+    from cs_image_system.base import registry
+    from cs_image_system.base.image_sources import image_provider_class_for
+    monkeypatch.setattr(loader, "check_conformance", lambda pname, md: None)     # the runtimes here are stand-ins
+    alpha = _runtime("alpha", ())
+    intruder = _providing("intruder", _provider_class("alpha", ("alpha",)), dist="cs-image-system-intruder-plugin")
+    lonely = _providing("lonely", _provider_class("nobodys"), dist="cs-image-system-lonely-plugin")
+    for points in ([alpha, intruder, lonely], [lonely, intruder, alpha]):
+        caplog.clear()
+        found, unusable, lines = _discover_runtimes(monkeypatch, caplog, *points)
+        assert sorted(f.name for f in found) == ["alpha", "lonely"]      # a provider for nobody's runtime still loads
+        [refused] = unusable
+        assert refused.plugin == "intruder" and refused.cause == loader.REFUSED
+        assert len(lines) == 1 and "'alpha'" in lines[0] and "cs-image-system-alpha-plugin" in lines[0]
+        # the runtime's run holds no provider for it: its image answers are those it gives with none installed
+        reg = registry.Registry()
+        monkeypatch.setattr(loader, "_discovered_plugins", lambda found=found: found)
+        loader.load_plugins(reg, announce=False)
+        assert image_provider_class_for(reg, reg.runtime_builder_classes()["alpha"]) is None
+
+
+# ------------------------------------------------------------ two image providers for one runtime (specification 018)
+
+#: the runtime type two providers dispute, and the distribution that registers it
+X = "x"
+X_DIST = "cs-image-system-x-plugin"
+
+
+def _named(entry: str) -> str:
+    """How a line names a plugin of ``X_DIST`` whose entry point is ``entry``."""
+    return f"{entry} ({X_DIST})"
+
+
+def _two_providers(entries: tuple[str, str]) -> list[Any]:
+    """The runtime ``x``'s plugin (entry point ``x``) and two plugins of its
+    distribution, under the entry points and namespaces ``entries``, each
+    registering an image provider for ``x`` of a class of its own; and a
+    bystander runtime of another distribution."""
+    return [_runtime(X, ()), *(_providing(entry, _provider_class(X), dist=X_DIST) for entry in entries),
+            _runtime("gamma", ())]
+
+
+#: provider entry points that discovery finds before the runtime's (``x``), after it, and on either side of it
+ORDERS = [("a-images", "b-images"), ("y-images", "z-images"), ("a-images", "z-images")]
+
+
+@pytest.mark.parametrize("entries", ORDERS + [tuple(reversed(o)) for o in ORDERS],
+                         ids=["before", "after", "either side", "before, swapped", "after, swapped",
+                              "either side, swapped"])
+def test_two_providers_for_one_runtime_are_both_skipped_and_so_is_the_runtime_whichever_is_found_first(
+        monkeypatch, caplog, entries):
+    monkeypatch.setattr(loader, "check_conformance", lambda pname, md: None)     # the runtimes here are stand-ins
+    found, unusable, lines = _discover_runtimes(monkeypatch, caplog, *_two_providers(entries))
+    assert [f.name for f in found] == ["gamma"]                                     # the bystander loads
+    skipped = {u.plugin: u for u in unusable}
+    assert set(skipped) == {X, *entries}
+    for entry in entries:                                                            # the two providers collide
+        assert skipped[entry].cause == loader.COLLIDES and f"'{X}'" in skipped[entry].claim
+    # the plugin that registers the runtime is skipped too, its cause naming both providers
+    assert all(_named(entry) in skipped[X].said() for entry in entries)
+    # one line for the two providers, naming both and the runtime type; the runtime's plugin has its own
+    [collision] = [line for line in lines if _named(X) not in line]
+    assert all(_named(entry) in collision for entry in entries) and f"'{X}'" in collision
+    [runtime_line] = [line for line in lines if _named(X) in line]
+    assert all(_named(entry) in runtime_line for entry in entries)
+
+
+def test_a_plugin_registering_two_providers_for_one_runtime_by_itself_is_skipped_and_so_is_the_runtime(
+        monkeypatch, caplog):
+    """Its two records (two namespaces) leave it nobody to collide with:
+    it is refused alone, and the runtime's plugin with it, naming it."""
+    monkeypatch.setattr(loader, "check_conformance", lambda pname, md: None)     # the runtimes here are stand-ins
+    records = [PluginMetadata(services={X: [cast(Any, _provider_class(X))]}, namespace=space)
+               for space in ("x-images", "x-pictures")]
+    both = types.SimpleNamespace(name="x-both", dist=types.SimpleNamespace(name=X_DIST), load=lambda: (lambda: records))
+    found, unusable, lines = _discover_runtimes(monkeypatch, caplog, _runtime(X, ()), both, _runtime("gamma", ()))
+    assert [f.name for f in found] == ["gamma"]
+    skipped = {u.plugin: u for u in unusable}
+    assert set(skipped) == {X, "x-both"} and all(u.cause == loader.REFUSED for u in unusable)
+    assert _named("x-both") in skipped[X].said() and f"'{X}'" in skipped["x-both"].said()
+    assert len(lines) == 2                                                          # one line for each
+
+
+def test_one_provider_class_from_two_plugins_is_no_collision(monkeypatch, caplog):
+    monkeypatch.setattr(loader, "check_conformance", lambda pname, md: None)     # the runtimes here are stand-ins
+    provider = _provider_class(X)
+    found, unusable, lines = _discover_runtimes(monkeypatch, caplog, _runtime(X, ()),
+                                                _providing("x-images", provider, dist=X_DIST),
+                                                _providing("x-pictures", provider, dist=X_DIST))
+    assert sorted(f.name for f in found) == [X, "x-images", "x-pictures"] and unusable == () and lines == []
+
+
+def test_a_provider_for_a_runtime_type_nothing_registers_loads_and_is_never_asked(monkeypatch, caplog):
+    from cs_image_system.base import registry
+    from cs_image_system.base.image_sources import image_provider_class_for
+    monkeypatch.setattr(loader, "check_conformance", lambda pname, md: None)     # the runtimes here are stand-ins
+    lonely_cls = _provider_class("nobodys")
+    lonely = _providing("lonely", lonely_cls, dist="cs-image-system-lonely-plugin")
+    found, unusable, lines = _discover_runtimes(monkeypatch, caplog, lonely, _runtime("gamma", ()))
+    assert sorted(f.name for f in found) == ["gamma", "lonely"] and unusable == () and lines == []
+    reg = registry.Registry()
+    monkeypatch.setattr(loader, "_discovered_plugins", lambda: found)
+    loader.load_plugins(reg, announce=False)
+    assert reg.get_model(VCT.IMAGE_PROVIDER, "nobodys") is lonely_cls                # it loads,
+    assert all(image_provider_class_for(reg, runtime) is None                      # and no runtime is given it
+               for runtime in reg.runtime_builder_classes().values())
+    # two of them, of different classes, for that type are still two providers for one runtime type: both skipped
+    caplog.clear()
+    found, unusable, lines = _discover_runtimes(
+        monkeypatch, caplog, lonely, _providing("other", _provider_class("nobodys"), dist="cs-image-system-other-plugin"),
+        _runtime("gamma", ()))
+    assert [f.name for f in found] == ["gamma"]
+    assert sorted(u.plugin for u in unusable) == ["lonely", "other"] and all(u.cause == loader.COLLIDES for u in unusable)
+    assert len(lines) == 1 and "'nobodys'" in lines[0]
+
+
+def test_a_configuration_using_a_runtime_whose_providers_collide_is_refused_in_one_line(monkeypatch, caplog):
+    """US3 scenario 3: the runtime's plugin is installed but could not be
+    used, and the line says why, naming both providers."""
+    from cs_image_system.engine.commands.load_failures import unknown_type_lines
+    monkeypatch.setattr(loader, "check_conformance", lambda pname, md: None)     # the runtimes here are stand-ins
+    entries = ("x-images", "x-pictures")
+    _found, unusable, _lines = _discover_runtimes(monkeypatch, caplog, *_two_providers(entries))
+    [line] = unknown_type_lines(_unknown(X), unusable)
+    assert _named(X) in line and all(_named(entry) in line for entry in entries)

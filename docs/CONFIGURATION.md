@@ -1022,14 +1022,16 @@ where a vendor image comes from, per family and runtime
 type, written in the SYSTEM's own query vocabulary, which each runtime
 translates to its own. The release's catalog is split by runtime: each
 runtime plugin ships its own part as package data, the blocks keyed by
-its type (the `aws` blocks in
+its type, beside its runtime or beside the image provider that answers
+the runtime's image work, as the docker plugin's images part does (the
+`aws` blocks in
 [the aws plugin's `image-sources.yml`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/src/cs_image_system/aws_runtime/data/image-sources.yml),
 in the AWS family's repository,
 the `gcloud` blocks in
 [the gcloud plugin's](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/src/cs_image_system/gcloud_runtime/data/image-sources.yml),
 in the Google Cloud family's repository,
 the `docker` blocks in
-[the docker plugin's](../packages/docker-plugin/src/cs_image_system/docker_runtime/data/image-sources.yml)).
+[the docker plugin's](../packages/docker-plugin/src/cs_image_system/docker/images/data/image-sources.yml)).
 A runtime the release does not know brings its own part with its
 plugin; the core names none of them. Two things are read from those
 parts, and not alike:
@@ -1489,8 +1491,8 @@ Key: `instance_builders`. One terraform root per builder. Every type
 subclasses tofu-roots' provider-neutral `TofuInstanceBuilderModelBase`
 ([`tofu_models.py`](../packages/tofu-roots/src/cs_image_system/tofu_roots/tofu_models.py))
 and has the fields below: `tofu-docker` (a container on a `docker`
-runtime,
-[`tf_docker_models.py`](../packages/docker-plugin/src/cs_image_system/tf_docker_plugin/tf_docker_models.py)),
+runtime, the docker plugin's instances part:
+[`instances/model.py`](../packages/docker-plugin/src/cs_image_system/docker/instances/model.py)),
 `tofu` (an EC2 instance on an `aws` runtime, `TofuInstanceBuilderModel`;
 the AWS family's, in its repository:
 [`tf_instance_models.py`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_instance_models.py),
@@ -1567,7 +1569,8 @@ instance_builders:
 
 Key: `storage_builders`. One terraform root per builder; each realizes one
 kind of storage on one runtime. Models:
-[`tf_docker_models.py`](../packages/docker-plugin/src/cs_image_system/tf_docker_plugin/tf_docker_models.py);
+[`storage/model.py`](../packages/docker-plugin/src/cs_image_system/docker/storage/model.py)
+(the docker plugin's storage part);
 [`tf_storage_models.py`](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-tofu-ebs-instance-plugin/src/cs_image_system/aws_tofu_ebs_instance_plugin/tf_storage_models.py)
 (the AWS family's, in its repository);
 [`tf_gcp_models.py`](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/src/cs_image_system/gcloud_tofu_plugin/tf_gcp_models.py)

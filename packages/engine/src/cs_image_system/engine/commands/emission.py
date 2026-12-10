@@ -40,10 +40,11 @@ import time
 from collections.abc import Iterable
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, cast
+from typing import TYPE_CHECKING, Any, Callable, cast
 
 import yaml
 
+from cs_image_system.base.image_sources import image_class_for, image_provider_class_for
 from cs_image_system.contract.constants import RUN_LOCAL_FILENAMES
 
 from ..loader import installed_registry
@@ -357,7 +358,8 @@ def config_drift(root: Path, *, dry_run: DryRun | None = None,
         say(f"config-drift: {_took(time.monotonic() - started)} in all")
         if not lines:
             return 0, ["config-drift: the committed emission is current with the configuration"]
-        moved = vendor_image_moves(lines, vendor_image_keys(installed_registry().runtime_builder_classes().values()))
+        installed = installed_registry()
+        moved = vendor_image_moves(lines, vendor_image_keys(installed.runtime_builder_classes().values(), installed))
         if moved:
             # the emission of a base that has
             # no build yet names the vendor's newest image as the day's generation
@@ -378,13 +380,17 @@ def config_drift(root: Path, *, dry_run: DryRun | None = None,
 UNDECLARED_VENDOR_IMAGE_KEYS: tuple[str, ...] = ("image-id", "source_image", "source_image_name", "image_name")
 
 
-def vendor_image_keys(classes: Iterable[type]) -> tuple[str, ...]:
+def vendor_image_keys(classes: Iterable[type], reg: Any = None) -> tuple[str, ...]:
     """The keys naming the vendor's image over the runtime classes ``classes``:
     each class's ``vendor_image_keys()``, or :data:`UNDECLARED_VENDOR_IMAGE_KEYS`
     for one that answers None (or has no such hook), sorted and without
-    repeats."""
+    repeats. Given the registry the classes come from, ``reg``, each runtime
+    type is asked through the class that answers for it: the runtime's own
+    declaration, else its image provider's (``image_class_for``)."""
     keys: set[str] = set()
-    for cls in classes:
+    for runtime_cls in classes:
+        cls = runtime_cls if reg is None else \
+            image_class_for(runtime_cls, image_provider_class_for(reg, runtime_cls), "vendor_image_keys")
         hook = cast(Callable[[], "tuple[str, ...] | None"] | None, getattr(cls, "vendor_image_keys", None))
         declared = hook() if callable(hook) else None
         keys.update(UNDECLARED_VENDOR_IMAGE_KEYS if declared is None else (str(k) for k in declared))
@@ -471,7 +477,7 @@ def runtime_unchanged(ctx: "RunContext", runtime: str, ref: str = "HEAD") -> tup
         lines = diff_trees(before_generated, now)
         if not lines:
             return 0, [f"runtime-unchanged: the emission of {runtime} is unchanged since {ref} ({' '.join(dirs)})"]
-        moved = vendor_image_moves(lines, vendor_image_keys([type(ctx.runtime_builders[runtime])]))
+        moved = vendor_image_moves(lines, vendor_image_keys([type(ctx.runtime_builders[runtime])], ctx.reg))
         if moved:
             # the vendor publishing under a base with no build yet is
             # no declaration of the runtime's -- config-drift's reading;

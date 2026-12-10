@@ -180,11 +180,11 @@ def protocol_for(classifier: Any) -> type | None:
     load: the kind's model protocol for a builder-model
     classification, the kind's builder protocol for a builder
     classification, the cloud's and the container's own model protocols for
-    theirs, and ``None`` for a classification the contract declares no
+    theirs, the image provider's for an image provider, and ``None`` for a classification the contract declares no
     protocol for (an item model, an executable, a version checker). The
     loader runs ``assert_conforms`` against it when a plugin registers the
     class, so a shortfall is refused at load with the member named."""
-    from . import group, image, instance, modification, operating_system, runtime, state, storage, user
+    from . import group, image, image_provider, instance, modification, operating_system, runtime, state, storage, user
     from .constants import VCT
     table: dict[Any, type] = {
         VCT.RUNTIME_BUILDER_MODEL: runtime.RuntimeBuilderModelProtocol,
@@ -209,5 +209,6 @@ def protocol_for(classifier: Any) -> type | None:
         VCT.USER_BUILDER: user.UserBuilderProtocol,
         VCT.STATE_BACKEND_MODEL: state.StateBackendModelProtocol,
         VCT.STATE_BACKEND: state.StateBuilderProtocol,
+        VCT.IMAGE_PROVIDER: image_provider.ImageProviderProtocol,
     }
     return table.get(classifier)

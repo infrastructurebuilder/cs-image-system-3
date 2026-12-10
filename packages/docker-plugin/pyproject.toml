@@ -5,7 +5,7 @@
 [project]
 name = "cs-image-system-docker-plugin"
 version = "0.1.21.dev1"
-description = "The docker provider: the runtime type for a durable host's container daemon, and the OpenTofu roots for containers and volumes on it"
+description = "The docker provider, in four parts: the runtime type for a durable host's container daemon, its image provider, and the OpenTofu roots for containers and for volumes on it"
 readme = "README.md"
 authors = [{ name = "Mykel Alvis", email = "mykelalvis@infrastructurebuilder.org" }]
 license = "Apache-2.0"
@@ -13,14 +13,14 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
     "cs-image-system-contract>=0.5,<0.6",
-    # The SDK, by range: this package works with the kit's 0.2 line and the terraform libraries' 0.2 line
-    # from the versions that carry the narrowed-field form (specification 012): the terraform line's 0.2.3,
-    # whose storage base takes its variables class as a type argument, and the kit's 0.2.4, which that line
-    # needs. Those two were built, never released: the first releases carrying the form are the kit's 0.2.5
-    # and the terraform line's 0.2.4, first released in 0.1.15.dev1. A release there adds, and a removal or
-    # alteration of their surface starts 0.3.
+    # The SDK, by range: this package works with the kit's 0.2 line from the kit's 0.2.11, which carries
+    # the image-provider kind its images part registers (specification 018), and with the terraform
+    # libraries' 0.2 line from the narrowed-field form (specification 012): the terraform line's 0.2.3,
+    # whose storage base takes its variables class as a type argument. That one was built, never released:
+    # the first release carrying the form is the terraform line's 0.2.4, first released in 0.1.15.dev1. A
+    # release there adds, and a removal or alteration of their surface starts 0.3.
     # `just test-docker-alone` tests it at both ends of each range.
-    "cs-image-system-base>=0.2.4,<0.3",
+    "cs-image-system-base>=0.2.11,<0.3",
     "cs-image-system-hashicorp-utils>=0.2.3,<0.3",
     "cs-image-system-tofu-roots>=0.2.3,<0.3",
     "python-hcl2>=8.1",
@@ -51,16 +51,22 @@ Repository = "https://github.com/infrastructurebuilder/cs-image-system-3"
 Documentation = "https://github.com/infrastructurebuilder/cs-image-system-3/blob/develop/docs/OPERATIONS.md"
 "Package README" = "https://github.com/infrastructurebuilder/cs-image-system-3/blob/develop/packages/docker-plugin/README.md"
 
+# The four parts, each registered apart under a namespace of its own (specification 018): the runtime
+# (`docker-runtime`) and its image provider (`docker-images`) in the runtime group, the container root
+# (`docker-instances`) in the instance group, the volume root (`docker-storage`) in the storage group
 [project.entry-points."cs_image_system.plugins.runtime"]
-docker = "cs_image_system.docker_runtime.main:initialize"
+docker = "cs_image_system.docker.plugin:initialize_runtime"
+docker-images = "cs_image_system.docker.plugin:initialize_images"
 
-# the instance and storage roots (containers and volumes as module calls)
 [project.entry-points."cs_image_system.plugins.instance"]
-tf-docker-plugin = "cs_image_system.tf_docker_plugin.main:initialize"
+docker-instances = "cs_image_system.docker.plugin:initialize_instances"
+
+[project.entry-points."cs_image_system.plugins.storage"]
+docker-storage = "cs_image_system.docker.plugin:initialize_storage"
 
 # stage 103 item 15: the container-host section of the bootstrap interview
 [project.entry-points."cs_image_system.bootstrap"]
-docker = "cs_image_system.docker_runtime.bootstrap:docker_section"
+docker = "cs_image_system.docker.runtime.bootstrap:docker_section"
 
 [build-system]
 requires = ["hatchling"]
@@ -70,10 +76,11 @@ build-backend = "hatchling.build"
 packages = ["src/cs_image_system"]
 exclude = ["*.code-workspace"]
 
-# the terraform modules this package ships, as package data (the group is the
-# contract's MODULES_ENTRY_POINT_GROUP; the value is <package>:<dirname>)
+# the terraform modules this package ships, as package data, each with the part whose root calls it (the
+# group is the contract's MODULES_ENTRY_POINT_GROUP; the value is <package>:<dirname>)
 [project.entry-points."cs_image_system.modules"]
-modules = "cs_image_system.docker_runtime:tfmodules"
+docker-instances = "cs_image_system.docker.instances:tfmodules"
+docker-storage = "cs_image_system.docker.storage:tfmodules"
 
 # The package's suite runs from this directory alone (`just test-docker-alone`
 # does so in an environment holding only the package and what it declares).

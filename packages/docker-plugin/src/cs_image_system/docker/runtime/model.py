@@ -19,7 +19,7 @@ from cs_image_system.contract.hcl import emitted as emit
 from cs_image_system.contract.model_config import CSIS_MODEL_CONFIG
 from cs_image_system.contract.secrets import is_marker, open_marker
 
-from .docker_names import repository_name
+from ..names import repository_name
 
 log = logging.getLogger(__name__)
 

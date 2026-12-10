@@ -220,11 +220,11 @@ def _preflight(monkeypatch, daemon: bool = False, **env: str):
     from harness import stub_environment
     from typer.testing import CliRunner
 
-    from cs_image_system.docker_runtime import docker_runtime_builders
+    from cs_image_system.docker.runtime import daemon as docker_daemon
     from cs_image_system.system.cli import app
     stub_environment(monkeypatch)
     if daemon:
-        monkeypatch.setattr(docker_runtime_builders, "probe_daemon", lambda binary, env, timeout=20: (True, "answers: engine stub"))
+        monkeypatch.setattr(docker_daemon, "probe_daemon", lambda binary, env, timeout=20: (True, "answers: engine stub"))
     for var in ("AWS_PROFILE", "AWS_ACCESS_KEY_ID"):
         monkeypatch.delenv(var, raising=False)
     for k, v in env.items():

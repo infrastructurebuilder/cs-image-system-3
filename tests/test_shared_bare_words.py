@@ -133,7 +133,7 @@ def test_the_installed_registry_names_the_shared_words_with_both_distributions(b
 
 def _preflight(monkeypatch, tmp_path) -> Any:
     """``preflight`` on the fixture with every session present (stubbed)."""
-    from cs_image_system.docker_runtime import docker_runtime_builders as drb
+    from cs_image_system.docker.runtime import daemon as drb
     from cs_image_system.system.cli import app
     stub_environment(monkeypatch)
     monkeypatch.setattr(drb, "probe_daemon", lambda binary, env, timeout=20: (True, "answers: engine 29.0 (api 1.51)"))

@@ -171,7 +171,7 @@ def test_the_docker_runtime_bakes_from_nothing_to_nothing(tmp_path, monkeypatch)
             assert bid.startswith("sha256:") and len(bid) == 71, bid
             built.append(bid)
         # 4. what the daemon holds: labels as built, the final name and the floating tag, the movable tags
-        from cs_image_system.docker_runtime.docker_names import parse_movable_tag, short_id
+        from cs_image_system.docker.names import parse_movable_tag, short_id
 
         def movable_of(tags) -> dict[str, tuple[str, str]]:
             """``{key: (short id, value)}`` of the movable tags among ``tags``."""

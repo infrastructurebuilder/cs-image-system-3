@@ -49,7 +49,7 @@ def _edit(path: Path, fn) -> None:
 def test_the_image_query_never_rewrites_the_entrys_own_query(tmp_path: Path, monkeypatch):
     import copy as _copy
 
-    from cs_image_system.docker_runtime.docker_runtime_builders import translate_image_query
+    from cs_image_system.docker.images.provider import translate_image_query
     root = copy_config(tmp_path)
     _edit(root / "cfg" / "os-builders.yml",
           lambda d: _osb_entry(d, DOCKER_BASE, DOCKER_IMAGE_BUILDER).update(
@@ -80,7 +80,7 @@ PINNED = "almalinux@sha256:" + "a" * 64
 
 
 def test_an_entry_image_id_pins_the_vendor_image_and_skips_the_query(tmp_path: Path, monkeypatch):
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     root = copy_config(tmp_path)
     _edit(root / "cfg" / "os-builders.yml",
           lambda d: _osb_entry(d, DOCKER_BASE, DOCKER_IMAGE_BUILDER).update(image_id=PINNED))
