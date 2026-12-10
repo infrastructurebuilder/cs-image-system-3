@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 DOCKER_SOURCE = "docker"
 #: the source's key naming the bake's parent image: for a base, the vendor's
 #: image as resolved at generation (``<name>@sha256:...``), which the
-#: runtime declares to the core (``vendor_image_keys``)
+#: image provider declares to the core (``vendor_image_keys``)
 SOURCE_IMAGE_KEY = "image"
 #: PID 1's command in every image this runtime bakes (decision 2: no init
 #: system; the launcher runs it under ``--init``)
