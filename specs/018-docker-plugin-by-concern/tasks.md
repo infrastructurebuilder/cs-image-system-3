@@ -102,6 +102,8 @@ Filled in as tasks complete.
 | T041 | 2026-12-09, `/speckit-converge 018` read by me, on the operator's word ("converge it yourself"; the independent reviewers' reads had been refused that day). Checked: FR-001 to FR-013, SC-001 to SC-005, the user stories' scenarios, D1 to D10, the constitution's principles. One finding, appended as T052 (partial, Constitution X): the spec's FR-010 note and the plan's summary and D9 still said the Terraform line does not move. Not appended: FR-012 and SC-005 wait on the release (T047 to T049); the deviations already recorded (T006, T007, T015-T020, T031, T032, T035 to T037) are justified in their records; `src/cs_image_system/extras.py`'s comment that a namespace is derived from the distribution's name was untrue of the docker extra before this change and is not a statement it made false |
 | T052 | 2026-12-09. The dated notes added to the spec's FR-010 and to the plan's summary and D9. T047's record is to name hashicorp-utils and tofu-roots 0.2.8 on TestPyPI |
 | T042 | 2026-12-09. `spec.md`'s status line and row 018 of `specs/README.md` (State `in progress (43 of 52 tasks)`, Tasks 52, Converged ❌ since the run appended T052, Last converge check 2026-12-09) with its history entry |
+| T043 | 2026-12-09, the operator: "commit and push 018". `b56cb72f` "Split the docker plugin by concern; give image work a kind", 136 files, pushed to `origin/feature/018-docker-plugin-by-concern`; the commit's hooks clean (public-safe: 133 files) |
+| T044 | 2026-12-10 (UTC), CI run 48460512223 on `b56cb72f`: success; verify, core-alone, terraform-alone, docker-alone, quickstart and live each success. verify's log: 2895 passed, and every isolated run passed with 0 skipped (core 572, the kit alone 2, the terraform roots 8 and 8, the collectors 42, docker high end 87 and 87, docker low end 54) |
 
 ---
 
@@ -439,8 +441,8 @@ runtime are refused (FR-008, FR-009, SC-004).
 - [X] T040 Walk quickstart steps 1 to 6 on the final code, and record each step's output against what it expects. Step 3 is the one record of the parts' import rule (SC-002, clarification Q2)
 - [X] T041 Run `/speckit-converge 018` with an independent read-only reader, and check each finding before it is appended. Complete any task it appends, and record what it found
 - [X] T042 Bring the specification's files up to date with the date: the status line of `specs/018-docker-plugin-by-concern/spec.md`, and row 018 of `specs/README.md` (its State, Tasks, Converged and Last converge check) with its history entry
-- [ ] T043 **The operator's word**: commit and push the branch
-- [ ] T044 The branch's CI passes every job (verify, core-alone, terraform-alone, docker-alone, quickstart, live). Record the run
+- [X] T043 **The operator's word**: commit and push the branch
+- [X] T044 The branch's CI passes every job (verify, core-alone, terraform-alone, docker-alone, quickstart, live). Record the run
 - [ ] T045 **The operator's word**: squash-merge `feature/018-docker-plugin-by-concern` into `develop`, keeping the branch. Steps:
   1. Back up the workspace file to the scratchpad's `ws/`.
   2. Bring `develop` into the branch first. In `specs/README.md`, keep `develop`'s lines for the other specifications and the branch's row 018 with its history entry.
