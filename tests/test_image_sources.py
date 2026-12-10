@@ -14,8 +14,9 @@ translate, naming the entry each time, and prints every resolved query in
 both vocabularies. The fingerprint hashes the effective query.
 
 The release's layer is the union of what the INSTALLED runtime plugins ship
-as package data (``image_source_entries()`` on each runtime builder class),
-merged by family; the core names no runtime, and the stand-in block the
+as package data (``image_source_entries()`` on the class that answers for
+each runtime type: the runtime builder class, or its image provider's,
+``image_class_for``), merged by family; the core names no runtime, and the stand-in block the
 modification tests read is keyed by the one runtime that offers a local
 test target (``local_test_target()``).
 

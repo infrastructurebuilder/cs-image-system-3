@@ -512,8 +512,10 @@ A plugin is skipped when:
   command, a setup section, an enrollment kind or a field kind that
   two plugins declare differently (one declared alike by both is one
   registration, and both load), an image-source block for a runtime
-  type another plugin registers, and the image provider of one runtime
-  type, when two plugins register different classes for it.
+  type another plugin registers (except a block for a runtime type its
+  image provider serves, when the same distribution registers that type
+  or nothing does), and the image provider of one runtime type, when
+  two plugins register different classes for it.
 
 A configuration that needs a skipped plugin fails validation, and the
 message says the plugin is installed and why it could not be used. It

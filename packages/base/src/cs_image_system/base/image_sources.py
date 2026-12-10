@@ -7,10 +7,11 @@ and runtime type, in the system's query vocabulary
 (``cs_image_system.contract.image.ImageQuery``).
 
 Two layers, one lookup. The release-owned default catalog is the union of
-what the INSTALLED runtime plugins ship as package data: each runtime
-builder class answers ``image_source_entries()`` with its own part (the
-blocks keyed by its runtime type), and ``packaged_default_entries`` merges
-those by family. The core itself names no runtime: a runtime that is not
+what the INSTALLED runtime plugins ship as package data: for each runtime
+type, the class that answers for it (the runtime builder class, or its
+image provider's class: :func:`image_class_for`) answers
+``image_source_entries()`` with that type's part (the blocks keyed by the
+runtime type), and ``packaged_default_entries`` merges those by family. The core itself names no runtime: a runtime that is not
 installed contributes nothing, and a new runtime brings its own part. A
 tree's ``image_sources:`` entries (``cfg/image-sources*.yml``) are the
 second layer, by family and version: what a family IS lands on the merged
@@ -143,9 +144,11 @@ def structure_entries(entries: list[Any], *, where: str) -> list[ImageSource]:
 
 def packaged_entries_of(package: str) -> list[Mapping[str, Any]]:
     """The raw entries of ``<package>/data/image-sources.yml``, the file a
-    runtime plugin ships its part of the catalog in: what a runtime builder
-    class returns from ``image_source_entries()``. Empty when the package
-    ships no such file."""
+    runtime plugin ships its part of the catalog in: what the class that
+    answers for a runtime type (the runtime builder class, or its image
+    provider's class: :func:`image_class_for`) returns from
+    ``image_source_entries()``. Empty when the package ships no such
+    file."""
     resource = files(package) / "data" / PACKAGED_CATALOG_FILE
     if not resource.is_file():
         return []
