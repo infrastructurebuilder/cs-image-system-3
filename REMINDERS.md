@@ -89,7 +89,101 @@ is the time to prepare it, about six weeks before the date.
 
 ## After the next release cycle
 
-Nothing is waiting here now.
+### A later specification: `ansible_python_install_command` as a general Python install
+
+**Raise when the next specification is chosen** (the operator,
+2026-12-10: "note the python rename for a later spec. Keep the
+explanation that you just gave me around so we can talk about it more
+then"). Nothing is decided; this holds the explanation for that talk.
+
+**Why the member is on the OS type.** Ruling N28
+([DESIGN.md §2m](docs/DESIGN.md)): every shell line that installs a
+package on an image is the OS type's, answered through the contract's
+hooks on `OsBuilderModelProtocol` (`package_install_command`,
+`package_update_command`, `service_enable_command`, ...); a plugin
+that needs something on an image names packages and never writes a
+package manager's command line. Ansible needs a Python on the bake
+target to run its modules, and installing one is such a line, so the
+ansible plugin asks the image's OS type for it.
+
+**Why it is not `package_install_command("python3")`.** A Python
+ansible can use is more than one package. The first AWS bakes on
+RHEL 8 died gathering facts: the only Python was 3.6, which
+ansible-core no longer supports
+([INCIDENTS.md](docs/INCIDENTS.md), "The module interpreter").
+So the dnf type tries `python3.12`, `3.11` and `3.9`, else whatever
+`python3` is (`yum` where an image has no dnf); the apt type installs
+`python3` when there is none; the alpine type `apk add`s it. Which
+versions a release offers, under which names, is the OS type's
+knowledge.
+
+**Who asks it.** The ansible plugin's `_python_prep_line`
+(`packages/ansible-plugin/src/cs_image_system/ansible_plugin/ansible_builder.py`)
+runs the root family's line as root, then pins the newest `python3.x`
+at `/usr/local/bin/csis-ansible-python`, which the bake hands ansible
+as its interpreter. The engine's mod tests
+(`packages/engine/src/cs_image_system/engine/mod_tests.py`) ask the
+same. The kit's default (`OsBuilderModel`) refuses, naming the type,
+for a type with no package manager. The members are declared in
+`packages/contract/src/cs_image_system/contract/operating_system.py`
+and answered in `packages/default-os-plugin` (`dnf_type.py`,
+`apt_type.py`, `alpine_type.py`).
+
+**The question.** It is the one member of that protocol named for one
+tool, though what it does is "leave a usable, modern Python". The
+general shape is a `python_install_command` (or similar) with ansible
+as one caller. A rename changes the contract (its own version), the
+kit's surface, the default OS plugin, the ansible plugin and the
+engine, and any family that answers the member, so it wants a
+specification of its own.
+
+## Before the next image provider
+
+### F1: pair an image provider with its runtime by distribution
+
+**Raise before any specification that adds an image provider** (a
+family moving its image work into one, as specification 018 did for
+docker), **or that renames a family that ships one**. The operator,
+2026-12-10: "accept F1 and remind me of F1's fix before the next image
+provider".
+
+**The edge.** Specification 018's second converge run found it (F1;
+[plan D7's dated note](specs/018-docker-plugin-by-concern/plan.md)).
+Discovery refuses an image provider whenever another distribution
+registers its runtime word, even when the provider's own distribution
+registers that word too
+(`packages/engine/src/cs_image_system/engine/loader.py`,
+`refuse_providers_of_anothers_runtime`). Two plugins that register
+one bare word under different namespaces both load, so with a second
+distribution registering, say, `docker`, the docker plugin's own
+provider is refused and its runtime answers its image work with the
+kit's defaults. No installation the system ships holds such a pair
+today; a renamed family installed beside its old name, once it ships a
+provider, would.
+
+**The fix, as far as it was sketched.** Two changes, a small
+specification of its own:
+
+1. Discovery refuses a provider only when its own distribution does not
+   register its runtime word.
+2. The kit's lookup (`image_provider_class_for`,
+   `packages/base/src/cs_image_system/base/image_sources.py`) stops
+   finding a provider by the bare word alone, which would hand docker's
+   provider to the other runtime once (1) keeps it: it pairs a provider
+   with the runtime class of its own distribution. The preferred way:
+   the registry records which distribution each namespace came from
+   (the loader already derives namespaces from distributions), so no
+   plugin author writes anything new. The other way, a provider naming
+   its runtime's namespace, adds a member to the contract's
+   `ImageProviderProtocol`.
+
+Tests for "own distribution plus a foreign runtime of the same word"
+(the provider kept and answering its own runtime, the foreign runtime
+on the kit's defaults), the docker README's provider section and
+`docs/WRITING_A_PROVIDER.md`'s "What discovery refuses" brought in
+line, D7's note closed. The kit moves to its next version, then a
+release and the reference's take. Roughly 10 lines in the loader, 20
+to 40 in the kit, 3 or 4 tests, 2 document edits.
 
 ## After specification 008
 
