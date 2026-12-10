@@ -229,16 +229,21 @@ class RuntimeBuilderBase(BuilderBase[R], RuntimeBuilderProtocol):
         return []
 
     #: The package that ships this runtime's part of the image-source catalog
-    #: (``<package>/data/image-sources.yml``); None for a runtime
-    #: that ships none. A plugin names the package; the core reads the file.
+    #: (``<package>/data/image-sources.yml``) when the runtime class answers
+    #: for itself; None for a runtime that ships none, and for one whose image
+    #: provider answers its image work: the provider's class names the
+    #: package then (``image_class_for``). A plugin names the package; the
+    #: core reads the file.
     image_source_package: str | None = None
 
     # The two image answers asked of a class, which has no run to find a provider in: the core asks the class
     # ``image_class_for`` names, the runtime's own or its provider's. The kit's answers are the provider base's.
     @classmethod
     def image_source_entries(cls) -> list[Mapping[str, Any]]:
-        """The runtime's part of the image-source catalog: the entries of the
-        file ``image_source_package`` ships, none when it names no package."""
+        """The runtime class's own part of the image-source catalog: the
+        entries of the file its ``image_source_package`` ships, none when it
+        names no package (a runtime whose image provider answers its image
+        work has its part read from the provider's class instead)."""
         return image_source_entries_of(cls)
 
     @classmethod
