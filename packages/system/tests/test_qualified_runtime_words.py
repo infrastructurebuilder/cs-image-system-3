@@ -78,14 +78,26 @@ class TwoBuilder(double.DoubleRuntimeBuilder):
         return _block("two")
 
 
+class WordImages(double.DoubleImageProvider):
+    """The double's image work, for the word: a provider is found by its
+    runtime's bare word, so both plugins register this one class beside
+    their runtimes (one provider, not two)."""
+
+    @classmethod
+    def csis_name(cls) -> str:
+        return WORD
+
+
 class OneMetadata(AbstractPluginMetadata):
     def __init__(self) -> None:
-        super().__init__("1", "3.13", {WORD: [OneModel, OneBuilder]}, {OneModel: OneBuilder}, _namespace="one")
+        super().__init__("1", "3.13", {WORD: [OneModel, OneBuilder, WordImages]}, {OneModel: OneBuilder},
+                         _namespace="one")
 
 
 class TwoMetadata(AbstractPluginMetadata):
     def __init__(self) -> None:
-        super().__init__("1", "3.13", {WORD: [TwoModel, TwoBuilder]}, {TwoModel: TwoBuilder}, _namespace="two")
+        super().__init__("1", "3.13", {WORD: [TwoModel, TwoBuilder, WordImages]}, {TwoModel: TwoBuilder},
+                         _namespace="two")
 
 
 def _stub(monkeypatch: Any) -> None:

@@ -132,7 +132,7 @@ def test_an_absent_object_is_missing_but_not_hard_and_silence_is_nothing():
 def test_a_pinned_instance_never_launched_is_a_note_and_the_cloud_is_not_asked(run, monkeypatch):
     """On the fixture's docker runtime: container-test pinned to a docker
     build, and the daemon's boot-image query is what would be asked."""
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     ctx = run.ctx
     rt = sorted(n for n, b in ctx.runtime_builders.items() if isinstance(b, DockerContainerBuilder))[0]
     fresh = docker_id("fresh")

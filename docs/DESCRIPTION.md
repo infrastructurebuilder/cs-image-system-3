@@ -103,12 +103,15 @@ lifecycles.
 - **Plugins.** Every capability is a plugin discovered through Python
   entry points (`cs_image_system.plugins.*`). A plugin registers model
   classes and builder classes under a classification enum of about forty
-  values. The plugins in this repository: the `docker` runtime;
+  values. The plugins in this repository: the docker plugin, whose parts
+  register apart, each under a namespace of its own: the `docker` runtime
+  (`docker-runtime`), the image provider that answers that runtime's
+  image work (`docker-images`), and the OpenTofu instance and storage
+  builders for docker (`docker-instances`, `docker-storage`);
   `default-os` (the OS families a base image is built from);
   `packer` (the image builders for EBS, GCE and docker images); `ansible`
   and `bash-mod` (modifications); `posix-identity` (POSIX groups and
-  users on the machines); the OpenTofu
-  instance and storage builders for docker (`tf-docker`); the `local`
+  users on the machines); the `local`
   state backend; `contract-example` (the `inmem` state backend, the proof that
   a plugin can be written against nothing but the contract); and `dummy`, the
   extension template and test double. The AWS family, the `aws` runtime,

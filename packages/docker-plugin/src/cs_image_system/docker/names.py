@@ -16,10 +16,21 @@
 
 A build is identified by its IMAGE ID (``sha256:<64 hex>``), which tags
 move around; the lineage build id on this runtime is that id.
+
+This is the one module the plugin's parts share (the runtime, the images,
+the instances, the storage): beside the spellings, the runtime type's word,
+the build container's name, the reading of a daemon's labelled listing, and
+the call a part makes of the runtime it is bound to
+(:class:`DockerDaemonCall`), so no part imports another.
 """
 from __future__ import annotations
 
 import re
+import subprocess
+from typing import Protocol
+
+from cs_image_system.contract.context import RunContextProtocol
+from cs_image_system.contract.lineage_vocabulary import CONFIG_TAG
 
 TAG_MAX = 128
 _TAG_BAD = re.compile(r"[^A-Za-z0-9_.-]+")
@@ -134,3 +145,69 @@ def parse_movable_tag(tag: str) -> tuple[str, str, str] | None:
     if len(parts) != 3 or not re.fullmatch(r"[0-9a-f]{12}", parts[0]) or not parts[1] or not parts[2]:
         return None
     return parts[0], parts[1], movable_value_decoded(parts[2])
+
+
+# ------------------------------------------------- what every part shares
+
+#: the runtime type a daemon speaking the Docker Engine API registers under;
+#: its image provider serves the same type
+DOCKER_RUNTIME: str = "docker"
+
+
+def bake_container_name(image_name: str, runtime: str) -> str:
+    """The build container's name: what ``ansible_host`` names for the
+    docker connection, so one per image and runtime."""
+    return tag_name(f"csis-bake-{runtime}-{image_name}").lower()
+
+
+def owners_listed(listing: str) -> dict[str, str]:
+    """A daemon's ``<name>\\t<labels>`` listing (``docker ps -a`` or
+    ``docker volume ls`` with ``{{.Labels}}``): each name with the
+    ``csis_config`` label it carries ("" for none), in the daemon's order."""
+    out: dict[str, str] = {}
+    for ln in listing.splitlines():
+        name, _, labels = ln.partition("\t")
+        if not name.strip():
+            continue
+        owner = ""
+        for kv in labels.split(","):
+            k, _, v = kv.partition("=")
+            if k.strip() == CONFIG_TAG and v.strip():
+                owner = v.strip()
+        out[name.strip()] = owner
+    return out
+
+
+class DockerDaemonModel(Protocol):
+    """What a part reads of the runtime's model: the repository its builds
+    are tagged into and the daemon's address."""
+
+    def get_repository(self) -> str: ...
+
+    def daemon_environment(self) -> dict[str, str]: ...
+
+    def process_environment(self) -> dict[str, str]: ...
+
+    def where(self) -> str: ...
+
+
+class DockerDaemonCall(Protocol):
+    """What a part asks of the runtime it is bound to: the daemon's call
+    (its binary and its environment), a session's call, the runtime's name,
+    model and run context. The runtime part answers it; the other parts are
+    typed against it and import nothing of the runtime part."""
+
+    @property
+    def model(self) -> DockerDaemonModel: ...
+
+    def get_name(self) -> str: ...
+
+    def _get_context(self) -> RunContextProtocol: ...
+
+    def docker_binary(self) -> str: ...
+
+    def tool_environment(self) -> dict[str, str]: ...
+
+    def docker_call(self, *args: str, timeout: int = 600, check: bool = True) -> subprocess.CompletedProcess[str]: ...
+
+    def docker_session(self, *args: str, script: str, timeout: int = 300) -> tuple[int, str]: ...

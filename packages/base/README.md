@@ -122,7 +122,7 @@ this order:
 | Group suffix   | Plugin type    |
 | ---------------- | ---------------- |
 | `base`         | base types     |
-| `runtime`      | runtime (cloud or container) providers |
+| `runtime`      | runtime (cloud or container) providers, and the image providers that answer a runtime's image work |
 | `state`        | terraform state backends |
 | `modification` | image modifications (mods) |
 | `storage`      | storage builders |
@@ -137,13 +137,16 @@ The group names the kind the plugin is, and `_discovered_plugins` holds it
 to that (`check_group`, `GROUP_CLASSIFICATIONS`): a plugin found under a
 group other than `base` or `other` must register at least one class of
 that group's classification (`runtime`: a cloud or container builder
-model or a runtime builder; `state`: a state backend; `storage`, `group`,
+model, a runtime builder or an image provider; `state`: a state
+backend; `storage`, `group`,
 `user`, `image`, `os`, `instance`, `modification`: the builder or its
 model), else it is refused with a `PluginGroupError` naming the group it
 chose, what it registers and the group that fits; a refused plugin is
 skipped, with one error line, and the others load. A plugin may register
-more than its group's kind (the terraform root plugins declare `instance`
-and register their storage roots; the identity plugins declare `group` and
+more than its group's kind (the AWS and Google Cloud families' terraform
+root plugins declare `instance` and register their storage roots, where
+the docker plugin declares its storage root in `storage`, a part of its
+own; the identity plugins declare `group` and
 register their user builders); `other` is for a plugin that registers none
 of the named kinds (a checker, an injected model).
 
@@ -254,6 +257,7 @@ classify the entries under `images/`, `instances/` and so on.
 | `SOURCE_MODEL_MODEL`                    | `source_model_model`                    | Reserved. |
 | `RESOLVED_IMAGE_MODEL`                  | `resolved_image_model`                  | Reserved. |
 | `PROVIDER_SPECIFIC_IMAGE`               | `provider_specific_image`               | An image as one runtime knows it (an AMI id, a GCE image name). |
+| `IMAGE_PROVIDER`                        | `image_provider`                        | An image provider: the class that answers one runtime type's image work, registered apart from the runtime under that type's name. No model: nothing in a configuration declares it. |
 
 `sanitize_classifier()` maps `CLOUD_BUILDER_MODEL` and
 `CONTAINER_BUILDER_MODEL` to `RUNTIME_BUILDER_MODEL`, so a YAML
@@ -464,8 +468,9 @@ Per-kind bases add a contract:
 
 | Base class            | Classification     | Notable members |
 | ----------------------- | -------------------- | ----------------- |
-| `RuntimeBuilderBase`  | `RUNTIME_BUILDER`  | `query_provider_image`, `query_provider_image_by_id(entry, image_id)` (the vendor image an OS builder entry pins by `image_id`, same return shape as `query_provider_image`, `None` when the provider does not know it; the base raises `NotImplementedError`, AWS and GCE implement it), `query_images`, `verify_instance`, `run_session_command`, `inventory`, `dispose_image`, `retag_image`, `packer_source_type`, `packer_source_blocks`, `build_id_from_artifact`, `session_mechanism`, `session_agent_commands`, `session_verify_commands`, `bake_finalize_commands`, `bake_ssh_username(image)`, `default_bake_user(family)` and `one_bake_user_per_chain()` (the last step of the bake-user order and the GCE one-user rule), `label_key_problem(key)` (why a declared tag key cannot become a label on this runtime; the base says nothing, GCE wants a lowercase letter first), `release_commands`, `session_instance_profile`, `provider_specific_image_class`, `create_provider_specific_image_resolved` / `_deferred`; and the gated reality hooks, each behind a `can_*` predicate so an unsupported cloud makes no claim: `can_query_instance_boot_image` / `query_instance_boot_image`, `can_query_instance_power_state` / `query_instance_power_state` (the vocabulary of [`power_state.py`](src/cs_image_system/base/power_state.py); `None` means "cannot answer", never "stopped"), `can_set_instance_power_state` / `start_instance` / `stop_instance`, `can_query_instance_identity` / `query_instance_identity` (`instance_id`, `provider_hostname`, and `address`, the machine's private address, when the runtime knows it; a registry kept in the records registers a machine from this report). |
+| `RuntimeBuilderBase`  | `RUNTIME_BUILDER`  | `image_provider()` (the image provider that answers this runtime's image work: the one registered for its runtime type in its run, built once, bound to this runtime and kept; `ImageProviderBase`, the kit's defaults, when the run holds none, or when the runtime's model is bound to no run, which keeps nothing, so a run bound later is still read). Each image member asked of a runtime instance (those the contract's `ImageProviderProtocol` lists, but `runtime` and the class-level answers below; and the kit's `prepare_provider_specific_image`) is answered, in order, by the runtime class's own override, else by asking `image_provider()`, which gives the registered provider's answer or the kit's default; `inventory` and `label_key_problem` are not image members and stay the runtime's. The image answers asked of a class, `image_source_entries()` and `vendor_image_keys()`, and the attribute `image_source_package`, stay on this base too: a class has no run to find a provider in, so the core asks the class `image_class_for` names (below). The members: `query_provider_image`, `query_provider_image_by_id(entry, image_id)` (the vendor image an OS builder entry pins by `image_id`, same return shape as `query_provider_image`, `None` when the provider does not know it; the base raises `NotImplementedError`, AWS and GCE implement it), `query_images`, `verify_instance`, `run_session_command`, `inventory`, `dispose_image`, `retag_image`, `packer_source_type`, `packer_source_blocks`, `build_id_from_artifact`, `session_mechanism`, `session_agent_commands`, `session_verify_commands`, `bake_finalize_commands`, `bake_ssh_username(image)`, `default_bake_user(family)` and `one_bake_user_per_chain()` (the last step of the bake-user order and the GCE one-user rule), `label_key_problem(key)` (why a declared tag key cannot become a label on this runtime; the base says nothing, GCE wants a lowercase letter first), `release_commands`, `session_instance_profile`, `provider_specific_image_class`, `create_provider_specific_image_resolved` / `_deferred`; and the gated reality hooks, each behind a `can_*` predicate so an unsupported cloud makes no claim: `can_query_instance_boot_image` / `query_instance_boot_image`, `can_query_instance_power_state` / `query_instance_power_state` (the vocabulary of [`power_state.py`](src/cs_image_system/base/power_state.py); `None` means "cannot answer", never "stopped"), `can_set_instance_power_state` / `start_instance` / `stop_instance`, `can_query_instance_identity` / `query_instance_identity` (`instance_id`, `provider_hostname`, and `address`, the machine's private address, when the runtime knows it; a registry kept in the records registers a machine from this report). |
 | `CloudBuilderBase` / `ContainerBuilderBase` | runtime | Thin subclasses of `RuntimeBuilderBase`. |
+| `ImageProviderBase` | `IMAGE_PROVIDER` | The image provider's base ([`builder_base_image_provider.py`](src/cs_image_system/base/basic/builder_base_image_provider.py)): `ImageProviderBase(runtime)`, bound to one runtime instance, kept as `runtime`; `csis_name()` is the runtime type it serves, which a concrete provider defines. It holds the kit's default image answers, moved here from `RuntimeBuilderBase` with their bodies, so a runtime with no provider answers exactly as before: most say "cannot" (a `NotImplementedError`) or nothing (`None`, empty, `False`), and the refusals name the runtime's class, as they did on the runtime base. A default that needs another image answer asks the runtime for it, so the runtime's own answer is still the one heard: `create_provider_specific_image_resolved` / `_deferred` read `runtime.provider_specific_image_class()`, hand the image to `runtime.prepare_provider_specific_image`, and register it in the runtime's run under the runtime's name, as before. `image_source_package`, `image_source_entries()` and `vendor_image_keys()` answer as on the runtime base, asked of the class. A plugin subclasses it, overrides what its platform can do and registers it beside its runtime, in the `runtime` entry-point group, under the classification `IMAGE_PROVIDER` and the runtime type's name; the docker plugin's `DockerImageProvider` is one. |
 | `GroupBuilderBase`    | `GROUP_BUILDER`    | `identity_type()`, `gid_policy()` (`config-time`, `creation-only`, `provider-assigned`), `manages_groups()` (`False` for a lookup-only builder, whose groups the read-model records `managed: false` and which comes after a managing builder of its type), `managed_groups()`, `enrollment_token_reference()`, `base_image_prerequisites()`, `verify_commands()`, `activation_commands()`, `activation_verify_commands()`, `launch_parameters()`, `query_state()`, `validate_attributes()`, `query_attributes()`, `attribute_conflicts()`, `export_gids()`; the server registry: `can_query_servers()` (whether the builder keeps a registry the core can read and retire from: an outside service's, or one kept in the records), `registered_servers(group)` (each entry `{id, hostname, address, ...}`; `None` when the registry could not be asked, never an empty list), `retire_servers_named(group, hostname)` (the ids removed; raises when it cannot), `keeps_recorded_registry()` (default `False`; `True` when the registry is the configuration's own record, `meta-state/servers.yaml`: the core then registers each machine an applying run launches and writes its aliases into its entry), `record_aliases(group, entry_id, names)` (for a recorded registry, writes `names` as the entry's `alt_names` and returns them, or raises; the default `None` means the builder makes a machine answer to its aliases by a script run on it), `alias_registration_script(names)` (that script, for a registry an agent on the machine keeps: idempotent, printing the contract's `ALIASES_CHANGED` or `ALIASES_UNCHANGED`; `None` when the builder writes no aliases that way); the ids: `posix_id_claims()` (the contract's `Claim` per group or user name, resolved by the core across every identity) and `id_pool()` (the lowest and highest id the identity gives a name that declares none, one pool for users and groups alike; `None`, the default, for no pool, which a name with no id cannot draw from); `prune_stale_attachments(tofu, run_id, cwd)` (a runner step, default no-op); and the CI login policy: `can_manage_workload_access()`, `workload_access_expected(group)`, `workload_access_state(group)`, `ensure_workload_access(group)`. |
 | `UserBuilderBase`     | `USER_BUILDER`     | `add_user_to_builder()` enforces `email_as_username`; `default_managed()`, `is_managed()`, `validate_user()`, `validate_attributes()`, `query_attributes()`; the ids: `posix_id_claims()` and `id_pool()`, as on the group builder. |
 | `StorageBuilderBase`  | `STORAGE_BUILDER`  | `capability_type()`, `attachment_cardinality()` (`single` or `many`), `is_zonal()` (default `False`: a regional storage constrains no availability zone), `is_posix()`, `platform_mounts()`, `base_image_prerequisites()`, `verify_commands()`, `transition_actions()`, `validate_lifecycle()`, `query_state()`, `destroy_whitelist()`, `retag_storage()`; and the launch hooks, because the device and mount lines are the storage's: `launch_mount(storage, mapping, index)` (the storage-specific keys of an instance's mount record, such as a block store's device name; `index` counts the earlier mounts of the same capability type), `launch_script_lines(mount, group)` (the mount's whole block of the launch script, header to subtree), `launch_tasks(mount, group)` (its whole ansible task list) and `launch_variables()` (the template variables its lines read by reference). The shared pieces are static helpers a plugin composes: `mount_header_lines`, `mount_mark_line`, `group_subtree_lines`, `block_device_lines`, `fstab_mount_lines`, `mount_directory_task`, `group_subtree_task`, `block_device_tasks`. The defaults: no extra keys (`platform_mounted` when the platform mounts the storage), the header alone (plus the mark and the subtree when platform-mounted), the directory task alone, no variables. |
@@ -474,6 +479,23 @@ Per-kind bases add a contract:
 | `OsBuilderBase`       | `OS_BUILDER`       | `generate_resolved_image()`, `generate_items_for_os_update()`, `get_configs_for_image_builders()`. |
 | `ModBuilderBase`      | `MOD_BUILDER`      | `generate_items_before/during/after_modification(image, mod, image_builder, phase, path)`. |
 | `StateBuilderBase`    | `STATE_BACKEND`    | Marker base. |
+
+`image_class_for(runtime_cls, provider_cls, member)`, on the kit's surface
+from `basic.builder_base_image_provider` (its body is in
+[`image_sources.py`](src/cs_image_system/base/image_sources.py), the
+catalog's module, which reads it), names the class that answers one of
+the image questions asked of a class for a runtime type, `member`
+naming it (`"image_source_entries"` or `"vendor_image_keys"`). Each
+question is settled by itself. The runtime class answers when it does so
+below the kit's bases: for the catalog, by defining
+`image_source_entries` or naming an `image_source_package`; for the
+vendor keys, by defining `vendor_image_keys`. Otherwise the provider's
+class answers, `provider_cls`, when the runtime type has one; with none,
+the runtime class answers with the kit's defaults. Discovery's reading of
+the image-source blocks a plugin ships, the image-source catalog, and
+`config-drift` and `runtime-unchanged` (the vendor keys) all ask it, so
+the order is the same as for an instance's image questions: the runtime's
+own answer, else its provider's, else the default.
 
 The run context orders builders as: runtime, state, group, user, OS, mod,
 storage, image, instance, each sorted by name. Before/after hooks fire in
@@ -537,18 +559,30 @@ The catalog of vendor image sources per family and runtime
 type, in the system's query vocabulary (`contract.image.ImageQuery`).
 The release's layer is not a file of this package: each installed
 runtime plugin ships its own part as package data
-(`data/image-sources.yml` beside its code, the blocks keyed by its
-runtime type) and answers it from its builder class's
-`image_source_entries()`. Two things are read from those parts, and not
-alike. What a family IS (whether the release knows it, and its `is:`)
+(`data/image-sources.yml` beside the code of the class that answers for
+the runtime, the blocks keyed by its runtime type) and answers it from
+that class's `image_source_entries()`. The class is the runtime builder
+class, or the class of the image provider registered for its runtime
+type when the runtime class does not answer for itself
+(`image_class_for`, under
+[Builder base classes and hooks](#builder-base-classes-and-hooks)): the
+docker plugin's part is its image provider's. Two things are read from
+those parts, and not alike. What a family IS (whether the release knows it, and its `is:`)
 is read from their merge: `packaged_default_entries(classes)` here asks
-every runtime builder class it is given and merges the parts by family
+every class it is given (each runtime's word mapped to the class that
+answers for it) and merges the parts by family
 (`sources` is the union by runtime type; `description`, `is` and
 `versions` take the first non-empty value, a disagreement logged at
 WARNING). A runtime type's block that two parts give differently is a
 collision in the merge: neither is kept there, and one error line names
 both parts; and when one plugin ships a block for a runtime type another
-plugin registers, discovery skips both plugins. A runtime's blocks are
+plugin registers, discovery skips both plugins, unless the first
+registers the image provider for that runtime type and comes from the
+distribution that registers the runtime (the docker plugin's images part
+ships the `docker` blocks of its runtime part). A plugin with an image
+provider for a runtime type another distribution registers is refused
+at discovery alone, with the blocks it ships, and the runtime's plugin
+is left as it was. A runtime's blocks are
 not read from the merge: a query reads them from that runtime's own
 part, whichever form the tree wrote its `type:` in
 (`ImageSourceCatalog.block` resolves the word to the runtime it names),
@@ -940,8 +974,10 @@ one registration that replaces on purpose. `get_query_assets()` returns
 provider query inputs.
 An image holds no context: what it needs of its runtime, the runtime
 builder gives it as it makes it, in `prepare_provider_specific_image(psi)`
-(a hook on `RuntimeBuilderBase`, nothing by default; the docker runtime
-sets the repository its floating tag is read from).
+(a hook on `RuntimeBuilderBase`, which a runtime class may override and
+otherwise passes to its image provider; nothing by default, in
+`ImageProviderBase`; the docker image provider sets the repository the
+image's floating tag is read from).
 
 ## `cfg/_config.yml` key by key
 
@@ -1313,7 +1349,9 @@ The package's tests live in [`tests/`](tests/) and cover the registry
 the instance keys and the global-id index), the global ids of builders
 and items, a parent reference's refinement, the field helpers and the
 field-kind classifier, the display name, email-as-username and
-required-name rules, group gids, provider-specific images and
+required-name rules, group gids, provider-specific images, the runtime
+base's image questions answered through an image provider (its order,
+and the class-level answers through `image_class_for`) and
 `in_directory`. They import nothing of the engine, and
 `tests/test_contract.py` holds that: their shared fixture,
 `clean_registry` in [`tests/conftest.py`](tests/conftest.py), is a

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from cs_image_system.docker_runtime import testing as docker_testing
+from cs_image_system.docker import testing as docker_testing
 from cs_image_system.system import testing as kit
 from cs_image_system.tofu_roots import testing as roots_testing
 

@@ -25,7 +25,7 @@ from pathlib import Path
 
 import yaml
 
-from cs_image_system.docker_runtime import bootstrap as dk
+from cs_image_system.docker.runtime import bootstrap as dk
 from cs_image_system.engine import bootstrap as bs
 from cs_image_system.engine.bootstrap.facts import (
     Facts,

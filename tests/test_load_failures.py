@@ -79,7 +79,7 @@ def test_an_unknown_failure_keeps_its_traceback_and_so_does_verbose(cli_root, mo
 def test_an_unreachable_daemon_is_the_environments_failure_in_one_line(cli_root, monkeypatch):
     """A plugin's known failure, here the docker runtime's: one line and the
     environment's exit code, never a traceback."""
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerUnreachable
+    from cs_image_system.docker.runtime.daemon import DockerUnreachable
     from cs_image_system.system import cli as gc  # patched where it is read
     err = DockerUnreachable("docker runtime docker-fixture: the daemon cannot be reached")
 
@@ -97,7 +97,7 @@ def test_the_classifier_walks_the_cause_chain_to_a_plugins_known_failure_and_nam
     error is the environment's, exit 2; its other errors are not known."""
     monkeypatch.delenv("CSIS_CONFIG_IDENTITY", raising=False)          # the not-set refusal's remedy, below
     from cs_image_system.base.encryption import MissingIdentityError
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerUnreachable
+    from cs_image_system.docker.runtime.daemon import DockerUnreachable
     from cs_image_system.engine.commands.load_failures import classify_load_failure
     inner = DockerUnreachable("docker runtime docker-fixture: the daemon cannot be reached")
     outer = RuntimeError("wrapped")

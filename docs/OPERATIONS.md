@@ -3336,7 +3336,7 @@ uv tool install cs-image-system               # the CLI, the engine, the OS fami
                                               # ansible, bash, posix identity, the local state
 uv tool install 'cs-image-system[aws]'        # + the AWS family: the aws runtime, its roots (tofu, tf-aws-*), s3 state
 uv tool install 'cs-image-system[gcloud]'     # + the Google Cloud family: the gcloud runtime, its roots (tofu-gce, tf-gcp-*), gcs
-uv tool install 'cs-image-system[docker]'     # + the docker runtime, its roots (tofu-docker, tf-docker-volume)
+uv tool install 'cs-image-system[docker]'     # + the docker runtime, its image provider, its roots (tofu-docker, tf-docker-volume)
 uv tool install 'cs-image-system[okta]'       # + Okta users and OPA groups (okta-tf, okta-tf-ro)
 uv tool install 'cs-image-system[aws,okta]'   # any combination, in one line
 uv tool install 'cs-image-system[all]'        # every provider: what the reference configuration installs

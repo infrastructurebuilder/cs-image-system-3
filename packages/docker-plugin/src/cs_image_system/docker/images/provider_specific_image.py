@@ -7,7 +7,7 @@ from typing import Any
 
 from cs_image_system.base.models.provider_specific_image import ProviderSpecificImage
 
-from .docker_names import tag_name
+from ..names import tag_name
 
 log = logging.getLogger(__name__)
 

@@ -22,7 +22,7 @@ from typing import Any
 
 import pytest
 
-from cs_image_system.docker_runtime import bootstrap
+from cs_image_system.docker.runtime import bootstrap
 
 MARKER = "ENC[age:" + "A" * 40 + "]"
 NAME = "docker-main"

@@ -90,7 +90,7 @@ def test_state_import_never_adopts_another_configurations_image(run):
 
 
 def test_relabel_adds_the_tag_to_a_recorded_image_that_lacks_it(run, monkeypatch):
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     from cs_image_system.engine.commands.relabel import relabel, relabel_plan
     run.ctx.meta_state.add_build({"build_id": MINE, "series": DOCKER_BASE, "runtime": DOCKER,
                                   "parent": "vendor", "run": "2026_10_05t00_00_00_000000",

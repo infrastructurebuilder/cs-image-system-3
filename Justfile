@@ -354,7 +354,7 @@ test-terraform-alone:
 # empty environment outside the workspace gets the docker package and only what
 # it declares (its dependencies and its `test` extra), each from its wheel, and
 # the suite runs there with the package's own pytest settings. Three runs, at
-# the two ends of the SDK range the package declares (the kit `>=0.2.4,<0.3` and the
+# the two ends of the SDK range the package declares (the kit `>=0.2.11,<0.3` and the
 # two terraform libraries `>=0.2.3,<0.3`): at the HIGH end the whole suite, in
 # place and again from a copy of the package's directory outside the
 # workspace; at the LOW end the unit tests and the surface check, with the

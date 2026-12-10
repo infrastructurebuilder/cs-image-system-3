@@ -29,6 +29,7 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -146,10 +147,19 @@ def test_an_override_lands_on_a_query_key_by_key():
 
 
 # ----------------------------------------------------------------- the catalog
+def _answering(reg: Any, classes: dict[str, type]) -> dict[str, type]:
+    """Each runtime's word with the class that answers its part of the
+    catalog: the runtime's own, or its image provider's (specification 018)."""
+    from cs_image_system.base.image_sources import image_class_for, image_provider_class_for
+    return {word: image_class_for(cls, image_provider_class_for(reg, cls), "image_source_entries")
+            for word, cls in classes.items()}
+
+
 def test_the_release_catalog_knows_the_families_the_plugins_serve():
     from cs_image_system.base.image_sources import packaged_default_entries
     from cs_image_system.engine.loader import installed_registry
-    entries = packaged_default_entries(installed_registry().runtime_builder_classes())
+    reg = installed_registry()
+    entries = packaged_default_entries(_answering(reg, reg.runtime_builder_classes()))
     families = {e.family for e in entries}
     assert {"rhel", "alma-linux", "rocky-linux", "debian", "ubuntu", "fedora"} <= families
     assert all(e.block("docker") is not None for e in entries if e.family in ("rhel", "alma-linux", "debian"))
@@ -179,7 +189,8 @@ def test_the_split_catalog_merges_back_to_exactly_what_the_one_file_held():
     file held: none lost, none invented, none counted twice."""
     from cs_image_system.base.image_sources import packaged_default_entries
     from cs_image_system.engine.loader import installed_registry
-    ours = {word: cls for word, cls in installed_registry().runtime_builder_classes().items() if word == "docker"}
+    reg = installed_registry()
+    ours = _answering(reg, {word: cls for word, cls in reg.runtime_builder_classes().items() if word == "docker"})
     rows = [row for row in CATALOG_BEFORE_THE_SPLIT if row[2] == "docker"]
     entries = packaged_default_entries(ours)
     merged = {(e.family, tuple(e.versions), rt) for e in entries for rt in e.sources}
@@ -194,7 +205,7 @@ def test_the_split_catalog_merges_back_to_exactly_what_the_one_file_held():
 
 
 @pytest.mark.parametrize("package, runtime_type", [
-    ("cs_image_system.docker_runtime.docker_runtime_builders", "docker"),
+    ("cs_image_system.docker.images.provider", "docker"),          # the docker runtime's image provider (018)
 ])
 def test_each_runtime_ships_only_its_own_blocks(package: str, runtime_type: str):
     import importlib
@@ -203,7 +214,7 @@ def test_each_runtime_ships_only_its_own_blocks(package: str, runtime_type: str)
     module = importlib.import_module(package)
     cls = next(c for c in vars(module).values()
                if isinstance(c, type) and getattr(c, "csis_name", None) and c.__module__ == package
-               and "Builder" in c.__name__ and not c.__name__.endswith(("Checker", "Model"))
+               and callable(getattr(c, "image_source_entries", None)) and not c.__name__.endswith(("Checker", "Model"))
                and c.csis_name() == runtime_type)
     raw = cls.image_source_entries()
     assert raw, f"{runtime_type} ships no catalog entries"

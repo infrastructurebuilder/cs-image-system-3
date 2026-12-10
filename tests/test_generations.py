@@ -49,7 +49,7 @@ def world(tmp_path: Path, monkeypatch):
 
 
 def _identity(monkeypatch, answer):
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     monkeypatch.setattr(DockerContainerBuilder, "can_query_instance_identity", lambda s: True)
     monkeypatch.setattr(DockerContainerBuilder, "query_instance_identity",
                         lambda s, n: dict(answer) if answer and n == SUBJECT else None)

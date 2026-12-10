@@ -31,7 +31,7 @@ from cs_image_system.system.cli import app
 
 EXPECTED = {
     # the docker package is one distribution (cs-image-system-docker-plugin), and a module's namespace is
-    # its distribution's; the package's REGISTRATIONS keep the namespaces docker-runtime and tf-docker
+    # its distribution's; the package's REGISTRATIONS name a namespace for each of its four parts (018)
     "docker": {"docker_container", "docker_volume"},
     "engine": {"bootstrap_github"},                      # the engine's bootstrap module, shipped by the engine (spec 011)
 }
@@ -68,10 +68,17 @@ def _resolves(ep) -> None:
 
 
 def test_every_entry_point_value_resolves_to_an_existing_directory():
+    """Each entry point names a modules directory, and together they ship
+    the installed modules (a package may declare one per part: the docker
+    package's instances and storage, specification 018)."""
+    from importlib.resources import files
     eps = list(entry_points(group=MODULES_ENTRY_POINT_GROUP))
-    assert len(eps) == len(EXPECTED), [e.value for e in eps]
+    shipped: set[str] = set()
     for ep in eps:
         _resolves(ep)
+        package, _, dirname = ep.value.partition(":")
+        shipped |= {d.name for d in Path(str(files(package) / dirname)).iterdir() if any(d.glob("*.tf"))}
+    assert shipped == set().union(*EXPECTED.values()), [e.value for e in eps]
 
 
 def test_the_bootstrap_module_ships_once_and_from_the_engine():

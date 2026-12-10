@@ -40,6 +40,7 @@ from typing import Callable, Iterable, Iterator, Mapping, cast
 
 from cs_image_system.base.encryption import IDENTITY_ENV, MissingIdentityError
 from cs_image_system.base.registry import AmbiguousTypeError, Registry, UnknownTypeError, bare_name
+from cs_image_system.contract.constants import VCT
 from cs_image_system.contract.session import LoadFailureReport
 
 from ..loader import Unusable, installed_registry, unusable_plugins
@@ -111,10 +112,14 @@ def unknown_type_lines(e: UnknownTypeError, unusable: tuple[Unusable, ...] | Non
     may be one of those. A prefix no installed plugin has
     (:class:`UnknownPrefixError`) keeps its own line, which names the
     installed qualified forms, and an unusable plugin registering its bare
-    word is one more line after it."""
+    word is one more line after it. An image provider registers no word a
+    configuration writes (it is named by its runtime's type), so a skipped
+    provider is never said to register the runtime's word: the runtime's
+    plugin is, and its cause names the provider."""
     plugins = unusable_plugins() if unusable is None else unusable
     name = bare_name(e.word)
-    owners = [u for u in plugins if any(w.split(":", 1)[1] == name for w in u.words)]
+    owners = [u for u in plugins if any(w.split(":", 1)[1] == name for w in u.words
+                                        if w.split(":", 1)[0] != VCT.IMAGE_PROVIDER.value)]
     kind = e.classification.value.removesuffix("_model").removesuffix("_builder").replace("_", " ")
     if owners and not isinstance(e, UnknownPrefixError):
         return [f" - {kind} type {e.word!r} is registered by {u.named()}, which is installed but could not be "

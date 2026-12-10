@@ -6,7 +6,7 @@
 # users and groups, and all its storage
 runtime_builders:
     # The fixture's container runtime, so the golden pins the
-    # docker emission (the packer docker source, the tf-docker roots). The daemon
+    # docker emission (the packer docker source, the docker roots). The daemon
     # is SYNTHETIC: `context` is a docker context NAME that exists on no machine,
     # and the harness stubs every daemon call (tests/harness.py), so no test
     # reaches a daemon. Shape: docs/CONFIGURATION.md (the container runtime).

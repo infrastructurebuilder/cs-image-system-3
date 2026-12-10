@@ -20,7 +20,7 @@ import os
 
 import pytest
 
-from cs_image_system.docker_runtime import testing as docker_testing
+from cs_image_system.docker import testing as docker_testing
 from cs_image_system.system import testing as kit
 from cs_image_system.system.testing import isolation
 from cs_image_system.tofu_roots import testing as roots_testing
@@ -35,7 +35,7 @@ def test_a_load_and_a_run_of_the_family_leave_the_process_as_they_found_it(tmp_p
         ctx = kit.load_context(root)
         summary = kit.drive_lifecycles(ctx, "all", apply=True)
     assert summary.ok, summary.error
-    assert [type(rb).__module__.split(".")[1] for rb in ctx.runtime_builders.values()] == ["docker_runtime"]
+    assert [type(rb).__module__.split(".")[1] for rb in ctx.runtime_builders.values()] == ["docker"]
 
 
 def test_the_assertion_names_what_a_block_changed(monkeypatch, tmp_path):

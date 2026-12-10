@@ -75,7 +75,7 @@ def test_a_section_audits_what_it_never_makes():
     """A section's render names, in the audit the README tabulates, each
     thing it never makes as BY HAND with its reason (the docker section:
     the daemon and the network are the team's)."""
-    from cs_image_system.docker_runtime.bootstrap import render
+    from cs_image_system.docker.runtime.bootstrap import render
     for reaches in (True, False):
         rendered = render({"runtime": "widgets-docker", "ci_reaches": reaches})
         statuses = {res: status for res, status, _ in rendered.coverage}

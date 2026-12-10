@@ -5,7 +5,7 @@
 """The provider-neutral terraform root: no root plugin depends on another
 provider's root, and the docker root installs without the AWS one.
 
-Three proofs. The import graph: no source file of tf-docker imports a
+Three proofs. The import graph: no source file of the docker plugin imports a
 module of the AWS family (released from its own repository, spec 007,
 whose own suite proves the AWS root imports no other provider's runtime)
 or its SDK; the neutral bases in tofu-roots import no provider plugin at
@@ -61,7 +61,7 @@ def test_the_docker_root_imports_nothing_of_aws():
 
 
 def test_the_neutral_bases_import_no_provider_plugin():
-    docker = {"cs_image_system.docker_runtime", "cs_image_system.tf_docker_plugin"}
+    docker = {"cs_image_system.docker"}
     hits = [f"{f.name}: {m}" for f in _sources("tofu-roots")
             for m in _imports(f) if _is_aws(m) or any(m == x or m.startswith(x + ".") for x in docker)]
     assert hits == []
@@ -92,14 +92,14 @@ def test_the_docker_pyproject_names_no_aws_package(package: str):
     assert not [d for d in deps if "aws-tofu-ebs-instance" in d or "aws-runtime" in d or d.startswith("boto")], deps
 
 
-def _registers_the_tofu_version_checker(module: str) -> None:
+def _registers_the_tofu_version_checker(module: str, initializer: str = "initialize") -> None:
     from cs_image_system.tofu_roots.tofu_instance_builder import TofuVersionChecker
-    md = __import__(module, fromlist=["initialize"]).initialize()
+    md = getattr(__import__(module, fromlist=[initializer]), initializer)()
     assert any(TofuVersionChecker in classes for classes in md.services.values()), module
 
 
 def test_every_root_plugin_registers_the_tofu_version_checker():
-    _registers_the_tofu_version_checker("cs_image_system.tf_docker_plugin.main")
+    _registers_the_tofu_version_checker("cs_image_system.docker.plugin", "initialize_instances")
 
 
 # that the registry takes the one checker from the two roots as one
@@ -114,11 +114,11 @@ for absent in ("boto3", "botocore"):
 family = sorted(d.metadata["Name"] for d in importlib.metadata.distributions()
                 if (d.metadata["Name"] or "").startswith("cs-image-system-aws-"))
 assert not family, family
-from cs_image_system.tf_docker_plugin.main import initialize as docker
+from cs_image_system.docker.plugin import initialize_instances, initialize_storage
 from cs_image_system.tofu_roots.tofu_instance_builder import TofuInstanceBuilderBase, TofuVersionChecker
 from cs_image_system.tofu_roots.tofu_storage_builder import TofuStorageBuilderBase
 seen = set()
-for md in (docker(),):
+for md in (initialize_instances(), initialize_storage()):
     for classes in md.services.values():
         seen.update(classes)
     for model, builder in md.builders_for_models.items():

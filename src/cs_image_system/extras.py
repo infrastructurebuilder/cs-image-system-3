@@ -49,7 +49,7 @@ from __future__ import annotations
 EXTRAS: dict[str, tuple[str, ...]] = {
     "aws": ("aws-runtime", "aws-tofu-ebs-instance", "aws-state"),
     "gcloud": ("gcloud-runtime", "gcloud-tofu", "gcloud-state"),
-    "docker": ("docker-runtime", "tf-docker"),
+    "docker": ("docker-runtime", "docker-images", "docker-instances", "docker-storage"),
     "okta": ("okta-opa",),
 }
 

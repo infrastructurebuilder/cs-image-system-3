@@ -53,7 +53,7 @@ def _posix_tree(root: Path) -> None:
 def _posix_run(tmp_path: Path, monkeypatch, servers: Any = None) -> tuple[FixtureRun, dict]:
     """The posix world; ``servers``: the group's registry to record first
     (see ``seed_servers``; a string makes the record unreadable)."""
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     from cs_image_system.posix_identity_plugin import ssh_login
     from tests.harness import copy_config
 

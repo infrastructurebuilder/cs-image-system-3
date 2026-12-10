@@ -31,7 +31,7 @@ backend, ``local-2`` (``LOCAL_2``).
 The harness is a composition. What names no provider is the published test
 kit (``cs_image_system.system.testing``), which a provider's own suite uses
 directly. What stands in for a provider is that provider's own stub
-function, which its package ships (``cs_image_system.docker_runtime.testing``,
+function, which its package ships (``cs_image_system.docker.testing``,
 the terraform roots library's
 ``cs_image_system.tofu_roots.testing``). The fixture's identity is the
 POSIX identity plugin's, which reaches no service and needs no stub.
@@ -44,7 +44,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from cs_image_system.docker_runtime import testing as docker_testing
+from cs_image_system.docker import testing as docker_testing
 from cs_image_system.hashicorp_utils.testing import BareRun, bare_run
 from cs_image_system.system import testing as kit
 from cs_image_system.system.testing import (
@@ -445,7 +445,7 @@ def docker_manifest(run: FixtureRun, lifecycle: str, builds: dict[str, str], *, 
     packer's docker builder reports it. The path is returned."""
     import json
 
-    from cs_image_system.docker_runtime.docker_names import full_id
+    from cs_image_system.docker.names import full_id
     d = run.generated / lifecycle / builder / "image-generation" / block
     d.mkdir(parents=True, exist_ok=True)
     path = d / "manifest.json"

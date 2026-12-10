@@ -8,21 +8,25 @@ bare word (specification 016, FR-005, research R2).
 
 The rule is general and keeps no list of former namespaces: a prefix no
 installed plugin has (``tf-docker-instance/tofu-docker``,
-``core-state/local``) and a mistyped one (``local-stat/local``) are
-refused alike, as one configuration error carrying the word as written,
-the prefix no installed plugin has, and the installed qualified form
-(``tf-docker/tofu-docker``, ``local-state/local``) with the bare word when
-one class answers to it. A qualified word whose bare word nothing
-registers keeps today's unknown-type refusal. The tests assert what is
-refused and the names the line carries, never its sentence (Constitution
-IX).
+``core-state/local``, ``tf-docker/tofu-docker``,
+``tf-docker/tf-docker-volume``) and a mistyped one
+(``local-stat/local``) are refused alike, as one configuration error
+carrying the word as written, the prefix no installed plugin has, and
+the installed qualified form (``docker-instances/tofu-docker``,
+``docker-storage/tf-docker-volume``, ``local-state/local``) with the
+bare word when one class answers to it. An installed qualified form
+loads as its bare word does
+(``docker-runtime/docker`` too; specification 018, FR-005). A qualified
+word whose bare word nothing registers keeps today's unknown-type
+refusal. The tests assert what is refused and the names the line
+carries, never its sentence (Constitution IX).
 
-The words are the docker family's instance root and the core's ``local``
-backend (specification 007). The AWS family's own words, the old
-prefixes spec 016 renamed (``tf-ebs-instance/tofu``, ``tf-s3-state/s3``)
-refused naming its installed forms (``aws-tofu-ebs-instance/tofu``,
-``aws-state/s3``) and those forms resolving, are proven in the AWS
-family's own repository.
+The words are the docker plugin's runtime and its instance and storage
+roots, and the core's ``local`` backend (specification 007). The AWS
+family's own words, the old prefixes spec 016 renamed
+(``tf-ebs-instance/tofu``, ``tf-s3-state/s3``) refused naming its
+installed forms (``aws-tofu-ebs-instance/tofu``, ``aws-state/s3``) and
+those forms resolving, are proven in the AWS family's own repository.
 """
 from __future__ import annotations
 
@@ -41,15 +45,27 @@ from cs_image_system.engine.commands.load_failures import classify_load_failure,
 
 runner = CliRunner()
 
-#: (the fixture file, the line rewritten, its bare word): the docker instance root and the core's backend
+#: (the fixture file, the line rewritten, its bare word): the docker runtime, its instance and storage roots,
+#: and the core's backend
+RUNTIME = ("runtime-builders.yml", "      type: docker\n", "docker")
 INSTANCE = ("instance-builders.yml", "    type: tofu-docker\n", "tofu-docker")
+STORAGE = ("storage-builders.yml", "    type: tf-docker-volume\n", "tf-docker-volume")
 STATE = ("state-backends-3.yml", "    type: local\n", "local")
 
 #: (where, the word written, the installed qualified form the refusal names)
 REFUSED = [
-    pytest.param(INSTANCE, "tf-docker-instance/tofu-docker", "tf-docker/tofu-docker", id="unheld-instance-prefix"),
+    pytest.param(INSTANCE, "tf-docker-instance/tofu-docker", "docker-instances/tofu-docker", id="unheld-instance-prefix"),
+    pytest.param(INSTANCE, "tf-docker/tofu-docker", "docker-instances/tofu-docker", id="former-instance-prefix"),
+    pytest.param(STORAGE, "tf-docker/tf-docker-volume", "docker-storage/tf-docker-volume", id="former-storage-prefix"),
     pytest.param(STATE, "core-state/local", "local-state/local", id="unheld-state-prefix"),
     pytest.param(STATE, "local-stat/local", "local-state/local", id="mistyped-prefix"),
+]
+
+#: (where, an installed qualified form): each loads as its bare word does (specification 018, FR-005)
+LOADS = [
+    pytest.param(INSTANCE, "docker-instances/tofu-docker", id="instance"),
+    pytest.param(STORAGE, "docker-storage/tf-docker-volume", id="storage"),
+    pytest.param(RUNTIME, "docker-runtime/docker", id="runtime"),
 ]
 
 
@@ -57,7 +73,8 @@ def _write(root: Path, where: tuple[str, str, str], word: str) -> None:
     path = root / "cfg" / where[0]
     text = path.read_text()
     assert where[1] in text, f"the fixture no longer declares {where[1].strip()!r} in {where[0]}"
-    path.write_text(text.replace(where[1], f"    type: {word}\n", 1))
+    indent = where[1][:len(where[1]) - len(where[1].lstrip())]
+    path.write_text(text.replace(where[1], f"{indent}type: {word}\n", 1))
 
 
 def _refusal(root: Path) -> UnknownTypeError:
@@ -118,6 +135,18 @@ def test_a_prefix_no_installed_plugin_has_is_refused_naming_the_installed_form(
 def test_validate_refuses_the_word_in_one_line_and_exits_1(where: tuple[str, str, str], written: str,
                                                            qualified: str, tmp_path, monkeypatch):
     _assert_validate_refuses_in_one_line(where, written, qualified, tmp_path, monkeypatch)
+
+
+@pytest.mark.parametrize("where, written", LOADS)
+def test_an_installed_qualified_form_validates(where: tuple[str, str, str], written: str, tmp_path, monkeypatch):
+    """Each docker part's namespace qualifies its own word, and the tree
+    validates as with the bare word (specification 018, FR-005)."""
+    stub_environment(monkeypatch)
+    root = copy_config(tmp_path)
+    _write(root, where, written)
+    from cs_image_system.system.cli import app
+    result = runner.invoke(app, ["--root-dir", str(root), "validate"], catch_exceptions=False, input="")
+    assert result.exit_code == 0, result.output
 
 
 # ------------------------------------------------ the core's rule, on the docker family and the core's backend

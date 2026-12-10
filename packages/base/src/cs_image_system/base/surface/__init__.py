@@ -39,6 +39,7 @@ NAMES: dict[str, tuple[str, ...]] = {
         "GroupBuilderBase",
     ),
     "cs_image_system.base.basic.builder_base_image": ("ImageBuilderBase", "build_target_label_of"),
+    "cs_image_system.base.basic.builder_base_image_provider": ("ImageProviderBase", "image_class_for"),
     "cs_image_system.base.basic.builder_base_instance": ("InstanceBuilderBase",),
     "cs_image_system.base.basic.builder_base_mod": ("ModBuilderBase",),
     "cs_image_system.base.basic.builder_base_os": ("OsBuilderBase", "OsRuntimeConfigBuilderBase"),

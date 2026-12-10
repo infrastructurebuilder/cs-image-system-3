@@ -61,7 +61,7 @@ def _world(tmp_path: Path, monkeypatch, config_root: Path | None = None):
     provider is the posix group builder, made to answer as a provider with a
     central record would (the real one keeps none and answers ``{}``): the
     group rules are what is under test, not a provider."""
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     from cs_image_system.posix_identity_plugin.posix_builders import PosixGroupBuilder
     from cs_image_system.tofu_roots.tofu_storage_builder import TofuStorageBuilderBase
 
@@ -121,7 +121,7 @@ def posix_world(tmp_path: Path, monkeypatch):
 
 
 def _runtime(ctx) -> str:
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     return sorted(n for n, b in ctx.runtime_builders.items() if isinstance(b, DockerContainerBuilder))[0]
 
 
@@ -256,7 +256,7 @@ def test_group_drift(posix_world):
 
 def test_unavailable_provider_is_reported_not_fatal(world, monkeypatch):
     run, _ = world
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
 
     def boom(self, series):
         raise RuntimeError("daemon unreachable")
@@ -322,7 +322,7 @@ def test_state_query_is_a_registered_validator():
 def test_booted_image_differing_from_the_pin_is_changed_drift(world, monkeypatch):
     """Finding 49: a pin moved to a new series head while the instance kept
     running the old image, and nothing compared the two."""
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     run, _ = world
     ctx = run.ctx
     rt = _runtime(ctx)
@@ -338,7 +338,7 @@ def test_booted_image_differing_from_the_pin_is_changed_drift(world, monkeypatch
 
 
 def test_booted_image_matching_the_pin_is_clean_and_unanswered_is_unavailable(world, monkeypatch):
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     run, _ = world
     ctx = run.ctx
     rt = _runtime(ctx)
@@ -359,7 +359,7 @@ def test_runtimes_without_the_boot_query_make_no_claim(world, monkeypatch):
     ctx = run.ctx
     # docker implements the boot query; the no-claim path is
     # proven by stubbing the capability back off
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
+    from cs_image_system.docker.plugin import DockerContainerBuilder
     monkeypatch.setattr(DockerContainerBuilder, "can_query_instance_boot_image", lambda self: False)
     rt = _runtime(ctx)
     ctx.meta_state.add_build(_build(NEW, DOCKER_IMAGE, rt))

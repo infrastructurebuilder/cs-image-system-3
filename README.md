@@ -121,8 +121,11 @@ The plugins, discovered through Python entry points, one package each:
 - [gcp-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-gcp-plugin/blob/develop/packages/gcp-runtime-plugin/README.md) — the
   `gcp` runtime: projects, zones and networks. Installed by name, in the Google Cloud family's own repository
 - [docker-plugin](packages/docker-plugin/README.md) — the
-  `docker` runtime (a host's container daemon), and containers and
-  named volumes on it through OpenTofu's docker provider. `[docker]`
+  `docker` runtime (a host's container daemon); the image provider that
+  answers its image work (the images in the daemon's store, their tags
+  and release, and the Packer source a bake on it uses); and containers
+  and named volumes on it through OpenTofu's docker provider. Each part
+  is registered apart, under a namespace of its own. `[docker]`
 - [default-os-plugin](packages/default-os-plugin/README.md) — the OS
   families a base image is built from. **bare**
 - [packer-plugin](packages/packer-plugin/README.md) — the one `packer`

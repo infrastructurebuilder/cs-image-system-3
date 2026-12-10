@@ -25,9 +25,11 @@ ROW = re.compile(r"^\|\s*`([a-z_]+)`\s*\|\s*([^|]*?)\s*\|")
 
 
 def _runtimes():
-    # the AWS family's rows are proven in its own repository, beside its plugin (specification 007)
-    from cs_image_system.docker_runtime.docker_runtime_builders import DockerContainerBuilder
-    return [("docker-plugin", DockerContainerBuilder)]
+    # the AWS family's rows are proven in its own repository, beside its plugin (specification 007); the
+    # docker runtime's image work, the query's keys and its part of the catalog, is its image provider's
+    # (specification 018)
+    from cs_image_system.docker.images.provider import DockerImageProvider
+    return [("docker-plugin", DockerImageProvider)]
 
 
 def _table(readme: Path) -> dict[str, str]:
@@ -56,8 +58,7 @@ def test_the_translation_table_says_what_the_plugin_declares(package: str, build
 @pytest.mark.parametrize("package, builder", _runtimes(), ids=[p for p, _ in _runtimes()])
 def test_the_readme_names_the_catalog_part_the_plugin_ships(package: str, builder: type):
     text = (REPO / "packages" / package / "README.md").read_text()
-    data = next(d for d in (REPO / "packages" / package / "src" / "cs_image_system").iterdir()
-                if (d / "data" / "image-sources.yml").is_file()) / "data" / "image-sources.yml"
+    data = next((REPO / "packages" / package / "src" / "cs_image_system").rglob("data/image-sources.yml"))
     assert "data/image-sources.yml" in text, f"{package}: the README does not name {data.relative_to(REPO)}"
     assert builder.image_source_entries(), f"{package}: the plugin ships no catalog entries"
 

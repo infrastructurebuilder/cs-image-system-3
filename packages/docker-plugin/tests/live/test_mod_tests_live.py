@@ -21,8 +21,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from cs_image_system.docker_runtime import testing as docker_testing
-from cs_image_system.docker_runtime.local_target import docker_available
+from cs_image_system.docker import testing as docker_testing
+from cs_image_system.docker.runtime.local_target import docker_available
 from cs_image_system.system import testing as kit
 from cs_image_system.tofu_roots import testing as roots_testing
 

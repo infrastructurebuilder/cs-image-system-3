@@ -41,7 +41,7 @@ from cs_image_system.contract.hcl import HclRaw, hcl_expr
 from cs_image_system.contract.names import super_safe_name
 from cs_image_system.tofu_roots.tofu_instance_builder import TofuInstanceBuilderBase
 
-from .tf_docker_models import TOFU_DOCKER, TofuDockerInstanceBuilderModel
+from .model import TOFU_DOCKER, TofuDockerInstanceBuilderModel
 
 log = logging.getLogger(__name__)
 

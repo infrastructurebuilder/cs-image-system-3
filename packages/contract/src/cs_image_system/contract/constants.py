@@ -159,6 +159,8 @@ class VCT(StrEnum):
     SOURCE_MODEL_MODEL = "source_model_model"
     RESOLVED_IMAGE_MODEL = "resolved_image_model"
     PROVIDER_SPECIFIC_IMAGE = "provider_specific_image"
+    #: a runtime type's image work, registered apart from the runtime (no model: nothing configures it)
+    IMAGE_PROVIDER = "image_provider"
 
 
 PLUGIN_TYPES: list[tuple[str, str]] = [

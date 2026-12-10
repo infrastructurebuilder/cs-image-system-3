@@ -222,7 +222,7 @@ def test_a_prefix_that_begins_anothers_on_one_runtime_is_refused(tmp_path: Path,
 
 
 def test_a_name_the_runtime_cannot_take_is_refused_naming_the_rule(tmp_path: Path, monkeypatch):
-    from cs_image_system.docker_runtime.docker_names import TAG_MAX
+    from cs_image_system.docker.names import TAG_MAX
     root = copy_config(tmp_path)
     long = "dask" + "-head" * 30                      # past what a docker tag holds, once stamped
     _declare(root, DOCKER_IMAGE, DOCKER_IMAGE_BUILDER, long)
