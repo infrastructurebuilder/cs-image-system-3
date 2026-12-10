@@ -15,9 +15,9 @@ from __future__ import annotations
 from .image import ImageQuery
 
 #: A runtime plugin's part of the catalog: ``<package>/data/image-sources.yml``,
-#: its entries under ``image_sources``. A runtime builder class names the
-#: package that ships its part (``image_source_package``) and the core reads
-#: the file.
+#: its entries under ``image_sources``. A runtime builder class, or the image
+#: provider class that answers its image work, names the package that ships
+#: its part (``image_source_package``) and the core reads the file.
 PACKAGED_CATALOG_FILE = "image-sources.yml"
 IMAGE_SOURCES_KEY = "image_sources"
 

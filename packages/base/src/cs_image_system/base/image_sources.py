@@ -184,7 +184,9 @@ def merge_entries(parts: list[tuple[str, list[ImageSource]]]) -> list[ImageSourc
     which part was read first. One runtime's own part that gives a block
     twice, differently, is the same collision, and its line names that
     part twice (:func:`_each_owns`). (Discovery already skips both plugins
-    when one ships a block for a runtime type the other registers; this is
+    when one ships a block for a runtime type the other registers, unless
+    the block is for a runtime type its image provider serves and that
+    type's runtime comes from the same distribution or from none; this is
     the same rule for whatever reaches the merge.) Two runtimes that share a
     bare word from two plugins, each giving its own block for it, are not
     a collision and no line is said: a query reads each runtime's blocks
