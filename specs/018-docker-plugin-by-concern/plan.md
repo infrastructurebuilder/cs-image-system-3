@@ -327,6 +327,21 @@ default: each part lists its own, and the runtime joins them.
   providers from the runtime's own distribution, or for a runtime type
   nothing registers. Not taken: skipping both the foreign provider and
   the runtime's plugin, as the image-source block rule does.
+  **Note, 2026-12-10 (the second converge run, F1, accepted by the
+  operator)**: the rule refuses a provider whenever another
+  distribution registers its runtime word, even when its own
+  distribution registers that word too. So a second distribution that
+  registers a `docker` runtime under a namespace of its own leaves the
+  docker plugin's provider refused and its runtime on the kit's
+  defaults. Lifting the refusal alone is no fix: the kit finds a
+  provider by the bare word (`image_provider_class_for`), so the other
+  runtime would get docker's answers. The fix pairs a provider with its
+  runtime by distribution, in discovery and in the kit's lookup (kit
+  0.2.12), with a test of "own distribution plus a foreign runtime of
+  the same word". No installation the system ships holds such a pair;
+  it is left until a family ships an image provider or a renamed
+  family carries one, and REMINDERS.md holds it ("Before the next image
+  provider").
 - **D8. The test doubles** (research R13, FR-009). **Default: the
   container double (`test-double`) gets `DoubleImageProvider`**, holding
   its image answers; `default_bake_user` stays the runtime's. The cloud

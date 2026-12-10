@@ -369,7 +369,11 @@ Only this distribution's provider answers for `docker`: discovery
 refuses, alone, an image provider for the `docker` runtime type from any
 other distribution, in one line naming the runtime type and the
 distribution that registers it, and the docker runtime keeps this
-provider's answers. Two different providers for one runtime type, even
+provider's answers. One case is not covered: when another distribution
+also registers a runtime under the bare word `docker` (under a
+namespace of its own), discovery refuses this provider too, and the
+docker runtime answers its image work with the kit's defaults. No
+installation the system ships holds such a pair. Two different providers for one runtime type, even
 from one distribution, are refused together, and the runtime's plugin
 with them ([what discovery refuses](../../docs/WRITING_A_PROVIDER.md#what-discovery-refuses)).
 The kind itself, for a plugin author who writes a

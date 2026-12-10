@@ -6,7 +6,7 @@
 
 **Created**: 2026-12-06
 
-**Status**: Merged, 2026-12-09 (`38ef1755` on `develop`; 46 of 52 tasks; the release, its take and the families to come). In progress the same day: implemented to T040, converged once (T052 appended and done). Tasks ready the same day ([tasks](tasks.md), 51); planned the same day ([plan](plan.md)); clarified the same day, three more questions answered (Clarifications); drafted 2026-12-06, with its first four questions answered the same day
+**Status**: Complete, 2026-12-10 (53 of 53 tasks: the second converge run appended T053, done the same day; the definition of done shown at T051: released in 0.1.22.dev1, every run it started passed, taken by the reference with `config-drift` exit 0, and both families pass with it, the AWS family after one test of its own changed on the operator's word, FR-012's note). Merged, 2026-12-09 (`38ef1755` on `develop`; 46 of 52 tasks; the release, its take and the families to come). In progress the same day: implemented to T040, converged once (T052 appended and done). Tasks ready the same day ([tasks](tasks.md), 51); planned the same day ([plan](plan.md)); clarified the same day, three more questions answered (Clarifications); drafted 2026-12-06, with its first four questions answered the same day
 
 **Input**: User description: "Refactor docker plugin for storage, images, and instances." (the operator, 2026-12-06)
 
@@ -298,6 +298,16 @@ tests.
 - **FR-012**: The AWS and Google Cloud families, unchanged, MUST install
   with the release carrying this change and pass their own acceptance
   tests.
+  *Note, 2026-12-10*: not met as written. Against the release (T049)
+  the Google Cloud family passed unchanged; the AWS family failed one
+  test, `test_the_runtime_rules_themselves`, which asked the kit's
+  default image-name answers of the runtime's base with no runtime, and
+  the kit 0.2.11 forwards them to the image provider. A configuration's
+  load is not affected. On the operator's word ("fix the AWS test") the
+  test was changed in the AWS family's repository to ask the defaults
+  where the installed kit keeps them, passing at both ends of its kit
+  range: the one change of that family's this specification needed,
+  beside T050's guard, which the plan named.
 - **FR-013**: Every statement this change makes false (the docker
   plugin's README, the design's description of the runtime's duties, the
   contract's and kit's surface documents, the operations guide's plugin
@@ -345,6 +355,7 @@ tests.
 - **SC-005**: The released AWS and Google Cloud families install with
   the system release carrying this change, with zero changes of theirs,
   and their acceptance tests pass.
+  *Note, 2026-12-10*: see FR-012's note: one AWS family test changed.
 
 ## Assumptions
 
