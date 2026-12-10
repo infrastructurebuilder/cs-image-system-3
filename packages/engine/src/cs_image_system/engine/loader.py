@@ -719,7 +719,9 @@ def discover() -> tuple[tuple[DiscoveredPlugin, ...], tuple[Unusable, ...]]:
     differently; two plugins registering different image providers for one
     runtime type (the plugin that registers that runtime is skipped with
     them, in a line of its own naming them); or one plugin shipping an
-    image-source block for a runtime type another registers. One ERROR line
+    image-source block for a runtime type another registers (unless the
+    block is for a runtime type its image provider serves, and that type's
+    runtime comes from the same distribution or from none). One ERROR line
     names the plugin and the cause
     -- for a collision both plugins, and neither is used, so the outcome
     never depends on the order they were found in -- and the rest load. A
