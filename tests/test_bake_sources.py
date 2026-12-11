@@ -187,17 +187,6 @@ def test_image_variables_become_packer_variables(tmp_path: Path, monkeypatch):
         run.restore_cwd()
 
 
-@pytest.mark.parametrize("key, value, needle", [
-    ("tiers", ["a", "b"], "must be a string, number or bool"),
-    ("9lives", "x", "is not a packer variable name"),
-])
-def test_an_image_variable_packer_cannot_take_is_refused(key, value, needle):
-    from cs_image_system.packer_plugin.packer_builder import image_packer_variable
-    with pytest.raises(ValueError) as exc:
-        image_packer_variable("imgfile-basic-dask", key, value)
-    assert needle in str(exc.value) and "imgfile-basic-dask" in str(exc.value)
-
-
 def test_two_images_giving_one_variable_the_same_value_declare_it_once(tmp_path: Path, monkeypatch):
     root = copy_config(tmp_path)
     declare_docker_image(root, SECOND)
@@ -225,7 +214,7 @@ def test_two_images_giving_one_variable_different_values_are_refused(tmp_path: P
 
 # --------------------------------------------------------- HCL rendering
 
-def test_a_packer_string_default_is_quoted_and_the_version_variable_says_what_it_emits():
+def test_a_packer_string_default_is_quoted():
     import hcl2
 
     from cs_image_system.hashicorp_utils.hashicorp import FO, Builder, packer_variable
@@ -238,9 +227,6 @@ def test_a_packer_string_default_is_quoted_and_the_version_variable_says_what_it
     assert "default = true" in text, text
     text = render(name="z", type="string", default=None, env_var="Z")
     assert 'default = env("Z")' in text, text
-    from cs_image_system.packer_plugin import packer_builder
-    src = Path(packer_builder.__file__).read_text()
-    assert 'name="base_image_version"' in src and 'default="1.0.0"' not in src, "the env variable is what is emitted; no promise of 1.0.0"
 
 
 def test_a_qstring_is_quoted_by_default_and_prints():

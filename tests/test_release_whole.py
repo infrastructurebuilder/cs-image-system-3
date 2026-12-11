@@ -643,7 +643,8 @@ def _script(name: str):
 
 def test_a_release_here_builds_and_publishes_none_of_the_families_released_elsewhere():
     """spec 005: the Google Cloud family is released from its own repository (spec 008: the Okta identity
-    plugin too; spec 007, T067: the AWS family's three); this repository's release uploads none of them (the
+    plugin too; spec 007, T067: the AWS family's three; spec 023: the Packer image builder, which the probes
+    ask about though the overlay does not layer it in); this repository's release uploads none of them (the
     members `scripts/release.py` counts as published and the projects `scripts/publish-target-ready`
     probes), and `just build` (`uv build --all-packages`, every workspace member) has none of them to
     build, so writes no wheel for them."""
@@ -652,11 +653,12 @@ def test_a_release_here_builds_and_publishes_none_of_the_families_released_elsew
     from packaging.utils import canonicalize_name
     repo = Path(__file__).resolve().parents[1]
     elsewhere = {canonicalize_name(r.split(">")[0].split("<")[0].split("=")[0])
-                 for r in _script("with-released-families").requirements()}
+                 for r in _script("with-released-families").probed_requirements()}
     assert elsewhere == {"cs-image-system-gcloud-runtime-plugin", "cs-image-system-gcloud-tofu-plugin",
                          "cs-image-system-gcloud-state-plugin", "cs-image-system-okta-opa-plugin",
                          "cs-image-system-aws-runtime-plugin", "cs-image-system-aws-tofu-ebs-instance-plugin",
-                         "cs-image-system-aws-state-plugin"}                     # spec 007: the AWS family too
+                         "cs-image-system-aws-state-plugin",                     # spec 007: the AWS family too
+                         "cs-image-system-packer-plugin"}                        # spec 023: the image builder
     published = {canonicalize_name(tomllib.loads(p.read_text())["project"]["name"])
                  for p in _script("release.py").published_members(repo)}
     probed = {canonicalize_name(n) for n in _script("publish-target-ready").projects(repo)}

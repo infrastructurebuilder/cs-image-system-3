@@ -73,20 +73,32 @@ each with its own README ([docs/PLUGINS.md](docs/PLUGINS.md)
 describes them together). `uv tool install
 cs-image-system` installs the core and the plugins marked **bare**, each
 provider's plugins come with the extra marked beside them (`[aws]`,
-`[docker]`, `[okta]`; `[all]` is every one), and the two marked **never
-published** are workspace-only. The AWS family's three
-plugins, the Google Cloud family's three and the Okta identity plugin are
-listed below too, but they are not in `packages/`: the AWS family lives in
+`[docker]`, `[okta]`), the Packer image builder comes with the
+`[packer]` extra (`[all]` is every one of them), and the two marked
+**never published** are workspace-only. A bare install carries no image
+builder: a tree that bakes images adds `packer` to its extras
+(`cs-image-system[docker,packer]`, `cs-image-system[aws,okta,packer]`),
+the `[docker]` extra does not bring it, and `validate` refuses a tree
+that names a Packer word without it, in one line naming
+`cs-image-system[packer]`. The AWS family's three plugins, the Google
+Cloud family's three, the Okta identity plugin and the Packer image
+builder are listed below too, but they are not in `packages/`: the AWS
+family lives in
 [cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws),
 the Google Cloud family in
-[cs-image-system-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-gcp-plugin)
-and the Okta plugin in
-[cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta).
-Each is released there on a version line of its own, and the `[aws]` and
-`[okta]` extras name theirs by that line's range, so this workspace's
-venv holds none of them ("Installing a release" in
+[cs-image-system-gcp-plugin](https://github.com/infrastructurebuilder/cs-image-system-gcp-plugin),
+the Okta plugin in
+[cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta)
+and the Packer image builder in
+[cs-image-system-packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin).
+Each is released there on a version line of its own, and the `[aws]`,
+`[okta]` and `[packer]` extras name theirs by that line's range
+("Installing a release" in
 [docs/OPERATIONS.md](docs/OPERATIONS.md#installing-a-release) says how an
-operator installs them). The `[gcloud]` extra, and `[all]` with it,
+operator installs them). This workspace's venv holds none of them but
+one: the Packer image builder, which `just init` syncs into it from
+TestPyPI, at a release inside the `[packer]` extra's range, because this
+repository's own tests still bake through Packer. The `[gcloud]` extra, and `[all]` with it,
 still names the Google Cloud family's former packages
 (`cs-image-system-gcloud-*`), which take no further release: nothing the
 Google Cloud family releases under the `gcp` names below reaches an
@@ -128,8 +140,9 @@ The plugins, discovered through Python entry points, one package each:
   is registered apart, under a namespace of its own. `[docker]`
 - [default-os-plugin](packages/default-os-plugin/README.md) — the OS
   families a base image is built from. **bare**
-- [packer-plugin](packages/packer-plugin/README.md) — the one `packer`
-  image builder, which bakes on whichever runtime it is bound to. **bare**
+- [packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md) — the one `packer`
+  image builder, which bakes on whichever runtime it is bound to.
+  `[packer]`, in the Packer image builder's own repository
 - [ansible-plugin](packages/ansible-plugin/README.md) — modifications as
   ansible playbooks. **bare**
 - [bash-mod-plugin](packages/bash-mod-plugin/README.md) — modifications as

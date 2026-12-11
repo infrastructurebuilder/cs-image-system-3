@@ -29,9 +29,13 @@ its ``build`` job's files), and ``UV_OVERRIDE`` names each of the
 system's distributions as a direct reference to its file, the umbrella
 with the extras the page asks for (an override replaces the page's
 requirement, extras and all). So the page's install, as written, takes
-every one of the system's packages from the build and only third-party
-ones from an index. After the first command the runner checks that every
-installed package of the system came from the build; a version alone
+every one of the system's packages from the build but the Packer image
+builder, which is released from its own repository (specification 023):
+it comes from the index, by the range of the ``packer`` extra, as the
+third-party ones do. After the first command the runner checks that
+every installed package of the system that the build made came from the
+build (a name the build did not make, such as the image builder, is not
+checked); a version alone
 cannot tell a build from the index's copy of the same release.
 
 A command that fails is named with its box and exit code, the commands

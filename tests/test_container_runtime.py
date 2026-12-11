@@ -19,8 +19,7 @@ held here needs more than the docker package:
   builder's, the base's default; the Okta group builder's own words are
   tested in its repository); the preflight's one line per session, with the state
   backends' sessions beside the daemon's; an unreachable daemon as the
-  core's one-line load failure; the packer plugin reading a docker
-  build's manifest;
+  core's one-line load failure;
 * the launch script delivered once through the session, by the core's
   hook, in its place among the hooks;
 * what the contract and the kit declare for a container runtime, and
@@ -36,7 +35,7 @@ from typing import Any
 
 import pytest
 import yaml
-from harness import FixtureRun, copy_config, load_context, module_path, stub_environment
+from harness import copy_config, load_context, module_path, stub_environment
 
 RUNTIME = "docker-local"
 BUILDER = "pckr-docker-ans"
@@ -121,19 +120,6 @@ def test_the_overlay_adds_what_the_fixture_does_not_declare():
     assert INSTANCE_BUILDER not in {e["name"] for e in yaml.safe_load((cfg / "instance-builders.yml").read_text())["instance_builders"]}
     assert VOLUME_BUILDER not in {e["name"] for e in yaml.safe_load((cfg / "storage-builders.yml").read_text())["storage_builders"]}
     assert not any(IMAGE in f.read_text() for f in (FIXTURE_CONFIG / "images").glob("*.yaml"))
-
-
-def test_a_packer_manifest_of_a_docker_build_is_read_as_the_image_id(prepared, monkeypatch):
-    """The packer plugin reads a docker build's artifact through the
-    runtime that made it: the build id is the image id."""
-    run = FixtureRun(prepared, monkeypatch, config_root=prepared)
-    _stub_daemon(monkeypatch)
-    rtb = run.ctx.runtime_builders[RUNTIME]
-    from cs_image_system.packer_plugin.packer_image_builder import parse_packer_manifest
-    manifest = prepared / "m.json"
-    manifest.write_text('{"last_run_uuid": "r1", "builds": [{"name": "%s", "packer_run_uuid": "r1", '
-                        '"artifact_id": "sha256:%s"}]}' % (BASE, "e" * 64))
-    assert parse_packer_manifest(manifest, rtb) == {BASE: "sha256:" + "e" * 64}
 
 
 # ------------------------------------------------------------------ validation
@@ -255,14 +241,6 @@ def test_the_contract_declares_the_new_hooks_and_the_core_answers_them():
     from cs_image_system.base.models import container
     from cs_image_system.contract.constants import CONTAINER_PROVIDER_TYPE
     assert container.CONTAINER_PROVIDER_TYPE == CONTAINER_PROVIDER_TYPE
-
-
-def test_the_packer_plugin_registers_packer_docker():
-    from cs_image_system.packer_plugin.main import initialize
-    from cs_image_system.packer_plugin.packer_models import PACKER_DOCKER, PackerDockerImageBuilderModel
-    meta = initialize()
-    assert PACKER_DOCKER == "packer-docker" and PackerDockerImageBuilderModel.csis_name() == PACKER_DOCKER
-    assert any(PackerDockerImageBuilderModel in v for v in meta.services.values()) if hasattr(meta, "services") else True
 
 
 def test_the_orphan_source_classes_are_gone():

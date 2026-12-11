@@ -22,7 +22,6 @@ members = [
     "cs-image-system-engine",
     "cs-image-system-hashicorp-utils",
     "cs-image-system-local-state-plugin",
-    "cs-image-system-packer-plugin",
     "cs-image-system-posix-identity-plugin",
     "cs-image-system-system",
     "cs-image-system-tofu-roots",
@@ -524,7 +523,6 @@ dependencies = [
     { name = "cs-image-system-engine" },
     { name = "cs-image-system-hashicorp-utils" },
     { name = "cs-image-system-local-state-plugin" },
-    { name = "cs-image-system-packer-plugin" },
     { name = "cs-image-system-posix-identity-plugin" },
     { name = "cs-image-system-system" },
     { name = "cs-image-system-tofu-roots" },
@@ -540,6 +538,7 @@ all = [
     { name = "cs-image-system-gcloud-state-plugin" },
     { name = "cs-image-system-gcloud-tofu-plugin" },
     { name = "cs-image-system-okta-opa-plugin" },
+    { name = "cs-image-system-packer-plugin" },
 ]
 aws = [
     { name = "cs-image-system-aws-runtime-plugin" },
@@ -556,6 +555,9 @@ gcloud = [
 ]
 okta = [
     { name = "cs-image-system-okta-opa-plugin" },
+]
+packer = [
+    { name = "cs-image-system-packer-plugin" },
 ]
 
 [package.dev-dependencies]
@@ -598,12 +600,13 @@ requires-dist = [
     { name = "cs-image-system-local-state-plugin", editable = "packages/local-state-plugin" },
     { name = "cs-image-system-okta-opa-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
     { name = "cs-image-system-okta-opa-plugin", marker = "extra == 'okta'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
-    { name = "cs-image-system-packer-plugin", editable = "packages/packer-plugin" },
+    { name = "cs-image-system-packer-plugin", marker = "extra == 'all'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
+    { name = "cs-image-system-packer-plugin", marker = "extra == 'packer'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
     { name = "cs-image-system-posix-identity-plugin", editable = "packages/posix-identity-plugin" },
     { name = "cs-image-system-system", editable = "packages/system" },
     { name = "cs-image-system-tofu-roots", editable = "packages/tofu-roots" },
 ]
-provides-extras = ["aws", "gcloud", "docker", "okta", "all"]
+provides-extras = ["aws", "gcloud", "docker", "okta", "packer", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -688,7 +691,7 @@ wheels = [
 
 [[package]]
 name = "cs-image-system-base"
-version = "0.2.12"
+version = "0.2.13"
 source = { editable = "packages/base" }
 dependencies = [
     { name = "cs-image-system-contract" },
@@ -808,7 +811,7 @@ requires-dist = [
     { name = "cs-image-system-default-os-plugin", marker = "extra == 'test'", editable = "packages/default-os-plugin" },
     { name = "cs-image-system-hashicorp-utils", editable = "packages/hashicorp-utils" },
     { name = "cs-image-system-local-state-plugin", marker = "extra == 'test'", editable = "packages/local-state-plugin" },
-    { name = "cs-image-system-packer-plugin", marker = "extra == 'test'", editable = "packages/packer-plugin" },
+    { name = "cs-image-system-packer-plugin", marker = "extra == 'test'", specifier = ">=0.2,<0.3", index = "https://test.pypi.org/simple/" },
     { name = "cs-image-system-posix-identity-plugin", marker = "extra == 'test'", editable = "packages/posix-identity-plugin" },
     { name = "cs-image-system-system", extras = ["testing"], marker = "extra == 'test'", editable = "packages/system" },
     { name = "cs-image-system-tofu-roots", editable = "packages/tofu-roots" },
@@ -913,7 +916,7 @@ wheels = [
 
 [[package]]
 name = "cs-image-system-hashicorp-utils"
-version = "0.2.8"
+version = "0.2.9"
 source = { editable = "packages/hashicorp-utils" }
 dependencies = [
     { name = "cs-image-system-contract" },
@@ -967,8 +970,8 @@ wheels = [
 
 [[package]]
 name = "cs-image-system-packer-plugin"
-version = "0.1.22.dev1"
-source = { editable = "packages/packer-plugin" }
+version = "0.2.0"
+source = { registry = "https://test.pypi.org/simple/" }
 dependencies = [
     { name = "cs-image-system-base" },
     { name = "cs-image-system-contract" },
@@ -978,16 +981,9 @@ dependencies = [
     { name = "python-hcl2" },
     { name = "pyyaml" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "cs-image-system-base", editable = "packages/base" },
-    { name = "cs-image-system-contract", editable = "packages/contract" },
-    { name = "cs-image-system-hashicorp-utils", editable = "packages/hashicorp-utils" },
-    { name = "jinja2", specifier = ">=3.1" },
-    { name = "pydantic", specifier = ">=2.13" },
-    { name = "python-hcl2", specifier = ">=8.1" },
-    { name = "pyyaml", specifier = ">=6.0" },
+sdist = { url = "https://test-files.pythonhosted.org/packages/3d/1f/5df8666034a86c374e66509f4b9363b6ffdc7cb4c0a1d78714b629731c95/cs_image_system_packer_plugin-0.2.0.tar.gz", hash = "sha256:ae69a986a6ae40e9ae2bcb62e79bac1472bc24214ec0f25c067774264d8ae689", size = 60073, upload-time = "2026-12-11T00:32:16.817Z" }
+wheels = [
+    { url = "https://test-files.pythonhosted.org/packages/22/47/f99c742ca36a18de861370f5b135d8900049db9f91b5f4c8c2f56823fccc/cs_image_system_packer_plugin-0.2.0-py3-none-any.whl", hash = "sha256:cb7d7f47cdd62d23c47db85596860e2267e72a139a8a22cf27c2fa70236bf24f", size = 46810, upload-time = "2026-12-11T00:32:15.494Z" },
 ]
 
 [[package]]
@@ -1041,7 +1037,7 @@ provides-extras = ["testing"]
 
 [[package]]
 name = "cs-image-system-tofu-roots"
-version = "0.2.8"
+version = "0.2.9"
 source = { editable = "packages/tofu-roots" }
 dependencies = [
     { name = "cs-image-system-base" },

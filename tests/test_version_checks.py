@@ -31,7 +31,6 @@ from harness import FIXTURE_CONFIG
 
 CANNED = {
     # name, type, canned output, satisfied requirement, the version read
-    "packer": ("packer", "1789674564,,version,1.14.3", ">=1.14, <1.15", "1.14.3"),
     "open-tofu-1": ("tofu", '{"terraform_version": "1.12.6", "platform": "darwin_amd64", "provider_selections": {}}', ">1,<2", "1.12.6"),
     "ansible-playbook": ("executable", "ansible-playbook [core 2.21.3]\n  config file = None", ">=2.16", "2.21.3"),
     "bash": ("executable", "GNU bash, version 5.3.15(1)-release (x86_64-apple-darwin23.6.0)", ">=5", "5.3.15"),

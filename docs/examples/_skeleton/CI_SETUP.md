@@ -56,12 +56,16 @@ further from you.
 
 1. The release installed and on `PATH`, with the extras this tree
    needs: `uv tool install "cs-image-system[$(just extras)]==$(cat
-   .csis-version)"`. A bare `cs-image-system` carries no runtime; each
-   provider is an extra -- `[aws]`, `[gcloud]`, `[docker]`, `[okta]`, or
-   `[all]` -- and `just extras` prints the ones the `type:` words under
-   `cfg/` need (`aws,okta` for a tree on AWS with Okta groups, so the
-   line reads `cs-image-system[aws,okta]==<version>`; a tree that needs
-   none installs the bare name). `just validate` says which extra is
+   .csis-version)"`. A bare `cs-image-system` carries no runtime and no
+   image builder. Each provider is an extra -- `[aws]`, `[gcloud]`,
+   `[docker]`, `[okta]` -- and so is the Packer image builder,
+   `[packer]`, which a tree that bakes images needs (the `[docker]`
+   extra does not bring it); `[all]` installs every one. `just extras`
+   prints the ones the `type:` words under `cfg/` need (`aws,okta,packer`
+   for a tree on AWS with Okta groups that bakes its images, so the line
+   reads `cs-image-system[aws,okta,packer]==<version>`; `docker,packer`
+   for a tree that bakes on docker; a tree that needs none installs the
+   bare name). `just validate` says which extra is
    missing when a declared `type:` has no plugin installed. Until
    1.0 every release comes from TestPyPI (PyPI keeps only the older
    ones): add `--index-url https://test.pypi.org/simple/`,

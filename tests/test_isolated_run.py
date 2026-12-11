@@ -188,6 +188,66 @@ def test_an_undeclared_distribution_of_this_repository_in_the_environment_fails_
     assert not any("pytest" in c for c in shell.calls)
 
 
+# ------------------------------------------------------------ a distribution of this repository's name built elsewhere
+
+#: a distribution named as this repository's that the workspace does not build: one released from its own
+#: repository, as the Packer image builder is (specification 023, D4)
+ELSEWHERE = "cs-image-system-elsewhere-plugin"
+
+
+class _ElsewhereShell(_Shell):
+    """The thing plugin declares, under its ``test`` extra alone, a requirement on ``ELSEWHERE``."""
+
+    def __call__(self, cmd, cwd):
+        cmd = [str(c) for c in cmd]
+        if " ".join(cmd[:3]).startswith("uv build --all-packages"):
+            self.calls.append(cmd)
+            out = Path(cmd[cmd.index("--out-dir") + 1])
+            _wheel(out, "cs-image-system-thing-plugin",
+                   ["cs-image-system-kit==1.0", "thirdparty>=1", f'{ELSEWHERE}>=0.2,<0.3 ; extra == "test"'])
+            _wheel(out, "cs-image-system-kit", [])
+            return I.Done(0, "")
+        return super().__call__(cmd, cwd)
+
+
+def _run_requiring(tmp_path: Path, shell: _Shell, requirement: str) -> tuple[int, list[str]]:
+    said: list[str] = []
+    root = tmp_path / "pkg"
+    root.mkdir(exist_ok=True)
+    work = tmp_path / "work"
+    work.mkdir(exist_ok=True)
+    rc = I.run("thing", requirement, root, [], copy_outside=False, shell=shell, say=said.append, work=work)
+    return rc, said
+
+
+def test_a_distribution_of_this_repositorys_name_the_build_does_not_hold_comes_from_the_index(tmp_path: Path):
+    """D4: under an extra asked for, the requirement reaches a distribution of this repository's name that the
+    workspace does not build. The install is given the one install form's index options, that distribution in
+    the environment is declared (not a stray), and the run names it as from the index."""
+    import shlex
+
+    from cs_image_system import extras
+    shell = _ElsewhereShell(tmp_path, junit=_junit(tests=4), stray=ELSEWHERE)     # the index installed it
+    rc, said = _run_requiring(tmp_path, shell, "cs-image-system-thing-plugin[test]")
+    assert rc == 0 and "passed" in said[-1]
+    install = next(c for c in shell.calls if c[:3] == ["uv", "pip", "install"])
+    form = shlex.split(extras.INDEX_OPTIONS)
+    at = install.index(form[0])
+    assert install[at:at + len(form)] == form
+    ours = [a for a in install if a.startswith("cs-image-system-")]
+    assert len(ours) == 2 and all(" @ file://" in a for a in ours)           # what the build holds, still by file
+    assert any("from the index" in line and ELSEWHERE in line for line in said)
+
+
+def test_the_same_distribution_under_an_extra_not_asked_for_names_no_index(tmp_path: Path):
+    shell = _ElsewhereShell(tmp_path, junit=_junit(tests=4))
+    rc, said = _run_requiring(tmp_path, shell, "cs-image-system-thing-plugin")
+    assert rc == 0 and "passed" in said[-1]
+    install = next(c for c in shell.calls if c[:3] == ["uv", "pip", "install"])
+    assert "--index-url" not in install and "--extra-index-url" not in install
+    assert not any("from the index" in line for line in said)
+
+
 # ------------------------------------------------------------ the two ends of a provider's SDK range
 
 def _sdk_wheels(directory: Path, built: str, spec: str = ">=0.2,<0.3") -> dict[str, Path]:

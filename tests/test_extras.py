@@ -4,13 +4,17 @@
 
 """The umbrella's extras, and the table that names them.
 
-``uv tool install cs-image-system`` carries no runtime; each provider is
-an extra. ``cs_image_system.extras`` (the umbrella's one module) is the static table from a
+``uv tool install cs-image-system`` carries no runtime and no image
+builder; each provider is an extra, and so is the Packer image builder
+(``[packer]``, specification 023). ``cs_image_system.extras`` (the umbrella's one module) is the static table from a
 ``type:`` word to the extra that installs the plugin registering it,
 written out so it answers when the plugin is absent. Three things hold it
 honest: the table regenerated from the installed workspace's registry is
-the same table for the extras whose plugins this workspace holds (every
-registration carries its namespace), and for every extra where every
+the same table for the extras whose plugins are installed here (every
+registration carries its namespace): the docker family, built in this
+workspace, and the Packer image builder, released from its own repository
+and installed in this workspace's environment from the index by
+``just init``, so regenerated like ``docker``; and for every extra where every
 family is installed (``tests/cloud_starters/test_extras_table.py``);
 the starters' ``Justfile`` maps the same words to the same extras in its
 ``extras`` recipe (the two tables are one); and ``validate`` on a tree
@@ -19,7 +23,10 @@ line naming the extra -- proved by validating copies of the frozen
 fixture that declare a runtime with ``type: gcloud`` and a state backend
 with ``type: s3``: the Google Cloud family (spec 005) and the AWS family
 (spec 007) are each released from its own repository and not installed
-here (nor is the Okta identity plugin, spec 008).
+here (nor is the Okta identity plugin, spec 008); and the frozen fixture
+as it is, whose image builders are Packer's, validated with the Packer
+image builder left out of the run's discovery, as a bare install holds
+none (spec 023).
 """
 from __future__ import annotations
 
@@ -92,7 +99,7 @@ def test_every_extras_namespace_is_an_installed_plugin_and_nothing_of_the_core_n
     for key in installed_registry().registration_keys():
         if key.namespace not in {ns for members in extras.EXTRAS.values() for ns in members}:
             assert (key.classification.value, key.name) not in extras.WORDS, key.qualified
-    assert list(extras.EXTRAS) == ["aws", "gcloud", "docker", "okta"] == list(extras.EXTRA_ORDER)
+    assert list(extras.EXTRAS) == ["aws", "gcloud", "docker", "okta", "packer"] == list(extras.EXTRA_ORDER)
 
 
 def test_extra_for_reads_the_bare_or_the_qualified_word():
@@ -109,8 +116,9 @@ def test_extra_for_reads_the_bare_or_the_qualified_word():
 def test_the_install_line_names_the_extras_in_order():
     assert extras.install_line([]) == "cs-image-system"
     assert extras.install_line(["okta", "aws"], "0.2.0") == "cs-image-system[aws,okta]==0.2.0"
-    assert extras.install_line(extras.EXTRA_ORDER) == "cs-image-system[aws,gcloud,docker,okta]"
+    assert extras.install_line(extras.EXTRA_ORDER) == "cs-image-system[aws,gcloud,docker,okta,packer]"
     assert extras.words_by_extra()["docker"] == ["docker", "tf-docker-volume", "tofu-docker"]
+    assert extras.words_by_extra()["packer"] == ["packer", "packer-docker", "packer-ebs", "packer-gce"]
 
 
 def test_the_message_names_the_extra_or_the_words_that_are_registered():
@@ -203,20 +211,31 @@ def _names_only_the_extra(output: str, extra: str) -> bool:
     return len(errors) == 1 and f"cs-image-system[{extra}]" in errors[0]
 
 
-@pytest.mark.parametrize(("file", "key", "declared", "extra", "namespace"), [
-    ("runtime-builders.yml", "runtime_builders", GCLOUD_RUNTIME, "gcloud", "gcloud-runtime"),
-    ("state-backends-3.yml", "state_backends", S3_BACKEND, "aws", "aws-state"),
-])
-def test_validate_names_the_missing_extra_in_one_line(tmp_path, monkeypatch, file, key, declared, extra, namespace):
+@pytest.mark.parametrize(("file", "key", "declared", "extra", "namespace", "left_out"), [
+    ("runtime-builders.yml", "runtime_builders", GCLOUD_RUNTIME, "gcloud", "gcloud-runtime", None),
+    ("state-backends-3.yml", "state_backends", S3_BACKEND, "aws", "aws-state", None),
+    (None, None, None, "packer", "packer", "cs-image-system-packer-plugin"),
+], ids=["gcloud", "aws", "packer"])
+def test_validate_names_the_missing_extra_in_one_line(tmp_path, monkeypatch, file, key, declared, extra, namespace,
+                                                      left_out):
     """A copy of the fixture given a declaration of a family released elsewhere and not installed here (the
-    Google Cloud family's runtime; the AWS family's `s3` backend, spec 007's edge case 1) fails validation
-    with one error, which names the extra that installs it, and no traceback."""
+    Google Cloud family's runtime; the AWS family's `s3` backend, spec 007's edge case 1), or the fixture as
+    it is with the Packer image builder left out of the run's discovery by its distribution name, as a bare
+    install holds no image builder (spec 023), fails validation with one error, which names the extra that
+    installs it, and no traceback."""
     stub_environment(monkeypatch)
+    if left_out is not None:                     # installed here: this run's discovery leaves it out
+        from cs_image_system.engine import loader
+        usable, unusable = loader._discovery()
+        kept = tuple(found for found in usable if found.distribution != left_out)
+        assert len(kept) < len(usable), f"{left_out} is not installed here"
+        monkeypatch.setattr(loader, "_discovery", lambda: (kept, unusable))
     assert namespace not in {k.namespace for k in installed_registry().registration_keys()}
     assert extra in extras.EXTRAS and namespace in extras.EXTRAS[extra]
     root = copy_config(tmp_path)
-    path = root / "cfg" / file
-    path.write_text(path.read_text().replace(f"{key}:\n", f"{key}:\n" + declared, 1))
+    if file is not None:
+        path = root / "cfg" / file
+        path.write_text(path.read_text().replace(f"{key}:\n", f"{key}:\n" + declared, 1))
     from cs_image_system.system.cli import app
     result = runner.invoke(app, ["--root-dir", str(root), "validate"], catch_exceptions=False, input="")
     assert result.exit_code == 1, result.output

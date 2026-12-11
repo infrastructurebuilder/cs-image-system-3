@@ -349,13 +349,16 @@ answers.
 **The fixture declares only this provider**, plus the core plugins
 whose `type:` words it needs (an image builder, an OS family, a state
 backend, an identity). The package's `test` extra names those plugins
-and the command line with its test kit:
+and the command line with its test kit. The ones built in this
+repository are pinned to its version. The Packer image builder is
+released from its own repository on its own version line, so the extra
+names it by a range of that line, as the umbrella's `packer` extra does:
 
 ```toml
 [project.optional-dependencies]
 test = [
     "cs-image-system-system[testing]==<version>",
-    "cs-image-system-packer-plugin==<version>",
+    "cs-image-system-packer-plugin>=0.2,<0.3",
     # ... one line per core plugin the fixture declares
 ]
 ```
@@ -374,9 +377,12 @@ core or another plugin does with it beside other providers (an identity
 plugin's objection to a container runtime, the preflight's line for each
 session) needs more than the provider installed, and is tested where
 those providers are installed together: in this repository's `tests/`
-for the providers it holds (the docker family and the always-installed
-plugins), and in a family's own repository for what that family does
-beside them.
+for the providers its workspace installs (the docker family, the
+always-installed plugins, and the Packer image builder, which is
+released from its own repository but which `just init` installs into
+this workspace from the package index, because this repository's own
+suite bakes through it), and in a family's own repository for what that
+family does beside them.
 
 ## What the test kit gives it
 
@@ -469,7 +475,9 @@ just test-quickstart
 
 It runs the [quickstart page](QUICKSTART.md)'s own commands against the
 built wheels, in a temporary tool directory: they install
-`cs-image-system[docker]`, write the
+`cs-image-system[docker,packer]` (the Packer image builder, which is
+not built here, comes from the package index by the `packer` extra's
+range), write the
 [standard-docker](examples/standard-docker) starter with the installed
 command, and run `validate` and a dry `run --all` on it. This one needs
 a container daemon that answers, and it fails without one.

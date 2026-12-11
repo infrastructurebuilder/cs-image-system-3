@@ -66,7 +66,10 @@ jobs:
   core-alone:
     # The core proves itself with no provider: the tests of the contract, the
     # kit, the engine, the command line and the always-installed plugins, in an
-    # empty environment that holds a plain install with no extras; then the kit
+    # empty environment that holds `cs-image-system[packer]`: the core and the
+    # Packer image builder, no provider (the core's fixture bakes through
+    # Packer; the image builder is released from its own repository and comes
+    # from the index by the extra's range, specification 023); then the kit
     # alone, as a plugin author installs it, every entry point it declares its
     # own. Every push and PR; no condition, no credentials, no daemon. Each
     # recipe fails when no test was collected or any was skipped.

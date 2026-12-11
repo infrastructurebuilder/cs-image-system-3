@@ -8,7 +8,9 @@ AWS family joins the Google Cloud family and the Okta plugin in spec 007), the
 options that layer them in from the index for one command, and the two checks
 a release asks of it among its probes: that the tree names each family by a
 range, not by an exact pin a release left behind, and then that the index
-holds a release inside every range."""
+holds a release inside every range. The probes also ask about the Packer image
+builder (specification 023), which is released from its own repository too
+but synced into this environment by ``just init``, so never layered in."""
 from __future__ import annotations
 
 import importlib.machinery
@@ -41,8 +43,10 @@ def test_the_requirements_are_the_released_elsewhere_extras_own():
     import tomllib
     extras = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]["optional-dependencies"]
     assert W.RELEASED_ELSEWHERE == ("gcloud", "okta", "aws")
+    assert W.RELEASED_ELSEWHERE_IN_ENV == ("packer",)
     owned = extras["gcloud"] + extras["okta"] + extras["aws"]
     assert W.requirements() == owned
+    assert W.probed_requirements() == owned + extras["packer"]
     assert W.with_options()[:len(owned)] == [f"--with={r}" for r in owned]
     printed = subprocess.run([sys.executable, str(SCRIPT), "--print"], capture_output=True, text=True, check=True)
     assert printed.stdout.split() == W.with_options()
@@ -87,12 +91,26 @@ def test_a_workspace_without_one_of_them_is_named(tmp_path: Path):
 def manifest(request: pytest.FixtureRequest, tmp_path: Path) -> Path:
     """The root manifest in each state the tree takes: ranges between releases, exact pins at a release's
     commit (where CI runs this suite on the tag), whatever version the release pinned."""
-    return family_manifest(tmp_path, W.requirements(), request.param)
+    return family_manifest(tmp_path, W.probed_requirements(), request.param)
 
 
 def _held(manifest: Path) -> dict[str, set[str]]:
     """What the stub index holds of each family: the releases around its own requirement in ``manifest``."""
-    return {W.Requirement(r).name: held_around(r) for r in W.requirements(manifest)}
+    return {W.Requirement(r).name: held_around(r) for r in W.probed_requirements(manifest)}
+
+
+PLUGIN = "cs-image-system-packer-plugin"
+
+
+def test_the_probes_ask_about_the_image_builder_the_overlay_does_not_layer_in(manifest: Path):
+    """The Packer image builder is released from its own repository (specification 023) but synced into this
+    environment by ``just init``: the overlay holds no requirement on it, and the probes ask about it."""
+    assert PLUGIN not in {W.Requirement(r).name for r in W.requirements(manifest)}
+    assert not any(o.startswith(f"--with={PLUGIN}") for o in W.with_options())
+    assert PLUGIN in {W.Requirement(r).name for r in W.probed_requirements(manifest)}
+    held = _held(manifest)
+    found = W.newest("test", asked=lambda _index, name: {Version(v) for v in held[name]}, pyproject=manifest)
+    assert PLUGIN in found
 
 
 def _check(answers: dict[str, set[str]] | Exception, manifest: Path) -> tuple[int, list[str]]:
@@ -107,7 +125,7 @@ def _check(answers: dict[str, set[str]] | Exception, manifest: Path) -> tuple[in
 
 
 def test_every_range_met_names_the_newest_release_inside_it(manifest: Path):
-    reqs = W.requirements(manifest)
+    reqs = W.probed_requirements(manifest)
     rc, said = _check(_held(manifest), manifest)
     assert rc == 0 and len(said) == len(reqs)
     for r, line in zip(reqs, said, strict=True):
@@ -115,7 +133,7 @@ def test_every_range_met_names_the_newest_release_inside_it(manifest: Path):
 
 
 def test_a_range_nothing_meets_is_exit_1_and_an_unasked_index_exit_2(manifest: Path):
-    names = [W.Requirement(r).name for r in W.requirements(manifest)]
+    names = [W.Requirement(r).name for r in W.probed_requirements(manifest)]
     rc, said = _check({n: {NEVER_INSIDE} for n in names}, manifest)
     assert rc == 1 and len(said) == len(names) and all("NO release" in line for line in said)
     rc, said = _check(W.Unasked("no route to the index"), manifest)
@@ -125,14 +143,16 @@ def test_a_range_nothing_meets_is_exit_1_and_an_unasked_index_exit_2(manifest: P
 def test_pinned_names_the_requirements_that_are_exact_pins(manifest: Path, tmp_path: Path):
     """What a release refuses to start from: all of them in a release's own commit, none between releases.
     The tree as it stands may be either (CI runs this on a release's tag), so the expectation is read from it.
-    ``pinned`` names them in the manifest's order (the ``aws`` extra stands first), ``requirements`` in
-    ``RELEASED_ELSEWHERE``'s, so the two are compared as sets, each named once."""
-    reqs = W.requirements(manifest)
+    ``pinned`` names them in the manifest's order (the ``aws`` extra stands first), ``probed_requirements`` in
+    ``RELEASED_ELSEWHERE``'s then ``RELEASED_ELSEWHERE_IN_ENV``'s, so the two are compared as sets, each named
+    once."""
+    reqs = W.probed_requirements(manifest)
     exact = [r for r in reqs if any(s.operator == "==" for s in W.Requirement(r).specifier)]
     assert sorted(W.pinned(manifest)) == sorted(exact)
     (tmp_path / "released").mkdir()
-    as_released = family_manifest(tmp_path / "released", W.requirements(), FAMILY_STATES[-1])
-    assert sorted(W.pinned(as_released)) == sorted(W.requirements(as_released))
+    as_released = family_manifest(tmp_path / "released", W.probed_requirements(), FAMILY_STATES[-1])
+    assert sorted(W.pinned(as_released)) == sorted(W.probed_requirements(as_released))
+    assert any(r.startswith(f"{PLUGIN}==") for r in W.pinned(as_released))
     assert len(W.pinned(as_released)) == len(reqs)
     printed = subprocess.run([sys.executable, str(SCRIPT), "--pinned"], capture_output=True, text=True, check=True)
     assert printed.stdout.split() == W.pinned()
@@ -143,14 +163,16 @@ def test_a_pin_left_in_another_extra_alone_is_named(tmp_path: Path):
     stale and is named. A pin on a package that is no family's, and a wildcard, are not exact pins of one."""
     import json
     extras = {"gcloud": ["fam-a>=0.2,<0.3"], "okta": ["fam-b>=0.2,<0.3"], "aws": ["fam-c>=0.2,<0.3"],
-              "all": ["fam-a>=0.2,<0.3", "fam-b==0.2.1", "fam-c>=0.2,<0.3", "other==1.0"],
+              "packer": ["fam-d>=0.2,<0.3"],
+              "all": ["fam-a>=0.2,<0.3", "fam-b==0.2.1", "fam-c>=0.2,<0.3", "fam-d==0.2.3", "other==1.0"],
               "more": ["fam-a==0.2.*", "Fam_B===0.2.0", "fam-c==0.2.0"]}
     manifest = tmp_path / "pyproject.toml"
     manifest.write_text("[project]\nname = \"x\"\n\n[project.optional-dependencies]\n"
                         + "".join(f"{name} = {json.dumps(members)}\n" for name, members in extras.items()))
     assert W.requirements(manifest) == ["fam-a>=0.2,<0.3", "fam-b>=0.2,<0.3",      # the families' own extras: ranges
                                         "fam-c>=0.2,<0.3"]
-    assert W.pinned(manifest) == ["fam-b==0.2.1", "Fam_B===0.2.0", "fam-c==0.2.0"]
+    assert W.probed_requirements(manifest) == [*W.requirements(manifest), "fam-d>=0.2,<0.3"]
+    assert W.pinned(manifest) == ["fam-b==0.2.1", "fam-d==0.2.3", "Fam_B===0.2.0", "fam-c==0.2.0"]
 
 
 def test_a_command_is_needed():
@@ -159,7 +181,7 @@ def test_a_command_is_needed():
 
 
 def test_newest_names_the_newest_release_inside_each_range_and_refuses_one_unmet(manifest: Path):
-    reqs = W.requirements(manifest)
+    reqs = W.probed_requirements(manifest)
     held = _held(manifest)
     found = W.newest("test", asked=lambda _index, name: {Version(v) for v in held[name]}, pyproject=manifest)
     assert found == {W.Requirement(r).name: Version(newest_inside(r)) for r in reqs}

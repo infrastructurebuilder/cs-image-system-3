@@ -41,7 +41,7 @@ from source; what that needs is in
 # step 1 -- box 1 of 3 -- v1
 # About a minute on a fresh machine: uv fetches the packages and, if needed, Python 3.13
 uv tool install --upgrade --python 3.13 --index-url https://test.pypi.org/simple/ \
-  --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match 'cs-image-system[docker]==0.1.22.dev1'
+  --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match 'cs-image-system[docker,packer]==0.1.22.dev1'
 uv tool install --upgrade 'ansible-core>=2.16'
 export PATH="$(uv tool dir --bin):$PATH"
 cs-image-system --version
@@ -49,7 +49,10 @@ cs-image-system --version
 
 The last line prints the release you now have: `cs-image-system` and the
 version the first command names. The first command installs the system
-with its docker provider; the second installs ansible-core, which the
+with two extras: `docker`, its docker provider, and `packer`, the Packer
+image builder that bakes the example's images (a tree that bakes images
+names `packer` among its extras; the `docker` extra does not bring it).
+The second installs ansible-core, which the
 example's images are configured with; the third puts both on your `PATH`
 in this shell (`uv tool update-shell` makes that permanent). `--python 3.13` is the
 Python the system is built and tested on: a newer one may lack a built

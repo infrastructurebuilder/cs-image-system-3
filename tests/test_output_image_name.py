@@ -162,24 +162,6 @@ def test_the_os_builders_name_is_the_entrys_when_the_entry_names_none(tmp_path: 
     assert _names(ctx, DOCKER)[f"OS builder '{DOCKER_BASE}'"] == ("NOSCSB-rh10-container-alma-linux-10", True)
 
 
-def test_an_images_entry_names_its_builds_and_the_deferred_lookup(tmp_path: Path, monkeypatch):
-    root = copy_config(tmp_path)
-    _declare(root, DOCKER_IMAGE, DOCKER_IMAGE_BUILDER, "coops-dask-{{ this.name }}")
-    stub_environment(monkeypatch)
-    ctx = load_context(root)
-    sub = ctx.images_map[DOCKER_IMAGE]._runtime_map[DOCKER]
-    assert sub.get_image_output_name() == "coops-dask-pckr-docker"             # `this` is the entry
-    # the object stage renders the run's timestamp into `_final_name` at load (the run's `execution`
-    # scope is in every load's resolver map, as it is in a CLI process's); the packer builder's own
-    # rendering of the name then finds nothing left to render
-    assert sub.get_final_name() == f"coops-dask-pckr-docker-{FIXED_TIMESTAMP}"
-    from cs_image_system.packer_plugin.packer_image_builder import PackerDockerImageBuilder
-    assert PackerDockerImageBuilder._final_name(ctx, sub) == f"coops-dask-pckr-docker-{FIXED_TIMESTAMP}"
-    rtb = ctx.runtime_builders[DOCKER]
-    psi = rtb.create_provider_specific_image_deferred(image=ctx.images_map[DOCKER_IMAGE], subconfig=sub)
-    assert psi.deferred_name_pattern == "coops-dask-pckr-docker"
-
-
 # ------------------------------------------------------------------ the rules
 def test_a_template_naming_the_timestamp_is_refused(tmp_path: Path, monkeypatch):
     root = copy_config(tmp_path)

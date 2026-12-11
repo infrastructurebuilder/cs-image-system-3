@@ -164,15 +164,6 @@ def test_hcl_value_emits_the_ciphertext():
     assert "secret-bucket" not in str(hcl_value(opened).value)
 
 
-def test_the_admin_key_provisioner_carries_the_ciphertext():
-    from cs_image_system.packer_plugin.bake_provisioners import admin_user_commands
-    marker = enc("ssh-ed25519 AAAAsecretbody operator@host")
-    opened = decrypt_tree({"k": marker})["k"]
-    lines = "\n".join(admin_user_commands("csisadmin", [opened]))
-    assert marker in lines
-    assert "AAAAsecretbody" not in lines
-
-
 # ---------------------------------------------------------------- the mirror
 
 def test_materialize_substitutes_the_plaintext_into_a_private_copy(tmp_path):

@@ -1425,7 +1425,7 @@ repositories, so the reference image builds it from source.
 "What a green bake proves";
 [../packages/base/README.md](../packages/base/README.md) "Failures that
 have happened" (the "in-bake assertion could not fail" item);
-[../packages/packer-plugin/README.md](../packages/packer-plugin/README.md)
+[../packages/packer-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md)
 "When it fails" ("A false in-bake assertion could not stop the bake");
 [../packages/bash-mod-plugin/README.md](../packages/bash-mod-plugin/README.md)
 "When it fails" (the 2026-09-20 item).
@@ -1550,7 +1550,7 @@ never staged by `--commit`.
 
 **Where it was told.** [../packages/base/README.md](../packages/base/README.md)
 "Failures that have happened" (the 2026-09-17 item);
-[../packages/packer-plugin/README.md](../packages/packer-plugin/README.md)
+[../packages/packer-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md)
 "When it fails" (the three "fixed 2026-09-17" items);
 [../packages/ansible-plugin/README.md](../packages/ansible-plugin/README.md)
 "When it fails" (the two 2026-09-17 items).
@@ -2198,7 +2198,7 @@ project's firewall rules and the runner's IAM bindings, in that order.
 **Where it was told.**
 [../packages/gcloud-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/v0.2.0/packages/gcloud-runtime-plugin/README.md)
 "When it fails" (the 2026-09-06 item);
-[../packages/packer-plugin/README.md](../packages/packer-plugin/README.md)
+[../packages/packer-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md)
 "When it fails" ("GCE bakes timed out 'waiting for SSH' after the default
 SSH firewall rule was removed").
 
@@ -2296,7 +2296,7 @@ by an older tree: regenerate.
 **Where it was told.**
 [../packages/gcloud-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/v0.2.0/packages/gcloud-runtime-plugin/README.md)
 "When it fails" (the "every SSH/IAP session ... refused" item);
-[../packages/packer-plugin/README.md](../packages/packer-plugin/README.md)
+[../packages/packer-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md)
 "When it fails" ("First SSH to a GCE image refused after the bake").
 
 ### Ansible built its temporary directory under the wrong home
@@ -2527,7 +2527,7 @@ declares it on the entry; the fixture bakes on `e2-small`.
 **Where it was told.**
 [../packages/gcloud-runtime-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/v0.2.0/packages/gcloud-runtime-plugin/README.md)
 "When it fails" (the "dask bake fell through" item);
-[../packages/packer-plugin/README.md](../packages/packer-plugin/README.md)
+[../packages/packer-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md)
 "When it fails" ("A GCE dask bake fell through to a 1 GB machine");
 [CONFIGURATION.md](CONFIGURATION.md) (the `default_machine_type` and
 `machine_type` rows of the image builder and runtime entry).
@@ -2785,7 +2785,7 @@ user brings it back.
 "Seen live" (the "Debian chain baked as `ec2-user`" item);
 [../packages/default-os-plugin/README.md](../packages/default-os-plugin/README.md)
 "When it fails" (the "`Timeout waiting for SSH` on a Debian-derived bake"
-item); [../packages/packer-plugin/README.md](../packages/packer-plugin/README.md)
+item); [../packages/packer-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md)
 "When it fails" ("A Debian-derived instance image baked as `ec2-user`
 never authenticated").
 
@@ -2959,7 +2959,7 @@ was removed or reordered.
 **Date.** before 2026-09-16 (undated in the record).
 
 **Where it was told.**
-[../packages/packer-plugin/README.md](../packages/packer-plugin/README.md)
+[../packages/packer-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md)
 "When it fails" (the `scp: /tmp/csis-mods` item).
 
 ### packer fmt failed on a line containing a percent brace
@@ -2980,7 +2980,7 @@ template interpolation` on a line you wrote means the escape regressed.
 **Date.** before 2026-09-16 (undated in the record).
 
 **Where it was told.**
-[../packages/packer-plugin/README.md](../packages/packer-plugin/README.md)
+[../packages/packer-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md)
 "When it fails" (the `packer fmt` item);
 [../packages/bash-mod-plugin/README.md](../packages/bash-mod-plugin/README.md)
 "When it fails" ("Found live, undated, in the sibling shell emitter").

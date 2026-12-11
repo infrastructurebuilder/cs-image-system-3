@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Pins what the core emits by itself, with no provider installed.
+"""Pins what the core emits with no provider installed, the Packer image builder beside it.
 
 The core's own fixture (``fixture/``) declares the test kit's two doubles:
 the container double ``here``, with one image with a shell and an ansible
@@ -13,9 +13,12 @@ golden (``golden/``).
 
 A failure here means the core's emission changed. If the change is
 intended, run ``just golden-regen core`` and read the rewritten files one by
-one. The test needs nothing beyond a plain install: it runs in
-``just test-core``, where no provider is installed, and in ``just pytest``,
-where the providers this repository holds are.
+one. The fixture bakes through Packer, so the test needs the core and the
+Packer image builder: it runs in ``just test-core``, which installs
+``cs-image-system[packer]`` (the image builder from the index, released
+from its own repository) and no provider, and in ``just pytest``, where
+the providers this repository holds are, with the image builder that
+``just init`` synced from the index.
 """
 from __future__ import annotations
 

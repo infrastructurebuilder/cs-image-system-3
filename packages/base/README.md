@@ -1411,8 +1411,8 @@ itself needs is short.
   `aws-tofu-ebs-instance-plugin`, are in its own repository, from which
   it is released; so are the Google Cloud
   family's three, `gcloud-runtime-plugin`, `gcloud-state-plugin` and
-  `gcloud-tofu-plugin`, in theirs, and the Okta identity plugin in its
-  own):
+  `gcloud-tofu-plugin`, in theirs, the Okta identity plugin in its
+  own, and the Packer image builder, `packer-plugin`, in its own):
   [ansible-plugin](../ansible-plugin/README.md),
   [aws-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-runtime-plugin/README.md),
   [aws-state-plugin](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/packages/aws-state-plugin/README.md),
@@ -1427,7 +1427,7 @@ itself needs is short.
   [gcloud-tofu-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-tofu-plugin/README.md),
   [local-state-plugin](../local-state-plugin/README.md),
   [okta-opa-plugin](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md),
-  [packer-plugin](../packer-plugin/README.md),
+  [packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md),
   [posix-identity-plugin](../posix-identity-plugin/README.md).
 
 ## Configuration reference

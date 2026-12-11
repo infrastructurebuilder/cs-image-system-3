@@ -192,12 +192,13 @@ def test_no_release_recipe_takes_an_exclusion_or_a_word_it_does_not_know(tmp_pat
 @pytest.mark.parametrize("state", FAMILY_STATES)
 @pytest.mark.parametrize("lacking", ["cs-image-system-okta-opa-plugin", "cs-image-system-aws-runtime-plugin",
                                      "cs-image-system-aws-tofu-ebs-instance-plugin",
-                                     "cs-image-system-aws-state-plugin"])
+                                     "cs-image-system-aws-state-plugin", "cs-image-system-packer-plugin"])
 def test_a_release_refuses_when_no_published_release_of_a_family_meets_its_range(tmp_path: Path, state: str,
                                                                                  lacking: str):
     """Spec 008, T048 (the Okta plugin); spec 007, T068 (the AWS family's
-    three): the released-elsewhere probe reads every released-elsewhere
-    extra and asks TestPyPI for each range, so an index that holds every
+    three; spec 023, the Packer image builder): the released-elsewhere
+    probe reads every released-elsewhere extra, the image builder's among
+    them, and asks TestPyPI for each range, so an index that holds every
     other family's releases but none of ``lacking`` inside its range
     refuses the release (exit 1), naming it; with one inside it, it passes.
     In each state the tree takes (ranges between releases, exact pins at a
@@ -211,9 +212,10 @@ def test_a_release_refuses_when_no_published_release_of_a_family_meets_its_range
     assert spec is not None
     script = importlib.util.module_from_spec(spec)
     loader.exec_module(script)
-    manifest = family_manifest(tmp_path, script.requirements(), state)
+    manifest = family_manifest(tmp_path, script.probed_requirements(), state)
     # what the index holds of each family comes from its own requirement, whatever version a release pinned
-    held = {script.Requirement(r).name: {Version(v) for v in held_around(r)} for r in script.requirements(manifest)}
+    held = {script.Requirement(r).name: {Version(v) for v in held_around(r)}
+            for r in script.probed_requirements(manifest)}
     assert lacking in held, sorted(held)
     asked: set[str] = set()
 

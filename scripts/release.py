@@ -870,8 +870,10 @@ class Family:
         repository by a range, never by an exact pin a release left behind (``pin_released_families`` leaves an
         exact pin as it finds it, so such a tree would ship that version again); a pin is refused by name.
         Then --check test, its lines said: every range by which the umbrella's extras name a family released
-        from its own repository (the Google Cloud family, the Okta plugin, the AWS family) holds a release on
-        TestPyPI, where the families release until 1.0 and where the release pins each extra at its newest
+        from its own repository (the Google Cloud family, the Okta plugin, the AWS family) and, since
+        specification 023, the Packer image builder (which with-released-families asks about through its
+        second list, ``RELEASED_ELSEWHERE_IN_ENV``, read by ``probed_requirements``, and does not layer in)
+        holds a release on TestPyPI, where the families release until 1.0 and where the release pins each extra at its newest
         (``pin_released_families``). Exit 1 is a range nothing on TestPyPI meets (the extra could not be
         pinned nor installed); any other failure is refused as "could not ask" (exit 2), never guessed."""
         pinned = self.run(["uv", "run", "--no-sync", "python", str(HERE / "with-released-families"), "--pinned"],
@@ -1140,8 +1142,10 @@ class Family:
                 raise Refused("", done.rc)
 
     def pin_released_families(self, who: str) -> None:
-        """After the bump: every released-elsewhere name of the root's extras pinned exactly at the newest
-        TestPyPI release inside its range (``with-released-families --newest test``), so the released umbrella
+        """After the bump: every released-elsewhere name of the root's extras (the families, and since
+        specification 023 the Packer image builder, which `just init` syncs here rather than layering in)
+        pinned exactly at the newest TestPyPI release inside its range (``with-released-families --newest
+        test``, which reads both of its lists), so the released umbrella
         names every one of the system's names exactly and the one install form takes each from TestPyPI
         (specification 013, D1). The ranges come back after the tag (``restore_released_ranges``)."""
         self.released_ranges = {}

@@ -13,8 +13,9 @@ pinned exactly by the core and by a range by a provider that stands
 alone), carries the
 description, readme and urls an index page shows (41.8); the root is the
 buildable `cs-image-system` umbrella whose dependencies are the core and
-whose extras (`[aws]`, `[gcloud]`, `[docker]`, `[okta]`, `[all]`) are the
-providers, so a bare install carries no runtime (the extras'
+whose extras (`[aws]`, `[gcloud]`, `[docker]`, `[okta]`, `[packer]`, `[all]`)
+are the providers and the Packer image builder, so a bare install carries no
+runtime and no image builder (the extras'
 table is cs_image_system.extras, the umbrella's one module, tests/test_extras.py); the two
 workspace-only plugins (dummy, contract-example) are in the root's dev
 group alone, classified `Private :: Do Not Upload`, and never published;
@@ -68,12 +69,13 @@ EXTRA_DISTRIBUTIONS = {
                "cs-image-system-gcloud-state-plugin"},
     "docker": {"cs-image-system-docker-plugin"},
     "okta": {"cs-image-system-okta-opa-plugin"},
+    "packer": {"cs-image-system-packer-plugin"},
 }
 #: the distributions released from a repository of their own, on their own version line: the umbrella's
 #: extras name them by the range of that line, which a bump never moves (spec 005: the Google Cloud family;
-#: spec 008: the Okta identity plugin; spec 007: the AWS family)
+#: spec 008: the Okta identity plugin; spec 007: the AWS family; spec 023: the Packer image builder)
 RELEASED_ELSEWHERE = {name: ">=0.2,<0.3" for name in EXTRA_DISTRIBUTIONS["aws"] | EXTRA_DISTRIBUTIONS["gcloud"]
-                      | EXTRA_DISTRIBUTIONS["okta"]}
+                      | EXTRA_DISTRIBUTIONS["okta"] | EXTRA_DISTRIBUTIONS["packer"]}
 
 
 def _project(path: Path) -> dict:
@@ -363,8 +365,9 @@ def test_the_root_is_the_core_and_each_provider_is_an_extra():
     its dependencies plus its extras pin exactly the published
     packages (nothing else, nothing twice). The dependencies are the core
     -- no runtime, no terraform-root plugin, no provider state backend, no
-    Okta -- so a bare install carries no runtime; `[aws]`, `[gcloud]`,
-    `[docker]` and `[okta]` are the providers, and `[all]` is their union."""
+    Okta, no image builder -- so a bare install carries no runtime; `[aws]`,
+    `[gcloud]`, `[docker]` and `[okta]` are the providers, `[packer]` the Packer
+    image builder, and `[all]` is their union."""
     root = tomllib.loads(ROOT.read_text())
     assert root["project"]["name"] == OWN
     assert root["build-system"]["build-backend"] == "hatchling.build"
@@ -374,7 +377,7 @@ def test_the_root_is_the_core_and_each_provider_is_an_extra():
     siblings, third = _requirements(root["project"])
     assert not third, sorted(third)
     extras = _extras(root["project"])
-    assert set(extras) == {"aws", "gcloud", "docker", "okta", "all"}
+    assert set(extras) == {"aws", "gcloud", "docker", "okta", "packer", "all"}
     for extra, members in EXTRA_DISTRIBUTIONS.items():
         assert set(extras[extra]) == members, extra
     assert set(extras["all"]) == set().union(*EXTRA_DISTRIBUTIONS.values())
@@ -382,7 +385,7 @@ def test_the_root_is_the_core_and_each_provider_is_an_extra():
     assert not (set(siblings) & provided), "a package is both a dependency and an extra's"
     assert set(siblings) | (provided - set(RELEASED_ELSEWHERE)) == _published()
     assert not (set(RELEASED_ELSEWHERE) & _published()), "a distribution released elsewhere is published here"
-    assert len(_published()) == 13 and len(siblings) == 12 and len(provided) == 8
+    assert len(_published()) == 12 and len(siblings) == 11 and len(provided) == 9
     providers = ("cs-image-system-aws-", "cs-image-system-gcloud-", "cs-image-system-docker-", "cs-image-system-okta-")
     assert not any(n for n in siblings if "runtime" in n or n.startswith(providers)), "the bare install carries a provider"
     names = {i["name"]: i for i in root["tool"]["uv"]["index"]}
@@ -484,10 +487,10 @@ def test_a_bump_moves_every_version_line_and_every_pin_at_once(tree: Path):
         for name, req in pins.items():
             assert follows_its_rule(owner, name, req, new, own), (path, name)
     page = (tree / "docs" / "QUICKSTART.md").read_text()
-    assert f"'cs-image-system[docker]=={new}'" in page and f"=={old}'" not in page, "the quickstart's pin did not move"
+    assert f"'cs-image-system[docker,packer]=={new}'" in page and f"=={old}'" not in page, "the quickstart's pin did not move"
     assert old not in page, "the quickstart page still names the old release somewhere the bump does not move"
     aws = (tree / "docs" / "examples" / "standard-aws" / "README.md").read_text()
-    assert f"'cs-image-system[aws,okta]=={new}'" in aws and f"=={old}'" not in aws, "a starter's pin did not move"
+    assert f"'cs-image-system[aws,okta,packer]=={new}'" in aws and f"=={old}'" not in aws, "a starter's pin did not move"
     assert old not in aws, "a starter's README still names the old release somewhere the bump does not move"
     root_after = tomllib.loads((tree / "pyproject.toml").read_text())
     assert {str(r.specifier) for r in _dev_group(root_after).values()} == {f"=={new}"}

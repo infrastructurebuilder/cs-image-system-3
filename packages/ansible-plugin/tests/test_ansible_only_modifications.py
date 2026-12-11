@@ -5,7 +5,7 @@
 """A tree whose modifications are this plugin's alone:
 the core fixture's one ansible mod builder kept, its bash builder and every
 bash item gone (the core's own fixture, packages/system/tests/fixture, which
-declares no provider: this test needs nothing beyond a plain install). A dry `instance-image` generation emits, for every image
+declares no provider but bakes through Packer: this test needs the core and the Packer image builder, as ``just test-core`` installs them with ``cs-image-system[packer]``). A dry `instance-image` generation emits, for every image
 that keeps a modification, one ansible item per modification in the
 local bundle (its playbook beside its runner, its manifest saying so) and
 the ansible provisioner that runs the bundle's playbooks."""
