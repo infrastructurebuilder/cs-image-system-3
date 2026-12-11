@@ -193,7 +193,9 @@ def _bake(tmp_path: Path, monkeypatch, version: str, lifecycle: str, label: str,
 
 def _settle_with(current: list[str], sources: list[str]) -> list[str]:
     """Today's settle step with the archive's lines after the first-boot
-    wait and before the runtime's own settle."""
+    wait and before the runtime's own settle. The two lines that bracket
+    the archive's come from the Packer image builder as installed, which
+    is released from its own repository (specification 023)."""
     from cs_image_system.packer_plugin.bake_provisioners import SOURCES_SUDO_RESTORED, SOURCES_WITHOUT_SUDO
     return current[:BOOT_WAIT] + [SOURCES_WITHOUT_SUDO, *sources, SOURCES_SUDO_RESTORED] + current[BOOT_WAIT:]
 

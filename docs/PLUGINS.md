@@ -21,26 +21,47 @@ plugin (`okta-opa-plugin`) the same way and for the same reason: it is
 not in `packages/` either, but in its own repository,
 [cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta),
 which builds, tests and releases it on its own version line, and its
-links below point there.
+links below point there. The tables list the Packer image builder
+(`packer-plugin`) the same way and for the same reason: it was in
+`packages/` until specification 023 moved it to its own repository,
+[cs-image-system-packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin),
+which builds, tests and releases it on its own version line (its 0.2.0
+was the first release from there), and its links below point there.
 
 The workspace root is the umbrella, `cs-image-system`: no sources of its
 own, a `==` pin on the core -- the CLI, the engine, the libraries and
-every plugin that needs no provider account -- and an extra per provider
-(`[aws]`, `[gcloud]`, `[docker]`, `[okta]`, `[all]`), so
-`uv pip install cs-image-system==<version>` carries no runtime and
-`'cs-image-system[aws]==<version>'` adds one (see "Installing a release"
+every plugin that needs no provider account but the Packer image
+builder (the OS families, ansible, bash, POSIX identity, the local
+state) -- an extra per provider (`[aws]`, `[gcloud]`, `[docker]`,
+`[okta]`), an extra for the Packer image builder (`[packer]`), and
+`[all]` for every one of them. So
+`uv pip install cs-image-system==<version>` carries no runtime and no
+image builder, `'cs-image-system[aws]==<version>'` adds a runtime, and
+a tree that bakes images adds `[packer]` beside its provider
+(`'cs-image-system[docker,packer]==<version>'` is what the quickstart
+installs). The `[docker]` extra brings the docker runtime, its image
+provider and its roots, not the Packer image builder: no extra but
+`[packer]` and `[all]` brings that (see "Installing a release"
 in [OPERATIONS.md](OPERATIONS.md); the table from a `type:` word to its
 extra is `cs_image_system.extras`, the umbrella's one module). In this
 tree the `[aws]` and `[all]` extras name the AWS family by the range of
 its own line rather than by a `==` pin, since it is released from its own
 repository; the `[gcloud]` and `[all]` extras name the Google Cloud family
-the same way, and the `[okta]` and `[all]` extras the Okta plugin
-(`>=0.2,<0.3` for each); a release pins each exactly, in its
+the same way, the `[okta]` and `[all]` extras the Okta plugin, and the
+`[packer]` and `[all]` extras the Packer image builder (`>=0.2,<0.3`
+for each); a release pins each exactly, in its
 commit and its tag, at the newest TestPyPI release inside the range, and
-puts the range back in the commit after. The workspace's `just init` therefore syncs every
-extra but those four, and the commands that load a tree declaring the
-AWS family, the Google Cloud family or the Okta plugin layer it in from
-the index for that command alone. How an operator installs any of them is stated once, in
+puts the range back in the commit after. The workspace's `just init`
+syncs every extra but four, `[aws]`, `[gcloud]`, `[okta]` and `[all]`,
+and the commands that load a tree declaring the AWS family, the Google
+Cloud family or the Okta plugin layer it in from the index for that
+command alone. The `[packer]` extra is the one named by a range that
+`just init` does sync: the venv takes the Packer image builder from
+TestPyPI (the root's `[tool.uv.sources]` names that index for it),
+because this repository's own suite still bakes through Packer (the
+shared fixture, its golden emission, the docker bake legs); and
+`just test-core` installs `cs-image-system[packer]` into its isolated
+environment, the plugin from the index by the extra's range. How an operator installs any of them is stated once, in
 ["Installing a release"](OPERATIONS.md#installing-a-release). The dummy plugin
 and the
 contract example plugin are workspace-only: classified `Private :: Do
@@ -55,9 +76,11 @@ series by every package but the umbrella, which pins it exactly. The SDK's libra
 together) each keep a version line of their own: the core and the
 plugins that release with it pin them exactly, and a provider that
 stands alone, as the docker provider does, names them by a range. The
-AWS family, the Google Cloud family and the Okta plugin, each released from its own
-repository, name the contract, the kit and the terraform libraries by
-ranges too, and the umbrella names each by a range in turn in this tree,
+AWS family, the Google Cloud family, the Okta plugin and the Packer
+image builder, each released from its own repository, name the
+contract, the kit and the terraform libraries they use by ranges too
+(the Packer image builder uses one of the two, `hashicorp-utils`), and
+the umbrella names each by a range in turn in this tree,
 pinned exactly by each release (above).
 Everything else carries the workspace's one version and is pinned at it.
 [WRITING_A_PROVIDER.md](WRITING_A_PROVIDER.md) says what the SDK's
@@ -95,7 +118,7 @@ storage root in `storage`.
 | [gcloud-runtime-plugin](https://github.com/infrastructurebuilder/cs-image-system-google-cloud/blob/develop/packages/gcloud-runtime-plugin/README.md), in the Google Cloud family's repository | runtime | `gcloud` |
 | [docker-plugin](../packages/docker-plugin/README.md) | runtime and its image provider; instance and storage builders, each part registered apart | `docker` (a durable host's container daemon, reached through the Docker Engine API), whose image work (the images in the daemon's store, their tags and release, and the Packer source a bake uses) its image provider answers under no `type:` word of its own; `tofu-docker` (containers through OpenTofu's `kreuzwerker/docker` provider) and `tf-docker-volume` (named volumes); a subclass of tofu-roots' neutral roots, with no dependency on the AWS root |
 | [default-os-plugin](../packages/default-os-plugin/README.md) | OS families | the family names an OS builder declares |
-| [packer-plugin](../packages/packer-plugin/README.md) | image builders | the one `packer` image builder, for every runtime (the older keys `packer-ebs`, `packer-gce` and `packer-docker` still load for one release) |
+| [packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md), in the Packer image builder's repository | image builders | the one `packer` image builder, for every runtime (the older keys `packer-ebs`, `packer-gce` and `packer-docker` still load for one release) |
 | [ansible-plugin](../packages/ansible-plugin/README.md) | modifications | `ansible` (playbooks) |
 | [bash-mod-plugin](../packages/bash-mod-plugin/README.md) | modifications | `bash-remote` (script, scripts, ensure) |
 | [okta-opa-plugin](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md), in the Okta identity plugin's repository | groups and users | the OPA group builder, the managed and read-only user builders |
@@ -151,8 +174,9 @@ when the plugin was two packages, so a tree that wrote
 by `tf-docker` is refused, naming the qualified form that is installed.
 The image provider has a namespace too, though no tree writes a word
 for it. The
-packages above (the AWS family's three, the Google Cloud family's three
-and the Okta plugin among them, each from its own repository) therefore register as `aws-runtime`, `gcloud-runtime`,
+packages above (the AWS family's three, the Google Cloud family's three,
+the Okta plugin and the Packer image builder among them, each from its
+own repository) therefore register as `aws-runtime`, `gcloud-runtime`,
 `docker-runtime`, `docker-images`, `docker-instances`, `docker-storage`,
 `default-os`, `packer`, `ansible`,
 `bash-mod`, `okta-opa`, `posix-identity`, `aws-tofu-ebs-instance`, `gcloud-tofu`,

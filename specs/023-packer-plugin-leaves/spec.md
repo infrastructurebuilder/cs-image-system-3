@@ -7,7 +7,11 @@
 
 **Created**: 2026-12-10
 
-**Status**: Tasks ready, 2026-12-11 ([tasks](tasks.md)). Planned 2026-12-10 ([plan](plan.md)); clarified the same day (its three questions answered: Clarifications); drafted the same day
+**Status**: In progress, 2026-12-11: 40 of 50 tasks done (T001-T038,
+and T049-T050, which `/speckit-converge` appended and which are done);
+T039 onward (the commit and push, the merge, the reference
+configuration and the release) wait on the operator's word. Tasks
+ready 2026-12-11 ([tasks](tasks.md)). Planned 2026-12-10 ([plan](plan.md)); clarified the same day (its three questions answered: Clarifications); drafted the same day
 
 **Input**: User description: "the packer plugin leaving
 cs-image-system-3" (the operator, 2026-12-10). The other half of the

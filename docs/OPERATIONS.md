@@ -2018,8 +2018,11 @@ and its cycles run from there (section 4).
 bugbear, import sorting and a complexity ceiling, the measured maximum,
 which only falls; and the REUSE lint), `typecheck` (pyright, standard
 mode, 0 errors), `pytest` (the unit tests, the golden emission included),
-then four runs that each install one part alone, from the workspace's
-built wheels, in an empty environment outside the workspace, so a
+then four runs that each install one part alone, each distribution
+this repository builds from the workspace's built wheels (the Packer
+image builder, which `test-core` and `test-docker-alone`'s high end
+reach, comes from the index by its range, released from its own
+repository), in an empty environment outside the workspace, so a
 dependency the workspace happens to supply cannot hide a missing
 declaration: `test-core` (the core's own suite with no provider plugin
 installed), `test-kit-alone` (the kit as a plugin author installs it),
@@ -2476,7 +2479,8 @@ order:
    the probe can see a file deleted from the index, whose name the
    index refuses forever, so a version whose files were deleted needs
    its own bump all the same. Then every family released from its own
-   repository (the AWS family, the Google Cloud family, the Okta identity plugin) is
+   repository (the AWS family, the Google Cloud family, the Okta identity
+   plugin) and the Packer image builder, released from its own as well, is
    named by a range in the tree, never by an exact pin a release left
    behind (`scripts/with-released-families --pinned` names any: step 4
    leaves an exact pin as it finds it, so such a tree would ship the old
@@ -2523,8 +2527,9 @@ order:
    release named in the first install command of the quickstart page and
    of each cloud starter's README, in one move
    (`[tool.bumpversion]` in the root `pyproject.toml`); then `uv lock`;
-   then each family released elsewhere pinned exactly in the root's
-   extras at its newest TestPyPI release inside the extra's range
+   then each family released elsewhere, and the Packer image builder,
+   pinned exactly in the root's extras at its newest TestPyPI release
+   inside the extra's range
    (`scripts/with-released-families --newest test`, said in one line),
    and `uv lock` again, so the released umbrella names every one of the
    system's names exactly ([Releasing until 1.0](#releasing-until-10)
@@ -2959,7 +2964,8 @@ the root `pyproject.toml` -- `testpypi` uploads to
 `https://upload.pypi.org/legacy/`, which nothing uploads to until 1.0
 -- both `explicit`, so neither takes part in resolving the workspace
 except for the names `[tool.uv.sources]` sends to `testpypi` (the
-families released elsewhere). A file TestPyPI already holds is skipped
+families released elsewhere and the Packer image builder). A file
+TestPyPI already holds is skipped
 (`uv publish --index` checks the index it publishes to), so a rerun
 after a partial failure uploads what is missing and nothing twice. No
 token is involved anywhere: the upload is by trusted publishing.
@@ -3044,8 +3050,9 @@ acceptance tests (`just test`), the [quickstart page](QUICKSTART.md)'s
 own commands against this tree's wheels (`just test-quickstart`: what a
 newcomer runs must reach a dry run) and the probes (the venv in step with the lock,
 the packages the release does not bump fresh on TestPyPI or held there
-as this tree's build, the families released elsewhere on TestPyPI
-inside their extras' ranges, the SDK's surfaces, docker). `--full`, on
+as this tree's build, the families released elsewhere and the Packer
+image builder on TestPyPI inside their extras' ranges, the SDK's
+surfaces, docker). `--full`, on
 any release, gates on the full proof a PyPI release used to run
 instead: `full-test` with no exclusion possible (a leg whose
 prerequisite is missing fails the gate), the reference configuration's
@@ -3087,9 +3094,10 @@ It never refuses: the release goes on with the lighter check, and the
 choice stays yours. Because it measures from the newest FULLY proven
 release, it keeps saying so on every release until one runs `--full`.
 
-**The released families are pinned exactly.** In its `release <v>`
-commit and its tag, a release pins each family released elsewhere in
-the root's extras (`gcloud`, `okta`, `all`) at its newest TestPyPI
+**The released families and the Packer image builder are pinned
+exactly.** In its `release <v>` commit and its tag, a release pins each
+family released elsewhere, and the Packer image builder, in the root's
+extras (`aws`, `gcloud`, `okta`, `packer`, `all`) at its newest TestPyPI
 release inside the extra's range (`scripts/with-released-families
 --newest test`); right after the tag the ranges come back in a commit
 of their own (`after release <v>: the released families back on their
@@ -3132,7 +3140,7 @@ carry the classifier `Private :: Do Not Upload` --
 `cs-image-system-ansible-plugin`, `-base`,
 `-bash-mod-plugin`, `-contract`, `-default-os-plugin`,
 `-docker-plugin`, `-engine`, `-hashicorp-utils`,
-`-local-state-plugin`, `-packer-plugin`, `-posix-identity-plugin`,
+`-local-state-plugin`, `-posix-identity-plugin`,
 `-system` and `-tofu-roots`. The AWS family's three projects
 (`-aws-runtime-plugin`, `-aws-state-plugin`,
 `-aws-tofu-ebs-instance-plugin`) were published from here until the
@@ -3140,7 +3148,15 @@ family moved to its own repository (spec 007); they keep this
 repository's publisher beside the AWS family's own unless an Owner
 removes it, and are published from
 [cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws)
-alone now. A publisher is added by an Owner of the project on
+alone now. The Packer image builder's project (`-packer-plugin`) was
+published from here too until specification 023 removed its package;
+it is published from
+[cs-image-system-packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin)
+now, and the project trusts that repository's publisher beside this
+one's. This repository's publisher stays on it until an Owner removes
+it (owed: a setting made in TestPyPI's own pages), and nothing here
+uploads to the project any more, since this repository no longer
+builds the package. A publisher is added by an Owner of the project on
 TestPyPI: the project's **Manage**, **Publishing**, **Add a new
 publisher**, the **GitHub** tab, the four values above. A publish run
 that fails with `invalid-publisher` names the claim TestPyPI did not
@@ -3169,11 +3185,13 @@ release ([specification 016](../specs/016-rename-package-consistently/tasks.md),
 T035), and got their publisher then. The repository secrets `TEST_PYPI_TOKEN` and
 `PYPI_TOKEN` are read by no workflow any longer; they may be deleted
 once the first release has published through `publish.yml`. The Okta
-identity plugin, the Google Cloud family and the AWS family publish their own projects
+identity plugin, the Google Cloud family, the AWS family and the Packer image
+builder publish their own projects
 the same way, each from its own repository, and each documents its
 setup in its own `docs/RELEASING.md`
 ([the Okta plugin's](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/docs/RELEASING.md),
-[the AWS family's](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/docs/RELEASING.md)).
+[the AWS family's](https://github.com/infrastructurebuilder/cs-image-system-aws/blob/develop/docs/RELEASING.md),
+[the Packer image builder's](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/docs/RELEASING.md)).
 
 **A fork publishes under names of its own.** A fork builds and tests
 everything as it is; CI needs no index secret. It cannot publish under
@@ -3227,7 +3245,8 @@ why the form is safe:
   looked for there.
 - **Every one of the system's names is pinned exactly.** A released
   umbrella pins the core and the contract with `==`, and the families
-  released elsewhere with `==` too (above), so each resolves to the
+  released elsewhere and the Packer image builder with `==` too (above),
+  so each resolves to the
   one version the umbrella names: from TestPyPI, since PyPI does not
   hold it (every release after 0.1.12), or, for a version both indexes
   hold from before the decision (the families' 0.2.1), that same
@@ -3298,10 +3317,10 @@ What it finds, by what each carries until 1.0:
 
 | Where | What it carries |
 | --- | --- |
-| `STANDING`, `INDEX` and `NAME` in [scripts/release.py](../scripts/release.py) | the refusal of `pypi`, and the one index the release's probes ask and its lines name; `INDEX` is the word it calls `scripts/with-released-families --check` and `--newest` with, so the families' pins follow it. `release-take`'s wait asks `scripts/index-knows --installable`, whose index form is `INDEX_OPTIONS` (the extras.py row below) |
+| `STANDING`, `INDEX` and `NAME` in [scripts/release.py](../scripts/release.py) | the refusal of `pypi`, and the one index the release's probes ask and its lines name; `INDEX` is the word it calls `scripts/with-released-families --check` and `--newest` with, so the pins of the families and the Packer image builder follow it. `release-take`'s wait asks `scripts/index-knows --installable`, whose index form is `INDEX_OPTIONS` (the extras.py row below) |
 | `INDEX` and `INDEX_URL` in [scripts/release-watch](../scripts/release-watch) | the index the verdict on the tag's Publish run is read against: whether it lists the umbrella, asked when the release does not install (`scripts/index-knows --installable`, with the form of the extras.py row below) |
 | [.github/workflows/publish.yml](../.github/workflows/publish.yml) | the `testpypi` job, its environment and `uv publish --index testpypi`; no PyPI job |
-| the `[[tool.uv.index]]` named `testpypi` and the four `index = "testpypi"` sources in the root [pyproject.toml](../pyproject.toml), with `uv.lock`, which follows them at the next `uv lock` | where the upload goes, and where this tree's lock takes the families released elsewhere from; [tests/test_index_pins.py](../tests/test_index_pins.py) holds the lock to it |
+| the `[[tool.uv.index]]` named `testpypi` and the eight `index = "testpypi"` sources in the root [pyproject.toml](../pyproject.toml), with `uv.lock`, which follows them at the next `uv lock` | where the upload goes, and where this tree's lock takes the families released elsewhere and the Packer image builder from; [tests/test_index_pins.py](../tests/test_index_pins.py) holds the lock to it |
 | `INDEX_OPTIONS` and `INSTALL_OPTIONS` in [src/cs_image_system/extras.py](../src/cs_image_system/extras.py) | the one owner of the index form every install of a release uses: the install line the system itself prints when a configuration names a type whose extra is not installed; the index options the families' overlay runs with (`scripts/with-released-families` reads them from here); the form `scripts/index-knows --installable` asks the installer with (what `release-take` and `wait-installable` wait on, what `release-watch` reads, and what the isolated runs ask before they count a listed version as published, specification 015); and the form [scripts/isolated-run](../scripts/isolated-run) installs a published version with |
 | `INDEX_SIMPLE` in [scripts/isolated-run](../scripts/isolated-run) | the index the isolated runs read the SDK's published versions and files from (they install a published version with `INDEX_OPTIONS`, the extras.py row) |
 | [scripts/dev-pin-resolves](../scripts/dev-pin-resolves) | the check that every one of the system's packages resolves from TestPyPI (or from PyPI as the same files) and nothing else does; it reads the install line from a starter's workflow |
@@ -3329,18 +3348,38 @@ To install a release, put the one install form's index options before
 the name and pin the version after it (`uv tool install --index-url ...
 'cs-image-system[aws]==<version>'`);
 [Releasing until 1.0](#releasing-until-10) gives the form in full and
-says why it is safe. The bare install carries no runtime:
+says why it is safe. The bare install carries no runtime and no image
+builder:
 
 ```sh
-uv tool install cs-image-system               # the CLI, the engine, the OS families, packer,
-                                              # ansible, bash, posix identity, the local state
-uv tool install 'cs-image-system[aws]'        # + the AWS family: the aws runtime, its roots (tofu, tf-aws-*), s3 state
-uv tool install 'cs-image-system[gcloud]'     # + the Google Cloud family: the gcloud runtime, its roots (tofu-gce, tf-gcp-*), gcs
-uv tool install 'cs-image-system[docker]'     # + the docker runtime, its image provider, its roots (tofu-docker, tf-docker-volume)
-uv tool install 'cs-image-system[okta]'       # + Okta users and OPA groups (okta-tf, okta-tf-ro)
-uv tool install 'cs-image-system[aws,okta]'   # any combination, in one line
-uv tool install 'cs-image-system[all]'        # every provider: what the reference configuration installs
+uv tool install cs-image-system                     # the CLI, the engine, the OS families, ansible, bash,
+                                                    # posix identity, the local state: no runtime, no image builder
+uv tool install 'cs-image-system[aws]'              # + the AWS family: the aws runtime, its roots (tofu, tf-aws-*), s3 state
+uv tool install 'cs-image-system[gcloud]'           # + the Google Cloud family: the gcloud runtime, its roots (tofu-gce, tf-gcp-*), gcs
+uv tool install 'cs-image-system[docker]'           # + the docker runtime, its image provider, its roots (tofu-docker, tf-docker-volume)
+uv tool install 'cs-image-system[okta]'             # + Okta users and OPA groups (okta-tf, okta-tf-ro)
+uv tool install 'cs-image-system[packer]'           # + the Packer image builder: packer, packer-docker, packer-ebs, packer-gce
+uv tool install 'cs-image-system[docker,packer]'    # any combination, in one line: a docker tree that bakes images
+uv tool install 'cs-image-system[aws,okta,packer]'  # an AWS tree that bakes images and declares Okta groups
+uv tool install 'cs-image-system[all]'              # every provider and the Packer image builder: what the reference configuration installs
 ```
+
+A tree that bakes images adds `packer` to its extras, whatever runtime
+it bakes on: `[docker,packer]` for the quickstart's docker tree,
+`[aws,okta,packer]` for an AWS tree that also declares Okta groups. No
+other extra brings the Packer image builder, not even `docker`, whose
+runtime bakes its images through it: each extra stays one concern.
+Without it, `validate` of a tree whose `type:` words include a Packer
+word refuses in one line naming `cs-image-system[packer]`. A
+configuration repository whose `Justfile` copied the skeleton's
+`extras` recipe from a release before specification 023 keeps a recipe
+that never prints `packer`, and `just take` installs with that recipe's
+answer before it refreshes anything. Such a tree copies the skeleton's
+new `extras` recipe (or adds `packer` to its install) before it takes a
+release that carries specification 023; otherwise the install carries
+no image builder and `validate` refuses that way. Where the image
+builder comes from is said below, beside the families and the Okta
+plugin.
 
 The kit's encryption library is a compiled package; what an install
 needs where no prebuilt package of it is published is in
@@ -3443,9 +3482,36 @@ repository and its CI -- because the plugin reads, at every load,
 that they are set; only this repository's own CI stopped asking for
 them, since its frozen fixture declares no Okta group.
 
+**The Packer image builder comes from its own repository too, but is
+in this workspace.** Its one package, `cs-image-system-packer-plugin`
+(the image builder words `packer`, `packer-docker`, `packer-ebs` and
+`packer-gce`), was built in this workspace until specification 023
+removed it from here; it is now built, tested and
+released from
+[cs-image-system-packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin),
+on a version line of its own (0.2.0 was its first release there). An
+operator installs it with the `[packer]` extra (or `[all]`) above, which
+names it by the range of that line (`>=0.2,<0.3`) and is pinned exactly
+by a release, as the Okta plugin's extra names its package; it too is
+released to TestPyPI alone until 1.0. Unlike the families and the Okta
+plugin, it is in this repository's venv: `just init` syncs it from
+TestPyPI (the root `pyproject.toml`'s `[tool.uv.sources]` names it
+`{ index = "testpypi" }`), because this repository's own suite, the
+modification tests and the docker bake legs keep baking through it.
+Nothing layers it in, but the release's probes
+(`scripts/with-released-families --pinned`, `--check` and `--newest`)
+read it through a second list beside the families', so a release
+refuses an exact pin left behind or a range TestPyPI holds no release
+in, and pins its newest release as it pins theirs. Its README, its
+documents and its tests are in its repository: the plugin in depth in
+[packages/packer-plugin/README.md](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md),
+and the fields of its builders in
+[its `docs/CONFIGURATION.md`](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/docs/CONFIGURATION.md).
+
 A configuration repository's `Justfile` reads the extras its tree needs
 from the `type:` words under `cfg/` (`just extras` prints them, as
-`aws,okta`), and `just take <version>` and every CI job install
+`aws,okta,packer` for a tree that bakes its images on AWS and declares
+Okta groups), and `just take <version>` and every CI job install
 `cs-image-system[<extras>]==<version>` with that answer, so a tree that
 adds a provider edits no install line. The table from a `type:` word to
 its extra is the umbrella's one module (`cs_image_system.extras`); a tree
@@ -3657,12 +3723,12 @@ repository's, which the release ships.
 | `typecheck` | pyright, standard mode | nothing |
 | `typecheck-path <path>` | pyright over one file outside the workspace's include list, against the workspace's settings, venv and packages: a scratch proof (specification 012 checks a family's model rewritten in a new form this way) | nothing |
 | `pytest` | the unit tests alone | nothing |
-| `test-core` | the core's own tests (the contract, the kit, the engine, the command line and the always-installed plugins) in an empty environment that holds a plain `cs-image-system` with no extras, installed from built wheels: no docker, AWS, Google Cloud or Okta plugin. Fails when no test was collected or any was skipped | nothing; the package index for third-party packages |
+| `test-core` | the core's own tests (the contract, the kit, the engine, the command line and the always-installed plugins) in an empty environment that holds `cs-image-system[packer]`, the core with the Packer image builder: no docker, AWS, Google Cloud or Okta plugin. Every distribution this repository builds is installed from its built wheel; the Packer image builder, released from its own repository, comes from the index by the extra's range, named in the run's `from the index` line, because the core's fixture bakes through it. Fails when no test was collected or any was skipped | nothing; the package index for third-party packages and the Packer image builder |
 | `test-kit-alone` | the kit as a plugin author installs it: an empty environment that holds only `cs-image-system-base` and what it declares, installed from built wheels, where every entry point the kit declares is loaded and held to the kit's own code (specification 011); fails when no test was collected or any was skipped | nothing; the package index, for third-party packages |
 | `test-terraform-alone` | the two shared terraform libraries' own tests (`packages/hashicorp-utils/tests`, `packages/tofu-roots/tests`) in an empty environment that holds only the two libraries and what they declare (the kit and the contract), at both ends of the kit range the roots library declares. Says for each SDK library whether it came from the index or from this repository's build; a version the index lists counts as published only when it also installs (`scripts/index-knows --installable --no-deps`), and this repository's own version, listed but not yet installable in the minutes after a release's upload, is taken from the build, its line saying so. Fails when no test was collected or any was skipped | nothing; the package index, for third-party packages and to ask which kit versions it holds |
-| `test-docker-alone` | the docker family's own tests ([packages/docker-plugin/tests](../packages/docker-plugin/tests)) in an empty environment that holds only the docker package and what it declares, installed from built wheels, at both ends of the SDK range it declares: at the high end the whole suite, in place and from a copy of the package's directory outside the workspace; at the low end the unit tests and the surface check with the package and the SDK alone. Says for each SDK library whether it came from the index or from this repository's build; a version the index lists counts as published only when it also installs (`scripts/index-knows --installable --no-deps`), and this repository's own version, listed but not yet installable in the minutes after a release's upload, is taken from the build, its line saying so. Fails when no test was collected or any was skipped | nothing (no daemon: its runs are stubbed); the package index, for third-party packages and to ask which SDK versions it holds |
+| `test-docker-alone` | the docker family's own tests ([packages/docker-plugin/tests](../packages/docker-plugin/tests)) in an empty environment that holds only the docker package and what it declares, every distribution this repository builds installed from its built wheel (the Packer image builder, which the package's `test` extra names by a range, comes from the index, named in the high-end runs' `from the index` line), at both ends of the SDK range it declares: at the high end the whole suite, in place and from a copy of the package's directory outside the workspace; at the low end the unit tests and the surface check with the package and the SDK alone. Says for each SDK library whether it came from the index or from this repository's build; a version the index lists counts as published only when it also installs (`scripts/index-knows --installable --no-deps`), and this repository's own version, listed but not yet installable in the minutes after a release's upload, is taken from the build, its line saying so. Fails when no test was collected or any was skipped | nothing (no daemon: its runs are stubbed); the package index, for third-party packages, the Packer image builder, and to ask which SDK versions it holds |
 | `test-cloud-starters` | the tests of the starters that need every provider, the AWS and Google Cloud families' among them, and the umbrella's table of `type:` words held equal to what every family registers ([tests/cloud_starters](../tests/cloud_starters)): each family released from its own repository (the AWS family, the Google Cloud family, the Okta plugin) is not in this workspace's venv, so it is layered in from the index for this run alone, by its extra's ranges; the starters' clouds stubbed, under the strict session, so a missing family fails instead of skipping. A `full-test` leg and a step of CI's `live` job, never part of `test`, whose runs hold no package of a family released elsewhere | the package index (or uv's cache), for the families released elsewhere |
-| `test-quickstart [--passes N] [--page PATH] [--wheels DIR] [--keep DIR]` | the [quickstart page](QUICKSTART.md)'s own commands, as a newcomer runs them: every `sh` box in order in one bash session, against this checkout's wheels (or the files in `--wheels`), in a temporary uv tool directory (your own installed command is never touched); names a failing command, fails a page with no box or more than ten commands, an install of any of the system's packages from an index, or a first pass over 900 seconds; `--passes 2` runs it twice in one directory (`scripts/quickstart run`) | what the page's prerequisites name, a daemon that answers, the network |
+| `test-quickstart [--passes N] [--page PATH] [--wheels DIR] [--keep DIR]` | the [quickstart page](QUICKSTART.md)'s own commands, as a newcomer runs them: every `sh` box in order in one bash session, against this checkout's wheels (or the files in `--wheels`), in a temporary uv tool directory (your own installed command is never touched); names a failing command, fails a page with no box or more than ten commands, an install from an index of any package this checkout builds (the Packer image builder, built in its own repository, comes from the index), or a first pass over 900 seconds; `--passes 2` runs it twice in one directory (`scripts/quickstart run`) | what the page's prerequisites name, a daemon that answers, the network |
 | `quickstart-prepare <dir>` | the quickstart's prerequisites at exactly the floors the page states, into `<dir>/bin`, each download checked against its vendor's checksum (`scripts/quickstart prepare`); CI's clean machine | Linux x86_64; the network |
 | `quickstart-table [check]` | the quickstart page's prerequisites table, written from the docker starter's `cfg/executables.yml` and uv's floor; `check` compares instead (`scripts/quickstart prerequisites`) | nothing |
 | `test-docker-live` | the docker family's tests that need a container daemon ([packages/docker-plugin/tests/live](../packages/docker-plugin/tests/live)): the modification tests of the family's fixture on the docker runtime's own stand-in, a throwaway container on the local daemon. In no default path and no isolated run; a leg of `full-test`. Fails, and never skips, without a daemon | a container daemon that answers; the registry (the container's image is pulled) |

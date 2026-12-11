@@ -108,8 +108,7 @@ lifecycles.
   (`docker-runtime`), the image provider that answers that runtime's
   image work (`docker-images`), and the OpenTofu instance and storage
   builders for docker (`docker-instances`, `docker-storage`);
-  `default-os` (the OS families a base image is built from);
-  `packer` (the image builders for EBS, GCE and docker images); `ansible`
+  `default-os` (the OS families a base image is built from); `ansible`
   and `bash-mod` (modifications); `posix-identity` (POSIX groups and
   users on the machines); the `local`
   state backend; `contract-example` (the `inmem` state backend, the proof that
@@ -127,8 +126,18 @@ lifecycles.
   OPA groups, the identities described above), is released the same way
   from its own repository,
   [cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta),
-  and installed with the `[okta]` extra ("Installing a release" in
-  [OPERATIONS.md](OPERATIONS.md#installing-a-release) says how). Adding a cloud, a storage kind or
+  and installed with the `[okta]` extra. The Packer image builder,
+  `packer` (the image builder for EBS, GCE and docker images), is
+  released the same way from its own repository,
+  [cs-image-system-packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin),
+  and installed with the `[packer]` extra: a bare install carries no
+  image builder, so a tree that bakes images names `packer` among its
+  extras (`cs-image-system[docker,packer]`, for one), and the `[docker]`
+  extra does not bring it. This repository's own tests still bake
+  through it, so `just init` puts it in this workspace's venv from
+  TestPyPI, at a release inside the extra's range ("Installing a
+  release" in [OPERATIONS.md](OPERATIONS.md#installing-a-release) says
+  how an operator installs each). Adding a cloud, a storage kind or
   a modification mechanism means adding a plugin, not editing the core.
   Each package has its own README ([docs/PLUGINS.md](PLUGINS.md)).
 - **Lifecycles.** Four generation lifecycles run in order — identity,
@@ -233,9 +242,10 @@ Three commitments show up everywhere:
   template repositories. Until 1.0 nothing goes to PyPI: a release is
   on TestPyPI alone (the operator's standing decision).
   No package of this repository is released on its own. The AWS family,
-  the Google Cloud family and the Okta plugin are the three exceptions to
-  "the whole system": each is released from its own repository on a version line of
-  its own, the `[aws]`, `[gcloud]`, `[okta]` and `[all]` extras name each by its
+  the Google Cloud family, the Okta plugin and the Packer image builder
+  are the four exceptions to "the whole system": each is released from
+  its own repository on a version line of its own, the `[aws]`,
+  `[gcloud]`, `[okta]`, `[packer]` and `[all]` extras name each by its
   line's range (which a bump here never moves), and a release here
   refuses unless TestPyPI holds a release of each inside its range,
   which it then pins exactly.

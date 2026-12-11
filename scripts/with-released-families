@@ -48,6 +48,14 @@ whichever extra it stands (the family's own, or ``all``): a release's own
 commit holds them so, and the tree between releases must not, since a release
 leaves an exact pin as it finds it; a release asks this first of the two and
 refuses a tree that prints any.
+
+The Packer image builder is released from its own repository too
+(specification 023), but `just init` syncs it into this environment,
+because this repository's own tests bake through it: it is never layered
+in (``requirements`` holds no requirement on it), yet ``--check``,
+``--newest`` and ``--pinned`` ask about it as they ask about the families
+(``probed_requirements``), so a release pins it exactly at its newest
+release inside the ``packer`` extra's range, as it pins each family.
 """
 from __future__ import annotations
 
@@ -68,6 +76,10 @@ from packaging.version import InvalidVersion, Version
 REPO = Path(__file__).resolve().parents[1]
 #: the root's extras whose distributions are released from their own repositories
 RELEASED_ELSEWHERE = ("gcloud", "okta", "aws")
+#: the root's extras whose distributions are released from their own repositories but synced into this
+#: environment by `just init` (this repository's tests bake through the Packer image builder, specification
+#: 023): never layered in, but asked about by the probes and pinned by a release as the families are
+RELEASED_ELSEWHERE_IN_ENV = ("packer",)
 #: the workspace packages the released families depend on (every family manifest's own requirements on the
 #: system name these and no other), layered in from this checkout so the overlay never hides them
 CHECKOUT_SDK = ("cs-image-system-contract", "cs-image-system-base", "cs-image-system-hashicorp-utils",
@@ -75,9 +87,16 @@ CHECKOUT_SDK = ("cs-image-system-contract", "cs-image-system-base", "cs-image-sy
 
 
 def requirements(pyproject: Path = REPO / "pyproject.toml") -> list[str]:
-    """Every requirement of the released-elsewhere extras, in the extras' order."""
+    """Every requirement of the released-elsewhere extras the overlay layers in, in the extras' order."""
     extras = tomllib.loads(pyproject.read_text())["project"]["optional-dependencies"]
     return [req for extra in RELEASED_ELSEWHERE for req in extras[extra]]
+
+
+def probed_requirements(pyproject: Path = REPO / "pyproject.toml") -> list[str]:
+    """Every requirement a release's probes ask about and a release pins: the overlay's (``requirements``),
+    then those of the extras released elsewhere that this environment holds already, in the extras' order."""
+    extras = tomllib.loads(pyproject.read_text())["project"]["optional-dependencies"]
+    return requirements(pyproject) + [req for extra in RELEASED_ELSEWHERE_IN_ENV for req in extras[extra]]
 
 
 def checkout_sdk(root: Path = REPO) -> list[Path]:
@@ -143,7 +162,7 @@ def check(index: str, *, asked: Callable[[str, str], set[Version]] = published,
     """0 when ``index`` holds a release inside every released-elsewhere requirement's range, 1 when one
     has none, 2 when the index could not be asked."""
     met = True
-    for text in requirements(pyproject):
+    for text in probed_requirements(pyproject):
         req = Requirement(text)
         try:
             inside = sorted(v for v in asked(index, req.name) if req.specifier.contains(v))
@@ -164,7 +183,7 @@ def newest(index: str, *, asked: Callable[[str, str], set[Version]] = published,
     raises ``LookupError`` naming the requirement no release meets (``Unasked`` when the index could
     not be asked)."""
     found: dict[str, Version] = {}
-    for text in requirements(pyproject):
+    for text in probed_requirements(pyproject):
         req = Requirement(text)
         inside = sorted(v for v in asked(index, req.name) if req.specifier.contains(v))
         if not inside:
@@ -177,7 +196,7 @@ def pinned(pyproject: Path = REPO / "pyproject.toml") -> list[str]:
     """Every requirement on a released-elsewhere name that is an exact pin, as the manifest writes it, each
     once: all of them in a release's own commit, none in the tree between releases. Every extra is read, not
     the families' own alone: ``all`` names each family too, and a pin left there alone is as stale."""
-    names = {canonicalize_name(Requirement(text).name) for text in requirements(pyproject)}
+    names = {canonicalize_name(Requirement(text).name) for text in probed_requirements(pyproject)}
     extras = tomllib.loads(pyproject.read_text())["project"]["optional-dependencies"]
     found: list[str] = []
     for members in extras.values():

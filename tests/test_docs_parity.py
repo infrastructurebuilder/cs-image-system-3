@@ -122,7 +122,8 @@ def test_every_recipe_of_the_justfile_appears_in_the_recipe_catalogue():
 def test_every_package_appears_in_the_readmes_list():
     readme = README.read_text()
     packages = sorted(p.name for p in (REPO / "packages").iterdir() if (p / "pyproject.toml").is_file())
-    assert len(packages) >= 15, packages          # 18 until the AWS family's three left (spec 007)
+    assert len(packages) >= 14, packages          # 18 until the AWS family's three left (spec 007), 15 until
+    #                                               the Packer image builder left (spec 023)
     missing = [p for p in packages if f"packages/{p}/README.md" not in readme]
     assert missing == [], f"packages the README's list does not link: {missing}"
 

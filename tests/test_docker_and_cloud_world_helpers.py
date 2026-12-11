@@ -14,7 +14,8 @@ and its golden untouched:
   on its own builder and is no stand-in;
 * a launched container seeded on the in-process daemons is read by the
   runtime as standing, verified, recorded and pinned; a docker build's
-  lineage record and packer manifest read as docker's.
+  lineage record reads as docker's (reading Packer's manifest of it is
+  the Packer image builder's, in its own repository, specification 023).
 """
 from __future__ import annotations
 
@@ -23,7 +24,6 @@ from pathlib import Path
 import pytest
 
 from cs_image_system.contract import power_state
-from cs_image_system.packer_plugin.packer_image_builder import parse_packer_manifest
 from cs_image_system.system import testing as kit
 from cs_image_system.system.testing import cloud_double
 from tests.harness import (
@@ -54,7 +54,6 @@ from tests.harness import (
     docker_build,
     docker_daemons,
     docker_id,
-    docker_manifest,
     equip_docker_2,
     launched_container,
 )
@@ -160,7 +159,7 @@ def test_a_launched_container_on_the_daemons_is_standing_verified_recorded_and_p
     assert DOCKER_INSTANCE in first.containers and len(second.containers) == 1
 
 
-def test_a_docker_builds_record_and_manifest_read_as_dockers(tmp_path, made):
+def test_a_docker_builds_record_reads_as_dockers(tmp_path, made):
     run = made(copy_config(tmp_path))
     record = docker_build(DOCKER_BASE)
     run.ctx.meta_state.add_build(record)
@@ -168,6 +167,3 @@ def test_a_docker_builds_record_and_manifest_read_as_dockers(tmp_path, made):
     assert stored["capabilities"] == DOCKER_CAPABILITIES and stored["runtime"] == DOCKER
     assert docker_build(DOCKER_BASE)["build_id"] == record["build_id"] != docker_build(DOCKER_BASE, runtime=DOCKER_2)[
         "build_id"]
-    path = docker_manifest(run, "instance-image", {DOCKER_IMAGE: record["build_id"]})
-    assert path.parent == run.generated / "instance-image" / DOCKER_IMAGE_BUILDER / "image-generation" / "block-000"
-    assert parse_packer_manifest(path, run.ctx.runtime_builders[DOCKER]) == {DOCKER_IMAGE: record["build_id"]}

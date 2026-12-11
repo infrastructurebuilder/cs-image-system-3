@@ -14,7 +14,6 @@
     "${workspaceFolder}/packages/engine/src",
     "${workspaceFolder}/packages/hashicorp-utils/src",
     "${workspaceFolder}/packages/local-state-plugin/src",
-    "${workspaceFolder}/packages/packer-plugin/src",
     "${workspaceFolder}/packages/posix-identity-plugin/src",
     "${workspaceFolder}/packages/system/src",
     "${workspaceFolder}/packages/tofu-roots/src"

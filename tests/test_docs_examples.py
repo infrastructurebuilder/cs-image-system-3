@@ -67,7 +67,6 @@ PLUGIN_TYPES: dict[str, set[str]] = {
     "docker-plugin": {"docker", "tofu-docker", "tf-docker-volume"},
     "local-state-plugin": {"local"},
     "posix-identity-plugin": {"posix"},
-    "packer-plugin": {"packer"},
 }
 NOT_PLUGINS = {"base", "engine", "contract", "contract-example-plugin", "system", "hashicorp-utils", "tofu-roots",
                "dummy-plugin"}

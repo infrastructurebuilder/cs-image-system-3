@@ -6,7 +6,8 @@
 
 Until 1.0 every release of the system goes to TestPyPI alone, so this
 repository's lock takes the names released from their own repositories
-(the AWS family, the Google Cloud family, the Okta plugin) from there. TestPyPI also
+(the AWS family, the Google Cloud family, the Okta plugin and the Packer
+image builder, specification 023) from there. TestPyPI also
 holds stale or foreign copies of common names, so nothing else may come
 from it: every third-party name comes from PyPI.
 """

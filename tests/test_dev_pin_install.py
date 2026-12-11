@@ -86,6 +86,7 @@ def test_the_families_released_elsewhere_keep_their_own_versions_and_still_come_
     m = _the_check()
     families = m.released_elsewhere(REPO)
     assert {"cs-image-system-gcloud-runtime-plugin", "cs-image-system-okta-opa-plugin"} <= families
+    assert "cs-image-system-packer-plugin" in families            # specification 023: released elsewhere, synced here
     test, pypi = "https://test.pypi.org/simple", "https://pypi.org/simple"
     ours = {"cs-image-system": ("0.1.13.dev1", test), "cs-image-system-okta-opa-plugin": ("0.2.1", test)}
     assert m.misplaced(ours, "0.1.13.dev1", families) == []

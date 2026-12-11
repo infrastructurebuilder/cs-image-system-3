@@ -38,7 +38,7 @@ dependencies = [
 [project.optional-dependencies]
 test = [
     "cs-image-system-system[testing]==0.1.22.dev1",
-    "cs-image-system-packer-plugin==0.1.22.dev1",
+    "cs-image-system-packer-plugin>=0.2,<0.3",
     "cs-image-system-ansible-plugin==0.1.22.dev1",
     "cs-image-system-bash-mod-plugin==0.1.22.dev1",
     "cs-image-system-default-os-plugin==0.1.22.dev1",

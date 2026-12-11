@@ -1221,30 +1221,36 @@ which type 'debian' does not serve`.
 
 Key: `image_builders`. An image builder produces an image on one runtime
 from a base or an instance image. Model: `ImageBuilderModel`
-([`image_builder_model.py`](../packages/base/src/cs_image_system/base/models/image_builder_model.py))
-and `PackerImageBuilderModel`
-([`packer_models.py`](../packages/packer-plugin/src/cs_image_system/packer_plugin/packer_models.py)).
-Type: `packer`, on any runtime. What the bake looks like is the bound
-runtime's answer, not the builder's: an AWS runtime gives the `amazon-ebs`
-source, a Google Compute runtime the `googlecompute` source, a docker
-runtime the `docker` source (the container the bake ran in is committed
-and tagged into the daemon's image store) with its `docker-tag`
-post-processor; the builder's body is the same for all of them. Three
-older keys, `packer-ebs`, `packer-gce` and `packer-docker`, still load as
-the same builder for one release, so a tree that wrote one keeps working;
-`validate` logs one INFO line per such builder naming the replacement
-(`image builder 'pckr-ebs-ans': \`type: packer-ebs\` is an older name of
-\`packer\`, kept for one release; say \`type: packer\``). The first
-three examples below are fixtures' (this repository's, the AWS
-family's and the Google Cloud family's) and still carry the older keys;
-a tree written today says `packer`.
+([`image_builder_model.py`](../packages/base/src/cs_image_system/base/models/image_builder_model.py)),
+which each image builder plugin extends with fields of its own. This
+section describes what is the system's: the fields every image builder
+has, and examples of the builders trees declare.
+
+The image builder every example below declares is the Packer image
+builder (`type: packer`, on any runtime). It is a plugin released from
+its own repository,
+[cs-image-system-packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin),
+on its own version line, and installed by the umbrella's `packer` extra.
+A tree that bakes images names `packer` among its extras
+(`cs-image-system[docker,packer]`, `cs-image-system[aws,okta,packer]`),
+because the `docker` extra does not bring it. Without it, `validate` on a
+tree that declares a Packer word refuses in one line naming
+`cs-image-system[packer]`. The builder's own configuration reference,
+[`docs/CONFIGURATION.md` in its repository](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/docs/CONFIGURATION.md),
+is the one source of what is the builder's own: the word and the older
+keys that still load as it (`packer-ebs`, `packer-gce` and
+`packer-docker`), what a bake looks like on each runtime (the bound
+runtime's answer, not the builder's), and its own fields, such as
+`required_plugins`, the Packer plugins each bake names. The first three
+examples below are fixtures' (this repository's, the AWS family's and
+the Google Cloud family's) and still carry the older keys; a tree
+written today says `packer`.
 
 | Field | Type | Default | Meaning and allowed values |
 | --- | --- | --- | --- |
-| common builder fields (4.1) | | | `executable` names the packer entry |
+| common builder fields (4.1) | | | `executable` names the builder's entry in `cfg/executables.yml` (the `packer` entry for the Packer image builder) |
 | `runtime` | str | `default` | the runtime this builder bakes on |
 | `default_machine_type` | str | `default` | machine type for this builder's bakes when the image's (or base image's) runtime entry names none; `default` means "not declared" and passes to the runtime's `default_machine_type`. The order is: the runtime entry's `machine_type`, else this field, else the runtime's, for base images and instance images alike |
-| `required_plugins` | list | `[]` | packer plugins: `{name (required), version (required), source, config}` |
 
 [`cfg/image-builders.yml`](../tests/fixtures/config/cfg/image-builders.yml),
 the fixture's one image builder, on its docker runtime:

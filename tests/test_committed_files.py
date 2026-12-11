@@ -6,8 +6,8 @@
 
 The emitted root ``.gitignore`` names every run-local file and the
 lifecycle ignores name none; a run's commit drops run-local files an older
-tree tracked and never stages them again; packer's manifest is one of them;
-the identity builder's sanction list is another, and a copy under
+tree tracked and never stages them again; the identity builder's
+sanction list is one of them, and a copy under
 ``generated/`` is residue to the drift comparison. A tree the repository
 ignores is left out of a run's commit with a warning naming it: with both
 ignored nothing is committed, with neither both are, and files ignored
@@ -138,15 +138,6 @@ def test_a_run_commit_drops_tracked_run_local_files_when_only_the_records_change
     assert not any(p.endswith(RUN_LOCAL_FILENAMES) for p in tracked), tracked
     for name in RUN_LOCAL_FILENAMES:
         assert (generated / name).read_text() == '{"older": true}\n'       # on disk, untouched
-
-
-def test_packers_manifest_is_run_local(tmp_path, monkeypatch):
-    from cs_image_system.contract.constants import PACKER_MANIFEST_FILENAME
-    from cs_image_system.packer_plugin.packer_image_builder import MANIFEST_FILENAME
-    assert MANIFEST_FILENAME == PACKER_MANIFEST_FILENAME == "manifest.json" and "manifest.json" in RUN_LOCAL_FILENAMES
-    fixture_run = FixtureRun(tmp_path, monkeypatch)
-    assert fixture_run.run(["identity"], apply=False).ok
-    assert "manifest.json" in (fixture_run.generated / ".gitignore").read_text().splitlines()
 
 
 def test_the_sanction_list_is_ignored_by_the_emission_and_is_not_drift(tmp_path, monkeypatch):

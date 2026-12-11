@@ -25,12 +25,11 @@ satisfy too.
 
 In the workspace, the packages that depend on it directly are
 `tofu-roots`, whose root mixin and neutral roots drive the terraform
-collector; `docker-plugin`, whose instances and storage parts, the
+collector; and `docker-plugin`, whose instances and storage parts, the
 provider roots for containers and volumes, reach the collector and the
 block model beside the roots they subclass from tofu-roots, and whose
 images part, the docker runtime's image provider, imports the formatter
-options for its packer sources; and `packer-plugin`, which uses the
-packer collector. Outside the
+options for its packer sources. Outside the
 workspace, the AWS family, released from its own repository
 ([cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws)),
 depends on this package by a range in the same two ways:
@@ -45,6 +44,10 @@ its own repository
 ([cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta)),
 whose identity roots reach the collector and the block model beside the
 root mixin it takes from tofu-roots.
+So does the Packer image builder (`packer-plugin`), released from its
+own repository
+([cs-image-system-packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin)),
+which uses the packer collector.
 The state plugins
 (`local-state-plugin`, the AWS family's `aws-state-plugin` and the
 Google Cloud family's `gcloud-state-plugin`) do not
@@ -465,8 +468,8 @@ roots emit, and what they need, are
 **What depends on it.** The terraform roots of
 [tofu-roots](../tofu-roots/README.md) and, beside them, the identity
 roots of [okta-opa-plugin](https://github.com/infrastructurebuilder/cs-image-system-okta/blob/develop/packages/okta-opa-plugin/README.md) (in its own repository) and the three
-provider root plugins; [packer-plugin](../packer-plugin/README.md) for
-the packer collector; the three runtime plugins for the formatter
+provider root plugins; [packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md)
+(in its own repository) for the packer collector; the three runtime plugins for the formatter
 options. The state plugins and the base library depend on nothing here.
 
 Integration points the rest of the system relies on, all reached as

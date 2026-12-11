@@ -330,7 +330,9 @@ local bash: it is looked at, never run. The fixture declares no floor;
 
 **The build VM.** The provisioners execute on the machine Packer boots for
 the bake, reached the way the image builder's source reaches it (ssh over
-Session Manager on AWS, IAP on GCE; see [packer-plugin](../packer-plugin)).
+Session Manager on AWS, IAP on GCE; see the Packer image builder's
+[README](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md),
+in its own repository).
 This plugin holds no credentials and opens no connection of its own. On that
 VM it assumes:
 
@@ -548,7 +550,7 @@ to do:
 | A `# Modifications for ...` comment line outside a `provisioner "shell" {` block, or `exit 0` in a build file | `generated/`; `packer validate` fails | The builder wrote raw lines into the build file instead of provisioner blocks. [tests/test_bash_provisioner.py](tests/test_bash_provisioner.py) and [test_modifications.py](../../tests/test_modifications.py) pin the block form; this is a regression of the plugin, not of the item. |
 | A bash item recorded in lineage as `ansible-default` with no content, or its script files dropped | `meta-state/lineage.yaml` after a bake | The item was resolved to the default mod builder instead of the builder its `type:` names. The same two tests pin the lookup by the item's `type`; check the item's `type:` names this builder. |
 | `test-mods` reports `unsupported` with `no local test image for the root OS family` | `test-mods` | The OS family and version have no stand-in container image (`test_image_for` in [mod_tests.py](../engine/src/cs_image_system/engine/mod_tests.py)): Docker Hub's `rockylinux` library stops at 9, so `rhel` 10 and above stand in as `almalinux:<version>`, and a family outside that table has none. Set `local_test_image` on the OS builder. |
-| `Invalid template directive` or `Invalid template interpolation` from `packer fmt` or `validate` on a line you wrote | the Packer plugin's run-now commands | `%{` and `${` open Packer template directives; this plugin's `_hcl_string` escapes both as `%%{` / `$${` (the sibling shell emitter for image tests, [bake_provisioners.py](../packer-plugin/src/cs_image_system/packer_plugin/bake_provisioners.py), does the same). If the line in `generated/` does not read so, the escape regressed. |
+| `Invalid template directive` or `Invalid template interpolation` from `packer fmt` or `validate` on a line you wrote | the Packer plugin's run-now commands | `%{` and `${` open Packer template directives; this plugin's `_hcl_string` escapes both as `%%{` / `$${` (the sibling shell emitter for image tests, the Packer image builder's [bake_provisioners.py](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/src/cs_image_system/packer_plugin/bake_provisioners.py) in its own repository, does the same). If the line in `generated/` does not read so, the escape regressed. |
 | A `script:` line written `check || { echo no; }` never fails the build however false `check` is | the bake, green | Under `sh -e` a command inside an AND-OR list other than the last does not abort the script, so a bake can go green asserting a package that does not exist (the same trap holds for an image's `tests:`; [OPERATIONS.md](../../docs/OPERATIONS.md), "What a green bake proves"). If a `script` line must be able to stop the bake, end it in something that exits nonzero (`\|\| exit 1`), not in a braced group that returns 0. The plugin's own `commands` form, `( unless ) \|\| { run; }`, is deliberate: the group is the LAST element, so a failing `run` does abort. |
 | `AssertionError: No mod builder bash found in context for <image>` in the run log, summary `ok: false` with no validation errors, after load and `validate` passed | generation | An item's `type:` reached generation as the builder's alias; the loader rewrites an alias to the builder's name at load (`tests/test_modifications.py` generates a fixture copy with `type: bash`), so a tree whose loader does not is on an older form ([the stage index](../../docs/CHANGES.md#s63)). Write the builder's name, or update. |
 | `Bash modification '<name>' must supply 'script' (inline lines), 'scripts' (script files) and/or 'ensure' (declarative, idempotent)` | load; CLI exit 1 | The item has none of the three (a `config:`-only item). Add one or remove the item. |
@@ -600,10 +602,13 @@ to do:
   [builder_base_image.py](../base/src/cs_image_system/base/basic/builder_base_image.py);
   the version checker base in
   [abstract_version_checker.py](../base/src/cs_image_system/base/basic/abstract_version_checker.py).
-- The image builder that calls it and hosts its output:
-  [packer-plugin](../packer-plugin)
-  ([packer_image_builder.py](../packer-plugin/src/cs_image_system/packer_plugin/packer_image_builder.py),
-  [local_mods.py](../packer-plugin/src/cs_image_system/packer_plugin/local_mods.py)).
+- The image builder that calls it and hosts its output, released from
+  its own repository,
+  [cs-image-system-packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin),
+  and installed by `cs-image-system[packer]`:
+  [packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md)
+  ([packer_image_builder.py](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/src/cs_image_system/packer_plugin/packer_image_builder.py),
+  [local_mods.py](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/src/cs_image_system/packer_plugin/local_mods.py)).
 - Lineage records for modifications:
   [lineage.py](../base/src/cs_image_system/base/lineage.py) (`mod_records`);
   the release gate in [release.py](../engine/src/cs_image_system/engine/release.py).

@@ -98,17 +98,26 @@ per-package detail is each README's "Prerequisites and integration" section
 
 The command comes from the index, in one of two ways. Either is fine; the
 starter tree's `Justfile` works with both. The bare package carries no
-runtime: each provider is an extra of it -- `[aws]`, `[gcloud]`,
-`[docker]`, `[okta]`, and `[all]` for every one -- and a tree needs the
-extras its `type:` words name (an AWS tree with Okta groups is
-`cs-image-system[aws,okta]`). Your tree's `Justfile` knows: `just extras`
+runtime and no image builder: each provider is an extra of it --
+`[aws]`, `[gcloud]`, `[docker]`, `[okta]` -- and so is the Packer image
+builder, `[packer]` (its words are `packer` and the older
+`packer-docker`, `packer-ebs` and `packer-gce`); `[all]` brings every
+one of them. A tree needs the extras its `type:` words name, and a tree
+that bakes images names a Packer word, so it needs `[packer]` beside its
+provider: an AWS tree with Okta groups that bakes is
+`cs-image-system[aws,okta,packer]`, and a docker tree that bakes is
+`cs-image-system[docker,packer]`, as the quickstart installs. The
+`[docker]` extra brings the docker runtime, its image provider and its
+roots, not the Packer image builder. Your tree's `Justfile` knows: `just extras`
 prints them, and `just take` installs with them. `[aws]` brings the AWS
 family (the `aws` runtime, its OpenTofu instance and storage roots and
 the `s3` state backend), `[gcloud]` brings the
 Google Cloud family (the `gcloud` runtime, its GCE roots and the `gcs`
-state backend), and `[okta]` the Okta identity plugin (the `okta-tf` and
-`okta-tf-ro` group and user builders); each is released from its own
-repository on a version line of its own. You install any of them the same way
+state backend), `[okta]` the Okta identity plugin (the `okta-tf` and
+`okta-tf-ro` group and user builders), and `[packer]` the Packer image
+builder (the one `packer` image builder, bound to whichever runtime a
+bake runs on); each of these four is released from its own repository
+on a version line of its own. You install any of them the same way
 as any other extra, and
 ["Installing a release" in OPERATIONS.md](OPERATIONS.md#installing-a-release)
 is the one place that says how, and how their versions are named and
@@ -116,7 +125,7 @@ found.
 
 ```sh
 uv tool install "cs-image-system[$(just extras)]"    # the command on PATH, with this tree's extras
-uv tool install 'cs-image-system[all]'               # or every provider, no questions asked
+uv tool install 'cs-image-system[all]'               # or every provider and the image builder, no questions asked
 cs-image-system --help
 ```
 
@@ -127,6 +136,15 @@ have installed, in the install form explained below: `runtime type
 tool install --python 3.13 --index-url https://test.pypi.org/simple/
 --extra-index-url https://pypi.org/simple/ --index-strategy
 unsafe-first-match 'cs-image-system[gcloud]==<the installed release>'`.
+A tree that bakes, installed without `[packer]`, gets the same one line
+for its image builder, naming `cs-image-system[packer]`. A tree whose
+`Justfile` copied the skeleton's `extras` recipe (the one every starter
+carries) before the Packer image builder became an extra
+(specification 023) keeps the old recipe, which does not know the
+Packer words: when it takes the release that brings the change it
+installs without `[packer]`, and `validate` refuses with that line.
+Copy the new recipe from the release's starters (or add `packer` to the
+install yourself) when you take that release.
 
 Every release after 0.1.12, development (`0.1.13.devN`) or final, is
 on TestPyPI and not on PyPI until 1.0
@@ -1278,7 +1296,7 @@ its code is next changed.
 | --- | --- | --- |
 | `run --commit: REFUSED unpinned -- this tree pins cs-image-system <version> (.csis-version) and the system running is not that release installed from an index` (or the same under `lineage restamp --commit:`), exit 2, before anything is generated or, for a restamp, computed | a committing run (`just record`, `just run`, a `cloud-*` recipe that runs) or a committing `lineage restamp` was started by a command that is not the tree's pinned release: another version, or a development checkout (`CSIS` pointing at a system checkout's venv), whatever version the checkout says it is. The tree's CI installs the pin and would judge such a record BEHIND | record with the pinned release: `CSIS="$HOME/.local/bin/cs-image-system" just record`, after `just take <version>` if the tree should move; or go on deliberately with `CSIS_ALLOW_UNPINNED=1 just record` (section 1.1) |
 | `init: 'cs-image-system' is not runnable` | the release is not installed, or `CSIS` names a command that does not run | install the tree's release in the install form of section 1.1 (the index options, and `"cs-image-system[$(just extras)]==<version>"` with the version `.csis-version` names: without them uv installs PyPI's 0.1.12), or `export CSIS="uv run cs-image-system"` beside a pyproject that depends on it |
-| `runtime type 'gcloud' is registered by no installed plugin: install the extra: uv tool install --python 3.13 --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match 'cs-image-system[gcloud]==<the installed release>'` under `Validation failed with 1 error(s).` | the tree declares a `type:` word whose plugin comes with an extra the install left out (a bare `cs-image-system` carries no runtime; `gcloud` is the Google Cloud family's, and `aws` and `s3` the AWS family's, each released from its own repository and installed by its extra all the same, section 1.1) | the line's own command (it is the install form of section 1.1, at the release you have installed; a bare `uv tool install "cs-image-system[...]"` would install PyPI's 0.1.12); `just take` installs with the extras by itself |
+| `runtime type 'gcloud' is registered by no installed plugin: install the extra: uv tool install --python 3.13 --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-first-match 'cs-image-system[gcloud]==<the installed release>'` under `Validation failed with 1 error(s).` | the tree declares a `type:` word whose plugin comes with an extra the install left out (a bare `cs-image-system` carries no runtime and no image builder; `gcloud` is the Google Cloud family's, `aws` and `s3` the AWS family's, and `packer` the Packer image builder's, each released from its own repository and installed by its extra all the same, section 1.1) | the line's own command (it is the install form of section 1.1, at the release you have installed; a bare `uv tool install "cs-image-system[...]"` would install PyPI's 0.1.12); `just take` installs with the extras by itself |
 | `preflight: a session is absent or has EXPIRED`; `Token has expired and refresh failed`; `the configuration cannot load: AWS refused the credentials (RequestExpired)` (from a real run's or `validate --online`'s networking check; a plain `validate`, a dry run and `preflight` load without a session) | the AWS portal session behind the profile ended (8h from a browser sign-in; less if the CLI token was minted mid-session); an `sso-session` profile's token lasts an hour and is judged only once it has lapsed, so a lapse mid-run is environmental, not a defect. `RequestExpired` is what temporary keys pasted into the shell or a credentials file say when they lapse, and `preflight` cannot see that coming: it reads no expiry for keys ([static keys](INCIDENTS.md#static-keys-lapsed-under-a-green-session-preflight), [the sso-session hour](INCIDENTS.md#an-sso-session-profile-was-read-as-absent-for-an-hour)) | `aws sso login --profile <profile>` for an SSO profile; FRESH keys for pasted ones (`aws sso login` does nothing for them); then re-run |
 | `preflight: N session(s) present; 1 NOT JUDGED (no expiry readable: ...)` in yellow, exit 0, in place of `every session present` | a session preflight can see but not time: static keys in a profile or in the environment. Present is all it can say without a cloud call, which it makes none of by design, and it says so rather than printing a green line over keys that may already have lapsed ([INCIDENTS.md](INCIDENTS.md#static-keys-lapsed-under-a-green-session-preflight)) | nothing, if you know the keys are fresh; if the next command says `RequestExpired`, fresh keys |
 | `runtime <gce> could not answer` under `unavailable:` | no Application Default Credentials, or they expired, or Google was unreachable | `gcloud auth application-default login --impersonate-service-account=...`; an `unavailable` line is not drift, but the strict query refuses on it |
@@ -1340,7 +1358,7 @@ its code is next changed.
 | `release: main cannot be fast-forwarded to develop: it holds commits develop does not` | run from `develop`: `main` has a commit `develop` lacks (a release whose fast-forward back never ran, say); refused before any checkout | bring `develop` up: `git checkout develop && git merge --ff-only main` (or one merge commit of `main` when that refuses), then the release again |
 | `release: origin/<branch> holds <n> commit(s) the local <branch> lacks, so its push after the tag would be refused` | someone pushed `main` or `develop` (a maintenance release: its own branch) since this checkout last fetched; the release fetched first, so it stopped before anything changed | `git checkout <branch> && git merge --ff-only origin/<branch>` (a reconciliation when that cannot fast-forward), then the same command again |
 | ``release: <v> is committed and tagged v<v> here, but `<command>` failed (above); the tag is up on origin ... / the tag is not on origin ...; `just release-finish <v>` finishes it`` (or, when it was the step that puts the families released elsewhere back on their ranges, ``... while the released families were put back on their ranges ...; by hand: ...; then `just release-finish <v>` finishes it``) | a step after the tag failed: the lock or the commit that puts the families released elsewhere back on their ranges (`pyproject.toml` then holds the ranges, uncommitted, and nothing is pushed), a push the remote refused, or `develop`'s fast-forward back (a stage landed during the release) | fix its cause; for the ranges, run the commands the line lists, in order; then `just release-finish <v>`, which pushes the branch and the tag, moves and pushes `develop` and syncs the venv, each step skipped when already done, so it is safe to run again. The version is committed and tagged, and the tag's push publishes it ([OPERATIONS.md](OPERATIONS.md#releasing-until-10)), so never the release again. Under `just release-take` a second line names the take, to run once the release is finished and the whole release installs from TestPyPI (`cs-image-system[all]==<v>`) |
-| `release: the tree already pins a family released from its own repository exactly (<name>==<version>, ...) ... -- nothing was changed` | a requirement on a family released from its own repository (the AWS family, the Google Cloud family or the Okta plugin) in `pyproject.toml` is an exact pin, left by a release whose last steps were finished by hand; a release pins the ranges itself and would leave that pin as it is | put the range back everywhere the name stands (the family's own extra and `all`; `git log -p -- pyproject.toml` shows it), `uv lock`, commit both, then release again |
+| `release: the tree already pins a family released from its own repository exactly (<name>==<version>, ...) ... -- nothing was changed` | a requirement on a family released from its own repository (the AWS family, the Google Cloud family, the Okta plugin or the Packer image builder) in `pyproject.toml` is an exact pin, left by a release whose last steps were finished by hand; a release pins the ranges itself and would leave that pin as it is | put the range back everywhere the name stands (the family's own extra and `all`; `git log -p -- pyproject.toml` shows it), `uv lock`, commit both, then release again |
 | `take: cs-image-system[<extras>]==<version> could not be installed from the index (a development release is on TestPyPI, a final one on PyPI) -- nothing was changed`, minutes after the release, with the version on the index (an older recipe's line: only a tree that has not taken 0.1.11 prints it) | uv answered from the index page it cached before the upload, which does not list the new version yet; the take recipe of a tree that has not taken 0.1.11 does not refresh it (the take of 0.1.11 itself still runs that recipe) ([INCIDENTS.md](INCIDENTS.md#the-take-could-not-install-a-version-the-index-listed)) | in the live configuration: `UV_REFRESH=1 just take <version>` (with `main` or `patched` as before); `just release-take` from a checkout of stage 139 on (0.1.11) sets `UV_REFRESH=1` for its take itself, but a `just take` by hand in a tree before 0.1.11 needs it written out. Once a tree has taken 0.1.11 its take refreshes the index itself and the line says `asked afresh (no cached page)`: then the version is not on that index, a package it pins is not served yet, or the index did not answer -- ask the installer for its reason (the command is in [OPERATIONS.md](OPERATIONS.md), "When the walk goes wrong"; every release goes to TestPyPI until 1.0, [OPERATIONS.md](OPERATIONS.md#releasing-until-10)), wait a few minutes, and take again. A tree that has taken the first release after specification 015 waits and says the reason itself (the next row) |
 | `take: cs-image-system[<extras>]==<version> could not be installed from the index, asked afresh (no cached page) for 10 minutes: ... -- nothing was changed; the installer's last lines:`, then lines that begin `take: uv:` (above it, `take: ... is not installable yet; trying again every 30 s ...` and `take: still not installable, <n> s left: ...`) | the take tried its install every thirty seconds for ten minutes, and the installer could not install the release: its last lines say why, usually naming the package (`there is no version of <package>==<version>`, `not found`). A release's packages become installable at different moments after its upload, but not ten minutes apart, so a version that never appeared, a Publish run that failed, or TestPyPI down are the likelier causes ([INCIDENTS.md](INCIDENTS.md#a-release-was-listed-on-testpypi-before-it-could-be-installed)) | read the `take: uv:` lines; see how the tag's Publish run went (`just release-watch <version>` in the system's checkout); once the installer can install it, the same `just take <version>` (with `main` or `patched` as before), since nothing was changed. `TAKE_INSTALL_MINUTES=<n>` before it waits longer |
 | ``release-take: <version> is released and pushed (above), and the release is done (it never runs again), but cs-image-system[all]==<version> was not installable from TestPyPI within 60 minutes (<the installer's reason>) -- the take did not run; ...`` (or ``... but whether cs-image-system[all]==<version> is installable from TestPyPI could not be asked within 60 minutes ...``), exit 1 | the release-take waited an hour for the whole release to install from TestPyPI and it never did; above it, each `release-take: not yet installable: ...` line gave a new reason as it came. The second form: TestPyPI never answered, or uv refused the question ([INCIDENTS.md](INCIDENTS.md#a-release-was-listed-on-testpypi-before-it-could-be-installed)) | the release is done and is never run again. `just release-watch <version>` says how the tag's Publish run went (a failed or missing run is the usual cause, and its line names the command that starts it); once the release installs, run the take the line ends with, in the live configuration |
@@ -1363,9 +1381,10 @@ packages come first; a plugin is selected by the `type:` a builder entry
 declares. The AWS family's three packages (`aws-runtime-plugin`,
 `aws-tofu-ebs-instance-plugin`, `aws-state-plugin`) are released from its
 own repository, and so are the Google Cloud family's three
-(`gcloud-runtime-plugin`, `gcloud-tofu-plugin`, `gcloud-state-plugin`)
-and the Okta identity plugin (`okta-opa-plugin`) from theirs, so their
-links go to their READMEs there.
+(`gcloud-runtime-plugin`, `gcloud-tofu-plugin`, `gcloud-state-plugin`),
+the Okta identity plugin (`okta-opa-plugin`) and the Packer image
+builder (`packer-plugin`) from theirs, so their links go to their
+READMEs there.
 
 - [contract](../packages/contract/README.md): the plugin contract. The
   protocols a model and a builder satisfy, the constants and
@@ -1450,13 +1469,13 @@ links go to their READMEs there.
   [configuration](../packages/default-os-plugin/README.md#configuration-reference) ·
   [tests](../packages/default-os-plugin/README.md#what-it-tests-and-verifies) ·
   [failures](../packages/default-os-plugin/README.md#when-it-fails)
-- [packer-plugin](../packages/packer-plugin/README.md): bakes: sources, build
+- [packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md): bakes: sources, build
   blocks in dependency order, the in-bake tests, the manifest that becomes
   an image id, lineage.
-  [prerequisites](../packages/packer-plugin/README.md#prerequisites-and-integration) ·
-  [configuration](../packages/packer-plugin/README.md#configuration-reference) ·
-  [tests](../packages/packer-plugin/README.md#what-it-tests-and-verifies) ·
-  [failures](../packages/packer-plugin/README.md#when-it-fails)
+  [prerequisites](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md#prerequisites-and-integration) ·
+  [configuration](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md#configuration-reference) ·
+  [tests](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md#what-it-tests-and-verifies) ·
+  [failures](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md#when-it-fails)
 - [ansible-plugin](../packages/ansible-plugin/README.md): ansible
   modifications: playbooks staged into the on-image bundle, run in the
   bake and twice in the modification tests.
@@ -1558,14 +1577,20 @@ docker desktop or OrbStack (maybe PodMan).
 
 Everything above is for a release. Developing the system is this
 repository, which holds every provider but the AWS family, the Google
-Cloud family and the Okta identity plugin: each is developed, tested and
-released in its own repository,
+Cloud family and the Okta identity plugin, and no longer holds the
+Packer image builder: each of the four is developed, tested and released
+in its own repository,
 [cs-image-system-aws](https://github.com/infrastructurebuilder/cs-image-system-aws),
-[cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud)
+[cs-image-system-google-cloud](https://github.com/infrastructurebuilder/cs-image-system-google-cloud),
+[cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta)
 and
-[cs-image-system-okta](https://github.com/infrastructurebuilder/cs-image-system-okta),
-and this workspace's venv holds none of them ("Installing a release" in
-[OPERATIONS.md](OPERATIONS.md#installing-a-release)). `just init`, then
+[cs-image-system-packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin).
+This workspace's venv holds none of the three providers ("Installing a
+release" in [OPERATIONS.md](OPERATIONS.md#installing-a-release)); the
+Packer image builder is the exception, because this repository's own
+suite still bakes through Packer: `just init` syncs it into the venv
+from TestPyPI, at the release `uv.lock` records inside the range the
+`packer` extra names. `just init`, then
 `just test` runs the acceptance tests (lint, types, the fast suite over
 the frozen fixture and its golden emission, which declare docker alone
 and whose groups are POSIX ones, so none of the three is needed);

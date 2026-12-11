@@ -938,7 +938,7 @@ def test_the_advisory_matches_its_one_list():
                "packages/contract/x.py", "packages/base/x.py", "packages/hashicorp-utils/x.py",
                "packages/tofu-roots/x.tf"]
     assert R.full_proof_paths(changed) == changed
-    for elsewhere in ("docs/OPERATIONS.md", "packages/engine/x.py", "packages/packer-plugin/x.py", "scripts/isolated-run",
+    for elsewhere in ("docs/OPERATIONS.md", "packages/engine/x.py", "scripts/isolated-run",
                       "docs/examples/complete/README.md", "tests/test_x.py", "packages/okta-opa-plugin/x.py"):
         assert R.full_proof_paths([elsewhere]) == [], elsewhere
     assert not any("okta" in entry for entry in R.FULL_PROOF_PATHS)          # spec 008 took it to its own repository

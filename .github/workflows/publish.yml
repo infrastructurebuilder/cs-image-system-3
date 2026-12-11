@@ -210,8 +210,10 @@ jobs:
       - name: Wait until the release installs from TestPyPI
         # An upload is listed before every cache node can serve it, and each template repository's CI
         # installs the release the moment its push lands ("Install the released system"); so the
-        # templates wait until `cs-image-system[all]==<version>` (every package the release published
-        # or pins) installs twice in a row: release-take's own wait (scripts/release.py
+        # templates wait until `cs-image-system[all]==<version>` (every package the release published,
+        # and every one released from its own repository that it pins exactly: the AWS family, the
+        # Google Cloud family, the Okta plugin and the Packer image builder) installs twice in a row:
+        # release-take's own wait (scripts/release.py
         # wait-installable: every 30 seconds, an hour at most; an ask that could not be put is a no).
         # Past the bound the job fails naming the installer's last reason, and no template is pushed
         # (specification 015, FR-001).

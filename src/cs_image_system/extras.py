@@ -4,16 +4,21 @@
 
 """The umbrella's extras: which ``type:`` word needs which install.
 
-``uv tool install cs-image-system`` carries no runtime. Each provider is
-an extra of the umbrella package -- ``[aws]``, ``[gcloud]``, ``[docker]``,
-``[okta]``, and ``[all]`` for every one -- and a tree that declares a
+``uv tool install cs-image-system`` carries no runtime and no image
+builder. Each provider is an extra of the umbrella package -- ``[aws]``,
+``[gcloud]``, ``[docker]``, ``[okta]`` -- and so is the Packer image
+builder, ``[packer]``, released from ``cs-image-system-packer-plugin``
+(specification 023); ``[all]`` installs every one. A tree that declares a
 ``type:`` word one of those plugins registers needs that extra installed.
 This module is the table that answers "which extra?" when the plugin is
 NOT installed, which is exactly when nothing else in the process can: the
 registry knows only the words the installed plugins registered. So the
-table is written out, statically. For the extras whose plugins are in
-this workspace (``docker``), a test regenerates it from the installed
-workspace's registry and holds the two equal. The ``aws``, ``gcloud`` and
+table is written out, statically. For the extras whose plugins are
+installed in this workspace's environment (``docker``, built here, and
+``packer``, the Packer image builder, released from its own repository
+and installed here from the index by ``just init``), a test regenerates
+it from the installed workspace's registry and holds the two equal. The
+``aws``, ``gcloud`` and
 ``okta`` extras install families released from repositories of their
 own (the AWS family from ``cs-image-system-aws``, the Google Cloud family
 from ``cs-image-system-google-cloud``, the Okta identity plugin from
@@ -51,9 +56,10 @@ EXTRAS: dict[str, tuple[str, ...]] = {
     "gcloud": ("gcloud-runtime", "gcloud-tofu", "gcloud-state"),
     "docker": ("docker-runtime", "docker-images", "docker-instances", "docker-storage"),
     "okta": ("okta-opa",),
+    "packer": ("packer",),
 }
 
-#: The order the extras are named in: a tree's list is ``aws,gcloud,docker,okta``
+#: The order the extras are named in: a tree's list is ``aws,gcloud,docker,okta,packer``
 #: in this order, whichever it declares.
 EXTRA_ORDER: tuple[str, ...] = tuple(EXTRAS)
 
@@ -125,6 +131,9 @@ WORDS: dict[tuple[str, str], str] = {
     **_words("okta", {
         "group_builder": ("okta-tf", "okta-tf-ro"),
         "user_builder": ("okta-tf", "okta-tf-ro"),
+    }),
+    **_words("packer", {
+        "image_builder": ("packer", "packer-docker", "packer-ebs", "packer-gce"),
     }),
 }
 

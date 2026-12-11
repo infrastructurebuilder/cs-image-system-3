@@ -88,12 +88,13 @@ full-test *WORDS:
 # full proof exercises, one line says a full proof is probably needed and why; it never refuses.
 # Then from develop the checkout of `release_branch` and its fast-forward to develop,
 # `uv sync --all-extras --no-extra gcloud --no-extra okta --no-extra aws --no-extra all`, the
-# venv's probes (the own versions and the families released elsewhere asked of TestPyPI, the surfaces,
+# venv's probes (the own versions, and the families and the Packer image builder released elsewhere
+# asked of TestPyPI, the surfaces,
 # docker), the gate; then what can change while the gate runs is asked AGAIN, in this order:
 # origin fetched (a commit pushed there meanwhile refuses), the live configuration's preflight (with
 # `--full`, or under `release-take`, whose take needs its sessions), the soonest-expiring session's
-# minutes (with `--full`), then TestPyPI; then the bump, the lock, the families released elsewhere
-# pinned exactly, the release's row in docs/CHANGES.md, the commit and the tag. TARGET is a
+# minutes (with `--full`), then TestPyPI; then the bump, the lock, the families and the Packer image
+# builder released elsewhere pinned exactly, the release's row in docs/CHANGES.md, the commit and the tag. TARGET is a
 # part for bump-my-version (`patch`, `minor` and `major` open the next version as its first
 # development release, 0.1.0 -> 0.1.1.dev1; `dev` is the next development release of the same
 # version; `stage` finalises it, 0.1.1.dev2 -> 0.1.1) or an explicit version. WORDS, in any
@@ -164,9 +165,11 @@ release-watch version:
 # version the release does not move (the bump's `glob_exclude`: the contract, the kit and the two
 # terraform libraries) is either not on TestPyPI or held there as this tree's build, file for file
 # (scripts/own-versions-current), because an index never takes a second build under one version
-# and would refuse the publish workflow's upload after the tag; every family released elsewhere
-# is named by a range in the tree, not by an exact pin a release left behind (--pinned), and has
-# a TestPyPI release inside that range (scripts/with-released-families --check test); the SDK's surfaces;
+# and would refuse the publish workflow's upload after the tag; everything released elsewhere (the
+# AWS family, the Google Cloud family, the Okta plugin and, since specification 023, the Packer image
+# builder) is named by a range in the tree, not by an exact pin a release left behind (--pinned), and
+# has a TestPyPI release inside that range (scripts/with-released-families --check test, which asks
+# about the image builder through a second list, though it does not layer it in); the SDK's surfaces;
 # docker answers (the quickstart page's run and full-test's legs run in it). PROOF `full` (a release's
 # `--full`) also asks that every runtime session of the live configuration is present (`just
 # preflight`, the gate full-test itself uses: without it full-test's reference legs fail unless it is
@@ -313,16 +316,20 @@ surface-record:
 	exit $status
 
 # The core's own suite where no provider can help it: the workspace's wheels
-# are built, an empty environment outside the workspace gets a plain
-# `cs-image-system` (no extras: no docker, AWS, Google Cloud or Okta plugin),
-# each distribution from its wheel, and the tests of the core's packages run
-# there under the system package's pytest settings. The core is the contract,
-# the kit, the engine, the command line and the always-installed plugins; its
-# fixture and golden are packages/system/tests/fixture and golden. A run fails
-# when no test was collected, any was skipped, or any failed.
-[doc("The core's own tests in an empty environment holding a plain install with no extras (no provider); a skipped test fails")]
+# are built, an empty environment outside the workspace gets
+# `cs-image-system[packer]` (no docker, AWS, Google Cloud or Okta plugin),
+# each distribution of this repository from its wheel, and the tests of the
+# core's packages run there under the system package's pytest settings. The
+# core is the contract, the kit, the engine, the command line and the
+# always-installed plugins; its fixture bakes through Packer, so the run adds
+# the Packer image builder by its extra, installed from the index by the
+# extra's range (it is released from its own repository, specification 023)
+# and said in the run's "from the index" line. Its fixture and golden are
+# packages/system/tests/fixture and golden. A run fails when no test was
+# collected, any was skipped, or any failed.
+[doc("The core's own tests in an empty environment holding the core and the Packer image builder (its `packer` extra, from the index), no provider; a skipped test fails")]
 test-core:
-	@uv run --no-sync python scripts/isolated-run --subject core --require "cs-image-system" --root packages --pytest-config packages/system/pyproject.toml --tests contract/tests base/tests engine/tests system/tests ansible-plugin/tests bash-mod-plugin/tests default-os-plugin/tests packer-plugin/tests local-state-plugin/tests posix-identity-plugin/tests
+	@uv run --no-sync python scripts/isolated-run --subject core --require "cs-image-system[packer]" --root packages --pytest-config packages/system/pyproject.toml --tests contract/tests base/tests engine/tests system/tests ansible-plugin/tests bash-mod-plugin/tests default-os-plugin/tests local-state-plugin/tests posix-identity-plugin/tests
 
 # The kit as a plugin author installs it: the workspace's wheels are built, an
 # empty environment outside the workspace gets `cs-image-system-base` and only
@@ -352,8 +359,12 @@ test-terraform-alone:
 # The docker family's own suite (packages/docker-plugin/tests) where nothing
 # else of this repository can help it: the workspace's wheels are built, an
 # empty environment outside the workspace gets the docker package and only what
-# it declares (its dependencies and its `test` extra), each from its wheel, and
-# the suite runs there with the package's own pytest settings. Three runs, at
+# it declares (its dependencies and its `test` extra), each distribution this
+# repository builds from its wheel, and the suite runs there with the package's
+# own pytest settings. The Packer image builder, which the `test` extra names
+# by a range, is released from its own repository (specification 023): the
+# high-end runs install it from the index and name it in their "from the
+# index" line; the low-end run installs no `[test]`, so never reaches it. Three runs, at
 # the two ends of the SDK range the package declares (the kit `>=0.2.11,<0.3` and the
 # two terraform libraries `>=0.2.3,<0.3`): at the HIGH end the whole suite, in
 # place and again from a copy of the package's directory outside the

@@ -810,7 +810,8 @@ The package depends on the contract and on the SDK's libraries, each
 Each range, with its reason, is in [pyproject.toml](pyproject.toml);
 beside them the package needs `python-hcl2` and `pydantic`. Its `test`
 extra adds the command line with its test kit and the core plugins its
-fixture declares. What the ranges promise, and how the package is held
+fixture declares, and the Packer image builder, which is released from
+its own repository and named by the range `>=0.2,<0.3`. What the ranges promise, and how the package is held
 to the SDK's declared surface, is in
 [WRITING_A_PROVIDER.md](../../docs/WRITING_A_PROVIDER.md), which uses
 this package as its example.
@@ -878,9 +879,11 @@ imports, registers and constructs its roots there.
 ### The runtime and the images
 
 See [Models](#models) for every field of the runtime, and the image
-builder's reference in the [packer plugin](../packer-plugin/README.md) for
-`type: packer-docker`. The image provider has no configuration of its
-own. An OS builder's `runtimes[]` entry on a docker runtime takes the
+builder's reference for `type: packer-docker` in the Packer image
+builder's own repository
+([docs/CONFIGURATION.md](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/docs/CONFIGURATION.md));
+the builder is installed by `cs-image-system[packer]`. The image
+provider has no configuration of its own. An OS builder's `runtimes[]` entry on a docker runtime takes the
 usual keys; its `query` may use `name`, `version`, `publisher`,
 `architecture` and `native.image`, and its `image_id` is a digest
 reference. `output_image_name` is the tag prefix.
@@ -942,7 +945,9 @@ the stubs this package ships, its own test kit
 `just test-docker-alone` runs the suite in an empty environment at both
 ends of the SDK ranges, and `just test-quickstart` runs the
 [quickstart page](../../docs/QUICKSTART.md)'s own commands, which install
-`cs-image-system[docker]` and validate and dry-run the starter.
+`cs-image-system[docker,packer]` (the docker provider, and the Packer
+image builder, which comes from the index by the `packer` extra's
+range) and validate and dry-run the starter.
 [WRITING_A_PROVIDER.md](../../docs/WRITING_A_PROVIDER.md) explains each
 of these.
 
@@ -1097,7 +1102,7 @@ failure's symptom, its meaning and what to do.
 ## Related
 
 - [docs/OPERATIONS.md](../../docs/OPERATIONS.md), [docs/CONFIGURATION.md](../../docs/CONFIGURATION.md)
-- [packer-plugin](../packer-plugin/README.md) (`type: packer-docker`), [posix-identity-plugin](../posix-identity-plugin/README.md)
+- [packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md) (`type: packer-docker`; in its own repository, installed by `cs-image-system[packer]`), [posix-identity-plugin](../posix-identity-plugin/README.md)
 - [cs-image-system-tofu-roots](../tofu-roots/README.md#the-terraform-roots):
   the provider-neutral terraform roots this plugin subclasses, their
   hooks and the version checker.

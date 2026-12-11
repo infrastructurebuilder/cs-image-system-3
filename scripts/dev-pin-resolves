@@ -23,7 +23,9 @@ SDK's members) has a version of its own, which its dependents pin as a range
 (the contract; the SDK from a provider) or exactly at that version. It must still come
 from TestPyPI; the version it resolves at is its own line's, never VERSION.
 So does a family released from its own repository, which a release pins
-at that family's own newest release (specification 013). A package of
+at that family's own newest release (specification 013), and so does the
+Packer image builder, released from its own repository too (specification
+023). A package of
 ours may come from PyPI only when TestPyPI holds the same version with
 exactly the same files: a release made before every release went to
 TestPyPI alone, which the install form, PyPI first per name, takes there.
@@ -83,15 +85,16 @@ def own_version_line(root: Path) -> set[str]:
 
 
 def released_elsewhere(root: Path) -> set[str]:
-    """The families released from their own repositories, by the names the root's extras give them
-    (scripts/with-released-families reads them, the one place that does): a release pins each at its own
-    newest release (specification 013, D1), never at the system's version."""
+    """The families released from their own repositories, and the Packer image builder (specification 023),
+    by the names the root's extras give them (scripts/with-released-families reads them, the one place that
+    does): a release pins each at its own newest release (specification 013, D1), never at the system's
+    version."""
     loader = importlib.machinery.SourceFileLoader("with_released_families", str(root / "scripts" / "with-released-families"))
     spec = importlib.util.spec_from_loader("with_released_families", loader)
     assert spec is not None
     module = importlib.util.module_from_spec(spec)
     loader.exec_module(module)
-    return {Requirement(r).name.lower() for r in module.requirements(root / "pyproject.toml")}
+    return {Requirement(r).name.lower() for r in module.probed_requirements(root / "pyproject.toml")}
 
 
 def _files(host: str, name: str, version: str) -> dict[str, str]:

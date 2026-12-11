@@ -128,7 +128,8 @@ of its own, runs no generation-time commands and defers nothing to a
 `run-<lifecycle>.sh`.
 
 For every modification of an instance image, the Packer image builder
-([packer_image_builder.py](../packer-plugin/src/cs_image_system/packer_plugin/packer_image_builder.py))
+(released from its own repository:
+[packer_image_builder.py](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/src/cs_image_system/packer_plugin/packer_image_builder.py))
 calls, in order:
 
 1. `copy_external_assets(block_dir, mod)`: returns `{}`. Nothing is copied
@@ -181,8 +182,8 @@ packer-gce), else the legacy `amazon-ebs.<image>`.
 The provisioners run on the build VM when the image builder's deferred
 `packer build .` executes. Separately, the Packer plugin's local
 modification bundle
-([local_mods.py](../packer-plugin/src/cs_image_system/packer_plugin/local_mods.py))
-records the item: its directory `csis-mods/<image>/NN-<name>/` receives a
+([local_mods.py](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/src/cs_image_system/packer_plugin/local_mods.py),
+in the plugin's own repository) records the item: its directory `csis-mods/<image>/NN-<name>/` receives a
 copy of each playbook, a `run.sh` that runs
 `ansible-playbook -i localhost, -c local '<playbook>'` per playbook (after
 checking that `ansible-playbook` exists on the image, exit 3 when it does
@@ -596,10 +597,13 @@ Failures the code raises:
   [builder_base_mod.py](../base/src/cs_image_system/base/basic/builder_base_mod.py);
   the label helper `build_target_label_of` in
   [builder_base_image.py](../base/src/cs_image_system/base/basic/builder_base_image.py).
-- The image builder that calls it and hosts its output:
-  [packer-plugin](../packer-plugin)
-  ([packer_image_builder.py](../packer-plugin/src/cs_image_system/packer_plugin/packer_image_builder.py),
-  [local_mods.py](../packer-plugin/src/cs_image_system/packer_plugin/local_mods.py)).
+- The image builder that calls it and hosts its output, released from
+  its own repository,
+  [cs-image-system-packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin),
+  and installed by `cs-image-system[packer]`:
+  [packer-plugin](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/README.md)
+  ([packer_image_builder.py](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/src/cs_image_system/packer_plugin/packer_image_builder.py),
+  [local_mods.py](https://github.com/infrastructurebuilder/cs-image-system-packer-plugin/blob/develop/packages/packer-plugin/src/cs_image_system/packer_plugin/local_mods.py)).
 - Lineage records for modifications:
   [lineage.py](../base/src/cs_image_system/base/lineage.py) (`mod_records`).
 - The version check and the modification test harness:

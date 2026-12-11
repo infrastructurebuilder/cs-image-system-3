@@ -11,10 +11,16 @@ every package's sources are on its path and every plugin is installed. This
 script builds the workspace's wheels, makes an empty virtual environment
 outside the workspace, installs the named requirement from the built wheels
 (every workspace distribution it reaches is installed from its wheel, by
-file, so nothing of this repository comes from an index; third-party
+file, so nothing this repository builds comes from an index; third-party
 packages come from the index), and runs pytest there on the package's own
 directory, with the package's own pytest settings and none of the
-workspace's.
+workspace's. A distribution of this repository's name that the workspace
+does not build -- one released from its own repository, as the Packer
+image builder is (specification 023, D4) -- is reached only through a
+requirement that names it, under the extras asked for: it comes from the
+index by the one install form's index options (as an SDK pin does, below),
+counts as declared, and the run names it in a line of its own ("from the
+index: ...").
 
 The verdict is strict: the run fails when no test was collected, when any
 test was skipped, or when any test failed or errored. A step that could
@@ -352,16 +358,21 @@ def wheels_by_name(directory: Path) -> dict[str, Path]:
     return out
 
 
-def closure(requirement: Requirement, wheels: dict[str, Path]) -> dict[str, set[str]]:
+def closure(requirement: Requirement, wheels: dict[str, Path],
+            elsewhere: dict[str, set[str]] | None = None) -> dict[str, set[str]]:
     """Every workspace distribution ``requirement`` reaches through declared
     dependencies, with the extras asked of each: the distributions that are
     installed from their built wheels. A requirement on a distribution this
-    workspace does not build is third-party and is left to the index."""
+    workspace does not build is left to the index: a third-party one, or one
+    of this repository's name released from its own repository, which is
+    recorded in ``elsewhere`` (when given) with the extras asked of it."""
     found: dict[str, set[str]] = {}
     todo: list[tuple[str, frozenset[str]]] = [(canonicalize_name(requirement.name), frozenset(requirement.extras))]
     while todo:
         name, extras = todo.pop()
         if name not in wheels:
+            if elsewhere is not None and name.startswith(OURS):
+                elsewhere.setdefault(name, set()).update(extras)
             continue
         seen = found.setdefault(name, set())
         new = (set(extras) | {""}) - seen
@@ -396,7 +407,7 @@ def install_lines(found: dict[str, set[str]], wheels: dict[str, Path]) -> list[s
 
 def install_chosen(python: Path, found: dict[str, set[str]], wheels: dict[str, Path], chosen: list[SdkChoice], *,
                    shell: Shell, work: Path, say: Callable[[str], None], who: str,
-                   sdk_end: str | None) -> tuple[Done, list[SdkChoice], str]:
+                   sdk_end: str | None, from_index: bool = False) -> tuple[Done, list[SdkChoice], str]:
     """The package and what it declares into ``python``'s environment, each SDK version ``chosen`` from the index
     named by its pin (in place of its built wheel, so the install reaches the index that holds it). The race's last
     window: a pinned version listed and installable when asked that the install cannot find a moment later is listed
@@ -404,14 +415,15 @@ def install_chosen(python: Path, found: dict[str, set[str]], wheels: dict[str, P
     again), otherwise refused by name. The resolver names only the first pin it cannot satisfy, so a release that
     publishes several SDK libraries at once is met one pin per install: the install is asked again while each
     failure names a pin still from the index, at most once per pin, since each retry moves
-    one pin to the build. Returns the last install's answer, the choices it installed, and the refusal ("" when
-    none)."""
+    one pin to the build. ``from_index``: the requirement reaches a distribution of this repository's name that the
+    workspace does not build, so the install has the index options whatever the pins are. Returns the last
+    install's answer, the choices it installed, and the refusal ("" when none)."""
     while True:
         pins = [c for c in chosen if c.from_index]
         lines = [ln for ln in install_lines(found, wheels)
                  if not any(ln.startswith((c.name + " @ ", c.name + "[")) for c in pins)]
         lines += [f"{c.name}=={c.version}" for c in pins]
-        indexes = index_options() if pins else []
+        indexes = index_options() if pins or from_index else []
         installed = shell(["uv", "pip", "install", "--quiet", *indexes, "--python", str(python), "pytest>=8.3", *lines],
                           work)
         missing = [c for c in pins if cannot_find(installed.out, c.name, c.version)]
@@ -467,7 +479,8 @@ def run(subject: str, requirement: str, root: Path, tests: Sequence[str], *, cop
     if canonicalize_name(wanted.name) not in wheels:
         say(f"{who}: FAILED -- {wanted.name} is not a distribution this workspace builds; the tests did not run")
         return 1
-    found = closure(wanted, wheels)
+    elsewhere: dict[str, set[str]] = {}
+    found = closure(wanted, wheels, elsewhere)
     chosen: list[SdkChoice] = []
     if sdk_end is not None:
         try:
@@ -490,7 +503,7 @@ def run(subject: str, requirement: str, root: Path, tests: Sequence[str], *, cop
         return fail("creating the empty environment", made)
     python = venv / "bin" / "python"
     installed, chosen, refused = install_chosen(python, found, wheels, chosen, shell=shell, work=work, say=say,
-                                                who=who, sdk_end=sdk_end)
+                                                who=who, sdk_end=sdk_end, from_index=bool(elsewhere))
     if refused:
         say(installed.out.strip()[-4000:])
         say(f"{who}: FAILED -- {refused}; the tests did not run")
@@ -503,7 +516,12 @@ def run(subject: str, requirement: str, root: Path, tests: Sequence[str], *, cop
     ours = sorted(found)
     say(f"{who}: installed from this repository's build ({len(ours)}): {', '.join(ours)}")
     listed = shell(["uv", "pip", "list", "--python", str(python), "--format", "freeze"], work)
-    known = set(found) | set(SDK if sdk_end is not None else ())
+    if elsewhere:                                   # released from its own repository: the index's, by name
+        versions = {canonicalize_name(line.split("==")[0]): line.split("==")[-1]
+                    for line in listed.out.splitlines() if "==" in line}
+        said = [f"{name}=={versions[name]}" if name in versions else name for name in sorted(elsewhere)]
+        say(f"{who}: from the index ({len(said)}): {', '.join(said)}")
+    known = set(found) | set(elsewhere) | set(SDK if sdk_end is not None else ())
     stray = sorted(line.split("==")[0] for line in listed.out.splitlines()
                    if canonicalize_name(line.split("==")[0]).startswith(OURS)
                    and canonicalize_name(line.split("==")[0]) not in known)

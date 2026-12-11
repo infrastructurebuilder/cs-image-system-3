@@ -116,12 +116,12 @@ implementation task measures them again at the start commit.
 
 | Measure | Today | Expected | Actual | Reason for any growth |
 | --- | --- | --- | --- | --- |
-| Source lines (`packages/*/src`, `src`) | 50,362 | -1,482 + (5 to 20) | | the package leaves; `extras.py` gains the extra, its eight rows and its docstring's lines |
-| Test lines (`tests`, `packages/*/tests`) | 53,969 | -100, then -150 to -300, then +60 to +120 | | the package's tests and R7's cases leave; the Packer row of the `validate` case, the order assertions, the probes' second list, the isolated run's index rule |
-| Tests (`just test`'s count) | 2,895 (spec 018's last record) | about -6, within -20 to 0 | | the package's six functions and R7's six whole functions leave (rows 8 and 9 are one function; row 1's has two parameters); about six cases are added (T009 two, T013 one, T028 three or more, the dev-pin case) |
-| Workspace packages | 15 | 14 | | the package leaves (corrected 2026-12-11 from 16 and 15: the first count took `packages/__pycache__` for a package) |
-| Contract protocol members | unchanged | 0 | | none |
-| Dependencies | the umbrella names the plugin `==0.1.22.dev1` by default | the plugin by `>=0.2,<0.3` in the `packer` extra and `all`; the docker plugin's `test` extra by the same range | | the move itself |
+| Source lines (`packages/*/src`, `src`) | 50,362 | -1,482 + (5 to 20) | 48,889 (-1,473), inside | the package leaves; `extras.py` gains the extra, its eight rows and its docstring's lines |
+| Test lines (`tests`, `packages/*/tests`) | 53,969 | -100, then -150 to -300, then +60 to +120 | 53,911 (-58: 192 added, 250 removed, 100 of them the package's), outside: R7's cases took fewer lines than estimated, and the comments and docstrings T033 rewrote grew | the package's tests and R7's cases leave; the Packer row of the `validate` case, the order assertions, the probes' second list, the isolated run's index rule |
+| Tests (`just test`'s count) | 2,895 (spec 018's last record) | about -6, within -20 to 0 | 2,884 (-11), inside | the package's six functions and R7's six whole functions leave (rows 8 and 9 are one function; row 1's has two parameters); about six cases are added (T009 two, T013 one, T028 three or more, the dev-pin case) |
+| Workspace packages | 15 | 14 | 14 | the package leaves (corrected 2026-12-11 from 16 and 15: the first count took `packages/__pycache__` for a package) |
+| Contract protocol members | unchanged | 0 | 0 | none |
+| Dependencies | the umbrella names the plugin `==0.1.22.dev1` by default | the plugin by `>=0.2,<0.3` in the `packer` extra and `all`; the docker plugin's `test` extra by the same range | as expected; and, not planned, the kit (`cs-image-system-base`) 0.2.12 to 0.2.13 and the terraform libraries 0.2.8 to 0.2.9 with every exact pin on them | the move itself; the two SDK bumps because T032 changed the READMEs their wheels carry (the operator, "bump the two SDK lines") |
 
 The scripts (`scripts/with-released-families`, `scripts/isolated-run`)
 are outside the measure; each grows by a few lines (D2, D4).

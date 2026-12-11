@@ -301,18 +301,20 @@ take version *words:
 		echo "take: main was not pushed; when main should perform: git push origin develop:main (or take with 'main')"
 	fi
 
-# The extras of the umbrella this tree needs, comma-separated in the order aws,gcloud,docker,okta
-# (empty when it needs none): a bare `cs-image-system` carries no runtime, and each provider
-# is an extra -- `cs-image-system[aws,okta]`. Read from the `type:` words under cfg/ (every file but
-# executables.yml, which names tools, not plugins): a runtime's word, its terraform roots' instance
-# and storage words, its state backend's word and the Okta identity words map to their extra. The
+# The extras of the umbrella this tree needs, comma-separated in the order aws,gcloud,docker,okta,packer
+# (empty when it needs none): a bare `cs-image-system` carries no runtime and no image builder, and
+# each provider is an extra, as is the Packer image builder -- `cs-image-system[aws,okta,packer]`.
+# Read from the `type:` words under cfg/ (every file but executables.yml, which names tools, not
+# plugins): a runtime's word, its terraform roots' instance and storage words, its state backend's
+# word, the Okta identity words and the Packer image builder's words (packer, packer-docker,
+# packer-ebs, packer-gce) map to their extra. The
 # table is the umbrella's own, cs_image_system.extras.WORDS; a test holds the two to be one.
 # `take` and the workflows install with it: "cs-image-system${extras:+[$extras]}==$version".
 [private]
 extras:
 	#!/usr/bin/env bash
 	set -euo pipefail
-	aws=; gcloud=; docker=; okta=
+	aws=; gcloud=; docker=; okta=; packer=
 	words=$(for f in "{{root}}"/cfg/*.yml; do
 		[ -f "$f" ] || continue
 		case "$f" in */executables.yml) continue ;; esac
@@ -324,11 +326,12 @@ extras:
 			gcloud|gcs|tf-gcp|tf-gcp-filestore|tf-gcp-gcs|tf-gcp-pd|tofu-gce) gcloud=gcloud ;;
 			docker|tf-docker-volume|tofu-docker) docker=docker ;;
 			okta-tf|okta-tf-ro) okta=okta ;;
+			packer|packer-docker|packer-ebs|packer-gce) packer=packer ;;
 			*) ;;
 		esac
 	done
 	out=""
-	for extra in $aws $gcloud $docker $okta; do out="${out:+$out,}$extra"; done
+	for extra in $aws $gcloud $docker $okta $packer; do out="${out:+$out,}$extra"; done
 	printf '%s\n' "$out"
 
 # ------------------------------------------------------------ every day
